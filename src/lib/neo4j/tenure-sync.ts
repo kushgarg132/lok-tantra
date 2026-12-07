@@ -12,19 +12,19 @@ export type TenureRow = {
   endDate: Date | null;
   startDateApproximate: boolean;
   mechanism: string | null;
-  person: { name: string };
+  person: { name: string; photoUrl: string | null };
   position: { title: string };
 };
 
 /** Prisma `include` that produces a TenureRow. */
-export const TENURE_ROW_INCLUDE = { person: { select: { name: true } }, position: { select: { title: true } } } as const;
+export const TENURE_ROW_INCLUDE = { person: { select: { name: true, photoUrl: true } }, position: { select: { title: true } } } as const;
 
 // Edge identity is the tenure id: a Person who held the same Office twice has two edges.
 // If an update moved the tenure to another person/position, the old edge is deleted first.
 // Node names are set from Postgres so a tenure synced before its Person/Position never leaves a bare stub.
 export const UPSERT_TENURE_CYPHER = `
 MERGE (p:Person {id: $personId})
-SET p.name = $personName
+SET p.name = $personName, p.photoUrl = $personPhotoUrl
 MERGE (pos:Position {id: $positionId})
 SET pos.title = $positionTitle
 WITH p, pos
@@ -57,6 +57,7 @@ export async function upsertTenureEdge(run: RunCypher, t: TenureRow): Promise<vo
     tenureId: t.id,
     personId: t.personId,
     personName: t.person.name,
+    personPhotoUrl: t.person.photoUrl,
     positionId: t.positionId,
     positionTitle: t.position.title,
     startDate: isoDate(t.startDate),

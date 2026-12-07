@@ -1,5 +1,49 @@
 import { getNeo4jDriver } from "../neo4j/driver";
 import neo4j from "neo4j-driver";
+import { buildTemporalGraph, type RawEdge, type RawNode, type RawTenure } from "./temporal-graph";
+import type { TemporalGraph } from "@/types/power-explorer";
+
+// ── Temporal subgraph Cypher (Story 1.3) ─────────────────────────────────────
+// Structure only; Office state is resolved in TypeScript by resolveOfficeState so the
+// server and the client Time Travel resolver share one implementation.
+
+const STRUCTURAL = "APPOINTS|REPORTS_TO|PART_OF|SUPERVISES";
+export const MAX_TEMPORAL_DEPTH = 3;
+
+/** Institutions/Offices within `depth` hops of the start, plus the Offices PART_OF any of them. */
+const subgraphNodesCypher = (depth: number) => `
+MATCH (start) WHERE (start:Institution OR start:Position) AND (start.id = $startId OR start.slug = $startSlug)
+MATCH (start)-[:${STRUCTURAL}*0..${depth}]-(n) WHERE n:Institution OR n:Position
+WITH collect(DISTINCT n) AS reached
+UNWIND reached AS r
+OPTIONAL MATCH (pos:Position)-[:PART_OF]->(r)
+WITH reached, collect(DISTINCT pos) AS positions
+UNWIND reached + positions AS n
+WITH DISTINCT n
+OPTIONAL MATCH (n:Position)-[:PART_OF]->(owner:Institution)
+WITH n, CASE WHEN n:Position THEN owner ELSE n END AS w
+RETURN n.id AS id,
+       CASE WHEN n:Position THEN "office" ELSE "institution" END AS kind,
+       coalesce(n.title, n.name, n.id) AS label,
+       n.constitutionalBasis AS basis,
+       toString(w.establishedOn) AS establishedOn,
+       toString(w.abolishedOn) AS abolishedOn
+`;
+
+const SUBGRAPH_EDGES_CYPHER = `
+MATCH (a)-[r:${STRUCTURAL}]->(b) WHERE a.id IN $ids AND b.id IN $ids
+RETURN a.id AS source, type(r) AS rel, b.id AS target, r.basis AS basis
+`;
+
+// ponytail: party is the Person's current BELONGS_TO, not party-at-date; add temporal membership when Epic 5 sources it.
+const SUBGRAPH_TENURES_CYPHER = `
+MATCH (p:Person)-[t:HOLDS_POSITION]->(pos:Position) WHERE pos.id IN $ids
+OPTIONAL MATCH (p)-[:BELONGS_TO]->(party:Party)
+WITH p, t, pos, head(collect(party.abbreviation)) AS partyAbbreviation
+RETURN pos.id AS positionId, p.id AS personId, p.name AS personName, p.photoUrl AS photoUrl,
+       partyAbbreviation, toString(t.startDate) AS startDate, toString(t.endDate) AS endDate,
+       coalesce(t.startDateApproximate, false) AS startDateApproximate, t.mechanism AS mechanism
+`;
 
 const CACHE_TTL_MS = 1000 * 60 * 30; // 30 minutes — graph structure rarely changes
 const CACHE_MAX_SIZE = 500;           // LRU cap: evict oldest when exceeded
@@ -156,5 +200,30 @@ export class GraphService {
       RETURN path
     `;
     return this.executeQuery(cypher, { startId, endId }, options.skipCache);
+  }
+
+  // ── Temporal (Story 1.3): never cached, always read Neo4j (AR-7) ──────────
+
+  private static async loadSubgraph(start: { startId: string | null; startSlug: string | null }, depth: number, date: string) {
+    const d = Math.max(0, Math.min(Math.trunc(depth), MAX_TEMPORAL_DEPTH));
+    const nodes = await this.executeQuery<RawNode>(subgraphNodesCypher(d), start, true);
+    if (nodes.length === 0) return null;
+    const ids = nodes.map((n) => n.id);
+    const [edges, tenures] = await Promise.all([
+      this.executeQuery<RawEdge>(SUBGRAPH_EDGES_CYPHER, { ids }, true),
+      this.executeQuery<RawTenure>(SUBGRAPH_TENURES_CYPHER, { ids: nodes.filter((n) => n.kind === "office").map((n) => n.id) }, true),
+    ]);
+    return buildTemporalGraph({ nodes, edges, tenures }, date);
+  }
+
+  /** National-layer graph centered on the PM, resolved at `date` (YYYY-MM-DD). Empty if the PM node is missing. */
+  static async getTemporalSubgraph(date: string, depth = 2): Promise<TemporalGraph> {
+    return (await this.loadSubgraph({ startId: null, startSlug: "pm" }, depth, date))
+      ?? { nodes: [], edges: [], resolvedDate: date, tenures: [] };
+  }
+
+  /** One-hop neighborhood of an Institution or Office at `date`; null if the node does not exist. */
+  static async expandNode(nodeId: string, date: string): Promise<TemporalGraph | null> {
+    return this.loadSubgraph({ startId: nodeId, startSlug: null }, 1, date);
   }
 }

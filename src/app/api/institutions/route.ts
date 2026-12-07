@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { getActiveTenuresForPositions } from "@/lib/data/tenure";
+import { getInstitutionBySlug } from "@/lib/data/institutions";
 
 const QuerySchema = z.object({
   level:  z.string().optional(),
@@ -23,37 +23,10 @@ export async function GET(request: Request) {
     const { level, branch, q: search, slug, limit, offset } = parsed.data;
 
     if (slug) {
-      const institution = await prisma.institution.findUnique({
-        where: { slug },
-        include: {
-          children: { take: 20 },
-          parent:   true,
-          positions: { take: 10 },
-        },
-      });
-
-      if (institution) {
-        const holders = await getActiveTenuresForPositions(institution.positions.map((p) => p.id));
-        const positionsWithHolders = institution.positions.map((position) => {
-          const activeTenure = holders.get(position.id) ?? null;
-          const currentHolder =
-            activeTenure && activeTenure !== "not-yet-established"
-              ? {
-                  id: activeTenure.person.id,
-                  name: activeTenure.person.name,
-                  designation: activeTenure.person.designation,
-                  photoUrl: activeTenure.person.photoUrl,
-                  party: activeTenure.person.party
-                    ? { id: activeTenure.person.party.id, name: activeTenure.person.party.name, abbreviation: activeTenure.person.party.abbreviation, color: activeTenure.person.party.color }
-                    : null,
-                }
-              : null;
-          return { ...position, currentHolder };
-        });
-        return NextResponse.json({ data: { ...institution, positions: positionsWithHolders } });
-      }
-
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
+      const institution = await getInstitutionBySlug(slug);
+      return institution
+        ? NextResponse.json({ data: institution })
+        : NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     const where: Record<string, unknown> = {};

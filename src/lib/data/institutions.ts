@@ -3,7 +3,12 @@ import { getActiveTenuresForPositions, type ActiveTenureResult } from "@/lib/dat
 
 function toHolder(t: ActiveTenureResult) {
   return t && t !== "not-yet-established"
-    ? { id: t.person.id, name: t.person.name, designation: t.person.designation, photoUrl: t.person.photoUrl, party: t.person.party }
+    ? {
+        id: t.person.id, name: t.person.name, designation: t.person.designation, photoUrl: t.person.photoUrl,
+        party: t.person.party
+          ? { id: t.person.party.id, name: t.person.party.name, abbreviation: t.person.party.abbreviation, color: t.person.party.color }
+          : null,
+      }
     : null;
 }
 
@@ -14,13 +19,13 @@ export async function getAllInstitutions() {
   });
 }
 
-export async function getInstitutionBySlug(slug: string) {
+export async function getInstitutionBySlug(slug: string, { childrenLimit = 20, positionsLimit = 10 } = {}) {
   const institution = await prisma.institution.findUnique({
     where: { slug },
     include: {
-      children: true,
-      parent: true,
-      positions: true,
+      children:  { take: childrenLimit },
+      parent:    true,
+      positions: { take: positionsLimit },
     },
   });
 

@@ -70,7 +70,8 @@ async function main() {
   const institutions = await prisma.institution.findMany({
     select: { id: true, slug: true, name: true, type: true, branch: true, level: true,
               description: true, constitutionalBasis: true, powers: true,
-              appointedBy: true, removableBy: true, reportsTo: true, parentId: true },
+              appointedBy: true, removableBy: true, reportsTo: true, parentId: true,
+              establishedOn: true, abolishedOn: true },
   });
 
   for (const inst of institutions) {
@@ -84,7 +85,9 @@ async function main() {
           i.description       = $description,
           i.constitutionalBasis = $basis,
           i.appointedBy       = $appointedBy,
-          i.removableBy       = $removableBy
+          i.removableBy       = $removableBy,
+          i.establishedOn     = CASE WHEN $establishedOn IS NULL THEN null ELSE date($establishedOn) END,
+          i.abolishedOn       = CASE WHEN $abolishedOn IS NULL THEN null ELSE date($abolishedOn) END
     `, {
       id:          inst.id,
       slug:        inst.slug,
@@ -96,6 +99,8 @@ async function main() {
       basis:       inst.constitutionalBasis ?? "",
       appointedBy: inst.appointedBy ?? "",
       removableBy: inst.removableBy ?? "",
+      establishedOn: inst.establishedOn?.toISOString().slice(0, 10) ?? null,
+      abolishedOn:   inst.abolishedOn?.toISOString().slice(0, 10) ?? null,
     });
   }
 
@@ -172,7 +177,7 @@ async function main() {
   const persons = await prisma.person.findMany({
     select: { id: true, name: true, designation: true, gender: true, state: true,
               stateCode: true, chamber: true, constituency: true, level: true,
-              partyId: true },
+              partyId: true, photoUrl: true },
   });
 
   for (const p of persons) {
@@ -185,7 +190,8 @@ async function main() {
           p.stateCode    = $stateCode,
           p.chamber      = $chamber,
           p.constituency = $constituency,
-          p.level        = $level
+          p.level        = $level,
+          p.photoUrl     = $photoUrl
     `, {
       id:           p.id,
       name:         p.name,
@@ -196,6 +202,7 @@ async function main() {
       chamber:      p.chamber       ?? "",
       constituency: p.constituency  ?? "",
       level:        p.level         ?? "",
+      photoUrl:     p.photoUrl      ?? null,
     });
   }
 

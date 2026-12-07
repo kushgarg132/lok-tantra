@@ -61,6 +61,28 @@ export function resolveActiveTenure<T extends { positionId: string; startDate: D
   return null; // Rule 3: vacant (gap between tenures)
 }
 
+export type OfficeState = "occupied" | "vacant" | "not-established" | "discontinued";
+
+/** When the Office existed. Taken from its Institution; either end may be unknown. */
+export type ExistenceWindow = { establishedOn: Date | null; abolishedOn: Date | null };
+
+/**
+ * Office state at `date`: the 5 rules of `resolveActiveTenure`, plus the existence window.
+ * Shared by the server graph API and the client resolver, so both agree by construction.
+ */
+export function resolveOfficeState<T extends { positionId: string; startDate: Date; endDate: Date | null }>(
+  tenures: T[],
+  positionId: string,
+  date: Date,
+  window: ExistenceWindow = { establishedOn: null, abolishedOn: null },
+): { state: OfficeState; tenure: T | null } {
+  if (window.abolishedOn && date > window.abolishedOn) return { state: "discontinued", tenure: null };
+  if (window.establishedOn && date < window.establishedOn) return { state: "not-established", tenure: null };
+  const r = resolveActiveTenure(tenures, positionId, date);
+  if (r === "not-yet-established") return { state: window.establishedOn ? "vacant" : "not-established", tenure: null };
+  return r ? { state: "occupied", tenure: r } : { state: "vacant", tenure: null };
+}
+
 // ── Database-backed functions ────────────────────────────────
 
 /**

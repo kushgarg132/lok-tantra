@@ -1,0 +1,79 @@
+import { describe, it, expect } from "vitest";
+import { buildTemporalGraph, emptyNode, partySlots, isRealIsoDate, CONVENTION, type RawSubgraph } from "@/lib/services/temporal-graph";
+
+const raw: RawSubgraph = {
+  nodes: [
+    { id: "inst-pmo", kind: "institution", label: "Prime Minister's Office", basis: null, establishedOn: "1947-08-15", abolishedOn: null },
+    { id: "inst-pres", kind: "institution", label: "President of India", basis: "Art. 52", establishedOn: null, abolishedOn: null },
+    { id: "pos-pm", kind: "office", label: "Prime Minister", basis: "Art. 75(1)", establishedOn: "1947-08-15", abolishedOn: null },
+    { id: "pos-dpm", kind: "office", label: "Deputy Prime Minister", basis: null, establishedOn: "1947-08-15", abolishedOn: null },
+  ],
+  edges: [
+    { source: "inst-pres", rel: "APPOINTS", target: "inst-pmo", basis: "Art. 75(1)" },
+    { source: "pos-pm", rel: "PART_OF", target: "inst-pmo", basis: null },
+    { source: "pos-pm", rel: "PART_OF", target: "inst-pmo", basis: null },
+    { source: "pos-pm", rel: "HOLDS_POSITION", target: "x", basis: null },
+  ],
+  tenures: [
+    { positionId: "pos-pm", personId: "p-a", personName: "Person A", photoUrl: null, partyAbbreviation: "INC", startDate: "2004-05-22", endDate: "2014-05-25", startDateApproximate: false, mechanism: "appointed" },
+    { positionId: "pos-pm", personId: "p-b", personName: "Person B", photoUrl: "https://x/b.jpg", partyAbbreviation: "BJP", startDate: "2014-05-26", endDate: null, startDateApproximate: false, mechanism: "appointed" },
+    { positionId: "pos-dpm", personId: "p-c", personName: "Person C", photoUrl: null, partyAbbreviation: "BJP", startDate: "2002-06-29", endDate: "2004-05-22", startDateApproximate: true, mechanism: null },
+  ],
+};
+const node = (g: ReturnType<typeof buildTemporalGraph>, id: string) => g.nodes.find((n) => n.id === id)!;
+
+describe("buildTemporalGraph", () => {
+  it("current date: PM occupied with occupant fields, DPM vacant", () => {
+    const g = buildTemporalGraph(raw, "2025-01-01");
+    expect(node(g, "pos-pm")).toMatchObject({
+      type: "office", label: "Prime Minister", state: "occupied", positionId: "pos-pm", constitutionalBasis: "75",
+      personId: "p-b", occupantName: "Person B", photoUrl: "https://x/b.jpg", partyAbbreviation: "BJP",
+      tenureStartDate: "2014-05-26", tenureEndDate: null, tenureMechanism: "appointed", startDateApproximate: false,
+    });
+    expect(node(g, "pos-dpm")).toMatchObject({ state: "vacant", personId: null, constitutionalBasis: CONVENTION });
+    expect(g.resolvedDate).toBe("2025-01-01");
+    expect(g.tenures).toHaveLength(3);
+  });
+
+  it("historical date: earlier occupant, then not-established before the Office existed", () => {
+    expect(node(buildTemporalGraph(raw, "2010-01-01"), "pos-pm")).toMatchObject({ state: "occupied", personId: "p-a", partyAbbreviation: "INC" });
+    expect(node(buildTemporalGraph(raw, "2003-01-01"), "pos-dpm")).toMatchObject({ state: "occupied", personId: "p-c", startDateApproximate: true });
+    const before = buildTemporalGraph(raw, "1940-01-01");
+    expect(node(before, "pos-pm")).toMatchObject({ state: "not-established", personId: null });
+    expect(node(before, "inst-pmo").state).toBe("not-established");
+    expect(node(before, "inst-pres").state).toBe("occupied");
+  });
+
+  it("every node has exactly the same keys (no conditional fields)", () => {
+    const keys = Object.keys(emptyNode("x", "office", "x")).sort();
+    for (const n of buildTemporalGraph(raw, "2025-01-01").nodes) expect(Object.keys(n).sort()).toEqual(keys);
+  });
+
+  it("edges: typed, labelled, deduplicated, non-structural dropped, citation article parsed", () => {
+    const g = buildTemporalGraph(raw, "2025-01-01");
+    expect(g.edges).toEqual([
+      { id: "appoints:inst-pres:inst-pmo", source: "inst-pres", target: "inst-pmo", type: "appoints", label: "appoints", citationArticle: "75", citationId: null },
+      { id: "part_of:pos-pm:inst-pmo", source: "pos-pm", target: "inst-pmo", type: "part_of", label: "part of", citationArticle: null, citationId: null },
+    ]);
+  });
+
+  it("orders institutions before offices, then alphabetically", () => {
+    expect(buildTemporalGraph(raw, "2025-01-01").nodes.map((n) => n.id)).toEqual(["inst-pres", "inst-pmo", "pos-dpm", "pos-pm"]);
+  });
+});
+
+describe("partySlots", () => {
+  it("is alphabetical, 1-6, overflow 0, independent of input order", () => {
+    const s = partySlots(["TMC", "BJP", null, "INC", "AAP", "DMK", "CPI", "SP", "BJP"]);
+    expect(Object.fromEntries(s)).toEqual({ AAP: 1, BJP: 2, CPI: 3, DMK: 4, INC: 5, SP: 6, TMC: 0 });
+  });
+});
+
+describe("isRealIsoDate", () => {
+  it("accepts real dates only", () => {
+    expect(isRealIsoDate("2024-02-29")).toBe(true);
+    expect(isRealIsoDate("2023-02-29")).toBe(false);
+    expect(isRealIsoDate("2024-2-1")).toBe(false);
+    expect(isRealIsoDate("2024-02-01T00:00:00Z")).toBe(false);
+  });
+});

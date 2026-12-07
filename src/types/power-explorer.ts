@@ -3,24 +3,27 @@
 // responses.  The Cytoscape renderer maps these directly — no
 // adapter layer that could silently reshape the contract.
 
+// Every key is always present (no conditional fields, Architecture §5.5); values that
+// don't apply are null. An Office Node carries its occupant (Story 1.3 node model).
 export interface GraphNodeData {
   id: string;
   type: "person" | "office" | "institution";
   label: string;
   state: "occupied" | "vacant" | "not-established" | "discontinued";
-  // Person-specific (present only when type === "person")
-  personId?: string;
-  photoUrl?: string;
-  partyAbbreviation?: string;
-  partyTagSlot?: number;
+  // Occupant (set when an Office is occupied)
+  personId: string | null;
+  occupantName: string | null;
+  photoUrl: string | null;
+  partyAbbreviation: string | null;
+  partyTagSlot: number | null;
   // Office-specific
-  positionId?: string;
-  constitutionalBasis?: string;
-  // Tenure context (present when temporal resolution has run)
-  tenureStartDate?: string;
-  tenureEndDate?: string | null;
-  tenureMechanism?: string;
-  startDateApproximate?: boolean;
+  positionId: string | null;
+  constitutionalBasis: string | null;
+  // Tenure context
+  tenureStartDate: string | null;
+  tenureEndDate: string | null;
+  tenureMechanism: string | null;
+  startDateApproximate: boolean | null;
 }
 
 export interface GraphEdgeData {
@@ -29,8 +32,24 @@ export interface GraphEdgeData {
   target: string;
   type: "reports_to" | "appoints" | "supervises" | "elected_from" | "part_of";
   label: string;
-  citationArticle?: string;
-  citationId?: string;
+  citationArticle: string | null;
+  citationId: string | null;
+}
+
+/** A Tenure row as preloaded by the client store for Time Travel (Architecture §5.3). */
+export interface TenureSummary {
+  positionId: string;
+  personId: string;
+  startDate: string;
+  endDate: string | null;
+  startDateApproximate: boolean;
+}
+
+export interface TemporalGraph {
+  nodes: GraphNodeData[];
+  edges: GraphEdgeData[];
+  resolvedDate: string;
+  tenures: TenureSummary[];
 }
 
 // ── Neo4j Sync Event ─────────────────────────────────────────
