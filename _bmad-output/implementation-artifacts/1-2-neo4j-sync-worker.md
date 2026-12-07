@@ -1,6 +1,10 @@
+---
+baseline_commit: a2ac54a14070685eb7634934e6cd8a00d425dc31
+---
+
 # Story 1.2: Neo4j Sync Worker
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -20,26 +24,26 @@ so that graph queries always reflect the latest temporal data without manual syn
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Fix the Neo4j driver singleton (prerequisite for a long-running worker) (AC: #3)
-  - [ ] 1.1: In `src/lib/neo4j/driver.ts`, cache the driver in `global.__neo4j_driver` in **every** environment, not only `development`. Today `getNeo4jDriver()` calls `createDriver()` on every call in production — a new 100-connection pool per call. Keep the dev hot-reload behaviour.
+- [x] Task 1: Fix the Neo4j driver singleton (prerequisite for a long-running worker) (AC: #3)
+  - [x] 1.1: In `src/lib/neo4j/driver.ts`, cache the driver in `global.__neo4j_driver` in **every** environment, not only `development`. Today `getNeo4jDriver()` calls `createDriver()` on every call in production — a new 100-connection pool per call. Keep the dev hot-reload behaviour.
 
-- [ ] Task 2: Sync queue and publisher (AC: #1, #2)
-  - [ ] 2.1: Create `src/lib/neo4j/sync-queue.ts` exporting `neo4jSyncQueue` (`new Queue("neo4j-sync", …)`) and `neo4jSyncDlq` (`new Queue("neo4j-sync-dlq", …)`), reusing `redisConnection` from `@/lib/etl/queue`. Job options: `attempts: 3`, `backoff: { type: "exponential", delay: 5000 }`, `removeOnComplete: 100`, `removeOnFail: 1000` (same defaults as `queue.ts`).
-  - [ ] 2.2: Export `publishTenureSync(action, tenure)` that builds the `Neo4jSyncEvent` (type in `src/types/power-explorer.ts`, do not redefine) and calls `neo4jSyncQueue.add("tenure", event)` **fire-and-forget**: `void neo4jSyncQueue.add(...).catch((e) => log.error(...))`. Never `await` it in a request path (Architecture §5.4).
-  - [ ] 2.3: `data` for `upsert`: `{ personId, positionId, startDate, endDate, startDateApproximate, mechanism }` with dates as `YYYY-MM-DD` strings (`date.toISOString().slice(0, 10)`; `endDate` → `null` when open). For `delete`: `data` omitted.
-  - [ ] 2.4: Leave BullMQ `jobId` unset. Setting it to the tenure id would make BullMQ silently drop a later update for the same tenure while the first job is still queued.
+- [x] Task 2: Sync queue and publisher (AC: #1, #2)
+  - [x] 2.1: Create `src/lib/neo4j/sync-queue.ts` exporting `neo4jSyncQueue` (`new Queue("neo4j-sync", …)`) and `neo4jSyncDlq` (`new Queue("neo4j-sync-dlq", …)`), reusing `redisConnection` from `@/lib/etl/queue`. Job options: `attempts: 3`, `backoff: { type: "exponential", delay: 5000 }`, `removeOnComplete: 100`, `removeOnFail: 1000` (same defaults as `queue.ts`).
+  - [x] 2.2: Export `publishTenureSync(action, tenure)` that builds the `Neo4jSyncEvent` (type in `src/types/power-explorer.ts`, do not redefine) and calls `neo4jSyncQueue.add("tenure", event)` **fire-and-forget**: `void neo4jSyncQueue.add(...).catch((e) => log.error(...))`. Never `await` it in a request path (Architecture §5.4).
+  - [x] 2.3: `data` for `upsert`: `{ personId, positionId, startDate, endDate, startDateApproximate, mechanism }` with dates as `YYYY-MM-DD` strings (`date.toISOString().slice(0, 10)`; `endDate` → `null` when open). For `delete`: `data` omitted.
+  - [x] 2.4: Leave BullMQ `jobId` unset. Setting it to the tenure id would make BullMQ silently drop a later update for the same tenure while the first job is still queued.
 
-- [ ] Task 3: Tenure write service that always publishes (AC: #2; enables AR-14 for Epic 5)
-  - [ ] 3.1: Create `src/lib/services/tenure.service.ts` with `createTenure(data)`, `updateTenure(id, data)`, `deleteTenure(id)`. Each does the Prisma write, then calls `publishTenureSync` **after** the write resolves (never inside a `$transaction` callback — publish only once the row is committed).
-  - [ ] 3.2: `deleteTenure` publishes `{ action: "delete", entityType: "tenure", entityId: id }`.
-  - [ ] 3.3: Keep the API minimal (no transaction-client parameter). Story 5.1's applier will call these functions (Architecture §5.4 producer rule).
-  - [ ] 3.4: `prisma/seed.ts` tenure upsert stays as is (bulk initial load is handled by Task 5, not by events).
+- [x] Task 3: Tenure write service that always publishes (AC: #2; enables AR-14 for Epic 5)
+  - [x] 3.1: Create `src/lib/services/tenure.service.ts` with `createTenure(data)`, `updateTenure(id, data)`, `deleteTenure(id)`. Each does the Prisma write, then calls `publishTenureSync` **after** the write resolves (never inside a `$transaction` callback — publish only once the row is committed).
+  - [x] 3.2: `deleteTenure` publishes `{ action: "delete", entityType: "tenure", entityId: id }`.
+  - [x] 3.3: Keep the API minimal (no transaction-client parameter). Story 5.1's applier will call these functions (Architecture §5.4 producer rule).
+  - [x] 3.4: `prisma/seed.ts` tenure upsert stays as is (bulk initial load is handled by Task 5, not by events).
 
-- [ ] Task 4: Sync worker (AC: #3, #4, #5, #6)
-  - [ ] 4.1: Create `src/worker/neo4j-sync.ts` exporting:
+- [x] Task 4: Sync worker (AC: #3, #4, #5, #6)
+  - [x] 4.1: Create `src/worker/neo4j-sync.ts` exporting:
     - `applyTenureEvent(run, event)` — pure-ish function that takes a `run(cypher, params)` callback and an event; this is what the tests drive.
     - `startNeo4jSyncWorker()` — creates the BullMQ `Worker("neo4j-sync", …)` with `concurrency: 1` (ordering per tenure matters more than throughput; Tenure changes are rare).
-  - [ ] 4.2: Upsert Cypher (one statement, keyed by tenure id so a person can hold the same Position more than once):
+  - [x] 4.2: Upsert Cypher (one statement, keyed by tenure id so a person can hold the same Position more than once):
     ```cypher
     MERGE (p:Person {id: $personId})
     MERGE (pos:Position {id: $positionId})
@@ -54,29 +58,29 @@ so that graph queries always reflect the latest temporal data without manual syn
         r.mechanism = $mechanism
     ```
     The delete-if-moved branch handles an update that changes `personId` or `positionId`. `MERGE` only, never `CREATE` (Architecture §5.4).
-  - [ ] 4.3: Delete Cypher: `MATCH ()-[r:HOLDS_POSITION {tenureId: $tenureId}]->() DELETE r`. Deleting a missing edge is a no-op, not an error.
-  - [ ] 4.4: Events with `entityType !== "tenure"` are logged at `warn` and completed (not failed) — person/position/institution sync is out of scope for this story.
-  - [ ] 4.5: Logging via `createLogger("QUEUE:neo4j-sync")` from `@/lib/observability/logger`: `info` per processed event (`action`, `entityId`, `jobId`); `error` on each DLQ move.
-  - [ ] 4.6: DLQ: on the worker `failed` event, when `job.attemptsMade >= (job.opts.attempts ?? 3)`, add `{ originalJobId, event: job.data, errorMessage, failedAt }` to `neo4jSyncDlq` and write a `prisma.alertEvent` (`rule: "dlq.neo4j-sync"`, `severity: "critical"`) — same shape as `handleExhaustedJob` in `src/worker/index.ts`. Extract the decision into an exported `shouldMoveToDlq(job)` for testing. **Nothing consumes `neo4j-sync-dlq`** (AC #5: manual inspection only).
-  - [ ] 4.7: Start it from `src/worker/index.ts` (import and call `startNeo4jSyncWorker()`), add it to the `SIGINT` graceful-shutdown list, and close the Neo4j driver there (`closeNeo4jDriver`).
+  - [x] 4.3: Delete Cypher: `MATCH ()-[r:HOLDS_POSITION {tenureId: $tenureId}]->() DELETE r`. Deleting a missing edge is a no-op, not an error.
+  - [x] 4.4: Events with `entityType !== "tenure"` are logged at `warn` and completed (not failed) — person/position/institution sync is out of scope for this story.
+  - [x] 4.5: Logging via `createLogger("QUEUE:neo4j-sync")` from `@/lib/observability/logger`: `info` per processed event (`action`, `entityId`, `jobId`); `error` on each DLQ move.
+  - [x] 4.6: DLQ: on the worker `failed` event, when `job.attemptsMade >= (job.opts.attempts ?? 3)`, add `{ originalJobId, event: job.data, errorMessage, failedAt }` to `neo4jSyncDlq` and write a `prisma.alertEvent` (`rule: "dlq.neo4j-sync"`, `severity: "critical"`) — same shape as `handleExhaustedJob` in `src/worker/index.ts`. Extract the decision into an exported `shouldMoveToDlq(job)` for testing. **Nothing consumes `neo4j-sync-dlq`** (AC #5: manual inspection only).
+  - [x] 4.7: Start it from `src/worker/index.ts` (import and call `startNeo4jSyncWorker()`), add it to the `SIGINT` graceful-shutdown list, and close the Neo4j driver there (`closeNeo4jDriver`).
 
-- [ ] Task 5: Initial load from the Tenure table (keeps Neo4j consistent before any event fires)
-  - [ ] 5.1: In `scripts/seed-neo4j.ts`, replace the "Person HOLDS_POSITION at Institution (by designation keyword match)" block with: load all `prisma.tenure` rows and apply each through `applyTenureEvent` (same Cypher as the worker — one code path). Also MERGE `Position` nodes from `prisma.position` (`id`, `title`, `constitutionalBasis`) with `(pos)-[:PART_OF]->(i:Institution {id: institutionId})`.
-  - [ ] 5.2: Add the missing constraint and index to the script's constraint list: `CREATE CONSTRAINT position_id IF NOT EXISTS FOR (p:Position) REQUIRE p.id IS UNIQUE` and `CREATE INDEX holds_position_dates IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() ON (r.startDate, r.endDate)` (docs/graph-ontology.md §4), plus `CREATE INDEX holds_position_tenure IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() ON (r.tenureId)`.
-  - [ ] 5.3: `--reset` removes the old keyword-matched `Person→Institution` `HOLDS_POSITION` edges; without `--reset`, delete them explicitly: `MATCH (:Person)-[r:HOLDS_POSITION]->(:Institution) DELETE r`.
+- [x] Task 5: Initial load from the Tenure table (keeps Neo4j consistent before any event fires)
+  - [x] 5.1: In `scripts/seed-neo4j.ts`, replace the "Person HOLDS_POSITION at Institution (by designation keyword match)" block with: load all `prisma.tenure` rows and apply each through `applyTenureEvent` (same Cypher as the worker — one code path). Also MERGE `Position` nodes from `prisma.position` (`id`, `title`, `constitutionalBasis`) with `(pos)-[:PART_OF]->(i:Institution {id: institutionId})`.
+  - [x] 5.2: Add the missing constraint and index to the script's constraint list: `CREATE CONSTRAINT position_id IF NOT EXISTS FOR (p:Position) REQUIRE p.id IS UNIQUE` and `CREATE INDEX holds_position_dates IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() ON (r.startDate, r.endDate)` (docs/graph-ontology.md §4), plus `CREATE INDEX holds_position_tenure IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() ON (r.tenureId)`.
+  - [x] 5.3: `--reset` removes the old keyword-matched `Person→Institution` `HOLDS_POSITION` edges; without `--reset`, delete them explicitly: `MATCH (:Person)-[r:HOLDS_POSITION]->(:Institution) DELETE r`.
 
-- [ ] Task 6: Tests (AC: #7)
-  - [ ] 6.1: `src/worker/__tests__/neo4j-sync.test.ts` (unit, always runs):
+- [x] Task 6: Tests (AC: #7)
+  - [x] 6.1: `src/worker/__tests__/neo4j-sync.test.ts` (unit, always runs):
     - successful sync: upsert event calls `run` once with the upsert Cypher and params (`startDate` as `YYYY-MM-DD`, `endDate` null when open); delete event calls `run` with the delete Cypher.
     - retry on transient failure: `run` rejects once → `applyTenureEvent` throws (BullMQ retries); `shouldMoveToDlq` is false for `attemptsMade` 1 and 2 with `opts.attempts` 3.
     - DLQ after 3 failures: `shouldMoveToDlq` true at `attemptsMade` 3; the DLQ handler adds to the DLQ queue and writes the alert (mock both).
     - non-tenure event: completes without calling `run`.
     - publisher: `publishTenureSync` builds the exact event shape and does not throw when `queue.add` rejects (mock the queue).
-  - [ ] 6.2: `src/worker/__tests__/neo4j-sync.integration.test.ts` — runs only when `NEO4J_TEST_URI` is set (`describe.skipIf(!process.env.NEO4J_TEST_URI)`): apply the same upsert twice → exactly one `HOLDS_POSITION` edge with the expected properties; update moving the tenure to another position → old edge gone, one new edge; delete → zero edges. Use a unique id prefix per run and clean up after.
-  - [ ] 6.3: Run once locally against a throwaway container and record the result in Completion Notes:
+  - [x] 6.2: `src/worker/__tests__/neo4j-sync.integration.test.ts` — runs only when `NEO4J_TEST_URI` is set (`describe.skipIf(!process.env.NEO4J_TEST_URI)`): apply the same upsert twice → exactly one `HOLDS_POSITION` edge with the expected properties; update moving the tenure to another position → old edge gone, one new edge; delete → zero edges. Use a unique id prefix per run and clean up after.
+  - [x] 6.3: Run once locally against a throwaway container and record the result in Completion Notes:
     `docker run -d --rm --name lt-neo4j-test -p 127.0.0.1:7688:7687 -e NEO4J_AUTH=neo4j/testpassword neo4j:5`
     then `NEO4J_TEST_URI=bolt://127.0.0.1:7688 NEO4J_TEST_PASSWORD=testpassword npm test`, then `docker stop lt-neo4j-test`. Port 7688 bound to localhost only.
-  - [ ] 6.4: `npm test` and `npx tsc --noEmit` both pass (vitest does not type-check).
+  - [x] 6.4: `npm test` and `npx tsc --noEmit` both pass (vitest does not type-check).
 
 ## Dev Notes
 
@@ -142,10 +146,38 @@ so that graph queries always reflect the latest temporal data without manual syn
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- `neo4j-driver` `executeWrite` retries a refused connection for ~30 s (default `maxTransactionRetryTime`) before failing, so one BullMQ attempt against a down Neo4j takes ~30–40 s; three attempts reach the DLQ after ~80 s.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- Driver now cached in every environment (was a new pool per call in production).
+- Deviation from Task 4.1 (structure only): the Cypher and `applyTenureEvent` live in `src/lib/neo4j/tenure-sync.ts` and the event builder in `src/lib/neo4j/tenure-event.ts`, so `scripts/seed-neo4j.ts` and the integration test use the same code without opening a Redis connection. `src/worker/neo4j-sync.ts` re-exports `applyTenureEvent`.
+- Tests: 32 unit tests pass (`npm test`), `npx tsc --noEmit` clean.
+- Integration (Task 6.3): `neo4j:5` container on 127.0.0.1:7688 — 3/3 passed: double upsert leaves one edge, moving update replaces the edge, delete removes it. Container stopped.
+- End-to-end DLQ check with a real Redis (`redis:7-alpine` on 127.0.0.1:6390) and Neo4j unreachable: job failed at attempts 1, 2, 3, then one `dead-event` entry in `neo4j-sync-dlq` and an `error` log. The `alertEvent` write failed only because that run had no Postgres; the log message now says "DLQ entry or alert". Containers stopped.
+- `scripts/seed-neo4j.ts` was not run against a live database (no Postgres or Neo4j deployed yet; Story 5.5). Its new path reuses the integration-tested `applyTenureEvent`.
+- `docs/graph-ontology.md` documents the `HOLDS_POSITION` edge properties (`tenureId`, `startDate`, `endDate`, `startDateApproximate`, `mechanism`).
 
 ### File List
+
+- src/lib/neo4j/driver.ts (modified)
+- src/lib/neo4j/tenure-sync.ts (new)
+- src/lib/neo4j/tenure-event.ts (new)
+- src/lib/neo4j/sync-queue.ts (new)
+- src/lib/services/tenure.service.ts (new)
+- src/worker/neo4j-sync.ts (new)
+- src/worker/index.ts (modified)
+- scripts/seed-neo4j.ts (modified)
+- docs/graph-ontology.md (modified)
+- src/worker/__tests__/neo4j-sync.test.ts (new)
+- src/worker/__tests__/neo4j-sync.integration.test.ts (new)
+- src/lib/services/__tests__/tenure.service.test.ts (new)
+
+### Change Log
+
+- 2026-12-07: Implemented Story 1.2 (neo4j-sync queue, worker, DLQ, tenure write service, Tenure-based Neo4j seeding).
