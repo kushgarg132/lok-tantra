@@ -274,8 +274,8 @@ Vitest (already set up):
 On this VM, following `/home/ubuntu/docs/host/adding-a-backend.md` and
 `nginx-tls.md`; ports confirmed with `docker ps -a` at deploy time.
 
-- Compose services: `postgres` (host port 5432 if still free), `redis` (no
-  host port), `worker`, `app` (Next.js, host port 3001 or next free).
+- Compose services (since the 2026-12-07 backend/frontend split): `postgres`, `redis` (no host port),
+  `neo4j` (no host port), `worker`, `backend` (Fastify, host port chosen at deploy).
 - Nginx site `loktantra.161.118.167.148.nip.io` with Let's Encrypt.
 - Frontend on Vercel with `/api` rewritten to the VM.
 - The worker joins the `ai-gateway` network to reach OmniRoute.

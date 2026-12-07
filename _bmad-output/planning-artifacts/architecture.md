@@ -152,6 +152,7 @@ Full-stack web application — existing, not new. Power Explorer is a feature ad
 6. Code-splitting for Cytoscape.js (Decision 6)
 7. Graph-aware search (Decision 7)
 8. Continuous data updates (Decision 8)
+9. Separate backend and frontend apps (Decision 9)
 
 **Deferred Decisions (Post-MVP):**
 - Redis-backed rate limiter migration (existing Known Gap — not Power Explorer–specific)
@@ -306,6 +307,32 @@ LIMIT 20
 **Affects:** Prisma schema (4 new models), worker, scheduler, admin routes, removal of `src/lib/etl/ingestors/*` placeholders.
 
 **Full design:** `docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md`.
+
+### Platform Split
+
+#### Decision 9: Separate Backend and Frontend Apps ✅
+
+**Decision:** One repository with npm workspaces: `backend/` (Node + Fastify, TypeScript), `frontend/` (Next.js 14, pages and components only), and `shared/` (TypeScript types and Zod schemas used by both).
+
+**How it works:**
+- The backend owns all data access (Prisma, Neo4j, Redis, Elasticsearch), all `/api/*` routes, the BullMQ worker, scripts and auth.
+- The frontend never imports Prisma or other database clients.
+  - Server components call the backend at `API_BASE_URL`.
+  - Client components call relative `/api/*`. Vercel rewrites `/api/*` to the backend in production; `next.config` does the same to `localhost` in development. Requests are therefore same-origin and the session cookie flows without CORS.
+- **Auth:** the backend issues a signed JWT (HS256, `AUTH_JWT_SECRET`) in an httpOnly, Secure, SameSite=Lax cookie `lt_session` (30 days).
+  - Sign-in is email/password (bcrypt, existing `User.password`) or Google sign-in. With Google, the frontend obtains a Google ID token, and the backend verifies it with `google-auth-library` and links by email.
+  - The backend enforces roles (`ADMIN`, `MODERATOR`) on every protected route.
+  - The frontend middleware verifies the same cookie only to gate `/admin` pages (UX); the backend check is the security boundary.
+- **Rate limiting** runs in the backend on Redis (`@fastify/rate-limit`), with the same route classes and limits as today's middleware.
+- **Frontend middleware** keeps the security headers and CSP.
+
+**Rationale:** Kush's call, 2026-12-07.
+- The split separates deploy targets (Vercel vs. VM).
+- It keeps database clients out of the frontend bundle and build.
+- It lets the backend scale and restart independently.
+- Fastify keeps the existing TypeScript code and tests.
+
+**Affects:** project structure (§6), every API route (ported), auth, middleware, Story 5.5 deploy.
 
 ### Decision Impact Analysis
 
@@ -508,7 +535,9 @@ src/components/power-explorer/
 
 ### 6.1 New Files & Directories (Power Explorer Delta)
 
-The existing project structure (`src/app/`, `src/components/`, `src/lib/`, etc.) remains unchanged. Power Explorer adds:
+Since Decision 9, the repo has three workspaces: `backend/src/` (`routes/`, `lib/`, `services/`, `worker/`, `auth/`), `frontend/src/` (`app/`, `components/`, `store/`, `lib/api/`), and `shared/src/` (types, Zod schemas). In the tree below, `src/app/api/<x>/route.ts` means `backend/src/routes/<x>.ts`. `src/components/` and `src/app/<page>` mean `frontend/src/...`. `src/lib/` means `backend/src/lib/`.
+
+Power Explorer adds:
 
 ```
 prisma/

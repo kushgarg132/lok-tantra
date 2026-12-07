@@ -35,7 +35,8 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 #
 # EXECUTION ORDER (readiness report 2026-12-07, M1 + M5) — overrides file order:
-#   1.1 → 1.2 → 1.3 → 3.1 (perf spike) → 1.4 → 1.5 → 1.6 → 1.7
+#   1.1 → 1.2 → 1.3 → 6.1 → 6.2 → 6.3 → 6.4 (BE/FE split, change proposal 2026-12-07)
+#   → 3.1 (perf spike) → 1.4 → 1.5 → 1.6 → 1.7
 #   → 2.1 → 2.2 → 2.3 → 2.4
 #   → 5.1 → 5.2 → 5.3 → 5.4 → 5.5 (deploy)
 #   → 3.2 → 3.3 → 3.4 → 3.5
@@ -94,3 +95,10 @@ development_status:
   5-10-elections-feed: backlog
   5-11-constitution-bench-judgments-feed: backlog
   epic-5-retrospective: optional
+
+  epic-6: backlog
+  6-1-workspaces-and-backend-skeleton: backlog
+  6-2-port-api-routes: backlog
+  6-3-backend-owned-auth: backlog
+  6-4-frontend-on-api-only: backlog
+  epic-6-retrospective: optional

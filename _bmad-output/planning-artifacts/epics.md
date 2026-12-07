@@ -87,6 +87,8 @@ AR-14: Updater Tenure/Person/Position writes publish `Neo4jSyncEvent` through th
 
 AR-15: Remove placeholder ingestors in `src/lib/etl/ingestors/` and scheduler entries with no handler; replace with one `source-sync` queue.
 
+AR-16: Separate backend (Fastify, TypeScript) and frontend (Next.js) apps in one repo with a shared types package. The backend owns data access, API, worker and auth (Architecture Decision 9).
+
 ### UX Design Requirements
 
 UX-DR1: Implement party-tag color palette — 6 colors in violet→magenta→rose arc (hues 250°–330°, 30% saturation, 48% lightness, 16° intervals) plus overflow neutral gray. Deterministic alphabetical assignment by party abbreviation (DESIGN.md Colors).
@@ -191,6 +193,13 @@ LokTantra's data stays current on its own: office holders (with historical backf
 **NFRs covered:** NFR-7
 
 **Sequencing:** Stories 5.1–5.5 run after Epic 2 and before Epic 3 (Time Travel needs the historical backfill). Stories 5.6–5.11 run after Epic 4.
+
+### Epic 6: Backend/Frontend Split
+LokTantra runs as two apps in one repo: a Fastify backend that owns data, API, worker and auth, and a Next.js frontend that only renders and calls the API.
+**ARs covered:** AR-16 (new)
+**Sequencing:** Runs immediately after Story 1.3 and before Story 1.4.
+
+**Path note for all later stories:** files named `src/app/api/...` are Fastify routes in `backend/src/routes/`. `src/components/`, `src/app/<page>` and `src/store/` live in `frontend/src/`. `src/lib/data`, `src/lib/services`, `src/lib/neo4j`, `src/worker` and `src/lib/updater` live in `backend/src/`. Shared types live in `shared/`.
 
 ---
 
@@ -712,11 +721,11 @@ LokTantra's data stays current on its own: office holders (with historical backf
 
 ##### Acceptance Criteria
 
-1. Deployed per `/home/ubuntu/docs/host/adding-a-backend.md` and `nginx-tls.md`: Compose services `postgres`, `redis` (no host port), `neo4j` (no host port, persistent volume), `worker` (including the `neo4j-sync` consumer from Story 1.2), `app`; host ports chosen after `docker ps -a`.
+1. Deployed per `/home/ubuntu/docs/host/adding-a-backend.md` and `nginx-tls.md`. The Compose services are `postgres`, `redis` (no host port), `neo4j` (no host port, persistent volume), `backend` (Fastify API, host port chosen after `docker ps -a`) and `worker` (including the `neo4j-sync` consumer). There is no Next.js container on the VM.
 2. Nginx site `loktantra.161.118.167.148.nip.io` with a Let's Encrypt certificate.
-3. Frontend on Vercel with `/api` rewritten to the VM.
+3. The frontend (`frontend/`) is on Vercel with `/api/*` rewritten to the VM. `API_BASE_URL` points at the VM for server-side fetches. `AUTH_JWT_SECRET` and `GOOGLE_CLIENT_ID` are set where each app needs them.
 4. Worker joins `ai-gateway` to reach OmniRoute; secrets only in the deploy clone's gitignored `.env`.
-5. `/api/health` returns 200 through the public URL; one `wikidata-offices` run completes in production and its `ScraperRun` shows `success`.
+5. `GET /api/health` returns 200 both directly and through the Vercel URL. One `wikidata-offices` run completes in production and its `ScraperRun` shows `success`.
 6. Root `CLAUDE.md` "Currently deployed" table updated.
 7. Neo4j is seeded from PostgreSQL (`scripts/seed-neo4j.ts`) before the first app start; `GET /api/graph/temporal?date=<today>` returns a non-empty graph through the public URL.
 
@@ -829,3 +838,85 @@ LokTantra's data stays current on its own: office holders (with historical backf
 4. AI summary (reviewed); PDF URL required.
 5. Vitest with saved listing: 5-judge bench included, 2-judge bench excluded, missing metadata uses fallback.
 6. The existing judiciary page shows each record's source link and last-updated date, read from `DataProvenance`.
+
+---
+
+### Epic 6: Backend/Frontend Split
+
+#### Story 6.1 — Workspaces and Backend Skeleton
+
+**As a** developer,
+**I want** the repo split into `backend/`, `frontend/` and `shared/` workspaces with a running Fastify backend,
+**so that** all later work lands in the right app.
+
+**Implements:** AR-16
+
+##### Acceptance Criteria
+1. Root `package.json` declares npm workspaces `backend`, `frontend` and `shared`. `npm install` at the root installs all three.
+2. Code moves:
+   - Pages, components, stores and the UI libs go to `frontend/`.
+   - `prisma/`, `src/lib/{db,data,neo4j,services,etl,observability,search,rag,security,media,audit,moderation}`, `src/worker` and `scripts/` go to `backend/`.
+   - `src/types/power-explorer.ts` and other cross-app types go to `shared/`.
+   - Git history is kept (`git mv`).
+3. The backend is a Fastify 5 app:
+   - Zod validation via a type provider.
+   - The error envelope `{ error }` with a 500 that hides internals.
+   - `GET /api/health`.
+   - Graceful shutdown on SIGINT and SIGTERM.
+4. `GET /api/graph/temporal` and `GET /api/graph/expand` are served by Fastify with Story 1.3's behaviour, and their route tests pass via `app.inject`.
+5. The Redis-backed rate limiter has the same route classes and limits as `src/middleware.ts`. The frontend middleware keeps the CSP and security headers only.
+6. `npm test` passes in `backend/` (all existing unit tests) and in `frontend/`. Integration tests are still gated by `NEO4J_TEST_URI`.
+7. Docs are updated for the new layout and commands: `CLAUDE.md`, `project-context.md`, `README.md`. `infra/k8s`, `infra/terraform` and the root `Dockerfile` are marked legacy.
+8. `backend/Dockerfile` (API) and `backend/Dockerfile.worker` build.
+
+#### Story 6.2 — Port All API Routes to the Backend
+
+**As a** frontend developer,
+**I want** every existing `/api/*` endpoint served by the backend with the same contract,
+**so that** the frontend can drop its API routes.
+
+**Implements:** AR-16
+
+##### Acceptance Criteria
+1. Every route under `src/app/api/` except `auth/*` (Story 6.3) has a Fastify route with the same path, method, Zod params, pagination and response envelope.
+2. Bull Board is served via `@bull-board/fastify` at the same path, behind the ADMIN guard.
+3. Each route group has a parity test (`app.inject`) covering the happy path, a 400 for invalid params, and a 404 where applicable. Groups: constitution, elections, parties, institutions, representatives, search, judiciary, timeline, learn, simulator, citizen-action, sources, media, graph, assistant, moderation, admin.
+4. `frontend/src/app/api/` is deleted: no Next route handlers remain (auth goes with Story 6.3).
+5. The CLAUDE.md API rules (try/catch, Zod `safeParse`, pagination with max 100, selective `select`) hold for every ported route.
+
+#### Story 6.3 — Backend-Owned Auth
+
+**As a** user,
+**I want** to sign in with email/password or Google against the backend,
+**so that** auth works without NextAuth and the backend controls access.
+
+**Implements:** AR-16
+
+##### Acceptance Criteria
+1. Backend endpoints:
+   - `POST /api/auth/register` (Zod, bcrypt, existing rules);
+   - `POST /api/auth/login`;
+   - `POST /api/auth/google` (body: a Google ID token, verified with `google-auth-library` against `GOOGLE_CLIENT_ID`, user linked or created by verified email);
+   - `POST /api/auth/logout`;
+   - `GET /api/auth/me`.
+2. On success the backend sets the `lt_session` cookie: a JWT (HS256, `AUTH_JWT_SECRET`, 30-day expiry) with `sub`, `role` and `email`. The cookie is httpOnly, Secure in production, SameSite=Lax and Path=/. Logout clears it.
+3. A `requireRole("ADMIN")` / `requireRole("MODERATOR","ADMIN")` guard protects `/api/admin/*` and `/api/moderation/queue`. With no or an invalid token it returns 401; with the wrong role it returns 403.
+4. The frontend sign-in page calls these endpoints; Google uses Google Identity Services and sends the ID token. Frontend middleware verifies `lt_session` with `jose` to gate `/admin` pages (redirect to sign-in).
+5. NextAuth and `@next-auth/prisma-adapter` are removed from `frontend/`. Existing users and password hashes keep working.
+6. Tests cover: a valid login, a wrong password, register with an existing email, expired and tampered JWTs, role 401 and 403, Google token audience mismatch, and cookie flags. Login and register reuse the `auth` rate-limit class (15/min).
+
+#### Story 6.4 — Frontend on the API Only
+
+**As a** developer,
+**I want** the frontend to get all data through the backend API,
+**so that** it builds and deploys with no database access.
+
+**Implements:** AR-16
+
+##### Acceptance Criteria
+1. A typed API client in `frontend/src/lib/api/`: server-side it uses `API_BASE_URL`; client-side it uses relative `/api`. Response types come from `shared/`.
+2. The 10 pages that queried Prisma now call the backend. Missing read endpoints are added to the backend (with Zod, pagination and selective fields).
+3. `frontend/` has no dependency on `@prisma/client`, `ioredis`, `bullmq`, `neo4j-driver` or `@elastic/elasticsearch`. A CI-free check script (`npm run check:boundaries`) fails if one is imported.
+4. `next build` in `frontend/` succeeds with no database or Redis env vars set and no connection attempts in its logs.
+5. `next.config` rewrites `/api/:path*` to `BACKEND_URL` in development. `vercel.json` (or `vercel.ts`) rewrites `/api/:path*` to the VM in production.
+6. Public civic pages keep or add `revalidate` caching, so a page view is not one backend call per request.
