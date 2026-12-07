@@ -30,7 +30,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 
 **Version/compatibility gotchas:**
 - `recharts`, `maplibre-gl`, `d3`, `react-map-gl` are installed with **zero active imports** in `src/` (per `AUDIT.md`) — don't assume they're wired up; confirm before building on them
-- **vitest is installed but no `*.test.ts`/`*.test.tsx` files exist anywhere in `src/`** — testing is unconfigured; "add tests" means standing up the harness, not extending one
+- **vitest is configured** (`vitest.config.ts`, `npm test` = `vitest run`, `@/*` alias resolved); tests live in `__tests__/` next to the code (e.g. `src/lib/data/__tests__/tenure.test.ts`)
 - Path alias `@/*` → `./src/*` (from `tsconfig.json`) — always use this for cross-feature imports, never deep relative paths
 - No project-level `.eslintrc`/`.prettierrc` — relies on `eslint-config-next` defaults via `next lint`
 
@@ -60,8 +60,8 @@ _This file contains critical rules and patterns that AI agents must follow when 
 
 ### Testing Rules
 
-- **No test harness exists**: `vitest` is a devDependency but there is no `vitest.config.ts`, no `test` script in `package.json`, and no `*.test.ts(x)` files anywhere in `src/`
-- Don't assume a testing pattern to follow — if asked to add tests, scaffold the vitest config and `test` script first, and flag it to the user rather than inventing conventions silently
+- **vitest harness exists** (Story 1.1): `npm test` runs `vitest run`; put tests in a `__tests__/` folder beside the module
+- Prefer testing pure functions (e.g. `resolveActiveTenure`) and keep DB wrappers thin over them
 - Mocking vs. real-service integration testing (Prisma + Neo4j + Elasticsearch + Redis) is an open project decision — don't assume either approach
 
 ### Code Quality & Style Rules

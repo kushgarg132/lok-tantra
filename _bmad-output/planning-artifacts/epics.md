@@ -259,7 +259,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 8. Office nodes include `constitutionalBasis` (first citation article number or "convention, not codified").
 9. Response shape is identical regardless of party, person, or office — no conditional fields.
 10. Vitest coverage: current-date subgraph, historical-date subgraph, expand with vacant neighbor, expand non-existent nodeId returns 404.
-11. Story 1.1 deferred API fixes land here: `/api/institutions?slug=` and `/api/representatives?id=` return 404 for missing resources; per-position Tenure resolution is isolated so one failure does not 500 the request; the institutions route calls the data layer instead of re-implementing the current-holder mapping.
+11. Story 1.1 deferred API fix lands here: the institutions route calls the data layer instead of re-implementing the current-holder mapping. (404s and batched Tenure resolution were done in Story 1.1's review, 2026-12-07.)
 
 ---
 

@@ -51,7 +51,7 @@ story_location: _bmad-output/implementation-artifacts
 
 development_status:
   epic-1: in-progress
-  1-1-tenure-data-model-and-test-harness: review
+  1-1-tenure-data-model-and-test-harness: done
   1-2-neo4j-sync-worker: backlog
   1-3-temporal-graph-api: backlog
   1-4-power-explorer-graph-renderer: backlog
