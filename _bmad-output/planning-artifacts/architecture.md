@@ -157,7 +157,7 @@ Full-stack web application — existing, not new. Power Explorer is a feature ad
 - Redis-backed rate limiter migration (existing Known Gap — not Power Explorer–specific)
 - OpenTelemetry tracing integration (planned per AUDIT.md)
 - State-level / MP-MLA graph expansion (PRD §8.2 — expansion wave 2–3)
-- Neo4j and Elasticsearch on the production VM (the Data Updater writes only to PostgreSQL; graph services are added when Story 1.2 deploys)
+- Elasticsearch on the production VM (Power Explorer search uses the Neo4j fulltext index, Decision 7). Neo4j is deployed with the app in Story 5.5.
 - Alert delivery beyond the admin dashboard (email/Telegram)
 
 ### Data Architecture
@@ -744,7 +744,7 @@ All components share state through `usePowerExplorerStore`. Each component owns 
 | # | Gap | Recommendation |
 |---|---|---|
 | 1 | No test harness exists (vitest unconfigured, zero test files). Parity testing for Tenure resolver has no infrastructure to land in. | First implementation story includes vitest config scaffolding. |
-| 2 | Historical Tenure dataset doesn't exist (PRD OQ#3 unresolved). Architecture supports both 1947 and ~1990 start dates. | Resolved by Decision 8: the wikidata-offices adapter (Story 5.3) backfills historical Tenures and reports coverage per Office. Architecture stays data-agnostic; the Time Travel start date is set from the coverage report. |
+| 2 | Historical Tenure dataset doesn't exist (PRD OQ#3 unresolved). Architecture supports both 1947 and ~1990 start dates. | Resolved by Decision 8: the wikidata-offices adapter (Story 5.4) backfills historical Tenures and reports coverage per Office. Architecture stays data-agnostic; the Time Travel start date is set from the coverage report. |
 | 3 | `Position.currentHolderId` migration path not specified. Existing code reads this FK; removing it requires a migration story. | Add story: replace `currentHolderId` reads with `getActiveTenure()`, then drop FK. |
 | 4 | Cache invalidation for temporal queries unspecified. GraphService LRU is useless for continuous scrub (unique date per frame). | Pattern rule: temporal endpoints bypass LRU cache. Cache useful only for static structural queries. |
 

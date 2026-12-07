@@ -190,7 +190,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 **ARs covered:** AR-11, AR-12, AR-13, AR-14, AR-15
 **NFRs covered:** NFR-7
 
-**Sequencing:** Stories 5.1–5.4 run after Epic 2 and before Epic 3 (Time Travel needs the historical backfill). Stories 5.5–5.10 run after Epic 4.
+**Sequencing:** Stories 5.1–5.5 run after Epic 2 and before Epic 3 (Time Travel needs the historical backfill). Stories 5.6–5.11 run after Epic 4.
 
 ---
 
@@ -259,6 +259,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 8. Office nodes include `constitutionalBasis` (first citation article number or "convention, not codified").
 9. Response shape is identical regardless of party, person, or office — no conditional fields.
 10. Vitest coverage: current-date subgraph, historical-date subgraph, expand with vacant neighbor, expand non-existent nodeId returns 404.
+11. Story 1.1 deferred API fixes land here: `/api/institutions?slug=` and `/api/representatives?id=` return 404 for missing resources; per-position Tenure resolution is isolated so one failure does not 500 the request; the institutions route calls the data layer instead of re-implementing the current-holder mapping.
 
 ---
 
@@ -286,6 +287,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 12. Graph is pannable and zoomable with touch gestures and mouse wheel.
 13. Initial render centers on PM Office node as Focused.
 14. `PowerHierarchyExplorer` component and its imports are removed.
+15. If the initial fetch fails: the last successfully loaded graph (if any, from the store) stays on screen with an inline notice "Could not load the latest graph." and a retry button; with no prior graph, the skeleton is replaced by the same notice and retry.
 
 ---
 
@@ -307,6 +309,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 6. `graph-traverse` animation respects `prefers-reduced-motion` — collapses to instant cut.
 7. During expansion fetch, a subtle loading indicator shows on the tapped Node (not a full-screen blocker).
 8. Double-tapping does not trigger double expansion — debounced.
+9. Tap rule: tapping a non-Focused Node traverses to it (this story); tapping the already-Focused Node opens its profile sheet (Story 2.1). Traversal never opens the sheet.
 
 ---
 
@@ -328,6 +331,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 6. Closing the panel (swipe-down or × button) returns focus to the graph without repositioning.
 7. If the citation references multiple articles, each is listed as a separate block within the panel.
 8. Provenance line at bottom: "Power Graph · [active date] · Source: Constitution of India".
+9. A citation opened from inside a profile sheet stacks one level on top of that sheet; dismissing it returns to the sheet at its prior snap point and scroll position (wired once Story 2.1 exists).
 
 ---
 
@@ -356,22 +360,22 @@ LokTantra's data stays current on its own: office holders (with historical backf
 #### Story 2.1 — Profile Sheet Component
 
 **As a** user,
-**I want to** tap a Person or Office Node and see a full-screen profile sheet,
+**I want to** tap the Focused Person or Office Node and see a profile sheet,
 **so that** I can view all details about that entity without navigating away from the graph.
 
 **Implements:** UX-DR10, UX-DR21
 
 ##### Acceptance Criteria
 
-1. `profile-sheet` renders as a bottom-sheet overlay with rounded top corners on mobile (<`md`) with three snap points: peek (120px), half (50vh), full (92vh).
+1. Tapping the already-Focused Node opens the `profile-sheet` (tap rule, Story 1.5 AC9). It renders as a bottom-sheet overlay with rounded top corners on mobile (<`md`) with three snap points: peek (120px), half (50vh), full (92vh), and opens at half.
 2. Swipe-down steps through snap points; swipe past peek dismisses.
 3. Graph remains visible and interactive at peek and half snap points.
 4. Sheet header: headline-font name/title, photo (Person) or type glyph (Office), provenance line.
-5. Sheet body sections render in fixed order: Career Path → Office Powers → Accountability Data. Sections not applicable to the entity type are omitted (Office has no Career Path; Person has no Office Powers directly).
+5. Sheet body sections render in fixed order: Career Path → Office Powers → Accountability Data. Sections not applicable to the entity type are omitted (an Office has no Career Path or Accountability Data; a Person's Office Powers section shows the powers of the Office they currently hold, per Story 2.3).
 6. Same anatomy for every Person and every Office — no conditional layout based on party, popularity, or any editorial factor.
 7. Opening a profile sheet while another is open replaces it (no stacking).
 8. Keyboard: `Escape` dismisses the sheet.
-9. Profile sheet receives entity data from `usePowerExplorerStore` focused Node — no independent data fetch (data already loaded via graph APIs).
+9. Header data comes from the store's Focused Node. Section data comes from `GET /api/graph/person/:id` (all Tenures ordered by start date, Accountability Data with source and last-updated date, provenance) or `GET /api/graph/office/:id` (powers and citations), fetched when the sheet opens. Sections show skeleton rows while loading and an inline "Could not load [section]." with retry on failure; the sheet stays open. Both routes: Zod-validated, try/catch, 404 for unknown ids.
 10. Time-travel scrubber stub (non-functional visual placeholder) renders in the sheet footer — functional implementation deferred to Epic 3.
 
 ---
@@ -391,7 +395,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 3. Year-only dates display an approximate glyph (≈) per UX-DR7 stub.
 4. Tapping a prior Tenure step: (a) sets the Time Travel date to that Tenure's start date in the store, (b) navigates the graph to center on that Office, (c) closes or minimizes the profile sheet. (Full time-rewind animation deferred to Epic 3 — for now, the graph simply re-fetches at the new date.)
 5. Each step displays only factual data — no narrative framing, no editorial descriptions of why someone moved.
-6. Data sourced via `GET /api/graph/temporal` with the Person's ID — API returns all Tenures for that person.
+6. Data sourced from `GET /api/graph/person/:id` (Story 2.1 AC9), which returns all Tenures for that Person.
 7. If the Person has only one Tenure (current), the section displays it with a "Current and only recorded position" note.
 8. Provenance line per step: "Source: [mechanism source]" or "Source: Official records" if mechanism source is unspecified.
 
@@ -492,7 +496,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 ##### Acceptance Criteria
 
 1. `time-travel-scrubber` component renders as a continuous (or anchored, per spike result) track with thumb, positioned below the graph canvas.
-2. Track range: 1947-08-15 to today. Data-font date readout updates in real-time as thumb is dragged.
+2. Track range: the start date chosen from the Story 5.4 coverage report (target 1947-08-15) to today. Data-font date readout updates in real-time as thumb is dragged.
 3. Year-only dates display approximate glyph (≈).
 4. During drag (continuous mode): client-side Tenure resolver re-renders node occupants optimistically at ~60fps. No server call during drag.
 5. On drag release: `GET /api/graph/temporal?date=<selectedDate>` validates and replaces the optimistic state.
@@ -584,7 +588,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 4. Results render as compact `node-card` rows — each showing: type icon (person circle / office rounded-square), label (headline font), and data-font metadata (party abbreviation, state badge, matched field).
 5. Tapping a result: (a) closes the overlay, (b) navigates the graph to center on that Node using `graph-traverse` motion, (c) sets it as the Focused Node in the store.
 6. If the result Node is not in the currently loaded subgraph, the graph fetches the Node's neighborhood via `expandNode` before centering.
-7. Empty-state: "No results for '[query]' at [formatted date]" message, data-font.
+7. Empty-state: "No matches for '[query]'." (EXPERIENCE copy) with the active date shown in the provenance line, data-font.
 8. Loading state: skeleton shimmer on result rows while fetch is in-flight.
 9. Keyboard: `Escape` closes overlay, `↑`/`↓` navigate results, `Enter` selects highlighted result.
 10. Overlay preserves graph position underneath — closing without selection returns to previous view.
@@ -622,7 +626,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 **I want** a staged change pipeline that any source adapter plugs into,
 **so that** every feed shares one set of checks, one audit trail and one undo path.
 
-**Implements:** AR-11, AR-12, AR-15
+**Implements:** AR-11, AR-12
 
 ##### Acceptance Criteria
 
@@ -634,14 +638,30 @@ LokTantra's data stays current on its own: office holders (with historical backf
 6. Run guard holds the whole run (`UpdateRun.status = held`) when `close` proposals exceed max(3, 10%) of the source's active records or `update` proposals exceed 25%.
 7. Applier applies all passing proposals in one `prisma.$transaction`; a proposal that throws is marked `FAILED` and the rest still apply. Each applied proposal writes `DataProvenance` and `EntityEvent` (with before/after).
 8. Undo creates and applies a reverse proposal through the same path.
-9. Worker has one `source-sync` queue whose handler runs `run.ts` for the adapter named in the job; the scheduler registers one repeatable job per registered adapter. Fetch failures retry 3× with backoff, then go to the existing `dlq`; each run writes a `ScraperRun`.
-10. Zero parsed items when the previous run had items fails the run, raises an `AlertEvent`, and changes no data.
-11. Placeholder ingestors in `src/lib/etl/ingestors/` and the five scheduler entries without handlers are removed; media ingestion jobs are unchanged.
-12. Vitest: hash skip, each match path, guard thresholds, applier partial failure, undo round-trip, zero-item failure — using a test adapter.
+9. `run.ts` runs one adapter end to end (fetch → parse → match → validate → apply/queue) and is callable directly (no queue yet).
+10. Vitest: hash skip, each match path, guard thresholds, applier partial failure, undo round-trip — using a test adapter.
 
 ---
 
-#### Story 5.2 — Review Queue & Alerts
+#### Story 5.2 — Updater Worker, Scheduler & Legacy Ingestor Removal
+
+**As a** developer,
+**I want** every adapter to run on a schedule through one worker queue,
+**so that** updates happen on their own and broken sources are caught.
+
+**Implements:** AR-12, AR-15
+
+##### Acceptance Criteria
+
+1. Worker has one `source-sync` queue whose handler calls `run.ts` for the adapter named in the job; the scheduler registers one repeatable job per registered adapter from its `schedule`.
+2. Fetch failures retry 3× with exponential backoff, then go to the existing `dlq`; each run writes a `ScraperRun`.
+3. Zero parsed items when the previous run had items (`expectsItems`) fails the run, raises an `AlertEvent`, and changes no data.
+4. Placeholder ingestors in `src/lib/etl/ingestors/` and the five scheduler entries without handlers (`adr-myneta-sync`, `prs-mp-track-sync`, `india-code-poll`, `supreme-court-weekly`, `reconciliation-pipeline`) are removed; media ingestion jobs are unchanged.
+5. Vitest: job routes to the named adapter, unknown adapter fails, zero-item failure raises an alert and leaves data unchanged.
+
+---
+
+#### Story 5.3 — Review Queue & Alerts
 
 **As an** admin,
 **I want** one screen to review every held change,
@@ -662,7 +682,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 
 ---
 
-#### Story 5.3 — Office Holders Feed with Historical Backfill
+#### Story 5.4 — Office Holders Feed with Historical Backfill
 
 **As a** user,
 **I want** the Power Graph to show who holds each Office now and in the past,
@@ -682,7 +702,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 
 ---
 
-#### Story 5.4 — Deploy LokTantra and the Updater on the VM
+#### Story 5.5 — Deploy LokTantra and the Updater on the VM
 
 **As** Kush,
 **I want** the app and updater running on the VM,
@@ -692,16 +712,17 @@ LokTantra's data stays current on its own: office holders (with historical backf
 
 ##### Acceptance Criteria
 
-1. Deployed per `/home/ubuntu/docs/host/adding-a-backend.md` and `nginx-tls.md`: Compose services `postgres`, `redis` (no host port), `worker`, `app`; host ports chosen after `docker ps -a`.
+1. Deployed per `/home/ubuntu/docs/host/adding-a-backend.md` and `nginx-tls.md`: Compose services `postgres`, `redis` (no host port), `neo4j` (no host port, persistent volume), `worker` (including the `neo4j-sync` consumer from Story 1.2), `app`; host ports chosen after `docker ps -a`.
 2. Nginx site `loktantra.161.118.167.148.nip.io` with a Let's Encrypt certificate.
 3. Frontend on Vercel with `/api` rewritten to the VM.
 4. Worker joins `ai-gateway` to reach OmniRoute; secrets only in the deploy clone's gitignored `.env`.
 5. `/api/health` returns 200 through the public URL; one `wikidata-offices` run completes in production and its `ScraperRun` shows `success`.
 6. Root `CLAUDE.md` "Currently deployed" table updated.
+7. Neo4j is seeded from PostgreSQL (`scripts/seed-neo4j.ts`) before the first app start; `GET /api/graph/temporal?date=<today>` returns a non-empty graph through the public URL.
 
 ---
 
-#### Story 5.5 — Accountability Feed (MyNeta)
+#### Story 5.6 — Accountability Feed (MyNeta)
 
 **As a** user,
 **I want** a Person's declared assets and criminal cases to stay current,
@@ -711,7 +732,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 
 ##### Acceptance Criteria
 
-1. Adapter `myneta` fetches MyNeta candidate pages for Persons with an `ExternalId` (system `myneta`); weekly.
+1. Adapter `myneta` first reads MyNeta's winners lists for the current Lok Sabha and Rajya Sabha, matches each winner to a Person via `match.ts` (exact rules only; unmatched go to review with candidates) and stores an `ExternalId` (system `myneta`); it then fetches the candidate page for every Person with a `myneta` ExternalId. Weekly.
 2. Proposes `Person.assets` and `Person.criminalCases` with affidavit year and source URL.
 3. Rules: numeric totals; case counts ≥ 0; affidavit year ≥ stored year.
 4. Unmatched MyNeta candidates go to review with candidates.
@@ -719,7 +740,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 
 ---
 
-#### Story 5.6 — AI Wrapper & Plain-Language Summaries
+#### Story 5.7 — AI Wrapper & Plain-Language Summaries
 
 **As a** developer,
 **I want** one capped entry point for AI,
@@ -738,20 +759,29 @@ LokTantra's data stays current on its own: office holders (with historical backf
 
 ---
 
-#### Story 5.7 — Bills Feed
+#### Story 5.8 — Bills Feed
+
+**As a** user,
+**I want** new bills and bill status changes to appear on their own,
+**so that** the bills pages stay current.
 
 **Implements:** FR-10
 
 ##### Acceptance Criteria
 
 1. Adapter `prs-bills` reads the PRS bill tracker and sansad.in bill pages; daily.
-2. Proposes new Bill and Bill status changes; new Bills get an AI summary via Story 5.6 (reviewed).
+2. Proposes new Bill and Bill status changes; new Bills get an AI summary via Story 5.7 (reviewed).
 3. Rules: status moves only forward in the defined order; non-empty title.
 4. Vitest with saved pages: new bill, status advance, backward status rejected.
+5. The existing bills page shows each record's source link and last-updated date, read from `DataProvenance`.
 
 ---
 
-#### Story 5.8 — Acts Feed
+#### Story 5.9 — Acts Feed
+
+**As a** user,
+**I want** newly enacted Acts to appear on their own,
+**so that** the legislation pages stay current.
 
 **Implements:** FR-10
 
@@ -761,10 +791,15 @@ LokTantra's data stays current on its own: office holders (with historical backf
 2. Proposes new Act; links to a Bill on exact normalized title match; AI summary (reviewed).
 3. Rule: `year` equals the year of `enactedOn`.
 4. Vitest with saved listing: new act, act linked to bill, year mismatch rejected.
+5. The existing acts page shows each record's source link and last-updated date, read from `DataProvenance`.
 
 ---
 
-#### Story 5.9 — Elections Feed
+#### Story 5.10 — Elections Feed
+
+**As a** user,
+**I want** official results to appear after each election,
+**so that** election pages and Accountability election history stay current.
 
 **Implements:** FR-10
 
@@ -774,10 +809,15 @@ LokTantra's data stays current on its own: office holders (with historical backf
 2. Proposes `ElectionResult` and `ElectionCandidate` rows; candidates matched to Persons via `match.ts`.
 3. Rules: per-constituency votes sum to the reported total; exactly one winner; seat count equals the Election's `totalSeats`.
 4. Vitest with a saved report: clean import, sum mismatch rejected, two-winner rejected.
+5. The existing elections page shows each record's source link and last-updated date, read from `DataProvenance`.
 
 ---
 
-#### Story 5.10 — Constitution Bench Judgments Feed
+#### Story 5.11 — Constitution Bench Judgments Feed
+
+**As a** user,
+**I want** new Constitution Bench judgments to appear after review,
+**so that** the judiciary pages reflect the latest constitutional rulings.
 
 **Implements:** FR-10, NFR-7
 
@@ -785,6 +825,7 @@ LokTantra's data stays current on its own: office holders (with historical backf
 
 1. Adapter `sci-judgments` reads the Supreme Court judgments listing daily.
 2. Only judgments with bench size ≥ 5 become `LandmarkCase` proposals; always `NEEDS_REVIEW`.
-3. Bench size and date come from listing metadata; only when missing, `readJudgmentFields` (Story 5.6) reads them from the PDF text, and the proposal is marked `aiGenerated`.
+3. Bench size and date come from listing metadata; only when missing, `readJudgmentFields` (Story 5.7) reads them from the PDF text, and the proposal is marked `aiGenerated`.
 4. AI summary (reviewed); PDF URL required.
 5. Vitest with saved listing: 5-judge bench included, 2-judge bench excluded, missing metadata uses fallback.
+6. The existing judiciary page shows each record's source link and last-updated date, read from `DataProvenance`.

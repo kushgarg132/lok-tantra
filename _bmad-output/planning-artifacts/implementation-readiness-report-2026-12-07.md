@@ -227,3 +227,16 @@ Found: `DESIGN.md` (visual) and `EXPERIENCE.md` (behavior), both final, both sou
 This assessment found 1 critical, 7 major and 6 minor issues across 4 categories (coverage, UX alignment, dependencies, story quality). Address the critical issue before implementation; the major issues are cheap to fix now and expensive to discover mid-story.
 
 **Assessed:** 2026-12-07, Implementation Readiness workflow (PM role), for Kush.
+
+## Resolution (2026-12-07)
+
+Fixes applied to `epics.md`, `architecture.md` and the PRD:
+
+- C1: Story 5.5 (deploy) now includes Neo4j, the `neo4j-sync` consumer and Neo4j seeding; the Architecture Deferred Decision now defers only Elasticsearch.
+- M2: Story 2.1 AC9 adds `GET /api/graph/person/:id` and `GET /api/graph/office/:id` with skeleton and error states; Story 2.2 AC6 uses the person endpoint.
+- M3: tap rule stated in Story 1.5 AC9 and Story 2.1 AC1.
+- M4: Story 5.6 (MyNeta) discovers records from the current Lok Sabha and Rajya Sabha winners lists.
+- M6: Story 5.1 split; the worker, scheduler, zero-item alert and legacy removal are the new Story 5.2. Later Epic 5 stories are renumbered +1 (office holders 5.4, deploy 5.5, AI wrapper 5.7, feeds 5.8–5.11); PRD and architecture references updated.
+- M7: Story 1.1's deferred API fixes are Story 1.3 AC11.
+- Minors: 2.1 AC5 aligned with 2.3; 3.3 AC2 tied to the Story 5.4 coverage report; user statements and a provenance AC added to 5.8–5.11; UX U4 (1.4 AC15), U5 (2.1 AC1), U6 (1.6 AC9), U7 (4.2 AC7).
+- M1 and M5 are sequencing: handled in sprint planning.
