@@ -9,3 +9,10 @@
 - **DB-backed getActiveTenure not directly tested** — Only the pure `resolveActiveTenure` function is tested. The DB wrapper `getActiveTenure` is untested — if the Prisma query drifts from the pure function's logic, tests would still pass.
 - **Duplicate tenure resolution logic in API route vs data layer** — The institutions API route (`route.ts`) reimplements the currentHolder mapping that already exists in `institutions.ts` data layer, with slightly different party field selection. Should call data layer and reshape at the API boundary.
 - **Migration parity integration test** — AC #8 migration parity test deferred because old `currentHolderId` path was removed, leaving no comparison target. Add an integration test when a test-DB strategy is established to verify `getActiveTenure` DB queries match `resolveActiveTenure` pure function results.
+
+## Deferred from: code review of 1-2-neo4j-sync-worker.md (2026-12-07)
+
+- Person delete cascades Tenure rows (`onDelete: Cascade`) without publishing neo4j-sync delete events; orphan HOLDS_POSITION edges. Add when a person delete path exists.
+- Direct `prisma.tenure.*` writes bypass the sync service (today only `prisma/seed.ts`, by design); no lint rule enforces the service.
+- `scripts/seed-neo4j.ts` constraint loop catches every error, not only "already exists".
+- `@/lib/etl/queue` creates the Redis connection at import; once Next.js routes import `tenure.service`, the web process opens Redis connections.

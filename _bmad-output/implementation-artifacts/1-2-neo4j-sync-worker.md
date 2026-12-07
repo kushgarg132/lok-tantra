@@ -4,7 +4,7 @@ baseline_commit: a2ac54a14070685eb7634934e6cd8a00d425dc31
 
 # Story 1.2: Neo4j Sync Worker
 
-Status: review
+Status: done
 
 ## Story
 
@@ -81,6 +81,24 @@ so that graph queries always reflect the latest temporal data without manual syn
     `docker run -d --rm --name lt-neo4j-test -p 127.0.0.1:7688:7687 -e NEO4J_AUTH=neo4j/testpassword neo4j:5`
     then `NEO4J_TEST_URI=bolt://127.0.0.1:7688 NEO4J_TEST_PASSWORD=testpassword npm test`, then `docker stop lt-neo4j-test`. Port 7688 bound to localhost only.
   - [x] 6.4: `npm test` and `npx tsc --noEmit` both pass (vitest does not type-check).
+
+### Review Findings
+
+- [x] [Review][Patch] Daily full reconcile job: upsert every Postgres tenure, delete edges whose tenureId is gone (D1 resolved: option 1) [src/worker/neo4j-sync.ts]
+- [x] [Review][Patch] Retried stale event can resurrect a deleted edge or overwrite a newer one (backoff reorders events) [src/worker/neo4j-sync.ts]
+- [x] [Review][Patch] Upsert MERGE leaves bare Person/Position stub nodes with no name or title [src/lib/neo4j/tenure-sync.ts:12]
+- [x] [Review][Patch] neo4j-sync worker has no `error` listener; a Redis error event can crash the worker process [src/worker/neo4j-sync.ts]
+- [x] [Review][Patch] `moveToDlq` logs the move before writing; a DLQ add failure also skips the alert [src/worker/neo4j-sync.ts]
+- [x] [Review][Patch] `tenureId` has only an index, not a uniqueness constraint; duplicate edges possible [scripts/seed-neo4j.ts:63]
+- [x] [Review][Patch] Seed deletes old Person→Institution edges before the rebuild; a mid-run failure leaves no HOLDS_POSITION edges [scripts/seed-neo4j.ts:229]
+- [x] [Review][Patch] Seed Position with a missing Institution silently gets no PART_OF edge [scripts/seed-neo4j.ts:217]
+- [x] [Review][Patch] Service accepts endDate before startDate and invalid dates [src/lib/services/tenure.service.ts]
+- [x] [Review][Patch] Shutdown handles only SIGINT (docker stop sends SIGTERM); sync queues never closed [src/worker/index.ts:236]
+- [x] [Review][Patch] Ontology doc omits the Position node and PART_OF edge [docs/graph-ontology.md]
+- [x] [Review][Defer] Person delete cascades Tenure rows without publishing delete events [prisma/schema.prisma:338] — deferred, pre-existing (no person delete path yet)
+- [x] [Review][Defer] Direct `prisma.tenure` writes bypass sync; no lint guard [prisma/seed.ts:775] — deferred, pre-existing
+- [x] [Review][Defer] Constraint-creation loop swallows every error, not just "already exists" [scripts/seed-neo4j.ts:65] — deferred, pre-existing
+- [x] [Review][Defer] `@/lib/etl/queue` opens Redis at import; matters once web routes import tenure.service [src/lib/etl/queue.ts] — deferred, pre-existing
 
 ## Dev Notes
 
@@ -181,3 +199,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 ### Change Log
 
 - 2026-12-07: Implemented Story 1.2 (neo4j-sync queue, worker, DLQ, tenure write service, Tenure-based Neo4j seeding).
+- 2026-12-07: Code review fixes: the worker re-reads the Tenure row for each event (missing row = delete), a daily reconcile job, node names set on upsert, a unique tenureId constraint, DLQ/alert written independently, a worker error listener, SIGTERM shutdown, tenure date guards, and seed ordering and warnings.
