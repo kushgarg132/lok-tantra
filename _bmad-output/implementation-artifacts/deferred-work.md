@@ -16,3 +16,9 @@
 - Direct `prisma.tenure.*` writes bypass the sync service (today only `prisma/seed.ts`, by design); no lint rule enforces the service.
 - `scripts/seed-neo4j.ts` constraint loop catches every error, not only "already exists".
 - `@/lib/etl/queue` creates the Redis connection at import; once Next.js routes import `tenure.service`, the web process opens Redis connections.
+
+## Deferred from: code review of 1-3-temporal-graph-api.md (2026-12-07)
+
+- Graph party is the Person's current BELONGS_TO, not party at the selected date. Needs temporal party membership (Epic 5 source).
+- `/api/graph/expand` returns no `tenures`, so the client Time Travel resolver can't resolve expanded Offices at other dates. Handle in Epic 3 (client store).
+- Person `photoUrl` and Institution `establishedOn`/`abolishedOn` changes in Postgres have no Neo4j sync event; only Tenure syncs. Today the seed covers them.

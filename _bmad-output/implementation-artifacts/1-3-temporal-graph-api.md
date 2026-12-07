@@ -1,6 +1,6 @@
 # Story 1.3: Temporal Graph API
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-07. Validation optional. -->
 
@@ -71,6 +71,29 @@ so that the frontend can render the power structure at any date.
   - [x] 7.2 Route tests mock `GraphService`: a bad `date` returns 400, an unknown `nodeId` returns 404, and the happy path returns the `{ data: { nodes, edges } }` shape.
   - [x] 7.3 `src/lib/services/__tests__/temporal-graph.integration.test.ts`: `describe.skipIf(!process.env.NEO4J_TEST_URI)`. It seeds a tiny graph (PM institution, a Position, two tenures) and asserts both GraphService methods end to end. This is the same pattern as Story 1.2.
   - [x] 7.4 `npm test`, `npx tsc --noEmit`, and `npm run build` all pass. vitest is not a build check, so the build must be run too.
+
+### Review Findings
+
+- [x] [Review][Patch] Basis rule (Kush: option a): article number, else basis text, else null; "convention, not codified" only when the source says convention [src/lib/services/temporal-graph.ts]
+- [x] [Review][Patch] partyTagSlot (Kush: option a): server sends null; client assigns once per graph load [src/lib/services/temporal-graph.ts]
+- [x] [Review][Patch] Out-of-range dates (2024-13-45) throw inside the Zod refine and return 500, not 400 [src/lib/services/temporal-graph.ts]
+- [x] [Review][Patch] skipCache skips the cache read but still writes, so scrubbing evicts other cached graph queries [src/lib/services/graph.service.ts]
+- [x] [Review][Patch] ARTICLE regex matches "Part 12" and misses "Arts." [src/lib/services/temporal-graph.ts]
+- [x] [Review][Patch] Positions created by the sync never get constitutionalBasis [src/lib/neo4j/tenure-sync.ts]
+- [x] [Review][Patch] A Position PART_OF two Institutions yields duplicate node ids; no node dedupe [src/lib/services/graph.service.ts]
+- [x] [Review][Patch] Start match by id OR slug can match two nodes [src/lib/services/graph.service.ts]
+- [x] [Review][Patch] head(collect(party)) has no ORDER BY, so the party is nondeterministic [src/lib/services/graph.service.ts]
+- [x] [Review][Patch] A HOLDS_POSITION edge with null startDate becomes 1970-01-01 [src/lib/services/graph.service.ts]
+- [x] [Review][Patch] NaN depth is interpolated into Cypher (direct callers) [src/lib/services/graph.service.ts]
+- [x] [Review][Patch] The edge query is not label-restricted [src/lib/services/graph.service.ts]
+- [x] [Review][Patch] expandNode pulls every Office of neighbor Institutions (2 hops from an Office) [src/lib/services/graph.service.ts]
+- [x] [Review][Patch] Pure resolver lives in the Prisma-importing tenure.ts (client can't import it); the institution window logic is a second copy [src/lib/data/tenure.ts]
+- [x] [Review][Patch] getInstitutionBySlug truncates with no orderBy (nondeterministic rows) [src/lib/data/institutions.ts]
+- [x] [Review][Patch] Parity fixture handover case ends the old tenure on the successor's start day (contradicts the rule-2 convention) [src/lib/data/__tests__/fixtures/temporal-parity.json]
+- [x] [Review][Patch] A missing PM node returns an empty graph silently; log a warning [src/lib/services/graph.service.ts]
+- [x] [Review][Defer] Party is the current BELONGS_TO, not party at date [src/lib/services/graph.service.ts] — deferred: needs temporal party membership data (Epic 5)
+- [x] [Review][Defer] /expand returns no tenures, so the client can't Time-Travel expanded Offices [src/app/api/graph/expand/route.ts] — deferred: Architecture §5.3 shape; handle in Epic 3
+- [x] [Review][Defer] Person photoUrl and Institution window changes have no Neo4j sync event [src/lib/neo4j/tenure-sync.ts] — deferred: only Tenure sync exists; the seed covers it today
 
 ## Dev Notes
 
@@ -176,3 +199,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 - scripts/seed-neo4j.ts (modified)
 - src/worker/__tests__/neo4j-sync.test.ts (modified)
 - src/worker/__tests__/neo4j-sync.integration.test.ts (modified)
+- 2026-12-07: Code review fixes (17). Pure rules moved to tenure-rules.ts. Basis label is the article, else the source text, else null. partyTagSlot is assigned by the client. Expand is strictly one hop. Cypher dedupe/ordering/null guards, cache write skipped on temporal reads, real-date validation, sync sets Position constitutionalBasis.
