@@ -1,6 +1,6 @@
 # Story 1.3: Temporal Graph API
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-07. Validation optional. -->
 
@@ -28,49 +28,49 @@ so that the frontend can render the power structure at any date.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Office-state resolver, pure and shared (AC: 6)
-  - [ ] 1.1 In `src/lib/data/tenure.ts`, add `resolveOfficeState(tenures, positionId, date, window?: { establishedOn: Date | null; abolishedOn: Date | null })` returning `{ state: GraphNodeData["state"]; tenure: T | null }`. Build it on top of `resolveActiveTenure`; do not copy the rules.
+- [x] Task 1: Office-state resolver, pure and shared (AC: 6)
+  - [x] 1.1 In `src/lib/data/tenure.ts`, add `resolveOfficeState(tenures, positionId, date, window?: { establishedOn: Date | null; abolishedOn: Date | null })` returning `{ state: GraphNodeData["state"]; tenure: T | null }`. Build it on top of `resolveActiveTenure`; do not copy the rules.
     - `window.abolishedOn` set and `date > abolishedOn`: `discontinued`.
     - `window.establishedOn` set and `date < establishedOn`: `not-established`.
     - Otherwise use `resolveActiveTenure`. An active tenure means `occupied`. `null` means `vacant`. `"not-yet-established"` means `not-established`, unless `establishedOn` is set and `date >= establishedOn`, in which case it is `vacant` (rule 4 says "and no established date exists").
-  - [ ] 1.2 Add the parity fixture `src/lib/data/__tests__/fixtures/temporal-parity.json`: an array of `{ date, positionId, expectedPersonId, expectedState }` cases over a small fixed tenure set (Architecture §5.1). Cover each rule: start inclusive, end inclusive, gap = vacant, before earliest = not-established, overlap = latest start, established window, abolished window. The client resolver (Epic 3) will reuse this fixture.
-  - [ ] 1.3 Add a test that runs every fixture case through `resolveOfficeState`.
-- [ ] Task 2: Neo4j data needed by the graph (AC: 7, 8)
-  - [ ] 2.1 `scripts/seed-neo4j.ts`: set `i.establishedOn` / `i.abolishedOn` (as `date()` or null) on Institution nodes, and `p.photoUrl` on Person nodes.
-  - [ ] 2.2 `src/lib/neo4j/tenure-sync.ts`: `UPSERT_TENURE_CYPHER` also sets `p.photoUrl`. Add `photoUrl` to `TenureRow.person` and `TENURE_ROW_INCLUDE`. Update the unit test params.
-  - [ ] 2.3 Party comes from the existing `(Person)-[:BELONGS_TO]->(Party)` edge (`abbreviation`). Party membership is not temporal yet, so a historical date shows the person's current party. Leave a `ponytail:` comment naming this ceiling.
-- [ ] Task 3: `GraphService.getTemporalSubgraph(date, depth)` (AC: 1, 5, 6, 7, 8, 9)
-  - [ ] 3.1 One Cypher read with `skipCache = true`. Start at `(:Institution {slug: "pm"})`. Walk `[:APPOINTS|REPORTS_TO|PART_OF|SUPERVISES*0..$depth]` in both directions, with the depth interpolated as a validated integer, max 3 (CLAUDE.md: bounded paths only). Collect the Institutions, the Positions `PART_OF` them, every `HOLDS_POSITION` tenure edge of those Positions with its Person and Party, and the structural edges between collected nodes.
-  - [ ] 3.2 Map the raw rows to `GraphNodeData` / `GraphEdgeData` in a pure function, `buildTemporalGraph(raw, date)`, in a new file `src/lib/services/temporal-graph.ts`. GraphService calls it. Tests target this function.
+  - [x] 1.2 Add the parity fixture `src/lib/data/__tests__/fixtures/temporal-parity.json`: an array of `{ date, positionId, expectedPersonId, expectedState }` cases over a small fixed tenure set (Architecture §5.1). Cover each rule: start inclusive, end inclusive, gap = vacant, before earliest = not-established, overlap = latest start, established window, abolished window. The client resolver (Epic 3) will reuse this fixture.
+  - [x] 1.3 Add a test that runs every fixture case through `resolveOfficeState`.
+- [x] Task 2: Neo4j data needed by the graph (AC: 7, 8)
+  - [x] 2.1 `scripts/seed-neo4j.ts`: set `i.establishedOn` / `i.abolishedOn` (as `date()` or null) on Institution nodes, and `p.photoUrl` on Person nodes.
+  - [x] 2.2 `src/lib/neo4j/tenure-sync.ts`: `UPSERT_TENURE_CYPHER` also sets `p.photoUrl`. Add `photoUrl` to `TenureRow.person` and `TENURE_ROW_INCLUDE`. Update the unit test params.
+  - [x] 2.3 Party comes from the existing `(Person)-[:BELONGS_TO]->(Party)` edge (`abbreviation`). Party membership is not temporal yet, so a historical date shows the person's current party. Leave a `ponytail:` comment naming this ceiling.
+- [x] Task 3: `GraphService.getTemporalSubgraph(date, depth)` (AC: 1, 5, 6, 7, 8, 9)
+  - [x] 3.1 One Cypher read with `skipCache = true`. Start at `(:Institution {slug: "pm"})`. Walk `[:APPOINTS|REPORTS_TO|PART_OF|SUPERVISES*0..$depth]` in both directions, with the depth interpolated as a validated integer, max 3 (CLAUDE.md: bounded paths only). Collect the Institutions, the Positions `PART_OF` them, every `HOLDS_POSITION` tenure edge of those Positions with its Person and Party, and the structural edges between collected nodes.
+  - [x] 3.2 Map the raw rows to `GraphNodeData` / `GraphEdgeData` in a pure function, `buildTemporalGraph(raw, date)`, in a new file `src/lib/services/temporal-graph.ts`. GraphService calls it. Tests target this function.
     - Node state comes from `resolveOfficeState` (Task 1). Resolution happens in TypeScript over the tenure rows, not in Cypher, so the server and client share one resolver.
     - Institution Nodes: `state` = `not-established` / `discontinued` from their window, else `occupied`.
-  - [ ] 3.3 Party-tag slots (Architecture §5.5): sort the distinct party abbreviations in this response alphabetically. Slots 1–6 go to the first six; 0 is overflow. No hardcoded mapping.
-  - [ ] 3.4 `constitutionalBasis` on Office Nodes: the first `/Art(?:icle)?\.?\s*(\d+[A-Z]*)/i` match of `Position.constitutionalBasis`, else `"convention, not codified"`. On non-office Nodes it is `null`.
-  - [ ] 3.5 Edges: `APPOINTS` → `appoints` / "appoints", `REPORTS_TO` → `reports_to` / "reports to", `PART_OF` → `part_of` / "part of", `SUPERVISES` → `supervises` / "supervises". `id` = `${type}:${source}:${target}`. `citationArticle` = the edge's `basis` article number when present, else `null`. `citationId` = `null` (the citation panel, Story 1.6, fills it).
-  - [ ] 3.6 Also return `resolvedDate` (YYYY-MM-DD) and `tenures` (`{ positionId, personId, startDate, endDate, startDateApproximate }[]`, ISO dates) for the client store (Architecture §5.3).
-- [ ] Task 4: `GraphService.expandNode(nodeId, date)` (AC: 2, 5, 6, 10)
-  - [ ] 4.1 One-hop neighbors of the node over the same four edge types, both directions, plus Positions `PART_OF` a neighbor Institution and their tenures. Use the same `buildTemporalGraph` mapper and `skipCache = true`.
-  - [ ] 4.2 An unknown `nodeId` returns `null`, and the route maps that to 404.
-- [ ] Task 5: Routes (AC: 3, 4, 10)
-  - [ ] 5.1 `src/app/api/graph/temporal/route.ts` and `src/app/api/graph/expand/route.ts`: `dynamic = "force-dynamic"`, Zod `safeParse`, 400 with `details`, try/catch returning a 500 `{ error: "Internal server error" }`, and no raw driver errors.
+  - [x] 3.3 Party-tag slots (Architecture §5.5): sort the distinct party abbreviations in this response alphabetically. Slots 1–6 go to the first six; 0 is overflow. No hardcoded mapping.
+  - [x] 3.4 `constitutionalBasis` on Office Nodes: the first `/Art(?:icle)?\.?\s*(\d+[A-Z]*)/i` match of `Position.constitutionalBasis`, else `"convention, not codified"`. On non-office Nodes it is `null`.
+  - [x] 3.5 Edges: `APPOINTS` → `appoints` / "appoints", `REPORTS_TO` → `reports_to` / "reports to", `PART_OF` → `part_of` / "part of", `SUPERVISES` → `supervises` / "supervises". `id` = `${type}:${source}:${target}`. `citationArticle` = the edge's `basis` article number when present, else `null`. `citationId` = `null` (the citation panel, Story 1.6, fills it).
+  - [x] 3.6 Also return `resolvedDate` (YYYY-MM-DD) and `tenures` (`{ positionId, personId, startDate, endDate, startDateApproximate }[]`, ISO dates) for the client store (Architecture §5.3).
+- [x] Task 4: `GraphService.expandNode(nodeId, date)` (AC: 2, 5, 6, 10)
+  - [x] 4.1 One-hop neighbors of the node over the same four edge types, both directions, plus Positions `PART_OF` a neighbor Institution and their tenures. Use the same `buildTemporalGraph` mapper and `skipCache = true`.
+  - [x] 4.2 An unknown `nodeId` returns `null`, and the route maps that to 404.
+- [x] Task 5: Routes (AC: 3, 4, 10)
+  - [x] 5.1 `src/app/api/graph/temporal/route.ts` and `src/app/api/graph/expand/route.ts`: `dynamic = "force-dynamic"`, Zod `safeParse`, 400 with `details`, try/catch returning a 500 `{ error: "Internal server error" }`, and no raw driver errors.
     - `date`: a `YYYY-MM-DD` regex plus a real-date check; defaults to today in IST (`Asia/Kolkata`).
     - `depth`: an int from 1 to 3, default 2.
     - `nodeId`: a string of 1–64 characters.
-  - [ ] 5.2 No pagination: these are bounded subgraphs, not lists (depth max 3, national layer ≈ 60–80 Offices). State this in a route comment.
-  - [ ] 5.3 The `next.config.mjs` tier `/api/(...|graph/:path*)` already covers both routes (public, s-maxage=300). The key includes `date`, so a stale read lasts at most 5 minutes. This is acceptable, so keep it.
-- [ ] Task 6: Institutions route uses the data layer (AC: 11)
-  - [ ] 6.1 Give `getInstitutionBySlug(slug, { childrenLimit = 20, positionsLimit = 10 } = {})` the route's current limits. Only the route calls it (`grep` confirmed).
-  - [ ] 6.2 The `?slug=` branch in `src/app/api/institutions/route.ts` calls it and drops its own holder mapping. Keep the response shape, including `currentHolder.party`.
-- [ ] Task 7: Tests (AC: 10)
-  - [ ] 7.1 `src/lib/services/__tests__/temporal-graph.test.ts` (pure, fixture raw rows) covers:
+  - [x] 5.2 No pagination: these are bounded subgraphs, not lists (depth max 3, national layer ≈ 60–80 Offices). State this in a route comment.
+  - [x] 5.3 The `next.config.mjs` tier `/api/(...|graph/:path*)` already covers both routes (public, s-maxage=300). The key includes `date`, so a stale read lasts at most 5 minutes. This is acceptable, so keep it.
+- [x] Task 6: Institutions route uses the data layer (AC: 11)
+  - [x] 6.1 Give `getInstitutionBySlug(slug, { childrenLimit = 20, positionsLimit = 10 } = {})` the route's current limits. Only the route calls it (`grep` confirmed).
+  - [x] 6.2 The `?slug=` branch in `src/app/api/institutions/route.ts` calls it and drops its own holder mapping. Keep the response shape, including `currentHolder.party`.
+- [x] Task 7: Tests (AC: 10)
+  - [x] 7.1 `src/lib/services/__tests__/temporal-graph.test.ts` (pure, fixture raw rows) covers:
     - the current-date subgraph (PM occupied, fields present);
     - a historical-date subgraph (a different occupant, then not-established before the earliest tenure);
     - expand with a vacant neighbor;
     - every node having the same key set (AC 9);
     - party slots being deterministic.
-  - [ ] 7.2 Route tests mock `GraphService`: a bad `date` returns 400, an unknown `nodeId` returns 404, and the happy path returns the `{ data: { nodes, edges } }` shape.
-  - [ ] 7.3 `src/lib/services/__tests__/temporal-graph.integration.test.ts`: `describe.skipIf(!process.env.NEO4J_TEST_URI)`. It seeds a tiny graph (PM institution, a Position, two tenures) and asserts both GraphService methods end to end. This is the same pattern as Story 1.2.
-  - [ ] 7.4 `npm test`, `npx tsc --noEmit`, and `npm run build` all pass. vitest is not a build check, so the build must be run too.
+  - [x] 7.2 Route tests mock `GraphService`: a bad `date` returns 400, an unknown `nodeId` returns 404, and the happy path returns the `{ data: { nodes, edges } }` shape.
+  - [x] 7.3 `src/lib/services/__tests__/temporal-graph.integration.test.ts`: `describe.skipIf(!process.env.NEO4J_TEST_URI)`. It seeds a tiny graph (PM institution, a Position, two tenures) and asserts both GraphService methods end to end. This is the same pattern as Story 1.2.
+  - [x] 7.4 `npm test`, `npx tsc --noEmit`, and `npm run build` all pass. vitest is not a build check, so the build must be run too.
 
 ## Dev Notes
 
@@ -141,10 +141,38 @@ No Position rows are seeded yet: `prisma/seed.ts` creates none, and Story 5.4 ba
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- `resolveOfficeState` wraps `resolveActiveTenure` and adds the existence window (an Office takes its Institution's establishedOn/abolishedOn). The 12-case parity fixture passes.
+- GraphService runs 3 uncached reads (nodes within depth, structural edges among them, HOLDS_POSITION tenures with person and party). State is resolved in TypeScript by `buildTemporalGraph` (`src/lib/services/temporal-graph.ts`).
+- `GraphNodeData` fields are now required `| null`, and `occupantName` was added (Office-with-occupant node model, decided by Kush). Nothing else used the type yet.
+- The temporal route returns `{ data: { nodes, edges, resolvedDate, tenures } }` (Architecture §5.3). Expand returns `{ data: { nodes, edges } }`, or 404 for an unknown node. The date defaults to today in Asia/Kolkata. Depth is 1–3.
+- Neo4j: the seed sets Institution establishedOn/abolishedOn and Person photoUrl. The tenure sync upsert sets photoUrl.
+- The institutions `?slug=` route now calls `getInstitutionBySlug` (limits 20/10). The holder's party is reduced to {id, name, abbreviation, color}.
+- Tests: 65 unit tests pass. 7 integration tests pass against `neo4j:5`: 3 new temporal tests and 4 sync tests, run with `--no-file-parallelism`. tsc is clean, and `npm run build` passes. The build logs Redis ECONNREFUSED from import-time connections, which is pre-existing and deferred in the 1.2 review.
+- Party is the Person's current BELONGS_TO, not party at the date. A ponytail comment in graph.service.ts records this.
 
 ### File List
+
+- src/lib/data/tenure.ts (modified)
+- src/lib/data/__tests__/fixtures/temporal-parity.json (new)
+- src/lib/data/__tests__/temporal-parity.test.ts (new)
+- src/types/power-explorer.ts (modified)
+- src/lib/services/temporal-graph.ts (new)
+- src/lib/services/graph.service.ts (modified)
+- src/lib/services/__tests__/temporal-graph.test.ts (new)
+- src/lib/services/__tests__/temporal-graph.integration.test.ts (new)
+- src/app/api/graph/temporal/route.ts (new)
+- src/app/api/graph/expand/route.ts (new)
+- src/app/api/graph/__tests__/routes.test.ts (new)
+- src/lib/data/institutions.ts (modified)
+- src/app/api/institutions/route.ts (modified)
+- src/lib/neo4j/tenure-sync.ts (modified)
+- scripts/seed-neo4j.ts (modified)
+- src/worker/__tests__/neo4j-sync.test.ts (modified)
+- src/worker/__tests__/neo4j-sync.integration.test.ts (modified)
