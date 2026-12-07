@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import neo4j, { type Driver } from "neo4j-driver";
-import { applyTenureEvent, type RunCypher } from "@/lib/neo4j/tenure-sync";
+import { applyTenureEvent, reconcileTenures, type RunCypher, type TenureRow } from "@/lib/neo4j/tenure-sync";
 import { buildTenureEvent } from "@/lib/neo4j/tenure-event";
 
 // Runs only against a real Neo4j: NEO4J_TEST_URI=bolt://127.0.0.1:7688 NEO4J_TEST_PASSWORD=... npm test
@@ -25,9 +25,13 @@ describe.skipIf(!uri)("neo4j-sync against a real Neo4j", () => {
       return r.records.map((x) => x.toObject());
     } finally { await s.close(); }
   };
-  const tenure = (positionId: string, endDate: Date | null = null) => ({
+  const tenure = (positionId: string, endDate: Date | null = null): TenureRow => ({
     id: ids.tenure, personId: ids.person, positionId, startDate: new Date("2024-06-09"), endDate, startDateApproximate: false, mechanism: "appointed",
+    person: { name: "Test Person" }, position: { title: "Test Office" },
   });
+  // The worker re-reads the row; here the "row" is whatever the test passes.
+  const apply = (row: TenureRow | null, action: "upsert" | "delete" = "upsert") =>
+    applyTenureEvent(run, action === "upsert" && row ? buildTenureEvent("upsert", row) : buildTenureEvent("delete", { id: ids.tenure }), async () => row);
 
   beforeAll(() => {
     driver = neo4j.driver(uri!, neo4j.auth.basic(process.env.NEO4J_TEST_USER ?? "neo4j", process.env.NEO4J_TEST_PASSWORD ?? "password"));
@@ -38,13 +42,13 @@ describe.skipIf(!uri)("neo4j-sync against a real Neo4j", () => {
   });
 
   it("same upsert twice leaves exactly one edge", async () => {
-    await applyTenureEvent(run, buildTenureEvent("upsert", tenure(ids.pos1)));
-    await applyTenureEvent(run, buildTenureEvent("upsert", tenure(ids.pos1)));
+    await apply(tenure(ids.pos1));
+    await apply(tenure(ids.pos1));
     expect(await edges()).toEqual([{ person: ids.person, pos: ids.pos1, start: "2024-06-09", end: null, mechanism: "appointed" }]);
   });
 
   it("update that moves the tenure replaces the edge", async () => {
-    await applyTenureEvent(run, buildTenureEvent("upsert", tenure(ids.pos2, new Date("2025-01-31"))));
+    await apply(tenure(ids.pos2, new Date("2025-01-31")));
     const e = await edges();
     expect(e).toHaveLength(1);
     expect(e[0]).toMatchObject({ pos: ids.pos2 });
@@ -52,7 +56,19 @@ describe.skipIf(!uri)("neo4j-sync against a real Neo4j", () => {
   });
 
   it("delete removes the edge", async () => {
-    await applyTenureEvent(run, buildTenureEvent("delete", { id: ids.tenure }));
+    await apply(null, "delete");
     expect(await edges()).toEqual([]);
+  });
+
+  it("reconcile restores a missing edge and drops a stale one", async () => {
+    const stale = `${prefix}stale`;
+    await run("MERGE (p:Person {id: $p}) MERGE (pos:Position {id: $pos}) MERGE (p)-[:HOLDS_POSITION {tenureId: $t}]->(pos)", { p: ids.person, pos: ids.pos1, t: stale });
+    await reconcileTenures(run, [tenure(ids.pos1)]);
+    expect(await edges()).toHaveLength(1);
+    const s = driver.session();
+    try {
+      const r = await s.run("MATCH ()-[r:HOLDS_POSITION {tenureId: $t}]->() RETURN count(r) AS n", { t: stale });
+      expect(r.records[0].get("n").toNumber()).toBe(0);
+    } finally { await s.close(); }
   });
 });

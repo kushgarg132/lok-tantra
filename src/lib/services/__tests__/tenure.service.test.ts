@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { publish, tenureDb } = vi.hoisted(() => ({
   publish: vi.fn(),
-  tenureDb: { create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  tenureDb: { create: vi.fn(), update: vi.fn(), delete: vi.fn(), findUniqueOrThrow: vi.fn() },
 }));
 vi.mock("@/lib/neo4j/sync-queue", () => ({ publishTenureSync: publish }));
 vi.mock("@/lib/db", () => ({ prisma: { tenure: tenureDb } }));
@@ -21,6 +21,7 @@ describe("tenure.service", () => {
   });
 
   it("publishes an upsert after update", async () => {
+    tenureDb.findUniqueOrThrow.mockResolvedValue({ startDate: row.startDate, endDate: null });
     tenureDb.update.mockResolvedValue({ ...row, endDate: new Date("2025-01-01") });
     await updateTenure("t1", { endDate: new Date("2025-01-01") });
     expect(publish).toHaveBeenCalledWith("upsert", expect.objectContaining({ id: "t1" }));
@@ -36,5 +37,18 @@ describe("tenure.service", () => {
     tenureDb.create.mockRejectedValue(new Error("unique violation"));
     await expect(createTenure({ personId: "p1", positionId: "pos1", startDate: row.startDate })).rejects.toThrow();
     expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("rejects an end date before the start date, without writing", async () => {
+    await expect(createTenure({ personId: "p1", positionId: "pos1", startDate: row.startDate, endDate: new Date("2020-01-01") })).rejects.toThrow(/before startDate/);
+    tenureDb.findUniqueOrThrow.mockResolvedValue({ startDate: row.startDate, endDate: null });
+    await expect(updateTenure("t1", { endDate: new Date("2020-01-01") })).rejects.toThrow(/before startDate/);
+    expect(tenureDb.create).not.toHaveBeenCalled();
+    expect(tenureDb.update).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid date", async () => {
+    await expect(createTenure({ personId: "p1", positionId: "pos1", startDate: "not-a-date" })).rejects.toThrow(/not a valid date/);
   });
 });

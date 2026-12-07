@@ -14,8 +14,7 @@
 import { config } from "dotenv"; config({ path: ".env.local" }); config();
 import neo4j, { type Driver } from "neo4j-driver";
 import { PrismaClient } from "@prisma/client";
-import { applyTenureEvent } from "../src/lib/neo4j/tenure-sync";
-import { buildTenureEvent } from "../src/lib/neo4j/tenure-event";
+import { reconcileTenures, TENURE_ROW_INCLUDE } from "../src/lib/neo4j/tenure-sync";
 
 const prisma = new PrismaClient();
 const RESET  = process.argv.includes("--reset");
@@ -27,7 +26,7 @@ const password = process.env.NEO4J_PASSWORD || "password";
 async function run(driver: Driver, cypher: string, params: Record<string, unknown> = {}) {
   const session = driver.session({ defaultAccessMode: neo4j.session.WRITE });
   try {
-    await session.run(cypher, params);
+    return await session.run(cypher, params);
   } finally {
     await session.close();
   }
@@ -60,7 +59,7 @@ async function main() {
     "CREATE CONSTRAINT ministry_id    IF NOT EXISTS FOR (m:Ministry)    REQUIRE m.id IS UNIQUE",
     "CREATE CONSTRAINT position_id    IF NOT EXISTS FOR (p:Position)    REQUIRE p.id IS UNIQUE",
     "CREATE INDEX holds_position_dates  IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() ON (r.startDate, r.endDate)",
-    "CREATE INDEX holds_position_tenure IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() ON (r.tenureId)",
+    "CREATE CONSTRAINT holds_position_tenure IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() REQUIRE r.tenureId IS UNIQUE",
   ];
   for (const c of constraints) {
     try { await run(driver, c); } catch { /* already exists */ }
@@ -222,15 +221,17 @@ async function main() {
       MERGE (pos)-[:PART_OF]->(i)
     `, pos);
   }
-
-  // Person HOLDS_POSITION Position, one edge per Tenure (same Cypher as the neo4j-sync worker).
-  // Old keyword-matched Person→Institution edges are removed first.
-  console.log("[Neo4j] Seeding Tenure (HOLDS_POSITION) edges...");
-  await run(driver, "MATCH (:Person)-[r:HOLDS_POSITION]->(:Institution) DELETE r");
-  const tenures = await prisma.tenure.findMany();
-  for (const t of tenures) {
-    await applyTenureEvent((cypher, params) => run(driver, cypher, params), buildTenureEvent("upsert", t));
+  const orphans = await run(driver, "MATCH (pos:Position) WHERE NOT (pos)-[:PART_OF]->(:Institution) RETURN pos.id AS id");
+  if (orphans.records.length) {
+    console.warn(`[Neo4j] ${orphans.records.length} Position(s) have no Institution node, so no PART_OF edge:`, orphans.records.map((r) => r.get("id")));
   }
+
+  // Person HOLDS_POSITION Position, one edge per Tenure (same code as the neo4j-sync reconcile job).
+  // Old keyword-matched Person→Institution edges are removed only after the rebuild succeeds.
+  console.log("[Neo4j] Seeding Tenure (HOLDS_POSITION) edges...");
+  const tenures = await prisma.tenure.findMany({ include: TENURE_ROW_INCLUDE });
+  await reconcileTenures((cypher, params) => run(driver, cypher, params), tenures);
+  await run(driver, "MATCH (:Person)-[r:HOLDS_POSITION]->(:Institution) DELETE r");
   console.log(`[Neo4j] ${positions.length} positions, ${tenures.length} tenure edges.`);
 
   // ── 4. Constitutional APPOINTS edges ──────────────────────────────────────

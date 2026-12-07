@@ -13,6 +13,7 @@ import type { ScraperSource } from "../lib/observability/scraper-run";
 import { prisma } from "../lib/db";
 import { closeNeo4jDriver } from "../lib/neo4j/driver";
 import { startNeo4jSyncWorker } from "./neo4j-sync";
+import { neo4jSyncQueue, neo4jSyncDlq } from "../lib/neo4j/sync-queue";
 
 const SOURCE_PROBE_URLS: Partial<Record<ScraperSource, string>> = {
   ADR_MYNETA:    "https://myneta.info",
@@ -233,7 +234,8 @@ for (const [worker, name] of [
 }
 
 // ── Graceful Shutdown ────────────────────────────────────────────────────────
-process.on("SIGINT", async () => {
+// docker stop sends SIGTERM, Ctrl-C sends SIGINT.
+async function shutdown() {
   log.info("Shutting down workers gracefully");
   await Promise.allSettled([
     apiFetchWorker.close(),
@@ -241,8 +243,12 @@ process.on("SIGINT", async () => {
     pdfOcrWorker.close(),
     imageIngestWorker.close(),
     neo4jSyncWorker.close(),
+    neo4jSyncQueue.close(),
+    neo4jSyncDlq.close(),
   ]);
   await closeNeo4jDriver();
   redisConnection.disconnect();
   process.exit(0);
-});
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

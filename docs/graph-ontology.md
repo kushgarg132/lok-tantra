@@ -21,7 +21,7 @@ Each node type maps to its PostgreSQL counterpart by `id` (CUID).
 | `Ministry` | Union or State Ministry | `Ministry` |
 | `Department` | Sub-division of a Ministry | `Department` |
 | `Committee` | Legislative or executive committee | `Committee` |
-| `Position` | Specific role (e.g., "Prime Minister of India") | `Position` |
+| `Position` | Specific role (e.g., "Prime Minister of India"); props `id, title, constitutionalBasis`; `PART_OF` its Institution | `Position` |
 | `Election` | An election event | `Election` |
 | `Article` | Constitutional article | `ConstitutionArticle` |
 | `Amendment` | Constitutional amendment | `Amendment` |
@@ -47,7 +47,7 @@ Edges are the core of the governance graph. Temporal edges carry `startDate` and
 | `PART_OF` | `Position` → `Institution` | — | Linking roles to bodies |
 | `HEADS_MINISTRY` | `Position` → `Ministry` | `startDate, endDate` | Executive leadership |
 | `MEMBER_OF` | `Person` → `Committee` | `startDate, endDate` | Committee assignments |
-| `HOLDS_POSITION` | `Person` → `Position` | `tenureId, startDate, endDate, startDateApproximate, mechanism` | One edge per Tenure (keyed by `tenureId`); kept in sync by the `neo4j-sync` worker |
+| `HOLDS_POSITION` | `Person` → `Position` | `tenureId, startDate, endDate, startDateApproximate, mechanism` | One edge per Tenure (`tenureId` unique). The `neo4j-sync` worker re-reads the Tenure row for each event (missing row = delete) and rebuilds all edges daily at 03:30 |
 | `ADMINISTRATIVE_CONTROL_OVER` | `Ministry` → `Department` | — | Ministry controls department |
 
 ### 2.2 Legislative & Judicial
@@ -158,6 +158,7 @@ CREATE FULLTEXT INDEX entity_names IF NOT EXISTS
 // Range index for temporal edge queries
 CREATE INDEX belongs_to_start IF NOT EXISTS FOR ()-[r:BELONGS_TO]-() ON (r.startDate);
 CREATE INDEX holds_position_dates IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() ON (r.startDate, r.endDate);
+CREATE CONSTRAINT holds_position_tenure IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() REQUIRE r.tenureId IS UNIQUE;
 ```
 
 **Note**: Without the uniqueness constraints, repeated sync runs will create duplicate nodes rather than updating existing ones.

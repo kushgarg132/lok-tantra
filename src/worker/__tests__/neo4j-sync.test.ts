@@ -13,7 +13,7 @@ vi.mock("@/lib/etl/queue", () => ({ redisConnection: {} }));
 vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate } } }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => logSpy }));
 
-import { applyTenureEvent, UPSERT_TENURE_CYPHER, DELETE_TENURE_CYPHER } from "@/lib/neo4j/tenure-sync";
+import { applyTenureEvent, reconcileTenures, UPSERT_TENURE_CYPHER, DELETE_TENURE_CYPHER, DELETE_STALE_TENURES_CYPHER } from "@/lib/neo4j/tenure-sync";
 import { buildTenureEvent, publishTenureSync } from "@/lib/neo4j/sync-queue";
 import { shouldMoveToDlq, moveToDlq } from "@/worker/neo4j-sync";
 import type { Neo4jSyncEvent } from "@/types/power-explorer";
@@ -58,48 +58,66 @@ describe("buildTenureEvent / publishTenureSync", () => {
 });
 
 describe("applyTenureEvent", () => {
+  const row = { ...tenure, person: { name: "Narendra Modi" }, position: { title: "Prime Minister" } };
   const upsert = buildTenureEvent("upsert", tenure);
+  const params = {
+    tenureId: "t1", personId: "p1", personName: "Narendra Modi", positionId: "pos1", positionTitle: "Prime Minister",
+    startDate: "2024-06-09", endDate: null, startDateApproximate: false, mechanism: "appointed",
+  };
 
-  it("runs the upsert Cypher with tenure params", async () => {
+  it("re-reads the row and runs the upsert Cypher with its values", async () => {
     const run = vi.fn().mockResolvedValue(undefined);
-    await expect(applyTenureEvent(run, upsert)).resolves.toBe("applied");
-    expect(run).toHaveBeenCalledWith(UPSERT_TENURE_CYPHER, {
-      tenureId: "t1", personId: "p1", positionId: "pos1",
-      startDate: "2024-06-09", endDate: null, startDateApproximate: false, mechanism: "appointed",
-    });
+    const load = vi.fn().mockResolvedValue(row);
+    await expect(applyTenureEvent(run, upsert, load)).resolves.toBe("applied");
+    expect(load).toHaveBeenCalledWith("t1");
+    expect(run).toHaveBeenCalledWith(UPSERT_TENURE_CYPHER, params);
     expect(UPSERT_TENURE_CYPHER).not.toMatch(/\bCREATE\b/);
   });
 
-  it("runs the delete Cypher", async () => {
+  it("deletes the edge when the row is gone, even for a stale upsert event", async () => {
     const run = vi.fn().mockResolvedValue(undefined);
-    await applyTenureEvent(run, buildTenureEvent("delete", { id: "t1" }));
+    await applyTenureEvent(run, upsert, vi.fn().mockResolvedValue(null));
     expect(run).toHaveBeenCalledWith(DELETE_TENURE_CYPHER, { tenureId: "t1" });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes the current row, not a stale event payload", async () => {
+    const run = vi.fn().mockResolvedValue(undefined);
+    const newer = { ...row, endDate: new Date("2025-01-31T00:00:00Z") };
+    await applyTenureEvent(run, upsert, vi.fn().mockResolvedValue(newer));
+    expect(run).toHaveBeenCalledWith(UPSERT_TENURE_CYPHER, { ...params, endDate: "2025-01-31" });
   });
 
   it("is idempotent: same event twice issues the same MERGE", async () => {
     const run = vi.fn().mockResolvedValue(undefined);
-    await applyTenureEvent(run, upsert);
-    await applyTenureEvent(run, upsert);
+    const load = vi.fn().mockResolvedValue(row);
+    await applyTenureEvent(run, upsert, load);
+    await applyTenureEvent(run, upsert, load);
     expect(run.mock.calls[0]).toEqual(run.mock.calls[1]);
   });
 
   it("propagates a transient Neo4j failure so BullMQ retries", async () => {
     const run = vi.fn().mockRejectedValueOnce(new Error("ServiceUnavailable"));
-    await expect(applyTenureEvent(run, upsert)).rejects.toThrow("ServiceUnavailable");
+    await expect(applyTenureEvent(run, upsert, vi.fn().mockResolvedValue(row))).rejects.toThrow("ServiceUnavailable");
   });
 
   it("skips non-tenure events without touching Neo4j", async () => {
     const run = vi.fn();
+    const load = vi.fn();
     const e: Neo4jSyncEvent = { action: "upsert", entityType: "person", entityId: "p1", timestamp: "x" };
-    await expect(applyTenureEvent(run, e)).resolves.toBe("skipped");
+    await expect(applyTenureEvent(run, e, load)).resolves.toBe("skipped");
     expect(run).not.toHaveBeenCalled();
+    expect(load).not.toHaveBeenCalled();
   });
+});
 
-  it("rejects an upsert missing required data", async () => {
-    const run = vi.fn();
-    const e: Neo4jSyncEvent = { action: "upsert", entityType: "tenure", entityId: "t1", timestamp: "x", data: {} };
-    await expect(applyTenureEvent(run, e)).rejects.toThrow(/missing/);
-    expect(run).not.toHaveBeenCalled();
+describe("reconcileTenures", () => {
+  it("upserts every row, then deletes edges with no row", async () => {
+    const run = vi.fn().mockResolvedValue(undefined);
+    const row = { ...tenure, person: { name: "A" }, position: { title: "B" } };
+    await reconcileTenures(run, [row, { ...row, id: "t2" }]);
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(run).toHaveBeenLastCalledWith(DELETE_STALE_TENURES_CYPHER, { tenureIds: ["t1", "t2"] });
   });
 });
 
@@ -117,5 +135,12 @@ describe("DLQ routing", () => {
     expect(queueAdd).toHaveBeenCalledWith("dead-event", expect.objectContaining({ originalJobId: "j1", errorMessage: "boom" }));
     expect(alertCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ rule: "dlq.neo4j-sync", severity: "critical" }) });
     expect(logSpy.error).toHaveBeenCalled();
+  });
+
+  it("still writes the alert when the DLQ write fails", async () => {
+    queueAdd.mockRejectedValueOnce(new Error("redis down"));
+    await moveToDlq(job(3), new Error("boom"));
+    expect(alertCreate).toHaveBeenCalled();
+    expect(logSpy.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ dlqWritten: false, alertWritten: true }));
   });
 });
