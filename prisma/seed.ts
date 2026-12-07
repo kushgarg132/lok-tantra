@@ -753,38 +753,31 @@ async function main() {
   // ═══════════════════════════════════════════════════════════════
   console.log("  Seeding tenure records...");
 
-  // Find all positions that have associated persons (via name/designation matching)
-  const allPositions = await prisma.position.findMany({
-    include: { institution: { select: { name: true } } },
-  });
-  const allPersons = await prisma.person.findMany({
-    select: { id: true, name: true, designation: true },
-  });
+  // Explicit Position title → Person name pairs. Exact matches only; no substring guessing.
+  // Positions are not seeded yet, so pairs whose Position is missing are skipped.
+  const tenureSeed: { positionTitle: string; personName: string; startDate: string; mechanism: string }[] = [
+    { positionTitle: "President of India",          personName: "Droupadi Murmu",  startDate: "2022-07-25", mechanism: "elected" },
+    { positionTitle: "Vice President of India",     personName: "Jagdeep Dhankhar", startDate: "2022-08-11", mechanism: "elected" },
+    { positionTitle: "Prime Minister of India",     personName: "Narendra Modi",   startDate: "2024-06-09", mechanism: "appointed" },
+    { positionTitle: "Speaker of Lok Sabha",        personName: "Om Birla",        startDate: "2024-06-26", mechanism: "elected" },
+    { positionTitle: "Chief Justice of India",      personName: "Sanjiv Khanna",   startDate: "2024-11-11", mechanism: "appointed" },
+    { positionTitle: "Chief Election Commissioner", personName: "Rajiv Kumar",     startDate: "2022-05-15", mechanism: "appointed" },
+  ];
 
   let tenureCreated = 0;
-  for (const position of allPositions) {
-    // Skip if tenure already exists for this position
-    const existing = await prisma.tenure.findFirst({ where: { positionId: position.id } });
-    if (existing) continue;
-
-    // Try to find a matching person by designation containing position title
-    const matchedPerson = allPersons.find((p) =>
-      p.designation?.toLowerCase().includes(position.title.toLowerCase()),
-    );
-
-    if (matchedPerson) {
-      await prisma.tenure.create({
-        data: {
-          personId: matchedPerson.id,
-          positionId: position.id,
-          startDate: new Date("2024-06-10"),
-          endDate: null,
-          startDateApproximate: false,
-          mechanism: "appointed",
-        },
-      });
-      tenureCreated++;
-    }
+  for (const t of tenureSeed) {
+    const [position, person] = await Promise.all([
+      prisma.position.findFirst({ where: { title: t.positionTitle }, select: { id: true } }),
+      prisma.person.findFirst({ where: { name: t.personName }, select: { id: true } }),
+    ]);
+    if (!position || !person) continue;
+    const startDate = new Date(t.startDate);
+    await prisma.tenure.upsert({
+      where: { personId_positionId_startDate: { personId: person.id, positionId: position.id, startDate } },
+      update: { mechanism: t.mechanism },
+      create: { personId: person.id, positionId: position.id, startDate, endDate: null, mechanism: t.mechanism },
+    });
+    tenureCreated++;
   }
   console.log(`  Created ${tenureCreated} tenure records.`);
 

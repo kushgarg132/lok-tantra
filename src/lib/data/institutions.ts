@@ -1,5 +1,11 @@
 import { prisma } from "@/lib/db";
-import { getActiveTenure } from "@/lib/data/tenure";
+import { getActiveTenuresForPositions, type ActiveTenureResult } from "@/lib/data/tenure";
+
+function toHolder(t: ActiveTenureResult) {
+  return t && t !== "not-yet-established"
+    ? { id: t.person.id, name: t.person.name, designation: t.person.designation, photoUrl: t.person.photoUrl, party: t.person.party }
+    : null;
+}
 
 export async function getAllInstitutions() {
   return prisma.institution.findMany({
@@ -20,23 +26,11 @@ export async function getInstitutionBySlug(slug: string) {
 
   if (!institution) return null;
 
-  // Resolve current holders via Tenure for each position
-  const positionsWithHolders = await Promise.all(
-    institution.positions.map(async (position) => {
-      const activeTenure = await getActiveTenure(position.id);
-      const currentHolder =
-        activeTenure && activeTenure !== "not-yet-established"
-          ? {
-              id: activeTenure.person.id,
-              name: activeTenure.person.name,
-              designation: activeTenure.person.designation,
-              photoUrl: activeTenure.person.photoUrl,
-              party: activeTenure.person.party,
-            }
-          : null;
-      return { ...position, currentHolder };
-    }),
-  );
+  const holders = await getActiveTenuresForPositions(institution.positions.map((p) => p.id));
+  const positionsWithHolders = institution.positions.map((position) => ({
+    ...position,
+    currentHolder: toHolder(holders.get(position.id) ?? null),
+  }));
 
   return { ...institution, positions: positionsWithHolders };
 }
@@ -49,28 +43,14 @@ export async function getInstitutionTree() {
     orderBy: { name: "asc" },
   });
 
-  // Resolve current holders via Tenure for each position across all institutions
-  const result = await Promise.all(
-    all.map(async (inst) => {
-      const positionsWithHolders = await Promise.all(
-        inst.positions.map(async (position) => {
-          const activeTenure = await getActiveTenure(position.id);
-          const currentHolder =
-            activeTenure && activeTenure !== "not-yet-established"
-              ? {
-                  id: activeTenure.person.id,
-                  name: activeTenure.person.name,
-                  designation: activeTenure.person.designation,
-                  photoUrl: activeTenure.person.photoUrl,
-                  party: activeTenure.person.party,
-                }
-              : null;
-          return { ...position, currentHolder };
-        }),
-      );
-      return { ...inst, positions: positionsWithHolders };
-    }),
-  );
+  const holders = await getActiveTenuresForPositions(all.flatMap((inst) => inst.positions.map((p) => p.id)));
+  const result = all.map((inst) => ({
+    ...inst,
+    positions: inst.positions.map((position) => ({
+      ...position,
+      currentHolder: toHolder(holders.get(position.id) ?? null),
+    })),
+  }));
 
   return result;
 }

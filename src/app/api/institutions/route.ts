@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { getActiveTenure } from "@/lib/data/tenure";
+import { getActiveTenuresForPositions } from "@/lib/data/tenure";
 
 const QuerySchema = z.object({
   level:  z.string().optional(),
@@ -33,28 +33,27 @@ export async function GET(request: Request) {
       });
 
       if (institution) {
-        const positionsWithHolders = await Promise.all(
-          institution.positions.map(async (position) => {
-            const activeTenure = await getActiveTenure(position.id);
-            const currentHolder =
-              activeTenure && activeTenure !== "not-yet-established"
-                ? {
-                    id: activeTenure.person.id,
-                    name: activeTenure.person.name,
-                    designation: activeTenure.person.designation,
-                    photoUrl: activeTenure.person.photoUrl,
-                    party: activeTenure.person.party
-                      ? { id: activeTenure.person.party.id, name: activeTenure.person.party.name, abbreviation: activeTenure.person.party.abbreviation, color: activeTenure.person.party.color }
-                      : null,
-                  }
-                : null;
-            return { ...position, currentHolder };
-          }),
-        );
+        const holders = await getActiveTenuresForPositions(institution.positions.map((p) => p.id));
+        const positionsWithHolders = institution.positions.map((position) => {
+          const activeTenure = holders.get(position.id) ?? null;
+          const currentHolder =
+            activeTenure && activeTenure !== "not-yet-established"
+              ? {
+                  id: activeTenure.person.id,
+                  name: activeTenure.person.name,
+                  designation: activeTenure.person.designation,
+                  photoUrl: activeTenure.person.photoUrl,
+                  party: activeTenure.person.party
+                    ? { id: activeTenure.person.party.id, name: activeTenure.person.party.name, abbreviation: activeTenure.person.party.abbreviation, color: activeTenure.person.party.color }
+                    : null,
+                }
+              : null;
+          return { ...position, currentHolder };
+        });
         return NextResponse.json({ data: { ...institution, positions: positionsWithHolders } });
       }
 
-      return NextResponse.json({ data: institution });
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     const where: Record<string, unknown> = {};

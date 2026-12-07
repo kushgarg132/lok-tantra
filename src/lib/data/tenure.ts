@@ -14,6 +14,22 @@ export type ActiveTenureResult =
 
 // ── Pure resolution logic (testable without DB) ─────────────
 
+type Dated = { startDate: Date; endDate: Date | null };
+
+/** Rules 1, 2 and 5: tenures active at `date` (both ends inclusive), latest startDate first. */
+function latestActive<T extends Dated>(tenures: T[], date: Date): T | null {
+  let best: T | null = null;
+  for (const t of tenures) {
+    if (t.startDate <= date && (t.endDate === null || t.endDate >= date) && (!best || t.startDate > best.startDate)) best = t;
+  }
+  return best;
+}
+
+/** A Person's tenure active at `date` (latest start wins). Future open-ended tenures are excluded. */
+export function resolvePersonActiveTenure<T extends Dated>(tenures: T[], date: Date): T | null {
+  return latestActive(tenures, date);
+}
+
 /**
  * Resolve the active tenure for a position at a given date from a
  * pre-loaded array of tenures.  Implements the 5 temporal resolution rules:
@@ -33,16 +49,8 @@ export function resolveActiveTenure<T extends { positionId: string; startDate: D
 
   if (positionTenures.length === 0) return null; // Rule 3: vacant (no tenures at all)
 
-  // Find tenures active at the query date
-  const active = positionTenures
-    .filter((t) => {
-      const startOk = t.startDate <= date; // Rule 1: startDate inclusive
-      const endOk = t.endDate === null || t.endDate >= date; // Rule 2: endDate inclusive
-      return startOk && endOk;
-    })
-    .sort((a, b) => b.startDate.getTime() - a.startDate.getTime()); // Rule 5: latest startDate first
-
-  if (active.length > 0) return active[0];
+  const active = latestActive(positionTenures, date);
+  if (active) return active;
 
   // Rule 4: if query date is before all tenures, not-yet-established
   const earliest = positionTenures.reduce((min, t) =>
@@ -117,3 +125,29 @@ export async function getTenuresForPerson(personId: string) {
     include: { position: { include: { institution: true } } },
   });
 }
+
+/**
+ * Resolve the active tenure for many positions with one query (avoids one query per position).
+ * Returns a Map keyed by positionId using the same rules as `resolveActiveTenure`.
+ */
+export async function getActiveTenuresForPositions(
+  positionIds: string[],
+  date?: Date,
+): Promise<Map<string, ActiveTenureResult>> {
+  const queryDate = date ?? new Date();
+  const result = new Map<string, ActiveTenureResult>();
+  if (positionIds.length === 0) return result;
+  const tenures = await prisma.tenure.findMany({
+    where: { positionId: { in: positionIds } },
+    include: { person: { include: { party: true } } },
+  });
+  for (const id of positionIds) result.set(id, resolveActiveTenure(tenures, id, queryDate));
+  return result;
+}
+
+/** The position a Person holds at `date` (default today), or null. */
+export async function getActivePositionForPerson(personId: string, date?: Date) {
+  const active = resolvePersonActiveTenure(await getTenuresForPerson(personId), date ?? new Date());
+  return active ? active.position : null;
+}
+

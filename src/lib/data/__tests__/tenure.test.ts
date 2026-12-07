@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveActiveTenure } from "@/lib/data/tenure";
+import { resolveActiveTenure, resolvePersonActiveTenure } from "@/lib/data/tenure";
 
 // ── Test fixture: mock Tenure-like objects ────────────────────
 
@@ -223,5 +223,24 @@ describe("getTenuresForPosition (shape validation)", () => {
   it("filters tenures by positionId (AC #8.11)", () => {
     const pmTenures = tenures.filter((t) => t.positionId === POS_PM);
     expect(pmTenures).toHaveLength(2);
+  });
+});
+
+describe("resolvePersonActiveTenure", () => {
+  const d = (s: string) => new Date(s);
+  const past = { positionId: "a", startDate: d("2019-05-30"), endDate: d("2024-06-08") };
+  const current = { positionId: "b", startDate: d("2024-06-09"), endDate: null };
+  const future = { positionId: "c", startDate: d("2030-01-01"), endDate: null };
+
+  it("returns the tenure active today, ignoring a future open-ended one", () => {
+    expect(resolvePersonActiveTenure([past, current, future], d("2026-01-01"))).toBe(current);
+  });
+
+  it("returns a closed tenure on its inclusive end date", () => {
+    expect(resolvePersonActiveTenure([past, current], d("2024-06-08"))).toBe(past);
+  });
+
+  it("returns null when no tenure covers the date", () => {
+    expect(resolvePersonActiveTenure([past, current], d("2010-01-01"))).toBeNull();
   });
 });

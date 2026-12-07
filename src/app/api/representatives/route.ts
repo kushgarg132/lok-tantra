@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { getTenuresForPerson } from "@/lib/data/tenure";
+import { getActivePositionForPerson } from "@/lib/data/tenure";
 
 const QuerySchema = z.object({
   state:   z.string().max(100).optional(),
@@ -33,15 +33,11 @@ export async function GET(request: Request) {
 
       if (person) {
         // Resolve current position via Tenure
-        const tenures = await getTenuresForPerson(id);
-        const activeTenure = tenures.find((t) => t.endDate === null) ?? null;
-        const currentPosition = activeTenure
-          ? { ...activeTenure.position, institution: activeTenure.position.institution }
-          : null;
+        const currentPosition = await getActivePositionForPerson(id);
         return NextResponse.json({ data: { ...person, currentPosition } });
       }
 
-      return NextResponse.json({ data: person });
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     const where: Record<string, unknown> = {};

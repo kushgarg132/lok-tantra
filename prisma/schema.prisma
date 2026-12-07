@@ -342,6 +342,7 @@ model Tenure {
   @@index([positionId])
   @@index([positionId, startDate, endDate])
   @@index([personId, startDate])
+  @@unique([personId, positionId, startDate])
 }
 
 // ─── PEOPLE & TEMPORAL ROLES ─────────────────────────────────
