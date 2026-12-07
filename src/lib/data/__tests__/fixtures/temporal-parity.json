@@ -5,7 +5,7 @@
     "pos-gone": { "establishedOn": null, "abolishedOn": "2010-12-31" }
   },
   "tenures": [
-    { "id": "t1", "positionId": "pos-pm", "personId": "a", "startDate": "2004-05-22", "endDate": "2014-05-26" },
+    { "id": "t1", "positionId": "pos-pm", "personId": "a", "startDate": "2004-05-22", "endDate": "2014-05-25" },
     { "id": "t2", "positionId": "pos-pm", "personId": "b", "startDate": "2014-05-26", "endDate": null },
     { "id": "t3", "positionId": "pos-gap", "personId": "c", "startDate": "2001-01-01", "endDate": "2001-12-31" },
     { "id": "t4", "positionId": "pos-gap", "personId": "d", "startDate": "2003-01-01", "endDate": null },
@@ -15,13 +15,14 @@
     { "id": "t8", "positionId": "pos-gone", "personId": "h", "startDate": "2005-01-01", "endDate": null }
   ],
   "cases": [
-    { "rule": "1 start inclusive (handover day goes to new holder via rule 5)", "date": "2014-05-26", "positionId": "pos-pm", "expectedPersonId": "b", "expectedState": "occupied" },
+    { "rule": "1 start inclusive", "date": "2014-05-26", "positionId": "pos-pm", "expectedPersonId": "b", "expectedState": "occupied" },
     { "rule": "2 end inclusive", "date": "2014-05-25", "positionId": "pos-pm", "expectedPersonId": "a", "expectedState": "occupied" },
     { "rule": "1 first day", "date": "2004-05-22", "positionId": "pos-pm", "expectedPersonId": "a", "expectedState": "occupied" },
     { "rule": "3 gap is vacant", "date": "2002-06-01", "positionId": "pos-gap", "expectedPersonId": null, "expectedState": "vacant" },
     { "rule": "2 end day of gap tenure", "date": "2001-12-31", "positionId": "pos-gap", "expectedPersonId": "c", "expectedState": "occupied" },
     { "rule": "4 before earliest", "date": "2000-01-01", "positionId": "pos-gap", "expectedPersonId": null, "expectedState": "not-established" },
     { "rule": "5 overlap latest start wins", "date": "2007-01-01", "positionId": "pos-overlap", "expectedPersonId": "f", "expectedState": "occupied" },
+    { "rule": "5 overlap, before the later start", "date": "2005-06-01", "positionId": "pos-overlap", "expectedPersonId": "e", "expectedState": "occupied" },
     { "rule": "3 no tenures at all", "date": "2020-01-01", "positionId": "pos-empty", "expectedPersonId": null, "expectedState": "vacant" },
     { "rule": "window: before establishedOn", "date": "1999-12-31", "positionId": "pos-new", "expectedPersonId": null, "expectedState": "not-established" },
     { "rule": "window: established but before first tenure", "date": "2002-01-01", "positionId": "pos-new", "expectedPersonId": null, "expectedState": "vacant" },

@@ -45,7 +45,7 @@ describe.skipIf(!uri)("GraphService temporal methods against a real Neo4j", () =
     expect(ids).toEqual(expect.arrayContaining([p + "pmo", p + "pres", p + "pm", p + "dpm"]));
     expect(ids).not.toContain(p + "far"); // 2 hops away, depth 1
     expect(g.nodes.find((n) => n.id === p + "pm")).toMatchObject({
-      state: "occupied", personId: p + "b", photoUrl: "https://x/b.jpg", partyAbbreviation: "BJP", partyTagSlot: 1,
+      state: "occupied", personId: p + "b", photoUrl: "https://x/b.jpg", partyAbbreviation: "BJP", partyTagSlot: null,
       tenureStartDate: "2014-05-26", constitutionalBasis: "75",
     });
     expect(g.edges.map((e) => e.type).sort()).toEqual(["appoints", "part_of", "part_of"]);
@@ -60,9 +60,11 @@ describe.skipIf(!uri)("GraphService temporal methods against a real Neo4j", () =
     expect(early.nodes.find((n) => n.id === p + "pmo")?.state).toBe("not-established");
   });
 
-  it("expand returns the vacant neighbor, and null for an unknown node", async () => {
+  it("expand is one hop: the vacant neighbor, not the neighbors' other offices; null for unknown", async () => {
     const g = await GraphService.expandNode(p + "pmo", "2025-01-01");
     expect(g?.nodes.find((n) => n.id === p + "dpm")).toMatchObject({ state: "vacant", personId: null });
+    const fromOffice = await GraphService.expandNode(p + "dpm", "2025-01-01");
+    expect(fromOffice?.nodes.map((n) => n.id).sort()).toEqual([p + "dpm", p + "pmo"].sort());
     expect(await GraphService.expandNode(p + "missing", "2025-01-01")).toBeNull();
   });
 });

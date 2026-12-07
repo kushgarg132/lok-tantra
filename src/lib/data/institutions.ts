@@ -23,9 +23,9 @@ export async function getInstitutionBySlug(slug: string, { childrenLimit = 20, p
   const institution = await prisma.institution.findUnique({
     where: { slug },
     include: {
-      children:  { take: childrenLimit },
+      children:  { take: childrenLimit, orderBy: { name: "asc" } },
       parent:    true,
-      positions: { take: positionsLimit },
+      positions: { take: positionsLimit, orderBy: { title: "asc" } },
     },
   });
 

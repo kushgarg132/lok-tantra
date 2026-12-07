@@ -10,17 +10,23 @@ import type { TemporalGraph } from "@/types/power-explorer";
 const STRUCTURAL = "APPOINTS|REPORTS_TO|PART_OF|SUPERVISES";
 export const MAX_TEMPORAL_DEPTH = 3;
 
-/** Institutions/Offices within `depth` hops of the start, plus the Offices PART_OF any of them. */
-const subgraphNodesCypher = (depth: number) => `
-MATCH (start) WHERE (start:Institution OR start:Position) AND (start.id = $startId OR start.slug = $startSlug)
+/**
+ * Institutions/Offices within `depth` hops of the start. With `withOffices`, also the Offices PART_OF
+ * any reached Institution (the national view shows every seat; expand stays strictly one hop).
+ */
+const subgraphNodesCypher = (start: "id" | "slug", depth: number, withOffices: boolean) => `
+MATCH (start) WHERE ${start === "id" ? "start.id = $start AND (start:Institution OR start:Position)" : "start:Institution AND start.slug = $start"}
+WITH start ORDER BY start.id LIMIT 1
 MATCH (start)-[:${STRUCTURAL}*0..${depth}]-(n) WHERE n:Institution OR n:Position
 WITH collect(DISTINCT n) AS reached
-UNWIND reached AS r
+${withOffices ? `UNWIND reached AS r
 OPTIONAL MATCH (pos:Position)-[:PART_OF]->(r)
 WITH reached, collect(DISTINCT pos) AS positions
-UNWIND reached + positions AS n
+UNWIND reached + positions AS n` : "UNWIND reached AS n"}
 WITH DISTINCT n
-OPTIONAL MATCH (n:Position)-[:PART_OF]->(owner:Institution)
+OPTIONAL MATCH (n:Position)-[:PART_OF]->(o:Institution)
+WITH n, o ORDER BY o.id
+WITH n, head(collect(o)) AS owner
 WITH n, CASE WHEN n:Position THEN owner ELSE n END AS w
 RETURN n.id AS id,
        CASE WHEN n:Position THEN "office" ELSE "institution" END AS kind,
@@ -31,14 +37,16 @@ RETURN n.id AS id,
 `;
 
 const SUBGRAPH_EDGES_CYPHER = `
-MATCH (a)-[r:${STRUCTURAL}]->(b) WHERE a.id IN $ids AND b.id IN $ids
+MATCH (a)-[r:${STRUCTURAL}]->(b)
+WHERE (a:Institution OR a:Position) AND (b:Institution OR b:Position) AND a.id IN $ids AND b.id IN $ids
 RETURN a.id AS source, type(r) AS rel, b.id AS target, r.basis AS basis
 `;
 
 // ponytail: party is the Person's current BELONGS_TO, not party-at-date; add temporal membership when Epic 5 sources it.
 const SUBGRAPH_TENURES_CYPHER = `
-MATCH (p:Person)-[t:HOLDS_POSITION]->(pos:Position) WHERE pos.id IN $ids
+MATCH (p:Person)-[t:HOLDS_POSITION]->(pos:Position) WHERE pos.id IN $ids AND t.startDate IS NOT NULL
 OPTIONAL MATCH (p)-[:BELONGS_TO]->(party:Party)
+WITH p, t, pos, party ORDER BY party.abbreviation
 WITH p, t, pos, head(collect(party.abbreviation)) AS partyAbbreviation
 RETURN pos.id AS positionId, p.id AS personId, p.name AS personName, p.photoUrl AS photoUrl,
        partyAbbreviation, toString(t.startDate) AS startDate, toString(t.endDate) AS endDate,
@@ -108,7 +116,7 @@ export class GraphService {
         return obj;
       });
 
-      cacheSet(cacheKey, serialized);
+      if (!skipCache) cacheSet(cacheKey, serialized);
       return serialized as T[];
     } catch (error) {
       console.error("Graph query failed:", error);
@@ -204,9 +212,10 @@ export class GraphService {
 
   // ── Temporal (Story 1.3): never cached, always read Neo4j (AR-7) ──────────
 
-  private static async loadSubgraph(start: { startId: string | null; startSlug: string | null }, depth: number, date: string) {
-    const d = Math.max(0, Math.min(Math.trunc(depth), MAX_TEMPORAL_DEPTH));
-    const nodes = await this.executeQuery<RawNode>(subgraphNodesCypher(d), start, true);
+  private static async loadSubgraph(by: "id" | "slug", start: string, depth: number, withOffices: boolean, date: string) {
+    // Interpolated into Cypher: must be a small integer whatever the caller passes.
+    const d = Number.isFinite(depth) ? Math.max(0, Math.min(Math.trunc(depth), MAX_TEMPORAL_DEPTH)) : 2;
+    const nodes = await this.executeQuery<RawNode>(subgraphNodesCypher(by, d, withOffices), { start }, true);
     if (nodes.length === 0) return null;
     const ids = nodes.map((n) => n.id);
     const [edges, tenures] = await Promise.all([
@@ -218,12 +227,14 @@ export class GraphService {
 
   /** National-layer graph centered on the PM, resolved at `date` (YYYY-MM-DD). Empty if the PM node is missing. */
   static async getTemporalSubgraph(date: string, depth = 2): Promise<TemporalGraph> {
-    return (await this.loadSubgraph({ startId: null, startSlug: "pm" }, depth, date))
-      ?? { nodes: [], edges: [], resolvedDate: date, tenures: [] };
+    const graph = await this.loadSubgraph("slug", "pm", depth, true, date);
+    if (graph) return graph;
+    console.warn("[GraphService] No Institution with slug 'pm' in Neo4j; returning an empty graph. Run scripts/seed-neo4j.ts.");
+    return { nodes: [], edges: [], resolvedDate: date, tenures: [] };
   }
 
   /** One-hop neighborhood of an Institution or Office at `date`; null if the node does not exist. */
   static async expandNode(nodeId: string, date: string): Promise<TemporalGraph | null> {
-    return this.loadSubgraph({ startId: nodeId, startSlug: null }, 1, date);
+    return this.loadSubgraph("id", nodeId, 1, false, date);
   }
 }

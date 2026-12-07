@@ -13,11 +13,11 @@ export type TenureRow = {
   startDateApproximate: boolean;
   mechanism: string | null;
   person: { name: string; photoUrl: string | null };
-  position: { title: string };
+  position: { title: string; constitutionalBasis: string | null };
 };
 
 /** Prisma `include` that produces a TenureRow. */
-export const TENURE_ROW_INCLUDE = { person: { select: { name: true, photoUrl: true } }, position: { select: { title: true } } } as const;
+export const TENURE_ROW_INCLUDE = { person: { select: { name: true, photoUrl: true } }, position: { select: { title: true, constitutionalBasis: true } } } as const;
 
 // Edge identity is the tenure id: a Person who held the same Office twice has two edges.
 // If an update moved the tenure to another person/position, the old edge is deleted first.
@@ -26,7 +26,7 @@ export const UPSERT_TENURE_CYPHER = `
 MERGE (p:Person {id: $personId})
 SET p.name = $personName, p.photoUrl = $personPhotoUrl
 MERGE (pos:Position {id: $positionId})
-SET pos.title = $positionTitle
+SET pos.title = $positionTitle, pos.constitutionalBasis = $positionBasis
 WITH p, pos
 OPTIONAL MATCH ()-[old:HOLDS_POSITION {tenureId: $tenureId}]->()
 WITH p, pos, old
@@ -60,6 +60,7 @@ export async function upsertTenureEdge(run: RunCypher, t: TenureRow): Promise<vo
     personPhotoUrl: t.person.photoUrl,
     positionId: t.positionId,
     positionTitle: t.position.title,
+    positionBasis: t.position.constitutionalBasis,
     startDate: isoDate(t.startDate),
     endDate: t.endDate ? isoDate(t.endDate) : null,
     startDateApproximate: t.startDateApproximate,

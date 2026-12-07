@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildTemporalGraph, emptyNode, partySlots, isRealIsoDate, CONVENTION, type RawSubgraph } from "@/lib/services/temporal-graph";
+import { buildTemporalGraph, emptyNode, basisLabel, isRealIsoDate, CONVENTION, type RawSubgraph } from "@/lib/services/temporal-graph";
 
 const raw: RawSubgraph = {
   nodes: [
@@ -7,6 +7,7 @@ const raw: RawSubgraph = {
     { id: "inst-pres", kind: "institution", label: "President of India", basis: "Art. 52", establishedOn: null, abolishedOn: null },
     { id: "pos-pm", kind: "office", label: "Prime Minister", basis: "Art. 75(1)", establishedOn: "1947-08-15", abolishedOn: null },
     { id: "pos-dpm", kind: "office", label: "Deputy Prime Minister", basis: null, establishedOn: "1947-08-15", abolishedOn: null },
+    { id: "pos-pm", kind: "office", label: "Prime Minister", basis: "Art. 75(1)", establishedOn: "1947-08-15", abolishedOn: null },
   ],
   edges: [
     { source: "inst-pres", rel: "APPOINTS", target: "inst-pmo", basis: "Art. 75(1)" },
@@ -27,10 +28,10 @@ describe("buildTemporalGraph", () => {
     const g = buildTemporalGraph(raw, "2025-01-01");
     expect(node(g, "pos-pm")).toMatchObject({
       type: "office", label: "Prime Minister", state: "occupied", positionId: "pos-pm", constitutionalBasis: "75",
-      personId: "p-b", occupantName: "Person B", photoUrl: "https://x/b.jpg", partyAbbreviation: "BJP",
+      personId: "p-b", occupantName: "Person B", photoUrl: "https://x/b.jpg", partyAbbreviation: "BJP", partyTagSlot: null,
       tenureStartDate: "2014-05-26", tenureEndDate: null, tenureMechanism: "appointed", startDateApproximate: false,
     });
-    expect(node(g, "pos-dpm")).toMatchObject({ state: "vacant", personId: null, constitutionalBasis: CONVENTION });
+    expect(node(g, "pos-dpm")).toMatchObject({ state: "vacant", personId: null, constitutionalBasis: null });
     expect(g.resolvedDate).toBe("2025-01-01");
     expect(g.tenures).toHaveLength(3);
   });
@@ -57,15 +58,27 @@ describe("buildTemporalGraph", () => {
     ]);
   });
 
+  it("returns one node per id even when Cypher repeats a node", () => {
+    expect(buildTemporalGraph(raw, "2025-01-01").nodes.filter((n) => n.id === "pos-pm")).toHaveLength(1);
+  });
+
   it("orders institutions before offices, then alphabetically", () => {
     expect(buildTemporalGraph(raw, "2025-01-01").nodes.map((n) => n.id)).toEqual(["inst-pres", "inst-pmo", "pos-dpm", "pos-pm"]);
   });
 });
 
-describe("partySlots", () => {
-  it("is alphabetical, 1-6, overflow 0, independent of input order", () => {
-    const s = partySlots(["TMC", "BJP", null, "INC", "AAP", "DMK", "CPI", "SP", "BJP"]);
-    expect(Object.fromEntries(s)).toEqual({ AAP: 1, BJP: 2, CPI: 3, DMK: 4, INC: 5, SP: 6, TMC: 0 });
+describe("basisLabel", () => {
+  it.each([
+    ["Art. 75(1)", "75"],
+    ["Article 124A", "124A"],
+    ["Arts. 52, 53", "52"],
+    ["Part 12 of the Constitution", "Part 12 of the Constitution"],
+    ["Reserve Bank of India Act, 1934", "Reserve Bank of India Act, 1934"],
+    ["Convention", CONVENTION],
+    ["  ", null],
+    [null, null],
+  ])("%s -> %s", (input, expected) => {
+    expect(basisLabel(input)).toBe(expected);
   });
 });
 
@@ -73,6 +86,8 @@ describe("isRealIsoDate", () => {
   it("accepts real dates only", () => {
     expect(isRealIsoDate("2024-02-29")).toBe(true);
     expect(isRealIsoDate("2023-02-29")).toBe(false);
+    expect(isRealIsoDate("2024-13-45")).toBe(false);
+    expect(isRealIsoDate("2024-00-10")).toBe(false);
     expect(isRealIsoDate("2024-2-1")).toBe(false);
     expect(isRealIsoDate("2024-02-01T00:00:00Z")).toBe(false);
   });

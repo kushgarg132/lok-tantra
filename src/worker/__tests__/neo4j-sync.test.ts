@@ -58,10 +58,10 @@ describe("buildTenureEvent / publishTenureSync", () => {
 });
 
 describe("applyTenureEvent", () => {
-  const row = { ...tenure, person: { name: "Narendra Modi", photoUrl: null }, position: { title: "Prime Minister" } };
+  const row = { ...tenure, person: { name: "Narendra Modi", photoUrl: null }, position: { title: "Prime Minister", constitutionalBasis: "Art. 75" } };
   const upsert = buildTenureEvent("upsert", tenure);
   const params = {
-    tenureId: "t1", personId: "p1", personName: "Narendra Modi", personPhotoUrl: null, positionId: "pos1", positionTitle: "Prime Minister",
+    tenureId: "t1", personId: "p1", personName: "Narendra Modi", personPhotoUrl: null, positionId: "pos1", positionTitle: "Prime Minister", positionBasis: "Art. 75",
     startDate: "2024-06-09", endDate: null, startDateApproximate: false, mechanism: "appointed",
   };
 
@@ -114,7 +114,7 @@ describe("applyTenureEvent", () => {
 describe("reconcileTenures", () => {
   it("upserts every row, then deletes edges with no row", async () => {
     const run = vi.fn().mockResolvedValue(undefined);
-    const row = { ...tenure, person: { name: "A", photoUrl: null }, position: { title: "B" } };
+    const row = { ...tenure, person: { name: "A", photoUrl: null }, position: { title: "B", constitutionalBasis: null } };
     await reconcileTenures(run, [row, { ...row, id: "t2" }]);
     expect(run).toHaveBeenCalledTimes(3);
     expect(run).toHaveBeenLastCalledWith(DELETE_STALE_TENURES_CYPHER, { tenureIds: ["t1", "t2"] });

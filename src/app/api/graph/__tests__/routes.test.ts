@@ -26,7 +26,7 @@ describe("GET /api/graph/temporal", () => {
     expect(getTemporalSubgraph).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 2);
   });
 
-  it.each(["date=2023-02-29", "date=26-05-2014", "depth=4", "depth=0"])("rejects %s with 400", async (q) => {
+  it.each(["date=2023-02-29", "date=2024-13-45", "date=26-05-2014", "depth=4", "depth=0", "depth=abc"])("rejects %s with 400", async (q) => {
     const res = await temporal(req(`/api/graph/temporal?${q}`));
     expect(res.status).toBe(400);
     expect(getTemporalSubgraph).not.toHaveBeenCalled();
@@ -57,5 +57,10 @@ describe("GET /api/graph/expand", () => {
 
   it("requires nodeId", async () => {
     expect((await expand(req("/api/graph/expand"))).status).toBe(400);
+  });
+
+  it.each(["nodeId=x&date=2024-13-45", `nodeId=${"x".repeat(65)}`])("rejects %s with 400", async (q) => {
+    expect((await expand(req(`/api/graph/expand?${q}`))).status).toBe(400);
+    expect(expandNode).not.toHaveBeenCalled();
   });
 });

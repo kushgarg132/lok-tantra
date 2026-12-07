@@ -27,7 +27,7 @@ describe.skipIf(!uri)("neo4j-sync against a real Neo4j", () => {
   };
   const tenure = (positionId: string, endDate: Date | null = null): TenureRow => ({
     id: ids.tenure, personId: ids.person, positionId, startDate: new Date("2024-06-09"), endDate, startDateApproximate: false, mechanism: "appointed",
-    person: { name: "Test Person", photoUrl: null }, position: { title: "Test Office" },
+    person: { name: "Test Person", photoUrl: null }, position: { title: "Test Office", constitutionalBasis: null },
   });
   // The worker re-reads the row; here the "row" is whatever the test passes.
   const apply = (row: TenureRow | null, action: "upsert" | "delete" = "upsert") =>

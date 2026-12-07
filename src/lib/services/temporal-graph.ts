@@ -1,4 +1,4 @@
-import { resolveOfficeState } from "@/lib/data/tenure";
+import { resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from "@/types/power-explorer";
 
 // ── Raw rows from Neo4j (primitives only; dates as YYYY-MM-DD strings) ─────────
@@ -28,7 +28,8 @@ export type RawSubgraph = { nodes: RawNode[]; edges: RawEdge[]; tenures: RawTenu
 // ── Mapping ───────────────────────────────────────────────────────────────────
 
 export const CONVENTION = "convention, not codified";
-const ARTICLE = /Art(?:icle)?\.?\s*(\d+[A-Z]*)/i;
+// Word boundary so "Part 12" is not read as Article 12; "Arts." covers lists.
+const ARTICLE = /\bArt(?:icle|s)?\.?\s*(\d+[A-Z]?)\b/i;
 
 const EDGE_TYPES: Record<string, { type: GraphEdgeData["type"]; label: string }> = {
   APPOINTS:   { type: "appoints",   label: "appoints" },
@@ -40,6 +41,16 @@ const EDGE_TYPES: Record<string, { type: GraphEdgeData["type"]; label: string }>
 const day = (s: string | null) => (s ? new Date(s) : null);
 const articleOf = (basis: string | null) => basis?.match(ARTICLE)?.[1] ?? null;
 
+/**
+ * Office grounding shown on the node: the article number, else the source text as written
+ * (e.g. a statute), else null = not recorded. "convention, not codified" only when the source says so.
+ */
+export function basisLabel(basis: string | null): string | null {
+  const text = basis?.trim();
+  if (!text) return null;
+  return articleOf(text) ?? (/\bconvention/i.test(text) ? CONVENTION : text);
+}
+
 /** One template for every Node: all keys present, null where not applicable. */
 export function emptyNode(id: string, type: GraphNodeData["type"], label: string): GraphNodeData {
   return {
@@ -50,43 +61,35 @@ export function emptyNode(id: string, type: GraphNodeData["type"], label: string
   };
 }
 
-/** Party tag slots: alphabetical abbreviations of this response → 1–6, overflow 0 (Architecture §5.5). */
-export function partySlots(abbreviations: (string | null)[]): Map<string, number> {
-  const sorted = Array.from(new Set(abbreviations.filter((a): a is string => !!a))).sort();
-  return new Map(sorted.map((a, i) => [a, i < 6 ? i + 1 : 0]));
-}
-
 /** Resolve every Node to its state at `date` and map to the graph contract. Pure. */
 export function buildTemporalGraph(raw: RawSubgraph, date: string): TemporalGraph {
   const at = new Date(date);
   const tenures = raw.tenures.map((t) => ({ ...t, startDate: new Date(t.startDate), endDate: day(t.endDate) }));
 
-  const resolved = raw.nodes.map((n) => {
+  // One node per id, even if Cypher returned a node twice.
+  const unique = Array.from(new Map(raw.nodes.map((n) => [n.id, n])).values());
+
+  const resolved = unique.map((n) => {
     const window = { establishedOn: day(n.establishedOn), abolishedOn: day(n.abolishedOn) };
     if (n.kind === "institution") {
-      const state: GraphNodeData["state"] =
-        window.abolishedOn && at > window.abolishedOn ? "discontinued"
-        : window.establishedOn && at < window.establishedOn ? "not-established"
-        : "occupied";
-      return { n, state, tenure: null };
+      // An Institution has no holder: it is "occupied" while it exists (the contract has no "exists" state).
+      return { n, state: (windowState(window, at) ?? "occupied") as GraphNodeData["state"], tenure: null };
     }
     return { n, ...resolveOfficeState(tenures, n.id, at, window) };
   });
-
-  const slots = partySlots(resolved.map((r) => r.tenure?.partyAbbreviation ?? null));
 
   const nodes = resolved.map(({ n, state, tenure }) => {
     const node = { ...emptyNode(n.id, n.kind, n.label), state };
     if (n.kind === "office") {
       node.positionId = n.id;
-      node.constitutionalBasis = articleOf(n.basis) ?? CONVENTION;
+      node.constitutionalBasis = basisLabel(n.basis);
     }
     if (tenure) {
       node.personId = tenure.personId;
       node.occupantName = tenure.personName;
       node.photoUrl = tenure.photoUrl;
       node.partyAbbreviation = tenure.partyAbbreviation;
-      node.partyTagSlot = tenure.partyAbbreviation ? slots.get(tenure.partyAbbreviation) ?? 0 : null;
+      // partyTagSlot stays null: the client assigns slots once per graph load (Architecture §5.5).
       node.tenureStartDate = tenure.startDate.toISOString().slice(0, 10);
       node.tenureEndDate = tenure.endDate ? tenure.endDate.toISOString().slice(0, 10) : null;
       node.tenureMechanism = tenure.mechanism;
@@ -121,4 +124,8 @@ export function buildTemporalGraph(raw: RawSubgraph, date: string): TemporalGrap
 export const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
 /** A real calendar date as YYYY-MM-DD (rejects 2024-02-30). */
-export const isRealIsoDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s).toISOString().slice(0, 10) === s;
+export const isRealIsoDate = (s: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
