@@ -151,11 +151,14 @@ Full-stack web application — existing, not new. Power Explorer is a feature ad
 **Important Decisions (Shape Architecture):**
 6. Code-splitting for Cytoscape.js (Decision 6)
 7. Graph-aware search (Decision 7)
+8. Continuous data updates (Decision 8)
 
 **Deferred Decisions (Post-MVP):**
 - Redis-backed rate limiter migration (existing Known Gap — not Power Explorer–specific)
 - OpenTelemetry tracing integration (planned per AUDIT.md)
 - State-level / MP-MLA graph expansion (PRD §8.2 — expansion wave 2–3)
+- Neo4j and Elasticsearch on the production VM (the Data Updater writes only to PostgreSQL; graph services are added when Story 1.2 deploys)
+- Alert delivery beyond the admin dashboard (email/Telegram)
 
 ### Data Architecture
 
@@ -285,6 +288,24 @@ LIMIT 20
 **New endpoint:** `GET /api/graph/search?q=<query>&date=<ISO-date>&limit=20`
 
 **Affects:** New API route, `GraphService` method, search-overlay component.
+
+### Data Freshness
+
+#### Decision 8: Continuous Data Updater — Staged Change Pipeline ✅
+
+**Choice:** Source adapters never write domain tables. Each adapter fetches and parses with deterministic code and emits `ChangeProposal` rows; fixed rule functions and a run-level guard decide whether a proposal is applied automatically or held in the Review Queue; one applier writes domain tables inside a transaction with provenance and an event record.
+
+**Rationale:** One audit trail, one review surface and one undo path for six heterogeneous sources. A broken source page cannot silently overwrite data, because zero-item runs fail and mass changes are held.
+
+**Pipeline:** cron (BullMQ repeatable job per adapter, queue `source-sync`) → fetch (content hash per document; unchanged → stop) → parse → match (ExternalId → exact normalized name + one agreeing field → review with candidates) → validate (per-entity rules + run guard) → apply or queue.
+
+**AI:** one wrapper, `src/lib/updater/ai.ts`, calling OmniRoute's OpenAI-compatible API with a Redis daily call cap. Only two callers: plain-language summaries (Bill, Act, Constitution Bench case) and fallback judgment-PDF field reading. All AI output is `aiGenerated` and always reviewed.
+
+**Run guard:** hold the whole run if `close` proposals exceed max(3, 10%) of the source's active records, or `update` proposals exceed 25% of its records.
+
+**Affects:** Prisma schema (4 new models), worker, scheduler, admin routes, removal of `src/lib/etl/ingestors/*` placeholders.
+
+**Full design:** `docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md`.
 
 ### Decision Impact Analysis
 
@@ -433,6 +454,7 @@ interface Neo4jSyncEvent {
 - Events are fire-and-forget from the Prisma service layer — never `await` the BullMQ `.add()` in the request path.
 - The sync worker is idempotent — `MERGE` in Cypher, never `CREATE`. Duplicate events produce the same result.
 - Failed events retry 3 times with exponential backoff (BullMQ defaults), then dead-letter to `neo4j-sync-dlq`.
+- The Data Updater's applier is a producer: every Tenure, Person or Position it creates, updates or closes is written through the same service functions that publish `Neo4jSyncEvent`, after the transaction commits. Until Story 1.2 lands, publishing is a no-op.
 
 ### 5.5 Neutrality Enforcement Patterns
 
@@ -540,6 +562,24 @@ src/
 
   worker/
     neo4j-sync.ts                        # ← NEW: BullMQ consumer for PG→Neo4j sync events
+```
+
+**Data Updater (Epic 5, Decision 8):**
+
+```
+src/lib/updater/
+  types.ts            SourceAdapter, RawDoc, Proposal
+  fetch.ts            HTTP fetch + SourceSnapshot hash check
+  match.ts            person/office matching (no AI)
+  rules/              per-entity rule functions
+  guard.ts            run-level change limits
+  apply/              per-entity apply + undo
+  ai.ts               OmniRoute wrapper, daily cap
+  run.ts              one adapter run
+  adapters/           wikidata-offices, myneta, eci-results, prs-bills, india-code, sci-judgments
+src/app/admin/updates/        Review Queue page
+src/app/api/admin/updates/    Review Queue API
+prisma/seed-external-ids.ts   Position ↔ Wikidata QID mapping
 ```
 
 ### 6.2 FR → File Mapping
@@ -704,7 +744,7 @@ All components share state through `usePowerExplorerStore`. Each component owns 
 | # | Gap | Recommendation |
 |---|---|---|
 | 1 | No test harness exists (vitest unconfigured, zero test files). Parity testing for Tenure resolver has no infrastructure to land in. | First implementation story includes vitest config scaffolding. |
-| 2 | Historical Tenure dataset doesn't exist (PRD OQ#3 unresolved). Architecture supports both 1947 and ~1990 start dates. | Treat data sourcing as parallel workstream. Architecture is data-agnostic. |
+| 2 | Historical Tenure dataset doesn't exist (PRD OQ#3 unresolved). Architecture supports both 1947 and ~1990 start dates. | Resolved by Decision 8: the wikidata-offices adapter (Story 5.3) backfills historical Tenures and reports coverage per Office. Architecture stays data-agnostic; the Time Travel start date is set from the coverage report. |
 | 3 | `Position.currentHolderId` migration path not specified. Existing code reads this FK; removing it requires a migration story. | Add story: replace `currentHolderId` reads with `getActiveTenure()`, then drop FK. |
 | 4 | Cache invalidation for temporal queries unspecified. GraphService LRU is useless for continuous scrub (unique date per frame). | Pattern rule: temporal endpoints bypass LRU cache. Cache useful only for static structural queries. |
 

@@ -55,6 +55,8 @@ This is for anyone who has ever read a civics textbook and immediately forgotten
 - **Constitutional Citation** — A reference to a specific Article (or other constitutional/statutory provision) that grounds an Edge or an Office's powers; expandable into a plain-language explainer.
 - **Time Travel** — The continuous historical scrubber that re-renders the Power Graph to reflect active Tenures as of any selected date between 1947 and present. Dates falling between two recorded transitions resolve to the **last known state** (most recent Tenure-start at or before the selected date).
 - **Accountability Data** — Factual records about a Person sourced from ADR/MyNeta: declared assets, criminal cases, election history. Distinct from **Activity Data** (voting records, speeches, public statements), which is out of scope for v1.
+- **Data Updater** — The background system that keeps LokTantra's data current by fetching official and structured public sources on a schedule, checking each detected change against fixed rules, and applying it or holding it for human review.
+- **Review Queue** — The admin list of detected changes that failed a rule, could not be matched to an existing record, or contain AI-written text; nothing in it is visible to users until approved.
 
 ## 4. Features
 
@@ -154,6 +156,32 @@ A user can search by Person name, Office title, or party, and select a result to
 - Search returns results within LokTantra's existing search-route conventions (paginated, debounced); the underlying retrieval mechanism — `/api/search` reuse vs. new graph-aware resolution — is an open question for architecture (see §10, Open Question #4).
 - Selecting a result centers the graph on that Node and preserves the selected Time Travel date.
 
+### 4.6 Data Freshness
+**Description:** LokTantra's data stays current without manual edits. A background Data Updater checks official and structured public sources on a schedule, applies changes that pass fixed rules, and holds everything else in a Review Queue. Facts are only ever extracted by deterministic code; AI writes plain-language summaries and, as a last resort, reads fields from judgment PDFs, and every AI output is reviewed before it is shown.
+
+#### FR-9: Office holders stay current
+When a national-layer Office changes hands, the Power Graph reflects it without manual data entry.
+
+**Consequences (testable):**
+- A change recorded in the source is applied, or placed in the Review Queue, within 24 hours.
+- Each applied Tenure carries its source link and fetch date, consistent with §5 Source-Verifiability.
+- Historical Tenures for mapped Offices are backfilled from the same source, with a coverage report per Office (earliest covered date, gaps).
+
+#### FR-10: Civic records stay current
+Accountability Data, election results, bills, acts, and Constitution Bench judgments are refreshed from their official sources on a fixed schedule.
+
+**Consequences (testable):**
+- Each record shows its source and last-updated date.
+- A source that stops returning data raises an admin alert and leaves existing data untouched.
+
+#### FR-11: Uncertain changes wait for review
+An admin can review, approve, edit, reject, or undo any detected change.
+
+**Consequences (testable):**
+- Changes that fail a rule, cannot be matched to an existing record, or contain AI-written text are never shown to users before approval.
+- A run that would change an unusually large share of records is held as a whole.
+- Every applied change can be undone, and every review action is logged.
+
 ## 5. Constraints and Guardrails
 
 **Neutrality** *(explicit guardrail — directly serves LokTantra's "politically neutral, no party advocacy" principle from `CLAUDE.md`, and is non-negotiable for a feature that visually maps real politicians and parties)*. The first bullet governs *prominence*; the rest exist because prominence alone isn't where neutrality risk lives — content, framing, and what travels outside the app matter just as much:
@@ -166,6 +194,7 @@ A user can search by Person name, Office title, or party, and select a result to
 **Source-Verifiability & Privacy:**
 - All Accountability Data (FR-5) carries explicit source attribution and last-updated date, per `CLAUDE.md`'s "source-verifiable" principle.
 - Accountability Data is limited to public-record facts (ADR/MyNeta declarations, election history) — no inference, ranking, scoring, or commentary that could read as a value judgment about a person.
+- **AI never decides a fact.** Who holds an Office, dates, figures, counts, and statuses come only from deterministic parsing of the source. AI output is limited to plain-language summaries and fallback PDF field reading, always marked as AI-generated internally and always human-reviewed before publication.
 
 ## 6. Platform & Information Architecture
 
@@ -178,6 +207,7 @@ A user can search by Person name, Office title, or party, and select a result to
 - This is not a platform for user-generated content — no comments, ratings, or rankings of politicians.
 - This will not editorialize on a politician's performance, popularity, or merit — only present verifiable structural and Accountability facts (directly enforces §5 Neutrality).
 - This does not aim to be a complete biography/wiki for every politician — profile depth is bounded by what the "graph of power" experience needs (career path, office, accountability), not exhaustive life history.
+- The Data Updater does not select, rank, or "curate" content. Inclusion rules are factual (e.g. a judgment is included only if decided by a Constitution Bench of five or more judges), never editorial.
 
 ## 8. MVP Scope
 
@@ -188,6 +218,7 @@ A user can search by Person name, Office title, or party, and select a result to
 - Continuous Time Travel scrubber, last-known-state resolution, **start date pending the §10 Open Question #3 scoping decision** (target 1947, fallback ~1990 with 1947 as a later expansion wave) — FR-7
 - Search by Person, Office, or party — FR-8
 - Full replacement of `/power-structure` with this experience
+- Data Freshness: continuous updates for office holders (with historical backfill), Accountability Data, elections, bills, acts, and Constitution Bench judgments, with an admin Review Queue — FR-9, FR-10, FR-11
 
 ### 8.2 Out of Scope for MVP
 - **State governments, Chief Ministers, state cabinets** — `[NON-GOAL for MVP]`, deferred to expansion wave 2 (same shape, wider data).
@@ -213,7 +244,7 @@ A user can search by Person name, Office title, or party, and select a result to
 ## 10. Open Questions
 1. **Performance budget — needs a spike before it needs a number**: Continuous-scrub re-rendering of an interactive graph on mobile is something nothing in LokTantra's current stack has done (the only live Cytoscape usage today is a small, statically-laid-out graph) — so the right next step isn't "pick a millisecond target," it's "run a technical spike to learn what's achievable, then set the target from evidence." **Pre-approved fallback** if continuous scrubbing can't hit a workable budget on mobile: an anchored-to-known-transitions scrubber — the alternative explicitly considered and deferred during this PRD's drafting (see `.decision-log.md`, 2026-06-08). That fallback is *not* a redesign; architecture can reach for it directly without a new round of PM sign-off. Affects FR-1, FR-7.
 2. **Migration plan**: How should the existing `/power-structure` route and `PowerHierarchyExplorer` component be retired or redirected once this feature replaces them (§6)? Architecture-phase concern.
-3. **Historical data depth — a scoping decision with a fallback, not a yes/no feasibility check**: The available evidence (LokTantra's newest political dataset, `prisma/seed-political.ts`, is 100% hand-curated *current-day* data with zero historical rows, and no `Tenure`/Office-occupancy model exists yet in `prisma/schema.prisma`) strongly suggests the honest answer to "is there a sourced dataset back to 1947" is **no — assembling and verifying ~75 years of national-level Tenure records is itself a multi-month sourcing and data-modeling effort**, not a gap a feature build closes incidentally. `[NOTE FOR PM: this is a decision for you to make, not a fact for research to surface — the data almost certainly isn't there yet.]` The call to make: should MVP's Time Travel range start at a shallower, more sourceable depth (a commonly-used anchor is ~1990 onward, where records are denser and easier to verify) and extend to 1947 as its own expansion wave — the same "ship the shape, widen the data later" pattern already used for the state/MP/MLA cuts in §8.2? This must be resolved **before** FR-7 is sized for architecture; it is the single biggest determinant of whether "Time Travel to 1947" survives MVP as scoped.
+3. **Historical data depth — a scoping decision with a fallback, not a yes/no feasibility check**: The available evidence (LokTantra's newest political dataset, `prisma/seed-political.ts`, is 100% hand-curated *current-day* data with zero historical rows, and no `Tenure`/Office-occupancy model exists yet in `prisma/schema.prisma`) strongly suggests the honest answer to "is there a sourced dataset back to 1947" is **no — assembling and verifying ~75 years of national-level Tenure records is itself a multi-month sourcing and data-modeling effort**, not a gap a feature build closes incidentally. `[NOTE FOR PM: this is a decision for you to make, not a fact for research to surface — the data almost certainly isn't there yet.]` The call to make: should MVP's Time Travel range start at a shallower, more sourceable depth (a commonly-used anchor is ~1990 onward, where records are denser and easier to verify) and extend to 1947 as its own expansion wave — the same "ship the shape, widen the data later" pattern already used for the state/MP/MLA cuts in §8.2? This must be resolved **before** FR-7 is sized for architecture; it is the single biggest determinant of whether "Time Travel to 1947" survives MVP as scoped. **Resolution path (2026-12-05):** Story 5.3 backfills national-layer Tenures from Wikidata (`P39` position held, with start/end qualifiers) and produces a per-Office coverage report. The Time Travel start date is chosen from that report: 1947 if coverage is complete for the mapped Offices, otherwise the earliest date with full coverage.
 4. **Search infrastructure — likely needs new graph-aware work, not a reuse**: §11 originally carried "reuses `/api/search`" as a working assumption. On inspection, that pipeline is built for *document* retrieval (BM25+KNN over text content), while "jump to a Node while preserving the active Time Travel date" is a *temporal graph-resolution* query — a different problem shape that most likely needs new `GraphService` work regardless of which HTTP route fronts it. Treat reuse as unlikely rather than default, and confirm the real shape with architecture.
 5. **Data-model support for the three Office states**: FR-7 (§4.4) now names and locks the three states an Office can be in as of a selected date — occupied, vacant, and not-yet-established/discontinued. What remains genuinely open is whether `prisma/schema.prisma`'s current shape (which, per Open Question #3, has no `Tenure` model at all yet) can represent all three without a redesign, or whether this is simply part of the same data-modeling effort OQ#3 is already naming.
 

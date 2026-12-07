@@ -278,7 +278,7 @@ On this VM, following `/home/ubuntu/docs/host/adding-a-backend.md` and
   host port), `worker`, `app` (Next.js, host port 3001 or next free).
 - Nginx site `loktantra.161.118.167.148.nip.io` with Let's Encrypt.
 - Frontend on Vercel with `/api` rewritten to the VM.
-- The worker joins the `routineos_default` network to reach OmniRoute.
+- The worker joins the `ai-gateway` network to reach OmniRoute.
 - Secrets in the deploy clone's `.env` (gitignored).
 
 ## 9. Build order
