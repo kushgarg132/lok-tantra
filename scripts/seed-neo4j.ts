@@ -14,6 +14,8 @@
 import { config } from "dotenv"; config({ path: ".env.local" }); config();
 import neo4j, { type Driver } from "neo4j-driver";
 import { PrismaClient } from "@prisma/client";
+import { applyTenureEvent } from "../src/lib/neo4j/tenure-sync";
+import { buildTenureEvent } from "../src/lib/neo4j/tenure-event";
 
 const prisma = new PrismaClient();
 const RESET  = process.argv.includes("--reset");
@@ -56,6 +58,9 @@ async function main() {
     "CREATE CONSTRAINT case_id        IF NOT EXISTS FOR (c:Case)        REQUIRE c.id IS UNIQUE",
     "CREATE CONSTRAINT article_id     IF NOT EXISTS FOR (a:Article)     REQUIRE a.id IS UNIQUE",
     "CREATE CONSTRAINT ministry_id    IF NOT EXISTS FOR (m:Ministry)    REQUIRE m.id IS UNIQUE",
+    "CREATE CONSTRAINT position_id    IF NOT EXISTS FOR (p:Position)    REQUIRE p.id IS UNIQUE",
+    "CREATE INDEX holds_position_dates  IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() ON (r.startDate, r.endDate)",
+    "CREATE INDEX holds_position_tenure IF NOT EXISTS FOR ()-[r:HOLDS_POSITION]-() ON (r.tenureId)",
   ];
   for (const c of constraints) {
     try { await run(driver, c); } catch { /* already exists */ }
@@ -205,34 +210,28 @@ async function main() {
     `, { personId: p.id, partyId: p.partyId });
   }
 
-  // Person HOLDS_POSITION at Institution (by designation keyword match)
-  console.log("[Neo4j] Seeding Person→Institution position edges...");
-  const positionMap: Array<{ keywords: string[]; instSlug: string }> = [
-    { keywords: ["president"],         instSlug: "president" },
-    { keywords: ["vice president"],    instSlug: "vice-president" },
-    { keywords: ["prime minister"],    instSlug: "pm" },
-    { keywords: ["chief justice"],     instSlug: "supreme-court" },
-    { keywords: ["speaker"],           instSlug: "lok-sabha" },
-    { keywords: ["election commissioner"], instSlug: "eci" },
-    { keywords: ["chief minister"],    instSlug: "chief-minister" },
-    { keywords: ["minister"],          instSlug: "council-of-ministers" },
-    { keywords: ["member of parliament", " mp"],  instSlug: "lok-sabha" },
-  ];
-
-  for (const p of persons) {
-    const desig = (p.designation ?? "").toLowerCase();
-    for (const { keywords, instSlug } of positionMap) {
-      if (keywords.some(k => desig.includes(k))) {
-        const inst = institutions.find(i => i.slug === instSlug);
-        if (!inst) continue;
-        await run(driver, `
-          MATCH (p:Person {id: $personId}), (i:Institution {id: $instId})
-          MERGE (p)-[:HOLDS_POSITION]->(i)
-        `, { personId: p.id, instId: inst.id });
-        break;
-      }
-    }
+  // Position nodes, linked to their Institution
+  console.log("[Neo4j] Seeding Position nodes...");
+  const positions = await prisma.position.findMany({ select: { id: true, title: true, constitutionalBasis: true, institutionId: true } });
+  for (const pos of positions) {
+    await run(driver, `
+      MERGE (pos:Position {id: $id})
+      SET pos.title = $title, pos.constitutionalBasis = $constitutionalBasis
+      WITH pos
+      MATCH (i:Institution {id: $institutionId})
+      MERGE (pos)-[:PART_OF]->(i)
+    `, pos);
   }
+
+  // Person HOLDS_POSITION Position, one edge per Tenure (same Cypher as the neo4j-sync worker).
+  // Old keyword-matched Person→Institution edges are removed first.
+  console.log("[Neo4j] Seeding Tenure (HOLDS_POSITION) edges...");
+  await run(driver, "MATCH (:Person)-[r:HOLDS_POSITION]->(:Institution) DELETE r");
+  const tenures = await prisma.tenure.findMany();
+  for (const t of tenures) {
+    await applyTenureEvent((cypher, params) => run(driver, cypher, params), buildTenureEvent("upsert", t));
+  }
+  console.log(`[Neo4j] ${positions.length} positions, ${tenures.length} tenure edges.`);
 
   // ── 4. Constitutional APPOINTS edges ──────────────────────────────────────
   console.log("[Neo4j] Seeding constitutional appointment edges...");

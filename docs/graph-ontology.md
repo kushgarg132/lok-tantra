@@ -47,7 +47,7 @@ Edges are the core of the governance graph. Temporal edges carry `startDate` and
 | `PART_OF` | `Position` → `Institution` | — | Linking roles to bodies |
 | `HEADS_MINISTRY` | `Position` → `Ministry` | `startDate, endDate` | Executive leadership |
 | `MEMBER_OF` | `Person` → `Committee` | `startDate, endDate` | Committee assignments |
-| `HOLDS_POSITION` | `Person` → `Position` | `startDate, endDate` | Tracks who holds a role over time |
+| `HOLDS_POSITION` | `Person` → `Position` | `tenureId, startDate, endDate, startDateApproximate, mechanism` | One edge per Tenure (keyed by `tenureId`); kept in sync by the `neo4j-sync` worker |
 | `ADMINISTRATIVE_CONTROL_OVER` | `Ministry` → `Department` | — | Ministry controls department |
 
 ### 2.2 Legislative & Judicial

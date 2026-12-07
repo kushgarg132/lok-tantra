@@ -11,6 +11,8 @@ import { createLogger } from "../lib/observability/logger";
 import { withJobInstrumentation } from "../lib/observability/instrumentation";
 import type { ScraperSource } from "../lib/observability/scraper-run";
 import { prisma } from "../lib/db";
+import { closeNeo4jDriver } from "../lib/neo4j/driver";
+import { startNeo4jSyncWorker } from "./neo4j-sync";
 
 const SOURCE_PROBE_URLS: Partial<Record<ScraperSource, string>> = {
   ADR_MYNETA:    "https://myneta.info",
@@ -169,6 +171,9 @@ const imageIngestWorker = new Worker(
   { connection: redisConnection as any, concurrency: 3 },
 );
 
+// ── 5. Neo4j Sync Worker (PG → Neo4j, own DLQ: neo4j-sync-dlq) ────────────────
+const neo4jSyncWorker = startNeo4jSyncWorker();
+
 // ── Structured event logging + DLQ routing for all workers ───────────────────
 async function handleExhaustedJob(
   queueName: string,
@@ -235,7 +240,9 @@ process.on("SIGINT", async () => {
     scrapeHtmlWorker.close(),
     pdfOcrWorker.close(),
     imageIngestWorker.close(),
+    neo4jSyncWorker.close(),
   ]);
+  await closeNeo4jDriver();
   redisConnection.disconnect();
   process.exit(0);
 });

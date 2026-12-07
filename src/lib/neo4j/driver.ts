@@ -6,17 +6,14 @@ declare global {
 }
 
 /**
- * Initializes and returns the Neo4j driver singleton.
+ * Initializes and returns the Neo4j driver singleton (one connection pool per process).
+ * Cached on `global` so dev hot-reloads also reuse it.
  */
 export function getNeo4jDriver(): Driver {
-  if (process.env.NODE_ENV === "development") {
-    if (!global.__neo4j_driver) {
-      global.__neo4j_driver = createDriver();
-    }
-    return global.__neo4j_driver;
+  if (!global.__neo4j_driver) {
+    global.__neo4j_driver = createDriver();
   }
-
-  return createDriver();
+  return global.__neo4j_driver;
 }
 
 function createDriver(): Driver {
