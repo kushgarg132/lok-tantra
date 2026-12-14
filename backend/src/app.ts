@@ -7,8 +7,6 @@ import {
 import { classifyRoute } from "@/lib/security/route-class";
 import { healthRoutes } from "@/routes/health";
 import { graphRoutes } from "@/routes/graph";
-// ── Route group imports: one block per implementation wave (Story 6.2) ──
-// wave A (constitution, elections, parties, judiciary, timeline, learn, institutions)
 import { constitutionRoutes } from "@/routes/constitution";
 import { electionsRoutes } from "@/routes/elections";
 import { partiesRoutes } from "@/routes/parties";
@@ -16,21 +14,15 @@ import { judiciaryRoutes } from "@/routes/judiciary";
 import { timelineRoutes } from "@/routes/timeline";
 import { learnRoutes } from "@/routes/learn";
 import { institutionsRoutes } from "@/routes/institutions";
-
-// wave B (representatives, bureaucracy, simulator, citizen-action, sources)
 import { representativesRoutes } from "@/routes/representatives";
 import { bureaucracyRoutes } from "@/routes/bureaucracy";
 import { simulatorRoutes } from "@/routes/simulator";
 import { citizenActionRoutes } from "@/routes/citizen-action";
 import { sourcesRoutes } from "@/routes/sources";
-
-// wave C (search, assistant, media, moderation)
 import { searchRoutes } from "@/routes/search";
 import { assistantRoutes } from "@/routes/assistant";
 import { mediaRoutes } from "@/routes/media";
 import { moderationRoutes } from "@/routes/moderation";
-
-// wave D (admin)
 import { adminRoutes } from "@/routes/admin";
 
 
@@ -134,7 +126,6 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   // ── Route groups, all under /api ──
   await app.register(healthRoutes, { prefix: "/api" });
   await app.register(graphRoutes, { prefix: "/api" });
-  // wave A
   await app.register(constitutionRoutes, { prefix: "/api" });
   await app.register(electionsRoutes, { prefix: "/api" });
   await app.register(partiesRoutes, { prefix: "/api" });
@@ -142,21 +133,15 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   await app.register(timelineRoutes, { prefix: "/api" });
   await app.register(learnRoutes, { prefix: "/api" });
   await app.register(institutionsRoutes, { prefix: "/api" });
-
-  // wave B
   await app.register(representativesRoutes, { prefix: "/api" });
   await app.register(bureaucracyRoutes, { prefix: "/api" });
   await app.register(simulatorRoutes, { prefix: "/api" });
   await app.register(citizenActionRoutes, { prefix: "/api" });
   await app.register(sourcesRoutes, { prefix: "/api" });
-
-  // wave C
   await app.register(searchRoutes, { prefix: "/api" });
   await app.register(assistantRoutes, { prefix: "/api" });
   await app.register(mediaRoutes, { prefix: "/api" });
   await app.register(moderationRoutes, { prefix: "/api" });
-
-  // wave D
   await app.register(adminRoutes, { prefix: "/api/admin" });
 
   return app;

@@ -27,7 +27,9 @@ function applySecurityHeaders(res: NextResponse): NextResponse {
   return res;
 }
 
-// ── Simple Redis-based rate limiting (inline, no import to avoid edge issues) ─
+// ── In-memory rate limiting for what Next still serves: pages and /api/auth/* ─
+// Every other /api/* route is rewritten to the Fastify backend, which rate-limits
+// it on Redis (backend/src/lib/security/route-class.ts). Story 6.3 moves /api/auth.
 const rateLimitCache = new Map<string, { count: number; resetAt: number }>();
 
 function checkRateLimitMemory(key: string, limit: number, windowMs: number): { allowed: boolean; remaining: number } {
@@ -55,24 +57,21 @@ function maybeCleanup() {
   });
 }
 
-// ── Route classification ──────────────────────────────────────────────────────
+// ── Route classification (pages and /api/auth only; the backend has the full table) ──
 function classifyRoute(pathname: string): { cls: string; limit: number; windowMs: number } {
-  if (pathname.startsWith("/api/auth"))                return { cls: "auth",   limit: 15,  windowMs: 60_000 };
-  if (pathname.startsWith("/api/assistant"))           return { cls: "ai",     limit: 10,  windowMs: 60_000 };
-  if (pathname.startsWith("/api/search"))              return { cls: "search", limit: 60,  windowMs: 60_000 };
-  if (pathname.startsWith("/api/admin"))               return { cls: "admin",  limit: 300, windowMs: 60_000 };
-  if (pathname.startsWith("/api/moderation/flag"))     return { cls: "write",  limit: 20,  windowMs: 60_000 };
-  if (pathname.startsWith("/api"))                     return { cls: "api",    limit: 200, windowMs: 60_000 };
-  return                                                      { cls: "global", limit: 500, windowMs: 60_000 };
+  if (pathname.startsWith("/api/auth")) return { cls: "auth",   limit: 15,  windowMs: 60_000 };
+  return                                       { cls: "global", limit: 500, windowMs: 60_000 };
 }
 
 // ── Protected route patterns ──────────────────────────────────────────────────
-function isAdminRoute(pathname: string): boolean {
-  return pathname.startsWith("/admin") || pathname.startsWith("/api/admin");
+// /admin pages only: the backend enforces roles on /api/admin/* and /api/moderation/queue.
+function isAdminPage(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
-function isModerationRoute(pathname: string): boolean {
-  return pathname.startsWith("/api/moderation/queue");
+// API routes Next still serves itself (NextAuth, register) until Story 6.3.
+function isNextApiRoute(pathname: string): boolean {
+  return pathname.startsWith("/api/auth");
 }
 
 // ── Main middleware ───────────────────────────────────────────────────────────
@@ -89,6 +88,12 @@ export async function middleware(req: NextRequest) {
   }
 
   maybeCleanup();
+
+  // Backend API routes: Next only proxies them (next.config rewrites); the backend
+  // rate-limits and role-checks them. Security headers still apply below.
+  if (pathname.startsWith("/api") && !isNextApiRoute(pathname)) {
+    return applySecurityHeaders(NextResponse.next());
+  }
 
   // ── 1. Rate limiting ──────────────────────────────────────────
   const ip = (
@@ -115,12 +120,9 @@ export async function middleware(req: NextRequest) {
     );
   }
 
-  // ── 2. Authentication guard for protected routes ───────────────
-  const token = isAdminRoute(pathname) || isModerationRoute(pathname)
-    ? await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
-    : null;
-
-  if (isAdminRoute(pathname)) {
+  // ── 2. /admin pages: signed-in ADMIN only (UX gate; the backend is the boundary) ──
+  if (isAdminPage(pathname)) {
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
     if (!token) {
       const signInUrl = new URL("/auth/signin", req.url);
       signInUrl.searchParams.set("callbackUrl", pathname);
@@ -130,22 +132,6 @@ export async function middleware(req: NextRequest) {
     if (role !== "ADMIN") {
       return new NextResponse(
         JSON.stringify({ error: "Admin access required." }),
-        { status: 403, headers: { "Content-Type": "application/json" } },
-      );
-    }
-  }
-
-  if (isModerationRoute(pathname)) {
-    if (!token) {
-      return new NextResponse(
-        JSON.stringify({ error: "Authentication required." }),
-        { status: 401, headers: { "Content-Type": "application/json" } },
-      );
-    }
-    const role = (token.role as string) ?? "USER";
-    if (!["MODERATOR", "ADMIN"].includes(role)) {
-      return new NextResponse(
-        JSON.stringify({ error: "Moderator access required." }),
         { status: 403, headers: { "Content-Type": "application/json" } },
       );
     }

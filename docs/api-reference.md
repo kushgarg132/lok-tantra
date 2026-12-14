@@ -1,6 +1,19 @@
 # API Reference
 
-LokTantra exposes REST API routes at `/api/*`. All routes are implemented as Next.js Route Handlers.
+LokTantra exposes REST API routes at `/api/*`. Since Story 6.2 they are served by the Fastify backend (`backend/src/routes/`). The browser still calls same-origin `/api/*`: Next rewrites it to the backend (`BACKEND_URL`). Only `/api/auth/*` is still a Next route handler, until Story 6.3.
+
+### Authentication and roles
+
+Protected routes read the signed-in user's session cookie. Until Story 6.3 that is the NextAuth JWT cookie; after 6.3, the backend's `lt_session`.
+
+| Routes | Role needed |
+|---|---|
+| `/api/admin/*` (Bull Board at `/api/admin/queues` included) | `ADMIN` |
+| `/api/moderation/queue` | `MODERATOR` or `ADMIN` |
+| `POST /api/media/ingest`, `DELETE /api/media/entity/:type/:id` | `ADMIN` |
+
+- No valid session: `401 { "error": "Authentication required." }`.
+- Signed in with a lower role: `403 { "error": "Admin access required." }` (or `"Moderator access required."`).
 
 ## Conventions
 
@@ -352,11 +365,19 @@ Email/password registration.
 
 ### `GET /api/health`
 
-Returns service health status for load balancer probes and monitoring.
+Liveness only. It makes no database calls, so a dependency outage never restarts the API. Used by the Docker HEALTHCHECK.
 
-**Response**: `{ status: "ok" | "degraded" | "down", version, checks: { db, redis, ... }, ts }`.
+**Response**: `{ "status": "ok" }`.
 
-No auth required. Used by Kubernetes liveness and readiness probes.
+### `GET /api/health/ready`
+
+Readiness: it checks Postgres (`SELECT 1`) and Redis (ping).
+
+**Response**: `{ status: "healthy" | "degraded" | "unhealthy", version, checks: { postgres, redis }, ts }`.
+- Redis down: `degraded` (still 200).
+- Postgres down: `unhealthy`, with HTTP 503.
+
+Before Story 6.2 this body was served at `/api/health`.
 
 ### `GET /api/sources/verify`
 
@@ -364,8 +385,8 @@ Returns trusted data source status.
 
 ### `GET/DELETE /api/media/entity/[type]/[id]`
 
-Media asset management for an entity.
+Media asset management for an entity. `GET` is public. `DELETE` (soft delete) requires the `ADMIN` role.
 
 ### `POST /api/media/ingest`
 
-Triggers a media ingestion job for an entity. Requires auth.
+Triggers a media ingestion job for an entity. Requires the `ADMIN` role.

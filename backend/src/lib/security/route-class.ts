@@ -1,5 +1,6 @@
-// Route classes and per-minute limits. Same table as frontend/src/middleware.ts
-// (kept there until Story 6.2 moves the last Next API route).
+// Route classes and per-minute limits for every /api route the backend serves.
+// frontend/src/middleware.ts keeps only the auth (15) and global (500) rows for what Next
+// still serves (pages, /api/auth until Story 6.3): change them together.
 export type RouteClass = { cls: string; limit: number };
 
 export function classifyRoute(pathname: string): RouteClass {

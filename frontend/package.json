@@ -2,7 +2,7 @@
   "name": "@loktantra/frontend",
   "version": "0.1.0",
   "private": true,
-  "//": "TEMP until Epic 6 ends: @prisma/client, next-auth, @next-auth/prisma-adapter, bullmq, ioredis, neo4j-driver, bcryptjs, fuse.js, hono and @bull-board/* stay here only because pages and the remaining Next API routes still import backend code (Stories 6.2-6.4 remove them).",
+  "//": "TEMP until Epic 6 ends: @prisma/client, next-auth, @next-auth/prisma-adapter, bcryptjs (auth routes, Story 6.3) and ioredis, bullmq, neo4j-driver, fuse.js (pages and components that still import backend code through the @/lib bridge alias, Story 6.4) stay here only until those stories remove the imports.",
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate --schema ../backend/prisma/schema.prisma && next build",
@@ -12,8 +12,6 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@bull-board/api": "^5.20.0",
-    "@bull-board/hono": "^5.20.0",
     "@next-auth/prisma-adapter": "^1.0.7",
     "@prisma/client": "^5.15.0",
     "@tanstack/react-query": "^5.40.0",
@@ -25,7 +23,6 @@
     "d3": "^7.9.0",
     "framer-motion": "^11.2.0",
     "fuse.js": "^7.0.0",
-    "hono": "^4.4.0",
     "ioredis": "^5.4.1",
     "lucide-react": "^0.400.0",
     "maplibre-gl": "^4.5.0",

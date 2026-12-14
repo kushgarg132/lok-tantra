@@ -14,7 +14,7 @@ LokTantra is an interactive civic intelligence platform for understanding Indian
 - **Graph DB**: Neo4j (driver in `backend/src/lib/neo4j/`, service in `backend/src/lib/services/graph.service.ts`)
 - **Search**: Fuse.js (client-side knowledge retrieval), Elasticsearch 9 (full-text + hybrid BM25+KNN)
 - **Embeddings**: Voyage AI (`voyage-3`, 1024-dim) via `backend/src/lib/search/rag-pipeline.ts`
-- **AI**: Anthropic Claude API (`backend/src/lib/rag/generator.ts`, route at `frontend/src/app/api/assistant/route.ts` until Story 6.2)
+- **AI**: Anthropic Claude API (`backend/src/lib/rag/generator.ts`, route at `backend/src/routes/assistant.ts`)
 - **Queue / ETL**: BullMQ + Redis (`backend/src/worker/`, `backend/src/lib/etl/`)
 - **Auth**: NextAuth.js v4 — Google OAuth + bcrypt email/password
 - **Storage**: Local / Cloudflare R2 / AWS S3 (controlled by `STORAGE_PROVIDER` env)
@@ -27,7 +27,7 @@ Three npm workspaces (`backend`, `frontend`, `shared`).
 backend/            # Fastify API, Prisma, BullMQ worker, ETL, Neo4j (everything with a DB, queue, network or secret)
   src/app.ts        # buildApp(): Zod type provider, error envelope, 404 envelope, Redis rate limit
   src/server.ts     # listen on PORT (4000) + graceful shutdown (SIGINT/SIGTERM)
-  src/routes/       # Fastify route plugins, registered under /api (health, graph); tests in routes/__tests__
+  src/routes/       # Fastify route plugins, one per URL segment (constitution.ts, admin.ts, ...), registered in app.ts under /api; tests in routes/__tests__
   src/lib/          # see backend/src/lib/ below
   src/worker/       # BullMQ worker entrypoint + cron scheduler
   prisma/           # Prisma schema and seeds
@@ -37,7 +37,7 @@ shared/             # cross-app types (src/types) and static civic content (src/
 frontend/
   src/
     app/              # Next.js App Router pages
-    api/              # Next API routes still to port (Story 6.2)
+    api/auth/         # NextAuth + register: the only Next API routes left (Story 6.3 moves them)
     admin/            # Admin dashboard (moderation, observability)
     power-structure/  # Governance hierarchy explorer
     constitution/     # Interactive constitution browser
@@ -123,8 +123,9 @@ Run from the repo root.
 
 ## Transitional (Epic 6)
 - Frontend `tsconfig.json` maps `@/lib/*` to `./src/lib/*` then `../backend/src/lib/*`, so pages, components and the Next API routes that still import backend code keep compiling. Story 6.4 removes it and adds `check:boundaries`. Both apps map `@/types/*` and `@/data/*` to `shared/src/`.
-- Next API routes still in `frontend/src/app/api/` (everything except `/api/graph/temporal` and `/api/graph/expand`, which Fastify serves through a `next.config.mjs` rewrite to `BACKEND_URL`) move to Fastify in Story 6.2.
-- `frontend/src/middleware.ts` keeps its rate limits and role checks for those routes until 6.2. The backend copy of the route classes is `backend/src/lib/security/route-class.ts`: change both together.
+- Every `/api/*` route is served by the backend except `/api/auth/*` (NextAuth, register), which stays in Next until Story 6.3. `next.config.mjs` rewrites `/api/<anything but auth>` to `BACKEND_URL`.
+- Auth bridge until 6.3: the backend reads the NextAuth JWT cookie (`backend/src/lib/auth/session.ts`, needs the same `NEXTAUTH_SECRET` in `backend/.env`) and enforces roles with `requireRole(...)` (`lib/auth/guard.ts`): 401 without a session, 403 for a lower role. 6.3 swaps only the token format.
+- `frontend/src/middleware.ts` now does the security headers/CSP, the `/admin` page gate, and in-memory rate limits for pages and `/api/auth/*` only. The backend owns every other API rate limit (`backend/src/lib/security/route-class.ts`).
 - The frontend still depends on `@prisma/client`, `next-auth` and other server packages until 6.4.
 
 ## Data Sources
@@ -143,8 +144,8 @@ Run from the repo root.
 - Neo4j `GraphService` caches query results in-memory (LRU, 500-entry cap, 30-min TTL)
 - ETL ingestors in `src/lib/etl/ingestors/` write to PostgreSQL; future: sync to Neo4j via Redis events
 - `shared/src/data/` contains legacy static data (retained as reference, superseded by DB)
-- Admin routes at `/api/admin/*` are protected by middleware ADMIN role check
-- Moderation routes at `/api/moderation/queue` are protected by MODERATOR or ADMIN role check
+- Admin routes `/api/admin/*` (Bull Board at `/api/admin/queues` included) need ADMIN; `/api/moderation/queue` needs MODERATOR or ADMIN; `POST /api/media/ingest` and `DELETE /api/media/entity/*` need ADMIN. Enforced in the backend by `requireRole` (Story 6.2)
+- Route files must not import `@/lib/etl/queue` (or modules that import it) at the top: it opens Redis at import. Import it inside the handler; it registers its own shutdown closer
 
 ## Known Gaps (see AUDIT.md for full checklist and roadmap)
 - Next middleware rate limiter is in-memory (the Fastify backend's is on Redis); it goes away with the last Next API route in Story 6.2

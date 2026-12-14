@@ -34,11 +34,13 @@ const nextConfig = {
 };
 
 // ── API routes served by the Fastify backend ─────────────────────────────────
-// Story 6.4 generalises this to /api/:path*, once no Next API route is left.
+// Everything under /api except /api/auth/* goes to the backend. /api/auth stays in Next
+// until Story 6.3 (NextAuth, register). It is excluded in the source pattern because
+// array rewrites run before dynamic routes like /api/auth/[...nextauth].
+// Story 6.4 adds the production (Vercel) rewrite.
 const BACKEND_URL = (process.env.BACKEND_URL ?? "http://localhost:4000").replace(/\/+$/, "");
 nextConfig.rewrites = async () => [
-  { source: "/api/graph/temporal", destination: `${BACKEND_URL}/api/graph/temporal` },
-  { source: "/api/graph/expand",   destination: `${BACKEND_URL}/api/graph/expand` },
+  { source: "/api/:path((?!auth(?:/|$)).*)", destination: `${BACKEND_URL}/api/:path` },
 ];
 
 // ── CDN + Cache-Control headers ───────────────────────────────────────────────
