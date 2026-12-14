@@ -4,7 +4,7 @@ baseline_commit: a4ded1c
 
 # Story 6.3: Backend-Owned Auth
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-14 from epics.md Epic 6 (Story 6.3) and architecture Decision 9. -->
 
@@ -56,6 +56,29 @@ so that auth works without NextAuth and the backend controls access.
 - [x] Task 5: Verify
   - [x] 5.1 Backend tests, tsc on three workspaces, frontend build (no `/api` route left in its output).
   - [x] 5.2 Boot check through `next dev`: register, login, me, an admin route (401/403/200), logout, `/admin` redirect.
+
+### Review Findings
+
+- [x] [Review][Decision] Google sign-in links into an unverified password account (pre-hijack takeover) — **Kush (2026-12-14): link, mark the email verified and remove the password** (Google proves the address; a pre-registered attacker loses access).
+- [x] [Review][Decision] Guard trusts the 30-day token role (demoted/deleted admins keep access) — **Kush (2026-12-14): `requireRole` re-checks the role in the DB**; logout revocation of a copied token deferred.
+- [x] [Review][Patch] Login CSRF / forced logout: auth routes parse any content type (`text/plain` form posts work cross-site); require `application/json` on the auth POSTs [backend/src/routes/auth.ts]
+- [x] [Review][Patch] `callbackUrl` open redirect via tab/newline (`/%09/evil.com` → `//evil.com`); resolve against the origin [frontend/src/app/auth/signin/SignInForm.tsx]
+- [x] [Review][Patch] Concurrent register/google sign-ins hit P2002 and answer 500 (no transaction) [backend/src/routes/auth.ts]
+- [x] [Review][Patch] bcrypt truncates at 72 bytes but the cap is 200 characters [backend/src/routes/auth.ts]
+- [x] [Review][Patch] Tokens without `exp` verify forever (backend and middleware); require `exp` and `sub` [backend/src/lib/auth/token.ts, frontend/src/middleware.ts]
+- [x] [Review][Patch] Google cert-fetch/network failure reported as an invalid token (401, audited as failure); answer 503 [backend/src/lib/auth/google.ts]
+- [x] [Review][Patch] Google display name stored without `sanitizeName` [backend/src/routes/auth.ts]
+- [x] [Review][Patch] `/admin` page gate uses the token role (stale) while admin pages still read the DB through the bridge; check the current role through `/api/auth/me` [frontend/src/middleware.ts]
+- [x] [Review][Patch] Middleware reads only the first `lt_session` cookie and drops the query string from `callbackUrl` [frontend/src/middleware.ts]
+- [x] [Review][Patch] Sign-in form stays on "Please wait…" when fetch rejects [frontend/src/app/auth/signin/SignInForm.tsx]
+- [x] [Review][Patch] AuthProvider races (late `/me` after signOut or login; failed logout shown as signed out) [frontend/src/components/auth/AuthProvider.tsx]
+- [x] [Review][Patch] `validateConfig` accepts an `AUTH_JWT_SECRET` shorter than 32 bytes [backend/src/lib/config.ts]
+- [x] [Review][Patch] Leftover NextAuth/Google-secret config: k8s secrets template, deployment.md Google rows, ARCHITECTURE.md rows, schema comment; api-reference overstates "does not reveal accounts" [infra/k8s/02-secrets-template.yaml, docs/deployment.md, ARCHITECTURE.md, backend/prisma/schema.prisma, docs/api-reference.md]
+- [x] [Review][Patch] Tests: "another key" Google test signs HS256 (not a forged RS256); no limiter test drives `/api/auth/login` to 429; no tests for CSRF content type, races, linking policy, `safeCallback` [backend/src/routes/__tests__/auth.test.ts]
+- [x] [Review][Patch] Record unrecorded changes: register 201 message text, register's own 10/min limit and 429 message replaced by the `auth` class, auth routes validate with `safeParse` in the handler (flatten `details`) like the 6.2 lenient routes [story file]
+- [x] [Review][Defer] Register reveals an existing email (201 + cookie vs 200, and bcrypt timing) — deferred, pre-existing (the status difference was there before); a real fix needs email verification
+- [x] [Review][Defer] A copied token stays valid after logout (no server-side revocation) — deferred per Kush's choice; needs a session version column
+- [x] [Review][Defer] No per-account lockout (limit is per IP only) — deferred
 
 ## Dev Notes
 
@@ -128,6 +151,24 @@ Claude Opus 5.5 (claude-opus-5-5), inline (no subagents).
   - `NEXTAUTH_*` and `GOOGLE_CLIENT_SECRET` are gone. CI env updated.
 - **Shared contract:** `shared/src/types/auth.ts` (`AuthUser`, `AuthUserResponse`).
 
+- **Review patches (2026-12-14):**
+  - **Google linking (Kush's choice):** an existing email account is linked in one transaction that sets `emailVerified` and removes the password, audited as `auth.account_linked` (reason notes a removed password). A new Google user is created with its Account in a nested create. The display name goes through `sanitizeName`. A P2002 from a concurrent sign-in is retried once, so it is no longer a 500.
+  - **Role re-check (Kush's choice):** `requireRole` reads the current role from the DB (`setRoleLookup` test hook; the test helpers use the token role). A deleted user gets 401, a demotion applies at once, and `req.user.role` is the DB role. The `/admin` page gate verifies the token with `jose`, then asks the backend's `/api/auth/me` for the role, and answers 503 when the backend is unreachable.
+  - **CSRF:** every auth POST needs `application/json` or `application/*+json` (415 otherwise), so a cross-site `text/plain`, urlencoded or multipart form cannot sign a visitor in or out. The frontend's logout sends `{}` as JSON.
+  - **Register:** a P2002 race gets the generic 200. Passwords over 72 bytes get a 400, because bcrypt reads only 72.
+  - **Tokens:** they must carry `exp` and `sub` (backend and middleware). A Google certificate-fetch failure gives 503 and is not audited as a bad token. `validateConfig` rejects an `AUTH_JWT_SECRET` under 32 bytes.
+  - **Frontend:**
+    - `safeCallback` (`frontend/src/lib/auth/callback.ts`, with tests, the first frontend tests) resolves `callbackUrl` against the origin, which also blocks tab/newline tricks;
+    - the middleware tries every `lt_session` copy and keeps the query string in `callbackUrl`;
+    - the form recovers from network errors;
+    - AuthProvider ignores stale `/me` answers (sequence counter), keeps the state on a 429/5xx, and re-reads the session when logout fails.
+  - **Docs:** the k8s secrets template, deployment.md, ARCHITECTURE.md, schema comment, api-reference and CLAUDE.md are updated.
+- **Recorded after review:**
+  - the register 201 message is now "Account created. You are signed in." (it signs in);
+  - register's own 10/min Redis limit and its "Too many registration attempts" 429 are replaced by the backend `auth` class (15/min, generic 429);
+  - the auth routes validate with `safeParse` inside the handler (flatten `details`), like the 6.2 lenient routes, so they keep their own messages;
+  - the password field label now says 10+ characters, matching the rule.
+
 ### File List
 
 - .github/workflows/ci.yml (modified)
@@ -165,6 +206,11 @@ Claude Opus 5.5 (claude-opus-5-5), inline (no subagents).
 - frontend/src/components/moderation/FlagContent.tsx (modified)
 - frontend/src/middleware.ts (modified)
 - frontend/src/types/next-auth.d.ts (deleted)
+- frontend/src/lib/auth/callback.ts (new, review)
+- frontend/src/lib/auth/__tests__/callback.test.ts (new, review)
+- backend/src/lib/auth/guard.ts (modified, review)
+- backend/prisma/schema.prisma (comment, review)
+- infra/k8s/02-secrets-template.yaml (modified, review)
 - shared/src/types/auth.ts (new)
 - package-lock.json (modified)
 - _bmad-output/project-context.md (modified)
@@ -173,4 +219,5 @@ Claude Opus 5.5 (claude-opus-5-5), inline (no subagents).
 
 ## Change Log
 
+- 2026-12-14: Code review (Blind Hunter, Edge Case Hunter, Acceptance Auditor): 2 decisions (Kush: link and drop the password; DB role re-check), 15 patches applied, 3 deferred. Status → done.
 - 2026-12-14: Story 6.3 implemented: backend-owned auth (`lt_session`), NextAuth removed, sign-in UI on the backend routes. Status → review.

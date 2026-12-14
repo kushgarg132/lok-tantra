@@ -46,3 +46,9 @@
 - Bull Board lists 3 queues (`api-fetch`, `scrape-html`, `pdf-ocr`), not `image-ingest`. Pre-existing.
 - `/api/health/ready` opens a Redis connection and queries Postgres on every anonymous call and exposes `version`. Pre-existing (old `/api/health`); revisit with the VM deploy (5.5).
 - Decision (Kush, 2026-12-14), for Story 6.4: list endpoints still return heavy fields and two exceed the max-100 rule. Heavy fields: `GET /constitution?type=amendments` (`fullText`), citizen-action (all columns), simulator (steps with options/outcomes), timeline (all columns) and judiciary/constitution cases (full case bodies). Limits: judiciary 200, timeline 500. Trim fields with `select` and cap limits at 100 when 6.4 wires the pages to these endpoints and their real field needs are known.
+
+## Deferred from: code review of 6-3-backend-owned-auth.md (2026-12-14)
+
+- `/api/auth/register` reveals whether an email exists: 201 + `lt_session` for a new one, 200 with no cookie for a taken one, and the taken path skips the cost-12 bcrypt hash. The status difference existed before 6.3. A real fix needs email verification (send a link, same answer either way).
+- A copied `lt_session` stays valid after logout until it expires (30 days): there is no server-side revocation. Kush chose a DB role re-check in `requireRole` (demotion and deletion apply at once); a `User.sessionVersion` column would also revoke on logout.
+- No per-account lockout: the `auth` class limits login attempts per IP only (15/min), so a distributed guess of one account is not slowed.
