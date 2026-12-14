@@ -60,7 +60,6 @@ npm install
 cp backend/.env.example backend/.env           # API, worker, scripts, Prisma CLI
 cp frontend/.env.example frontend/.env.local   # Next.js
 # Set DATABASE_URL, NEO4J_PASSWORD, ANTHROPIC_API_KEY (backend) and AUTH_JWT_SECRET (both) at minimum.
-# Until Story 6.4 the frontend also needs the backend values listed at the bottom of its example.
 
 # 4. Start infrastructure (PostgreSQL, Redis, Neo4j; Elasticsearch with --profile search)
 docker compose up -d postgres redis neo4j

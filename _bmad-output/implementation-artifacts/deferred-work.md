@@ -40,15 +40,22 @@
 
 ## Deferred from: code review of 6-2-port-api-routes.md (2026-12-14)
 
-- Client IP through the Next rewrite: Next 14 proxies external rewrites without `xfwd`, so a client-sent `X-Forwarded-For` reaches the backend unchanged and the backend (trusting Next's loopback/private peer) uses it. Behind Next alone a client can choose its rate-limit bucket, the per-IP AI limit and the flag-dedup IP; with no XFF all users share Next's IP. Fix with the production chain (Vercel → Nginx `real_ip` → backend) in Stories 6.4/5.5.
+- Client IP through the Next rewrite: Next 14 proxies external rewrites without `xfwd`, so a client-sent `X-Forwarded-For` reaches the backend unchanged and the backend (trusting Next's loopback/private peer) uses it. Behind Next alone a client can choose its rate-limit bucket, the per-IP AI limit and the flag-dedup IP; with no XFF all users share Next's IP. Fix with the production chain (Vercel → Nginx `real_ip` → backend) in Story 5.5 (6.4 added the Vercel rewrite only).
 - Destructive admin actions (queue drain/requeue, scraper run, media soft-delete/ingest) write no audit event. Pre-existing.
 - `/api/representatives?party=<unknown>` ignores the filter and returns the unfiltered list. Pre-existing.
 - Bull Board lists 3 queues (`api-fetch`, `scrape-html`, `pdf-ocr`), not `image-ingest`. Pre-existing.
 - `/api/health/ready` opens a Redis connection and queries Postgres on every anonymous call and exposes `version`. Pre-existing (old `/api/health`); revisit with the VM deploy (5.5).
-- Decision (Kush, 2026-12-14), for Story 6.4: list endpoints still return heavy fields and two exceed the max-100 rule. Heavy fields: `GET /constitution?type=amendments` (`fullText`), citizen-action (all columns), simulator (steps with options/outcomes), timeline (all columns) and judiciary/constitution cases (full case bodies). Limits: judiciary 200, timeline 500. Trim fields with `select` and cap limits at 100 when 6.4 wires the pages to these endpoints and their real field needs are known.
+- Decision (Kush, 2026-12-14), for Story 6.4: list endpoints still return heavy fields and two exceed the max-100 rule. Heavy fields: `GET /constitution?type=amendments` (`fullText`), citizen-action (all columns), simulator (steps with options/outcomes), timeline (all columns) and judiciary/constitution cases (full case bodies). Limits: judiciary 200, timeline 500. Trim fields with `select` and cap limits at 100 when 6.4 wires the pages to these endpoints and their real field needs are known. **Done in 6.4** (list selects trimmed, limits capped at 100).
 
 ## Deferred from: code review of 6-3-backend-owned-auth.md (2026-12-14)
 
 - `/api/auth/register` reveals whether an email exists: 201 + `lt_session` for a new one, 200 with no cookie for a taken one, and the taken path skips the cost-12 bcrypt hash. The status difference existed before 6.3. A real fix needs email verification (send a link, same answer either way).
 - A copied `lt_session` stays valid after logout until it expires (30 days): there is no server-side revocation. Kush chose a DB role re-check in `requireRole` (demotion and deletion apply at once); a `User.sessionVersion` column would also revoke on logout.
 - No per-account lockout: the `auth` class limits login attempts per IP only (15/min), so a distributed guess of one account is not slowed.
+
+## Deferred from: dev of 6-4-frontend-on-api-only.md (2026-12-14)
+
+- `GET /api/timeline?category=` accepts `constitution | elections | …`, but the seeded categories are `political`, `constitutional`, `judicial`, `electoral`, `economic`, so filtering by a real category gets a 400. Pre-existing.
+- Case `summary`/`impact` are now only in `/api/views/constitution` and `/api/views/judiciary`: the case lists dropped them (6.2 decision) and there is no case detail endpoint. Add `GET /api/judiciary?id=` if a client needs one case's body.
+- A view is all-or-nothing: one failed query answers 500 and the page renders its whole empty state (the old pages fell back per query).
+- `ObservabilityDashboard` still holds alert history and diagnostics as `any[]`. Pre-existing.

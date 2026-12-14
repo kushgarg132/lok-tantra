@@ -65,7 +65,7 @@ frontend/
     search/           # GovernanceSearch
     simulator/        # Governance simulator
     providers/        # ThemeProvider
-  lib/utils.ts      # UI helper (clsx/tailwind-merge), the only frontend lib file
+  lib/              # utils.ts (clsx/tailwind-merge), api/ (server.ts apiGet/apiGetOr, client.ts apiFetch), auth/callback.ts, constants.ts (navigation)
 backend/src/lib/
     auth/           # Session JWT (token.ts), cookie reader (session.ts), requireRole guard, Google ID-token check, permissions
     audit/          # Audit event service
@@ -114,21 +114,22 @@ Run from the repo root.
 - `npm run dev -w backend` — Fastify API in watch mode (port 4000); `npm run start -w backend` without watch
 - `npm test -w backend` — backend tests (Neo4j integration tests need `NEO4J_TEST_URI`); `npm test -w frontend`
 - `npm run typecheck -w backend` / `-w frontend` — `tsc --noEmit`
-- `npm run build -w frontend` — production build (runs `prisma generate` first, transitional)
+- `npm run build -w frontend` — production build (needs no DB or Redis env; pages render on demand)
+- `npm run check:boundaries -w frontend` — fails if the frontend imports a server package (`@prisma/client`, `ioredis`, `bullmq`, `neo4j-driver`, `@elastic/elasticsearch`) or backend code
 - `npm run worker -w backend` — BullMQ ETL worker
 - `npm run db:generate -w backend`, `db:push`, `db:seed`, `db:studio` — Prisma
 
 - Env files are per workspace (each app runs from its own folder): `backend/.env` (API, worker, scripts, Prisma CLI; loaded by `backend/src/env.ts`, imported first) and `frontend/.env.local` (Next). Templates: `backend/.env.example`, `frontend/.env.example`.
 
-## Transitional (Epic 6)
-- Frontend `tsconfig.json` maps `@/lib/*` to `./src/lib/*` then `../backend/src/lib/*`, so pages and components that still import backend code keep compiling. Story 6.4 removes it and adds `check:boundaries`. Both apps map `@/types/*` and `@/data/*` to `shared/src/`.
-- Every `/api/*` route is served by the backend; `next.config.mjs` rewrites `/api/:path*` to `BACKEND_URL` (production Vercel rewrite in 6.4).
-- The frontend still depends on `@prisma/client` and `ioredis` (through the bridge) until 6.4.
+## Frontend on the API only (Story 6.4)
+- The frontend has no database, Redis or backend-code access: `@/lib/*` is `frontend/src/lib/*` only; both apps map `@/types/*` and `@/data/*` to `shared/src/`. Wire types (JSON shapes, Dates as ISO strings) live in `shared/src/types/`.
+- Civic pages read `GET /api/views/<page>` (`backend/src/routes/views/<page>.ts`, type `shared/src/types/views/<page>.ts`): exactly the page's props, selected fields only, not paginated (bounded seeded data). The page is `dynamic = "force-dynamic"` and calls `apiGetOr(path, empty, { revalidate })` from `frontend/src/lib/api/server.ts`, which caches in the Next data cache (`unstable_cache`), so `next build` never calls the backend and a view is not a backend call per request. Browser code uses relative `/api` (`lib/api/client.ts`).
+- Server-side base URL: `API_BASE_URL`, else `BACKEND_URL`, else `http://localhost:4000` (pages and the `/admin` middleware gate). `/api/*` from the browser: `next.config.mjs` rewrites to `BACKEND_URL` in development (or when `BACKEND_URL` is set); in production `frontend/vercel.json` rewrites to `https://loktantra.161.118.167.148.nip.io` (Story 5.5).
 
 ## Auth (Story 6.3)
 - The backend issues `lt_session` (HS256 JWT: `sub`, `role`, `email`; 30 days; httpOnly, SameSite=Lax, Path=/, Secure in production) from `POST /api/auth/login`, `/register` (201) and `/google`; `/logout` clears it; `GET /api/auth/me` returns `{ user }` or `{ user: null }`. `AUTH_JWT_SECRET` (32+ bytes) must be the same in `backend/.env` and `frontend/.env.local`.
 - Backend: protect routes with `onRequest: requireRole("ADMIN")` (`lib/auth/guard.ts`; 401 no/invalid session or deleted user, 403 lower role, sets `req.user`); read an optional session with `getSessionUser(req)`. Tests: `sessionCookie(role)` from `routes/__tests__/helpers.ts` (the helpers make the guard take the token role as the DB role; `setRoleLookup` overrides it).
-- Frontend: `useAuth()` from `components/auth/AuthProvider.tsx` (`user`, `status`, `refresh`, `signOut`); `middleware.ts` gates `/admin` pages: it verifies `lt_session` with `jose`, then asks the backend's `/api/auth/me` for the current role (until 6.4 the admin pages read the DB through the bridge, so this gate is a real boundary). Google sign-in is the GIS button (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`) posting the ID token to `/api/auth/google`.
+- Frontend: `useAuth()` from `components/auth/AuthProvider.tsx` (`user`, `status`, `refresh`, `signOut`); `middleware.ts` gates `/admin` pages: it verifies `lt_session` with `jose`, then asks the backend's `/api/auth/me` for the current role (the admin data itself comes from `requireRole`-guarded backend routes). Google sign-in is the GIS button (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`) posting the ID token to `/api/auth/google`.
 - `requireRole` and the `/admin` page gate check the current role in the DB (the token role is not trusted), so a demotion or deletion applies at once. Logout only clears the cookie (no server-side revocation yet).
 - Auth POSTs require `content-type: application/json` (415 otherwise): this is the CSRF defence for the cookie, keep it.
 - Google sign-in links an existing email account and removes its password (the address is proven by Google).
@@ -145,7 +146,7 @@ Run from the repo root.
 
 ## Architecture Notes
 - All data stored in PostgreSQL via Prisma ORM
-- Server components query DB via `src/lib/data/` (backend, through the bridge alias until 6.4) typed query functions; pages pass serialized props to client components
+- Server components fetch their page view from the backend (`/api/views/<page>`); pages pass the props to client components. The backend queries the DB with Prisma (`backend/src/lib/data/` holds typed query functions)
 - API routes use the service layer (`src/lib/services/`) for graph and cross-entity logic
 - Neo4j `GraphService` caches query results in-memory (LRU, 500-entry cap, 30-min TTL)
 - ETL ingestors in `src/lib/etl/ingestors/` write to PostgreSQL; future: sync to Neo4j via Redis events
@@ -158,5 +159,4 @@ Run from the repo root.
 - ETL ingestors lack `prisma.$transaction()` wrapping — partial-ingest risk on job failure
 - BullMQ has no dead-letter queue handler or alerting on exhausted retries
 - `recharts`, `maplibre-gl`, `d3` have zero active imports — remove when features confirmed dropped
-- Public civic pages (`/constitution`, `/elections`, etc.) have no `revalidate` — every request hits DB
 - AI assistant response is not streamed — full buffer before returning (~3–8s latency for long answers)

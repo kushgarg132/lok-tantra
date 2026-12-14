@@ -39,11 +39,11 @@ _This file contains critical rules and patterns that AI agents must follow when 
   |---|---|---|
   | `@/types/*` | `shared/src/types/*` | `shared/src/types/*` |
   | `@/data/*` | `shared/src/data/*` | `shared/src/data/*` |
-  | `@/lib/*` | `backend/src/lib/*` (via `@/*`) | `frontend/src/lib/*`, then `backend/src/lib/*` (**TEMP bridge until Story 6.4**) |
+  | `@/lib/*` | `backend/src/lib/*` (via `@/*`) | `frontend/src/lib/*` only (Story 6.4; `npm run check:boundaries -w frontend` enforces it) |
   | `@/*` | `backend/src/*` | `frontend/src/*` |
 
   vitest mirrors these in `resolve.alias`; Next compiles the outside folders through `experimental.externalDir`
-- **Transitional (Epic 6):** 6.2 ports the remaining Next API routes to Fastify (until then `frontend/src/middleware.ts` keeps their rate limits and role checks, and `backend/src/lib/security/route-class.ts` is a copy of its route table: change both together); 6.3 moves auth to the backend; 6.4 puts pages on the API only, drops the bridge alias and the frontend's server deps, and adds `check:boundaries`. Since Story 6.2 every `/api/*` route is on Fastify except `/api/auth/*` (Next rewrites the rest to `BACKEND_URL`, default `http://localhost:4000`)
+- **Transitional (Epic 6):** 6.2 ports the remaining Next API routes to Fastify (until then `frontend/src/middleware.ts` keeps their rate limits and role checks, and `backend/src/lib/security/route-class.ts` is a copy of its route table: change both together); 6.3 moves auth to the backend; 6.4 put pages on the API only: civic pages read `GET /api/views/<page>` through `frontend/src/lib/api/server.ts` (cached with the page's revalidate), the bridge alias and the frontend's server deps are gone, and `check:boundaries` guards it. Every `/api/*` route is on Fastify (Next rewrites to `BACKEND_URL` in development, `frontend/vercel.json` to the VM in production)
 - No project-level `.eslintrc`/`.prettierrc` — relies on `eslint-config-next` defaults via `next lint`
 
 ## Critical Implementation Rules
