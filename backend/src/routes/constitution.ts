@@ -16,6 +16,20 @@ const ConstitutionQuery = z.object({
   offset:   z.coerce.number().int().min(0).default(0),
 });
 
+// List selects (Story 6.4 trims). Amendment `fullText` is the full amendment act: never in a list.
+// Case `summary` and `impact` are the case's body text (free-length columns, filled by ETL):
+// lists keep `significance`, the one-line headline (under ~200 chars in the seeds), and leave the
+// bodies to GET /views/constitution and /views/judiciary, which render them.
+export const AMENDMENT_LIST_SELECT = {
+  id: true, number: true, year: true, dateEnacted: true, description: true, significance: true,
+} as const;
+
+export const CASE_LIST_SELECT = {
+  id: true, name: true, citation: true, year: true, dateDecided: true, significance: true,
+  court:               { select: { id: true, name: true, type: true } },
+  articlesInterpreted: { select: { id: true, number: true, title: true } },
+} as const;
+
 // ─── GET /constitution/search ────────────────────────────────────────────────
 
 const ARTICLE_RE = /\bart(?:icle)?\.?\s*(\d+[A-Z]?(?:\(\d+\))?(?:\([a-z]\))?)/gi;
@@ -189,7 +203,7 @@ export const constitutionRoutes: FastifyPluginAsyncZod = async (app) => {
         ? { OR: [{ description: { contains: search, mode: "insensitive" as const } }] }
         : {};
       const [amendments, total] = await prisma.$transaction([
-        prisma.amendment.findMany({ where, orderBy: { number: "asc" }, take: limit, skip: offset }),
+        prisma.amendment.findMany({ where, select: AMENDMENT_LIST_SELECT, orderBy: { number: "asc" }, take: limit, skip: offset }),
         prisma.amendment.count({ where }),
       ]);
       return { data: amendments, total, limit, offset };
@@ -205,10 +219,7 @@ export const constitutionRoutes: FastifyPluginAsyncZod = async (app) => {
       const [cases, total] = await prisma.$transaction([
         prisma.landmarkCase.findMany({
           where,
-          include: {
-            court:               { select: { id: true, name: true, type: true } },
-            articlesInterpreted: { select: { id: true, number: true, title: true } },
-          },
+          select:  CASE_LIST_SELECT,
           orderBy: { year: "asc" },
           take:    limit,
           skip:    offset,

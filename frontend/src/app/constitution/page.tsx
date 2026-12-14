@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import { apiGetOr } from "@/lib/api/server";
+import type { ConstitutionView } from "@/types/views/constitution";
 import { ConstitutionExplorer } from "@/components/constitution/ConstitutionExplorer";
 
-export const revalidate = 86400; // Constitution text changes at most once per day
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Constitution of India — LokTantra",
@@ -11,67 +12,11 @@ export const metadata: Metadata = {
 };
 
 export default async function ConstitutionPage() {
-  const [parts, articles, amendments, cases] = await Promise.all([
-    prisma.constitutionPart.findMany({ orderBy: { number: "asc" } }).catch(() => []),
-    prisma.constitutionArticle.findMany({
-      include: { amendments: true, cases: true, part: true },
-      orderBy: { number: "asc" },
-    }).catch(() => []),
-    prisma.amendment.findMany({
-      include: { articlesAffected: { select: { number: true } } },
-      orderBy: { number: "asc" },
-    }).catch(() => []),
-    prisma.landmarkCase.findMany({
-      include: { articlesInterpreted: { select: { number: true } } },
-      orderBy: { year: "asc" },
-    }).catch(() => []),
-  ]);
-
-  const serializedArticles = articles.map((a) => ({
-    id: a.id,
-    number: a.number,
-    title: a.title,
-    text: a.text,
-    explanation: a.explanation,
-    category: a.category,
-    partNum: a.part.number,
-    relatedArticles: a.relatedArticles,
-    amendments: a.amendments.map((am) => ({
-      id: am.id,
-      number: am.number,
-      year: am.year,
-      description: am.description,
-      significance: am.significance,
-    })),
-    cases: a.cases.map((c) => ({ id: c.id, name: c.name })),
-  }));
-
-  const serializedAmendments = amendments.map((a) => ({
-    id: a.id,
-    number: a.number,
-    year: a.year,
-    title: `${a.number}${a.number === 1 ? "st" : a.number === 2 ? "nd" : a.number === 3 ? "rd" : "th"} Amendment`,
-    description: a.description,
-    significance: a.significance,
-    articlesAmended: a.articlesAffected.map((x) => x.number),
-  }));
-
-  const serializedCases = cases.map((c) => ({
-    id: c.id,
-    name: c.name,
-    citation: c.citation,
-    year: c.year,
-    summary: c.summary,
-    significance: c.significance,
-    impact: c.impact,
-    articlesInterpreted: c.articlesInterpreted.map((a) => a.number),
-  }));
-
-  const serializedParts = parts.map((p) => ({
-    number: p.number,
-    name: p.name,
-    articles: p.articles,
-  }));
+  const { articles, amendments, cases } = await apiGetOr<ConstitutionView>(
+    "/api/views/constitution",
+    { articles: [], amendments: [], cases: [] },
+    { revalidate: 86400 }, // Constitution text changes at most once per day
+  );
 
   return (
     <div className="min-h-screen">
@@ -93,10 +38,9 @@ export default async function ConstitutionPage() {
       </section>
 
       <ConstitutionExplorer
-        parts={serializedParts}
-        articles={serializedArticles}
-        amendments={serializedAmendments}
-        cases={serializedCases}
+        articles={articles}
+        amendments={amendments}
+        cases={cases}
       />
     </div>
   );

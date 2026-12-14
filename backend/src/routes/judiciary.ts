@@ -1,19 +1,14 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "@/lib/db";
-
-const caseInclude = {
-  court:               { select: { id: true, name: true, type: true } },
-  articlesInterpreted: { select: { id: true, number: true, title: true } },
-} as const;
+import { CASE_LIST_SELECT } from "./constitution";
 
 export const judiciaryRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/judiciary", {
     schema: {
       querystring: z.object({
         type:   z.enum(["courts", "cases", "writs"]).optional(),
-        // max 200 (not the usual 100): kept from the Next route for contract parity.
-        limit:  z.coerce.number().int().min(1).max(200).default(100),
+        limit:  z.coerce.number().int().min(1).max(100).default(100),
         offset: z.coerce.number().int().min(0).default(0),
       }),
     },
@@ -29,7 +24,7 @@ export const judiciaryRoutes: FastifyPluginAsyncZod = async (app) => {
     if (type === "cases") {
       const [cases, total] = await prisma.$transaction([
         prisma.landmarkCase.findMany({
-          include: caseInclude,
+          select:  CASE_LIST_SELECT,
           orderBy: { year: "asc" },
           take:    limit,
           skip:    offset,
@@ -46,7 +41,7 @@ export const judiciaryRoutes: FastifyPluginAsyncZod = async (app) => {
 
     const [courts, cases, writs] = await Promise.all([
       prisma.court.findMany({ orderBy: { type: "asc" } }),
-      prisma.landmarkCase.findMany({ include: caseInclude, orderBy: { year: "asc" }, take: 200 }),
+      prisma.landmarkCase.findMany({ select: CASE_LIST_SELECT, orderBy: { year: "asc" }, take: 100 }),
       prisma.writ.findMany(),
     ]);
 

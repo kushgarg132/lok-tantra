@@ -26,15 +26,18 @@ describe("GET /api/judiciary", () => {
     const res = await get("/api/judiciary");
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: { courts: [{ id: "sc" }], cases: [{ id: "c1" }], writs: [{ id: "w1" }] } });
-    expect(prisma.landmarkCase.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 200 }));
+    expect(prisma.landmarkCase.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 100 }));
   });
 
   it("type=cases is paginated", async () => {
     prisma.landmarkCase.findMany.mockResolvedValue([{ id: "c1" }]);
     prisma.landmarkCase.count.mockResolvedValue(7);
-    const res = await get("/api/judiciary?type=cases&limit=200&offset=5");
-    expect(res.json()).toEqual({ data: [{ id: "c1" }], total: 7, limit: 200, offset: 5 });
-    expect(prisma.landmarkCase.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 200, skip: 5, orderBy: { year: "asc" } }));
+    const res = await get("/api/judiciary?type=cases&limit=100&offset=5");
+    expect(res.json()).toEqual({ data: [{ id: "c1" }], total: 7, limit: 100, offset: 5 });
+    const call = prisma.landmarkCase.findMany.mock.calls[0][0];
+    expect(call).toMatchObject({ take: 100, skip: 5, orderBy: { year: "asc" } });
+    expect(call.select).toMatchObject({ id: true, name: true, year: true, significance: true });
+    for (const body of ["summary", "impact"]) expect(call.select).not.toHaveProperty(body);
   });
 
   it("type=courts and type=writs return a data list", async () => {
@@ -44,7 +47,7 @@ describe("GET /api/judiciary", () => {
     expect((await get("/api/judiciary?type=writs")).json()).toEqual({ data: [{ id: "hab" }] });
   });
 
-  it.each(["type=x", "limit=201", "limit=0", "offset=-1"])("rejects %s with 400", async (q) => {
+  it.each(["type=x", "limit=101", "limit=0", "offset=-1"])("rejects %s with 400", async (q) => {
     const res = await get(`/api/judiciary?${q}`);
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({ error: "Invalid query parameters", details: expect.any(Array) });
