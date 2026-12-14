@@ -71,7 +71,8 @@ function isAdminPage(pathname: string): boolean {
 // The session cookie the backend sets at sign-in (backend/src/lib/auth/token.ts).
 const SESSION_COOKIE = "lt_session";
 
-const BACKEND_URL = (process.env.BACKEND_URL ?? "http://localhost:4000").replace(/\/+$/, "");
+// The backend as the Next server reaches it: same resolution as lib/api/server.ts.
+const API_BASE_URL = (process.env.API_BASE_URL ?? process.env.BACKEND_URL ?? "http://localhost:4000").replace(/\/+$/, "");
 
 /** True when one of the lt_session cookies is a valid HS256 token (same AUTH_JWT_SECRET as the backend). */
 async function hasValidSession(req: NextRequest): Promise<boolean> {
@@ -96,7 +97,7 @@ async function hasValidSession(req: NextRequest): Promise<boolean> {
  */
 async function currentRole(req: NextRequest): Promise<string | null | "unavailable"> {
   try {
-    const res = await fetch(`${BACKEND_URL}/api/auth/me`, {
+    const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
       headers: { cookie: req.headers.get("cookie") ?? "" },
       cache: "no-store",
     });

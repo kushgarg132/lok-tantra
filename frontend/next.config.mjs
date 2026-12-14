@@ -37,12 +37,15 @@ const nextConfig = {
 };
 
 // ── API routes served by the Fastify backend ─────────────────────────────────
-// Every /api/* request goes to the backend (Next serves no API routes since Story 6.3).
-// Story 6.4 adds the production (Vercel) rewrite.
-const BACKEND_URL = (process.env.BACKEND_URL ?? "http://localhost:4000").replace(/\/+$/, "");
-nextConfig.rewrites = async () => [
-  { source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` },
-];
+// Every /api/* request goes to the backend (Next serves no API routes). In development Next
+// rewrites it to BACKEND_URL; in production Vercel does (frontend/vercel.json, to the VM).
+// Set BACKEND_URL to rewrite in production too (e.g. `next start` behind your own proxy).
+const BACKEND_URL = process.env.BACKEND_URL?.replace(/\/+$/, "");
+const DEV = process.env.NODE_ENV !== "production";
+nextConfig.rewrites = async () =>
+  DEV || BACKEND_URL
+    ? [{ source: "/api/:path*", destination: `${BACKEND_URL ?? "http://localhost:4000"}/api/:path*` }]
+    : [];
 
 // ── CDN + Cache-Control headers ───────────────────────────────────────────────
 nextConfig.headers = async () => [
