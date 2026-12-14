@@ -1,0 +1,43 @@
+import { unstable_cache } from "next/cache";
+
+/**
+ * Server-side access to the backend API (server components). Story 6.4: the frontend has no
+ * database or Redis access; every page reads through the backend.
+ *
+ * The base URL is API_BASE_URL (the backend as the Next server reaches it), falling back to
+ * BACKEND_URL and then the local dev backend.
+ */
+export function apiBaseUrl(): string {
+  return (process.env.API_BASE_URL ?? process.env.BACKEND_URL ?? "http://localhost:4000").replace(/\/+$/, "");
+}
+
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly path: string) {
+    super(`GET ${path} answered ${status}`);
+  }
+}
+
+async function fetchJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${apiBaseUrl()}${path}`, { cache: "no-store", headers: { accept: "application/json" } });
+  if (!res.ok) throw new ApiError(res.status, path);
+  return (await res.json()) as T;
+}
+
+/**
+ * GET a public backend endpoint, cached in the Next data cache for `revalidate` seconds, so a
+ * page view is not one backend call per request. Pages render on demand (dynamic), so
+ * `next build` never calls the backend. Failures are not cached; they throw.
+ */
+export function apiGet<T>(path: string, { revalidate }: { revalidate: number }): Promise<T> {
+  return unstable_cache(() => fetchJson<T>(path), ["api", path], { revalidate, tags: [`api:${path}`] })();
+}
+
+/** apiGet that answers `fallback` (and logs) when the backend is unreachable or answers an error. */
+export async function apiGetOr<T>(path: string, fallback: T, opts: { revalidate: number }): Promise<T> {
+  try {
+    return await apiGet<T>(path, opts);
+  } catch (err) {
+    console.error(`[api] ${err instanceof Error ? err.message : String(err)}`);
+    return fallback;
+  }
+}

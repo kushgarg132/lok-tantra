@@ -7,6 +7,7 @@ import {
 import { classifyRoute } from "@/lib/security/route-class";
 import { healthRoutes } from "@/routes/health";
 import { authRoutes } from "@/routes/auth";
+import { viewRoutes } from "@/routes/views";
 import { graphRoutes } from "@/routes/graph";
 import { constitutionRoutes } from "@/routes/constitution";
 import { electionsRoutes } from "@/routes/elections";
@@ -145,6 +146,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   await app.register(moderationRoutes, { prefix: "/api" });
   await app.register(adminRoutes, { prefix: "/api/admin" });
   await app.register(authRoutes, { prefix: "/api/auth" });
+  await app.register(viewRoutes, { prefix: "/api" });
 
   return app;
 }
