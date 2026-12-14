@@ -1,0 +1,26 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@/types/*": [
+        "../shared/src/types/*"
+      ],
+      "@/data/*": [
+        "../shared/src/data/*"
+      ],
+      "@/*": [
+        "./src/*"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "scripts/**/*.ts",
+    "prisma/**/*.ts",
+    "../frontend/src/types/next-auth.d.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ],
+  "//": "TEMP until Story 6.3: the NextAuth session type augmentation is needed by src/lib/auth/options.ts, which 6.3 deletes."
+}

@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@/types/*": ["./src/types/*"],
+      "@/data/*": ["./src/data/*"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

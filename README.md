@@ -53,87 +53,78 @@ LokTantra is an interactive, open-source civic intelligence platform that makes 
 git clone https://github.com/loktantra/democracy.git
 cd democracy
 
-# 2. Install dependencies
+# 2. Install dependencies (all three workspaces)
 npm install
 
 # 3. Configure environment
 cp .env.example .env
 # Edit .env — set DATABASE_URL, NEXTAUTH_SECRET, ANTHROPIC_API_KEY at minimum
 
-# 4. Start infrastructure (PostgreSQL, Neo4j, Redis, Elasticsearch)
-docker-compose up -d
+# 4. Start infrastructure (PostgreSQL, Redis, Neo4j; Elasticsearch with --profile search)
+docker compose up -d postgres redis neo4j
 
 # 5. Push Prisma schema and seed data
-npm run db:push
-npm run db:seed
+npm run db:push -w backend
+npm run db:seed -w backend
 
-# 6. Start the dev server
-npm run dev
+# 6. Start the API (port 4000) and the web app (port 3000) in two terminals
+npm run dev -w backend
+npm run dev -w frontend
 ```
 
-Visit `http://localhost:3000`.
+Visit `http://localhost:3000`. The frontend proxies the API routes that have moved to Fastify (`/api/graph/*`) to `BACKEND_URL` (default `http://localhost:4000`).
 
 ### Running the ETL Worker
 
 The ETL worker processes scraping jobs from BullMQ. Run it in a separate terminal:
 
 ```bash
-npm run worker
+npm run worker -w backend
 ```
 
 ### Available Commands
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start Next.js development server (HMR) |
-| `npm run build` | Production build |
-| `npm run start` | Start production server |
-| `npm run lint` | Run ESLint |
-| `npm run worker` | Start BullMQ ETL worker process |
-| `npm run db:generate` | Generate Prisma client after schema changes |
-| `npm run db:push` | Push Prisma schema to database (dev) |
-| `npm run db:seed` | Seed database with initial civic data |
-| `npm run db:studio` | Open Prisma Studio |
+| `npm run dev -w frontend` | Next.js development server (HMR) on port 3000 |
+| `npm run build -w frontend` | Frontend production build |
+| `npm run dev -w backend` | Fastify API with watch mode on port 4000 |
+| `npm run start -w backend` | Fastify API without watch mode |
+| `npm test -w backend` | Backend tests (Neo4j integration tests run only when `NEO4J_TEST_URI` is set) |
+| `npm test -w frontend` | Frontend tests |
+| `npm run worker -w backend` | BullMQ ETL worker process |
+| `npm run db:generate -w backend` | Generate Prisma client after schema changes |
+| `npm run db:push -w backend` | Push Prisma schema to database (dev) |
+| `npm run db:seed -w backend` | Seed database with initial civic data |
+| `npm run db:studio -w backend` | Open Prisma Studio |
+
+Docker images build from the repo root: `docker build -f backend/Dockerfile .` (API) and `docker build -f backend/Dockerfile.worker .` (worker). The root `Dockerfile`, `infra/k8s` and `infra/terraform` are legacy and not used by the VM deploy.
 
 ## Project Structure
 
+npm workspaces: `backend`, `frontend`, `shared`.
+
 ```
-src/
-  app/                  # Next.js App Router pages
-    api/                # REST API route handlers
-    admin/              # Admin dashboard (moderation, observability)
-    constitution/       # Constitutional browser
-    elections/          # Election analytics
-    power-structure/    # Governance hierarchy explorer
-    representatives/    # Find-your-representative
-    judiciary/          # Courts and landmark cases
-    parties/            # Political party profiles
-    bureaucracy/        # Administrative hierarchy
-    simulator/          # Governance process simulator
-    learn/              # Learning paths
-    citizen-action/     # RTI, PIL, grievance guides
-    timeline/           # Political history timeline
-  components/           # React components by domain
-  lib/
-    auth/               # NextAuth options, permissions
-    data/               # Typed Prisma query functions
-    etl/                # BullMQ ingestors and normalization
-    neo4j/              # Neo4j driver singleton
-    observability/      # Scraper health, freshness, alerting
-    rag/                # Knowledge retrieval and Claude generation
-    search/             # Elasticsearch client and RAG pipeline
-    security/           # Rate limiter, sanitizer
-    services/           # Graph, discovery, and moderation services
-  store/                # Zustand stores
-  types/                # TypeScript type definitions
-  worker/               # BullMQ worker entrypoint and scheduler
-prisma/
-  schema.prisma         # Database schema
-  seed.ts               # Initial data seed
-infra/
-  k8s/                  # Kubernetes manifests (app, worker, ingress, monitoring)
-  terraform/            # Infrastructure as code (GCP/AWS)
-  scripts/              # Backup, restore, health-check, rollback scripts
+backend/                # Fastify 5 API, Prisma, BullMQ worker, ETL, Neo4j
+  src/
+    app.ts              # buildApp(): Zod type provider, error envelope, Redis rate limit
+    server.ts           # listen + graceful shutdown
+    routes/             # Fastify route plugins (health, graph)
+    lib/                # data, etl, neo4j, observability, rag, search, security, services, auth, audit
+    worker/             # BullMQ worker entrypoint and scheduler
+  prisma/               # schema.prisma and seeds
+  scripts/              # ES ingest, Neo4j seed
+frontend/               # Next.js 14 App Router app
+  src/
+    app/                # pages and the Next API routes not yet moved (Story 6.2)
+    components/         # React components by domain
+    store/              # Zustand stores
+    lib/utils.ts        # UI helpers
+    middleware.ts       # CSP, security headers, rate limits for the remaining Next routes
+shared/                 # types and static civic content used by both apps
+  src/types/
+  src/data/
+infra/                  # LEGACY: k8s, terraform, scripts (not used by the VM deploy)
 ```
 
 ## Data Sources

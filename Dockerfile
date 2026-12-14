@@ -1,3 +1,6 @@
+# LEGACY: single-image Next.js build from before the backend/frontend split (Epic 6).
+# The VM deploy (Story 5.5) does not use it: see backend/Dockerfile and backend/Dockerfile.worker.
+
 # ── Stage 1: Install dependencies ─────────────────────────────────────────────
 FROM node:20-alpine AS deps
 RUN apk add --no-cache libc6-compat openssl

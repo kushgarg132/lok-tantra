@@ -1,0 +1,6 @@
+{
+  "name": "@loktantra/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Types and static civic content used by both the backend and the frontend. No runtime dependencies."
+}

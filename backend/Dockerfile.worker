@@ -1,0 +1,24 @@
+# LokTantra BullMQ worker. Build from the repo root so the npm workspaces resolve:
+#   docker build -f backend/Dockerfile.worker -t loktantra-worker .
+FROM node:20-alpine
+RUN apk add --no-cache libc6-compat openssl
+WORKDIR /app
+
+# frontend/package.json is only there so the workspace lockfile resolves.
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY backend/package.json  backend/
+COPY shared/package.json   shared/
+COPY frontend/package.json frontend/
+RUN npm ci -w backend -w shared --include-workspace-root
+
+COPY shared  ./shared
+COPY backend ./backend
+RUN npx prisma generate --schema backend/prisma/schema.prisma
+
+ENV NODE_ENV=production
+# tsx reads backend/tsconfig.json from the working directory for the @/ aliases.
+WORKDIR /app/backend
+USER node
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+  CMD node -e "const R=require('ioredis');const r=new R(process.env.REDIS_URL);r.ping().then(()=>process.exit(0)).catch(()=>process.exit(1))" || exit 1
+CMD ["npx", "tsx", "src/worker/index.ts"]

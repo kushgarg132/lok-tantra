@@ -37,43 +37,57 @@ services:
       timeout:  3s
       retries:  5
 
-  # ── Next.js web application ─────────────────────────────────────────────────
-  app:
+  # ── Neo4j (governance graph, Stories 1.2/1.3) ────────────────────────────────
+  neo4j:
+    image: neo4j:5
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/loktantra_dev
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j_data:/data
+
+  # ── Fastify API (Next.js runs on the host: npm run dev -w frontend) ──────────
+  backend:
     build:
       context: .
-      dockerfile: Dockerfile
-      target: runner
+      dockerfile: backend/Dockerfile
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
       redis:    { condition: service_healthy }
+      neo4j:    { condition: service_started }
     ports:
-      - "3000:3000"
+      - "4000:4000"
     environment:
-      DATABASE_URL:     postgresql://loktantra:loktantra_dev@postgres:5432/loktantra
-      REDIS_URL:        redis://redis:6379
-      NEXTAUTH_URL:     http://localhost:3000
-      NEXTAUTH_SECRET:  dev-secret-change-in-production
-      NODE_ENV:         development
+      DATABASE_URL:   postgresql://loktantra:loktantra_dev@postgres:5432/loktantra
+      REDIS_URL:      redis://redis:6379
+      NEO4J_URI:      bolt://neo4j:7687
+      NEO4J_USER:     neo4j
+      NEO4J_PASSWORD: loktantra_dev
+      NODE_ENV:       development
     env_file:
       - .env.local
-    volumes:
-      - ./public:/app/public:ro
 
   # ── BullMQ worker ───────────────────────────────────────────────────────────
   worker:
     build:
       context: .
-      dockerfile: Dockerfile.worker
-      target: runner
+      dockerfile: backend/Dockerfile.worker
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
       redis:    { condition: service_healthy }
+      neo4j:    { condition: service_started }
     environment:
-      DATABASE_URL: postgresql://loktantra:loktantra_dev@postgres:5432/loktantra
-      REDIS_URL:    redis://redis:6379
-      NODE_ENV:     development
+      DATABASE_URL:   postgresql://loktantra:loktantra_dev@postgres:5432/loktantra
+      REDIS_URL:      redis://redis:6379
+      NEO4J_URI:      bolt://neo4j:7687
+      NEO4J_USER:     neo4j
+      NEO4J_PASSWORD: loktantra_dev
+      NODE_ENV:       development
     env_file:
       - .env.local
 
@@ -115,6 +129,7 @@ services:
 
 volumes:
   postgres_data:
+  neo4j_data:
   redis_data:
   es_data:
   pgadmin_data:

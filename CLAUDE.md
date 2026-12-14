@@ -4,26 +4,41 @@
 LokTantra is an interactive civic intelligence platform for understanding Indian democracy, governance, constitutional systems, political power structures, elections, judiciary, bureaucracy, and citizen participation.
 
 ## Tech Stack
-- **Framework**: Next.js 14 (App Router, TypeScript)
+- **Workspaces**: npm workspaces `backend/` (Fastify 5 API + worker), `frontend/` (Next.js), `shared/` (types + static content)
+- **Frontend**: Next.js 14 (App Router, TypeScript)
+- **API**: Fastify 5 + `fastify-type-provider-zod` 4 (zod 3), `@fastify/rate-limit` on Redis (`backend/src/app.ts`)
 - **Styling**: Tailwind CSS with custom design system (saffron/navy/chakra theme) + Framer Motion
 - **State**: Zustand
 - **Visualization**: D3.js, Cytoscape.js, MapLibre GL (constituency maps — planned), Recharts (planned)
-- **Database**: PostgreSQL + Prisma ORM (schema in `prisma/schema.prisma`)
-- **Graph DB**: Neo4j (driver in `src/lib/neo4j/`, service in `src/lib/services/graph.service.ts`)
+- **Database**: PostgreSQL + Prisma ORM (schema in `backend/prisma/schema.prisma`)
+- **Graph DB**: Neo4j (driver in `backend/src/lib/neo4j/`, service in `backend/src/lib/services/graph.service.ts`)
 - **Search**: Fuse.js (client-side knowledge retrieval), Elasticsearch 9 (full-text + hybrid BM25+KNN)
-- **Embeddings**: Voyage AI (`voyage-3`, 1024-dim) via `src/lib/search/rag-pipeline.ts`
-- **AI**: Anthropic Claude API (`src/lib/rag/generator.ts`, route at `src/app/api/assistant/route.ts`)
-- **Queue / ETL**: BullMQ + Redis (`src/worker/`, `src/lib/etl/`)
+- **Embeddings**: Voyage AI (`voyage-3`, 1024-dim) via `backend/src/lib/search/rag-pipeline.ts`
+- **AI**: Anthropic Claude API (`backend/src/lib/rag/generator.ts`, route at `frontend/src/app/api/assistant/route.ts` until Story 6.2)
+- **Queue / ETL**: BullMQ + Redis (`backend/src/worker/`, `backend/src/lib/etl/`)
 - **Auth**: NextAuth.js v4 — Google OAuth + bcrypt email/password
 - **Storage**: Local / Cloudflare R2 / AWS S3 (controlled by `STORAGE_PROVIDER` env)
 - **Validation**: Zod — required on ALL API routes (query params + request bodies)
 
 ## Project Structure
+Three npm workspaces (`backend`, `frontend`, `shared`).
+
 ```
-src/
-  app/              # Next.js App Router pages
-    api/            # REST API routes — ALL must have try-catch + Zod validation + pagination
-    admin/          # Admin dashboard (moderation, observability)
+backend/            # Fastify API, Prisma, BullMQ worker, ETL, Neo4j (everything with a DB, queue, network or secret)
+  src/app.ts        # buildApp(): Zod type provider, error envelope, 404 envelope, Redis rate limit
+  src/server.ts     # listen on PORT (4000) + graceful shutdown (SIGINT/SIGTERM)
+  src/routes/       # Fastify route plugins, registered under /api (health, graph); tests in routes/__tests__
+  src/lib/          # see backend/src/lib/ below
+  src/worker/       # BullMQ worker entrypoint + cron scheduler
+  prisma/           # Prisma schema and seeds
+  scripts/          # ES ingest, Neo4j seed
+  Dockerfile, Dockerfile.worker   # build from the repo root: docker build -f backend/Dockerfile .
+shared/             # cross-app types (src/types) and static civic content (src/data); no runtime deps
+frontend/
+  src/
+    app/              # Next.js App Router pages
+    api/              # Next API routes still to port (Story 6.2)
+    admin/            # Admin dashboard (moderation, observability)
     power-structure/  # Governance hierarchy explorer
     constitution/     # Interactive constitution browser
     representatives/  # Find-your-representative
@@ -51,7 +66,8 @@ src/
     search/           # GovernanceSearch
     simulator/        # Governance simulator
     providers/        # ThemeProvider
-  lib/
+  lib/utils.ts      # UI helper (clsx/tailwind-merge), the only frontend lib file
+backend/src/lib/
     auth/           # NextAuth options, permissions, role multipliers
     audit/          # Audit event service
     data/           # Typed Prisma query functions (data access layer)
@@ -63,11 +79,8 @@ src/
     search/         # Elasticsearch client, RAG pipeline (Voyage AI embeddings)
     security/       # Redis rate limiter, request sanitizer
     services/       # GraphService (Neo4j), DiscoveryService, ModerationService
-  store/            # Zustand stores (useStore, useFilterStore, useLiveStore, learnStore)
-  types/            # TypeScript type definitions
-  worker/           # BullMQ worker entrypoint + cron scheduler
-prisma/             # Prisma schema and seed
-infra/
+frontend/src/store/  # Zustand stores (useStore, useFilterStore, useLiveStore, learnStore)
+infra/              # LEGACY (not used by the VM deploy), as is the root Dockerfile
   k8s/              # Kubernetes manifests (app, worker, ingress, HPA, PDB, monitoring, backup)
   terraform/        # Infrastructure as code (GCP/AWS)
   scripts/          # Operational scripts (backup, restore, rollback, health-check)
@@ -81,11 +94,14 @@ infra/
 - **Beginner-friendly** — reduce jargon, explain visually first
 
 ## API Route Requirements (mandatory after audit 2026-06-05)
-Every API route handler MUST have:
-1. **try-catch** block — returns `{ error: "Internal server error" }` with HTTP 500 on failure; never expose raw Prisma errors
-2. **Zod schema** — validates all query params with `safeParse`; returns 400 with `details` on failure
+New API routes go in the Fastify backend (`backend/src/routes/`). Every handler MUST have:
+1. **Error envelope** — `setErrorHandler` in `backend/src/app.ts` turns any throw into `{ error: "Internal server error" }` with HTTP 500 (logged, never exposing raw Prisma/driver errors). Don't swallow errors with ad-hoc try-catch that leaks messages.
+2. **Zod schema** — declare `schema: { querystring, body, params }` with Zod through `FastifyPluginAsyncZod`; invalid input becomes 400 `{ error: "Invalid query parameters", details }`.
 3. **Pagination** — `limit` (max 100) and `offset` params on any list endpoint that could grow unboundedly
 4. **Selective `select`** — list queries must avoid fetching large text columns (e.g., article full text) unless specifically requested
+5. **Tests** — through `buildApp({ rateLimit: false })` and `app.inject` (see `backend/src/routes/__tests__/graph.test.ts`).
+
+The remaining Next API routes (`frontend/src/app/api/`) keep the old contract (try-catch + `safeParse` + `NextResponse.json`) until Story 6.2 ports them.
 
 ## Graph Query Safety
 - All variable-length Cypher paths must have a maximum hop count — never use unbounded `[*]`
@@ -93,13 +109,20 @@ Every API route handler MUST have:
 - In-memory query cache is LRU-capped at 500 entries with 30-minute TTL
 
 ## Commands
-- `npm run dev` — Start development server
-- `npm run build` — Build for production
-- `npm run worker` — Start BullMQ ETL worker
-- `npm run db:generate` — Generate Prisma client
-- `npm run db:push` — Push schema to database
-- `npm run db:seed` — Seed database with initial data
-- `npm run db:studio` — Open Prisma Studio
+Run from the repo root.
+- `npm run dev -w frontend` — Next.js dev server (port 3000)
+- `npm run dev -w backend` — Fastify API in watch mode (port 4000); `npm run start -w backend` without watch
+- `npm test -w backend` — backend tests (Neo4j integration tests need `NEO4J_TEST_URI`); `npm test -w frontend`
+- `npm run typecheck -w backend` / `-w frontend` — `tsc --noEmit`
+- `npm run build -w frontend` — production build (runs `prisma generate` first, transitional)
+- `npm run worker -w backend` — BullMQ ETL worker
+- `npm run db:generate -w backend`, `db:push`, `db:seed`, `db:studio` — Prisma
+
+## Transitional (Epic 6)
+- Frontend `tsconfig.json` maps `@/lib/*` to `./src/lib/*` then `../backend/src/lib/*`, so pages, components and the Next API routes that still import backend code keep compiling. Story 6.4 removes it and adds `check:boundaries`. Both apps map `@/types/*` and `@/data/*` to `shared/src/`.
+- Next API routes still in `frontend/src/app/api/` (everything except `/api/graph/temporal` and `/api/graph/expand`, which Fastify serves through a `next.config.mjs` rewrite to `BACKEND_URL`) move to Fastify in Story 6.2.
+- `frontend/src/middleware.ts` keeps its rate limits and role checks for those routes until 6.2. The backend copy of the route classes is `backend/src/lib/security/route-class.ts`: change both together.
+- The frontend still depends on `@prisma/client`, `next-auth` and other server packages until 6.4.
 
 ## Data Sources
 - Election Commission of India (eci.gov.in)
@@ -112,16 +135,16 @@ Every API route handler MUST have:
 
 ## Architecture Notes
 - All data stored in PostgreSQL via Prisma ORM
-- Server components query DB via `src/lib/data/` typed query functions; pages pass serialized props to client components
+- Server components query DB via `src/lib/data/` (backend, through the bridge alias until 6.4) typed query functions; pages pass serialized props to client components
 - API routes use the service layer (`src/lib/services/`) for graph and cross-entity logic
 - Neo4j `GraphService` caches query results in-memory (LRU, 500-entry cap, 30-min TTL)
 - ETL ingestors in `src/lib/etl/ingestors/` write to PostgreSQL; future: sync to Neo4j via Redis events
-- `src/data/` contains legacy static data (retained as reference, superseded by DB)
+- `shared/src/data/` contains legacy static data (retained as reference, superseded by DB)
 - Admin routes at `/api/admin/*` are protected by middleware ADMIN role check
 - Moderation routes at `/api/moderation/queue` are protected by MODERATOR or ADMIN role check
 
 ## Known Gaps (see AUDIT.md for full checklist and roadmap)
-- Middleware rate limiter is in-memory — breaks under horizontal scale; must migrate to Redis
+- Next middleware rate limiter is in-memory (the Fastify backend's is on Redis); it goes away with the last Next API route in Story 6.2
 - ETL ingestors lack `prisma.$transaction()` wrapping — partial-ingest risk on job failure
 - BullMQ has no dead-letter queue handler or alerting on exhausted retries
 - `recharts`, `maplibre-gl`, `d3` have zero active imports — remove when features confirmed dropped
