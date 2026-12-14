@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import { apiGetOr } from "@/lib/api/server";
+import type { PartiesView } from "@/types/views/parties";
 
-export const revalidate = 3600; // Party data (seats, ideology) changes at most every hour
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Political Parties",
@@ -9,10 +10,10 @@ export const metadata: Metadata = {
 };
 
 export default async function PartiesPage() {
-  const [parties, ideologySpectrum] = await Promise.all([
-    prisma.politicalParty.findMany({ orderBy: { name: "asc" } }).catch(() => []),
-    prisma.ideologyPosition.findMany({ orderBy: { order: "asc" } }).catch(() => []),
-  ]);
+  // Party data (seats, ideology) changes at most every hour
+  const { parties, ideologySpectrum } = await apiGetOr<PartiesView>(
+    "/api/views/parties", { parties: [], ideologySpectrum: [] }, { revalidate: 3600 },
+  );
 
   return (
     <div className="min-h-screen">
@@ -54,7 +55,7 @@ export default async function PartiesPage() {
           <h2 className="section-heading mb-6">Major Parties</h2>
           <div className="space-y-4">
             {parties.map((party) => {
-              const seats = party.currentSeats as { ls?: number; rs?: number } | null;
+              const seats = party.currentSeats;
               return (
                 <div key={party.id} className="card p-6" style={{ borderLeft: `4px solid ${party.color}` }}>
                   <div className="flex items-start gap-4">

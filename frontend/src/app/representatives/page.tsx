@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import { apiGetOr } from "@/lib/api/server";
 import { RepresentativeDiscovery } from "@/components/representatives/RepresentativeDiscovery";
+import type { RepresentativesView } from "@/types/views/representatives";
 
-export const revalidate = 3600; // Representative data refreshes at most every hour
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Find Your Representatives",
@@ -11,13 +12,10 @@ export const metadata: Metadata = {
 };
 
 export default async function RepresentativesPage() {
-  // Only load a subset initially or just states
-  const states = await prisma.stateUT.findMany({
-    where: { assemblySeats: { gt: 0 } },
-    orderBy: { name: "asc" },
-  }).catch(() => []);
-
-  const stateNames = states.map((s) => s.name);
+  // Only the state names; representatives load on search. Refreshes at most every hour.
+  const { states: stateNames } = await apiGetOr<RepresentativesView>(
+    "/api/views/representatives", { states: [] }, { revalidate: 3600 },
+  );
 
   return (
     <div className="min-h-screen">
