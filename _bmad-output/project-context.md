@@ -17,11 +17,13 @@ _This file contains critical rules and patterns that AI agents must follow when 
 
 ## Technology Stack & Versions
 
+- **Layout (Epic 6, Story 6.1)**: npm workspaces `backend/` (Fastify 5 API + BullMQ worker + Prisma + ETL), `frontend/` (Next.js), `shared/` (types + static content, no runtime deps)
+- **API**: Fastify 5.x + `fastify-type-provider-zod` 4.x (the zod 3 line; v5+ needs zod 4, don't upgrade) + `@fastify/rate-limit` on Redis; `buildApp()` in `backend/src/app.ts`, `server.ts` listens on `PORT` (4000) and runs on tsx (no build step)
 - **Framework**: Next.js 14.2 (App Router, TypeScript, `output: "standalone"`) + React 18.3 + TypeScript 5.4 (strict mode)
 - **Database**: PostgreSQL via Prisma 5.15 (`@prisma/client`) — primary data store
-- **Graph DB**: Neo4j 5.20 driver — relationship layer via `GraphService` (`src/lib/services/graph.service.ts`)
-- **Search**: Elasticsearch 9.4 (hybrid BM25+KNN) + Voyage AI embeddings (`voyage-3`, 1024-dim, `src/lib/search/rag-pipeline.ts`)
-- **Queue**: Redis (ioredis 5.4) + BullMQ 5.7 — ETL jobs, worker entrypoint `src/worker/index.ts`
+- **Graph DB**: Neo4j 5.20 driver — relationship layer via `GraphService` (`backend/src/lib/services/graph.service.ts`)
+- **Search**: Elasticsearch 9.4 (hybrid BM25+KNN) + Voyage AI embeddings (`voyage-3`, 1024-dim, `backend/src/lib/search/rag-pipeline.ts`)
+- **Queue**: Redis (ioredis 5.4) + BullMQ 5.7 — ETL jobs, worker entrypoint `backend/src/worker/index.ts`
 - **Validation**: Zod 3.23 — mandatory `safeParse` on every API route (query + body)
 - **State**: Zustand 4.5 (client) · **Auth**: NextAuth 4.24 (Google OAuth + bcrypt)
 - **Styling**: Tailwind 3.4 (custom `saffron`/`navy`/`chakra` palette, `darkMode: "class"`) + Framer Motion 11.2
@@ -30,8 +32,18 @@ _This file contains critical rules and patterns that AI agents must follow when 
 
 **Version/compatibility gotchas:**
 - `recharts`, `maplibre-gl`, `d3`, `react-map-gl` are installed with **zero active imports** in `src/` (per `AUDIT.md`) — don't assume they're wired up; confirm before building on them
-- **vitest is configured** (`vitest.config.ts`, `npm test` = `vitest run`, `@/*` alias resolved); tests live in `__tests__/` next to the code (e.g. `src/lib/data/__tests__/tenure.test.ts`)
-- Path alias `@/*` → `./src/*` (from `tsconfig.json`) — always use this for cross-feature imports, never deep relative paths
+- **vitest is configured per workspace** (`backend/vitest.config.ts`, `npm test -w backend` = `vitest run`; `npm test -w frontend` = `vitest run --passWithNoTests`); tests live in `__tests__/` next to the code (e.g. `backend/src/lib/data/__tests__/tenure.test.ts`, route tests in `backend/src/routes/__tests__/`). Neo4j integration tests are skipped unless `NEO4J_TEST_URI` is set
+- Path aliases — always use them for cross-feature imports, never deep relative paths:
+
+  | Alias | backend | frontend |
+  |---|---|---|
+  | `@/types/*` | `shared/src/types/*` | `shared/src/types/*` |
+  | `@/data/*` | `shared/src/data/*` | `shared/src/data/*` |
+  | `@/lib/*` | `backend/src/lib/*` (via `@/*`) | `frontend/src/lib/*`, then `backend/src/lib/*` (**TEMP bridge until Story 6.4**) |
+  | `@/*` | `backend/src/*` | `frontend/src/*` |
+
+  vitest mirrors these in `resolve.alias`; Next compiles the outside folders through `experimental.externalDir`
+- **Transitional (Epic 6):** 6.2 ports the remaining Next API routes to Fastify (until then `frontend/src/middleware.ts` keeps their rate limits and role checks, and `backend/src/lib/security/route-class.ts` is a copy of its route table: change both together); 6.3 moves auth to the backend; 6.4 puts pages on the API only, drops the bridge alias and the frontend's server deps, and adds `check:boundaries`. Only `/api/graph/temporal` and `/api/graph/expand` are on Fastify so far (Next rewrites them to `BACKEND_URL`, default `http://localhost:4000`)
 - No project-level `.eslintrc`/`.prettierrc` — relies on `eslint-config-next` defaults via `next lint`
 
 ## Critical Implementation Rules
@@ -42,7 +54,8 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - Always import via `@/*` alias (e.g. `@/lib/db`, `@/components/...`) — never deep relative paths like `../../../lib/...`
 - Named exports only for components and lib functions (e.g. `export function PartyTracker`, `export async function getAllParties`) — no default exports in components/lib
 - Singleton shared clients — `import { prisma } from "@/lib/db"`; never instantiate a new `PrismaClient` per file
-- API route error handling: `try { ... } catch (error) { console.error("[API:<name>]", error); return NextResponse.json({ error: "Internal server error" }, { status: 500 }); }` — never leak raw Prisma/driver errors to the client
+- Fastify routes (`backend/src/routes/*.ts`, `FastifyPluginAsyncZod`, registered under `/api` in `buildApp`): declare Zod `schema.querystring`/`body`/`params`; validation errors become 400 `{ error: "Invalid query parameters", details }` and any throw becomes 500 `{ error: "Internal server error" }` in the central `setErrorHandler`, unknown routes 404 `{ error: "Not found" }`. Test with `buildApp({ rateLimit: false })` + `app.inject`
+- Remaining Next API route error handling (until 6.2): `try { ... } catch (error) { console.error("[API:<name>]", error); return NextResponse.json({ error: "Internal server error" }, { status: 500 }); }` — never leak raw Prisma/driver errors to the client
 - Server-component data fetches wrap Prisma calls with `.catch(() => [])` / `.catch(() => 0)` so one failed query doesn't blank the page (see `bureaucracy/page.tsx`)
 - ETL ingestors: resolve async/network-bound IDs **outside** `prisma.$transaction()` first (network calls can't run inside a transaction), then perform all writes in one atomic `$transaction`
 
@@ -116,4 +129,4 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - Update when the technology stack changes (especially if `recharts`/`maplibre-gl`/`d3`/`react-map-gl` get wired up or removed, or a test harness gets scaffolded)
 - Review against `AUDIT.md`'s "Known Gaps" each time one is closed — several rules here exist specifically because a gap is still open
 
-Last Updated: 2026-06-08
+Last Updated: 2026-12-14 (Story 6.1 workspace split)

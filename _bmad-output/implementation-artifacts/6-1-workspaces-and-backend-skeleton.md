@@ -1,6 +1,6 @@
 # Story 6.1: Workspaces and Backend Skeleton
 
-Status: in-progress
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-07 from sprint-change-proposal-2026-12-07 (Epic 6, Decision 9). -->
 
@@ -33,9 +33,9 @@ so that all later work lands in the right app.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Workspace layout (AC 1, 2)
-  - [ ] 1.1 Create `backend/`, `frontend/` and `shared/`, each with its own `package.json` and `tsconfig.json`, extending a root `tsconfig.base.json`. Root `package.json`: `"private": true`, `"workspaces": ["shared", "backend", "frontend"]`. Root scripts delegate, for example `npm run dev -w frontend` and `npm test -w backend`.
-  - [ ] 1.2 Moves (`git mv`):
+- [x] Task 1: Workspace layout (AC 1, 2)
+  - [x] 1.1 Create `backend/`, `frontend/` and `shared/`, each with its own `package.json` and `tsconfig.json`, extending a root `tsconfig.base.json`. Root `package.json`: `"private": true`, `"workspaces": ["shared", "backend", "frontend"]`. Root scripts delegate, for example `npm run dev -w frontend` and `npm test -w backend`.
+  - [x] 1.2 Moves (`git mv`):
 
     | From | To |
     |---|---|
@@ -44,50 +44,50 @@ so that all later work lands in the right app.
     | every other `src/lib/*`, `src/worker`, `prisma/`, `scripts/`, `vitest.config.ts`, `Dockerfile.worker` | `backend/` (`src/*` → `backend/src/*`) |
     | `src/types/index.ts`, `src/types/power-explorer.ts`, `src/data/` | `shared/src/types/`, `shared/src/data/` |
 
-  - [ ] 1.3 Path aliases, with no mass import rewrites:
+  - [x] 1.3 Path aliases, with no mass import rewrites:
     - In both apps, `@/types/*` → `shared/src/types/*` and `@/data/*` → `shared/src/data/*`.
     - In the backend, `@/*` → `backend/src/*`.
     - In the frontend, `@/*` → `frontend/src/*`. The temporary bridge `@/lib/*` → `["./src/lib/*", "../backend/src/lib/*"]` lets the pages, components and Next API routes that still import backend code keep compiling until Stories 6.2–6.4 remove those imports. Mark it with `// TEMP until 6.4` in `tsconfig.json` (as a sibling `"//"` key, because JSON has no comments).
     - Next needs `experimental: { externalDir: true }` to compile TS outside `frontend/`.
     - vitest needs matching `resolve.alias` entries.
-  - [ ] 1.4 Dependencies:
+  - [x] 1.4 Dependencies:
     - The backend gets the server deps: `@prisma/client`, `prisma`, `bullmq`, `ioredis`, `neo4j-driver`, `@elastic/elasticsearch`, `cheerio`, `pdf-parse`, `sharp`, the AWS SDK, `bcryptjs`, `zod`, `hono` and `@bull-board/*` (still used by the Next bull-board route until 6.2), `dotenv`, `tsx` and `vitest`, plus the new Fastify packages.
     - The frontend gets the UI deps. **Transitional:** the frontend also keeps `@prisma/client`, `next-auth` and `@next-auth/prisma-adapter`, plus any server deps its remaining Next API routes need. Story 6.4 removes them and adds `check:boundaries`.
     - `shared` has no runtime deps.
-  - [ ] 1.5 `prisma` config: set `"prisma": { "schema": "prisma/schema.prisma", "seed": "tsx prisma/seed.ts" }` in `backend/package.json`. The frontend `build` script runs `prisma generate --schema ../backend/prisma/schema.prisma && next build` (transitional, until 6.4).
-- [ ] Task 2: Fastify skeleton (AC 3, 5)
-  - [ ] 2.1 `backend/src/app.ts` exports `buildApp(opts?)`, which returns a Fastify instance without listening:
+  - [x] 1.5 `prisma` config: set `"prisma": { "schema": "prisma/schema.prisma", "seed": "tsx prisma/seed.ts" }` in `backend/package.json`. The frontend `build` script runs `prisma generate --schema ../backend/prisma/schema.prisma && next build` (transitional, until 6.4).
+- [x] Task 2: Fastify skeleton (AC 3, 5)
+  - [x] 2.1 `backend/src/app.ts` exports `buildApp(opts?)`, which returns a Fastify instance without listening:
     - `setValidatorCompiler` / `setSerializerCompiler` from `fastify-type-provider-zod@4` (the zod 3 line; v5+ needs zod 4);
     - `setErrorHandler`: a validation error returns 400 `{ error: "Invalid query parameters", details }`; anything else logs and returns 500 `{ error: "Internal server error" }`;
     - `setNotFoundHandler` returns 404 `{ error: "Not found" }`;
     - routes are registered under the prefix `/api`.
-  - [ ] 2.2 `backend/src/server.ts`: `buildApp()`, then `listen({ host: "0.0.0.0", port: Number(process.env.PORT ?? 4000) })`. On SIGINT and SIGTERM it closes the app, Prisma, Redis and the Neo4j driver. `npm run dev` runs `tsx watch src/server.ts`, and `npm start` runs `tsx src/server.ts`. No separate build step: the worker already runs on tsx.
-  - [ ] 2.3 `GET /api/health` returns `{ status: "ok" }` with no database calls (liveness only).
-  - [ ] 2.4 Rate limiter: register `@fastify/rate-limit` with `redis: redisConnection` (`backend/src/lib/etl/queue.ts`). Move `classifyRoute` from `middleware.ts` into `backend/src/lib/security/route-class.ts`; the frontend keeps its own copy until 6.2. Set `max: (req) => classifyRoute(req.url).limit`, `timeWindow: 60_000`, and `keyGenerator: (req) => `${classifyRoute(req.url).cls}:${req.ip}``. Set `trustProxy: true` in `buildApp`, because Nginx and Vercel sit in front. Tests pass `{ rateLimit: false }` to skip it.
-- [ ] Task 3: Graph routes on Fastify (AC 4)
-  - [ ] 3.1 `backend/src/routes/graph.ts` holds the `/graph/temporal` and `/graph/expand` handlers. Reuse the Zod schemas from the Next routes, with the same envelopes and the same 404. Keep `isRealIsoDate` and `todayInIndia` from `services/temporal-graph.ts`.
-  - [ ] 3.2 Delete `frontend/src/app/api/graph/temporal` and `frontend/src/app/api/graph/expand`.
-  - [ ] 3.3 Development wiring: frontend `next.config` `rewrites()` sends `/api/graph/temporal` and `/api/graph/expand` to `${process.env.BACKEND_URL ?? "http://localhost:4000"}`. Story 6.4 generalises this to `/api/:path*`.
-  - [ ] 3.4 Port `src/app/api/graph/__tests__/routes.test.ts` to `backend/src/routes/__tests__/graph.test.ts` using `buildApp({ rateLimit: false })` and `app.inject`, keeping every case. Add a health test and a 404 test for an unknown route.
-- [ ] Task 4: Docker (AC 8)
-  - [ ] 4.1 `backend/Dockerfile`:
+  - [x] 2.2 `backend/src/server.ts`: `buildApp()`, then `listen({ host: "0.0.0.0", port: Number(process.env.PORT ?? 4000) })`. On SIGINT and SIGTERM it closes the app, Prisma, Redis and the Neo4j driver. `npm run dev` runs `tsx watch src/server.ts`, and `npm start` runs `tsx src/server.ts`. No separate build step: the worker already runs on tsx.
+  - [x] 2.3 `GET /api/health` returns `{ status: "ok" }` with no database calls (liveness only).
+  - [x] 2.4 Rate limiter: register `@fastify/rate-limit` with `redis: redisConnection` (`backend/src/lib/etl/queue.ts`). Move `classifyRoute` from `middleware.ts` into `backend/src/lib/security/route-class.ts`; the frontend keeps its own copy until 6.2. Set `max: (req) => classifyRoute(req.url).limit`, `timeWindow: 60_000`, and `keyGenerator: (req) => `${classifyRoute(req.url).cls}:${req.ip}``. Set `trustProxy: true` in `buildApp`, because Nginx and Vercel sit in front. Tests pass `{ rateLimit: false }` to skip it.
+- [x] Task 3: Graph routes on Fastify (AC 4)
+  - [x] 3.1 `backend/src/routes/graph.ts` holds the `/graph/temporal` and `/graph/expand` handlers. Reuse the Zod schemas from the Next routes, with the same envelopes and the same 404. Keep `isRealIsoDate` and `todayInIndia` from `services/temporal-graph.ts`.
+  - [x] 3.2 Delete `frontend/src/app/api/graph/temporal` and `frontend/src/app/api/graph/expand`.
+  - [x] 3.3 Development wiring: frontend `next.config` `rewrites()` sends `/api/graph/temporal` and `/api/graph/expand` to `${process.env.BACKEND_URL ?? "http://localhost:4000"}`. Story 6.4 generalises this to `/api/:path*`.
+  - [x] 3.4 Port `src/app/api/graph/__tests__/routes.test.ts` to `backend/src/routes/__tests__/graph.test.ts` using `buildApp({ rateLimit: false })` and `app.inject`, keeping every case. Add a health test and a 404 test for an unknown route.
+- [x] Task 4: Docker (AC 8)
+  - [x] 4.1 `backend/Dockerfile`:
     - Base `node:20-slim` (match `Dockerfile.worker`'s base if different), plus `openssl` for Prisma.
     - Build context = the repo root, so workspaces resolve: `docker build -f backend/Dockerfile .`.
     - Steps: `npm ci -w backend -w shared --include-workspace-root`, then `prisma generate`, then `CMD ["npx","tsx","backend/src/server.ts"]`.
     - `EXPOSE 4000`.
-  - [ ] 4.2 Move `Dockerfile.worker` to `backend/Dockerfile.worker` and fix its paths for the root context.
-  - [ ] 4.3 Root `docker-compose.yml` (dev): the `app` service becomes `backend` (port 4000) and `worker` builds from `backend/Dockerfile.worker`. Next runs on the host with `npm run dev -w frontend`. Add `neo4j:5` (bolt 7687), because Story 1.2/1.3 need it locally.
-  - [ ] 4.4 Disk is tight (about 2 GB free). Build each image once to verify it, then `docker rmi` it and `docker builder prune -f`.
-- [ ] Task 5: Docs (AC 7)
-  - [ ] 5.1 Repo `CLAUDE.md`: Project Structure (three workspaces), Commands (`npm run dev -w frontend`, `npm run dev -w backend`, `npm test -w backend`, `npm run worker -w backend`, `npm run db:* -w backend`), and API Route Requirements, which now apply to Fastify handlers (Zod via the type provider, the error envelope from `setErrorHandler`, pagination). Add a short "Transitional (Epic 6)" note listing the frontend bridge alias and the remaining Next API routes.
-  - [ ] 5.2 `_bmad-output/project-context.md`: stack (Fastify 5), structure, test locations, the alias table, and the transitional notes.
-  - [ ] 5.3 `README.md`: setup and run commands. Add a `LEGACY.md` note (or a header line) in `infra/` and the root `Dockerfile`, saying the VM deploy (Story 5.5) does not use them.
-- [ ] Task 6: Verify (AC 6, 9)
-  - [ ] 6.1 Run `npm test -w backend` (all existing tests plus the new route tests) and `npm test -w frontend` (`vitest run --passWithNoTests`).
-  - [ ] 6.2 `npx tsc --noEmit -p backend`, `-p frontend`, `-p shared`.
-  - [ ] 6.3 `npm run build -w frontend` must succeed.
-  - [ ] 6.4 Boot check: run `npm run start -w backend` against the Redis container, then `curl /api/health`, then stop it.
-  - [ ] 6.5 Integration tests against a temporary `neo4j:5` container, then `docker rm -fv` it and `docker rmi neo4j:5` (disk).
+  - [x] 4.2 Move `Dockerfile.worker` to `backend/Dockerfile.worker` and fix its paths for the root context.
+  - [x] 4.3 Root `docker-compose.yml` (dev): the `app` service becomes `backend` (port 4000) and `worker` builds from `backend/Dockerfile.worker`. Next runs on the host with `npm run dev -w frontend`. Add `neo4j:5` (bolt 7687), because Story 1.2/1.3 need it locally.
+  - [x] 4.4 Disk is tight (about 2 GB free). Build each image once to verify it, then `docker rmi` it and `docker builder prune -f`.
+- [x] Task 5: Docs (AC 7)
+  - [x] 5.1 Repo `CLAUDE.md`: Project Structure (three workspaces), Commands (`npm run dev -w frontend`, `npm run dev -w backend`, `npm test -w backend`, `npm run worker -w backend`, `npm run db:* -w backend`), and API Route Requirements, which now apply to Fastify handlers (Zod via the type provider, the error envelope from `setErrorHandler`, pagination). Add a short "Transitional (Epic 6)" note listing the frontend bridge alias and the remaining Next API routes.
+  - [x] 5.2 `_bmad-output/project-context.md`: stack (Fastify 5), structure, test locations, the alias table, and the transitional notes.
+  - [x] 5.3 `README.md`: setup and run commands. Add a `LEGACY.md` note (or a header line) in `infra/` and the root `Dockerfile`, saying the VM deploy (Story 5.5) does not use them.
+- [x] Task 6: Verify (AC 6, 9)
+  - [x] 6.1 Run `npm test -w backend` (all existing tests plus the new route tests) and `npm test -w frontend` (`vitest run --passWithNoTests`).
+  - [x] 6.2 `npx tsc --noEmit -p backend`, `-p frontend`, `-p shared`.
+  - [x] 6.3 `npm run build -w frontend` must succeed.
+  - [x] 6.4 Boot check: run `npm run start -w backend` against the Redis container, then `curl /api/health`, then stop it.
+  - [x] 6.5 Integration tests against a temporary `neo4j:5` container, then `docker rm -fv` it and `docker rmi neo4j:5` (disk).
 
 ## Dev Notes
 
@@ -129,10 +129,80 @@ Stories 6.2 (routes), 6.3 (auth) and 6.4 (pages on the API) each remove one kind
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5), two sessions (2026-12-07 moves/workspaces/Fastify routes; 2026-12-14 Docker, compose, docs, verification).
+
 ### Debug Log References
+
+- `npm test -w backend`: 81 passed, 7 skipped (Neo4j integration gated). With `NEO4J_TEST_URI` on a temporary `neo4j:5`: 88/88 on 2 of 3 runs; 1 run failed "historical subgraph resolves the earlier occupant" from cross-file data sharing between the two integration files (passes alone; pre-existing, logged in deferred-work.md).
+- `npm test -w frontend`: no test files, exit 0. `tsc --noEmit -p backend|frontend|shared`: clean.
+- `npm run build -w frontend` (with `externalDir` and the rewrites): success, lint + types included.
+- `docker build -f backend/Dockerfile .`: built; container served `/api/health` 200, 404 envelope, 400 envelope. `backend/Dockerfile.worker`: built; worker booted and reached for Redis (imports resolve). Both images removed, `docker builder prune -f` freed 2.3 GB.
+- Boot check: `tsx src/server.ts` against a temporary `redis:7-alpine`: health 200, `x-ratelimit-remaining` 198→196, key `fastify-rate-limit-api:127.0.0.1` in Redis; SIGTERM closed the port and exited. Temporary containers and images removed.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- Workspaces `shared`, `backend`, `frontend` with `tsconfig.base.json`; all moves done with `git mv` (history kept). The frontend `@/lib/*` bridge alias is marked TEMP until 6.4.
+- `rag/types` moved to `shared/src/types/rag.ts`: shared static data (`data/governance/*`) and the assistant component imported it, so leaving it in backend would have made `shared` depend on `backend`. `seed-constitution.ts` uses `@/data/...` instead of a relative path that crossed the new boundary.
+- Fastify `buildApp()` with the Zod type provider (v4, zod 3), central error/404 envelopes, `trustProxy`, and `@fastify/rate-limit` on Redis using the same route classes as `middleware.ts` (`lib/security/route-class.ts`). Validation 400s return the raw Zod issues in `details`, matching the old Next `safeParse` output (test added).
+- **Deviation from 2.4 / Dev Notes:** the rate limiter uses its own small ioredis client (`connectTimeout` 500 ms, one retry, no offline queue, `skipOnError`) instead of the shared BullMQ `redisConnection`. The BullMQ connection retries forever with `maxRetriesPerRequest: null`, so a Redis outage would hang every API request. Trade-off: the limiter fails open while Redis is down (logged in deferred-work.md).
+- `/api/graph/temporal` and `/api/graph/expand` on Fastify with Story 1.3 behaviour; the Next versions are deleted; Next rewrites both to `BACKEND_URL` and has `experimental.externalDir`. Route tests ported to `app.inject`, plus health, 404 and `details` shape tests.
+- `backend/Dockerfile` and `backend/Dockerfile.worker` use `node:20-alpine` (the worker's base), build from the repo root, run tsx from `/app/backend` so the tsconfig aliases resolve, and run as `node`. `.dockerignore` now ignores nested `node_modules`/`.next`.
+- `docker-compose.yml`: `app` → `backend` (4000), worker from `backend/Dockerfile.worker`, `neo4j:5` added (7474/7687).
+- Docs: repo `CLAUDE.md`, `project-context.md`, `README.md` updated; `infra/LEGACY.md` and a header in the root `Dockerfile` mark them legacy.
 
 ### File List
+
+**New / modified / deleted**
+
+- .dockerignore (modified)
+- CLAUDE.md (modified)
+- Dockerfile (modified)
+- README.md (modified)
+- _bmad-output/implementation-artifacts/deferred-work.md (modified)
+- _bmad-output/project-context.md (modified)
+- docker-compose.yml (modified)
+- package-lock.json (modified)
+- package.json (modified)
+- src/app/api/graph/expand/route.ts (deleted)
+- src/app/api/graph/temporal/route.ts (deleted)
+- tsconfig.json (deleted)
+- backend/Dockerfile (new)
+- backend/package.json (new)
+- backend/src/app.ts (new)
+- backend/src/lib/security/route-class.ts (new)
+- backend/src/routes/graph.ts (new)
+- backend/src/routes/health.ts (new)
+- backend/src/server.ts (new)
+- backend/tsconfig.json (new)
+- frontend/package.json (new)
+- frontend/tsconfig.json (new)
+- infra/LEGACY.md (new)
+- shared/package.json (new)
+- shared/tsconfig.json (new)
+- tsconfig.base.json (new)
+- _bmad-output/implementation-artifacts/sprint-status.yaml (modified)
+- _bmad-output/implementation-artifacts/6-1-workspaces-and-backend-skeleton.md (modified)
+
+**Moved and edited**
+
+- backend/Dockerfile.worker (from Dockerfile.worker)
+- backend/prisma/seed-constitution.ts (from prisma/seed-constitution.ts)
+- backend/src/lib/rag/generator.ts (from src/lib/rag/generator.ts)
+- backend/src/lib/rag/knowledge.ts (from src/lib/rag/knowledge.ts)
+- backend/src/routes/__tests__/graph.test.ts (from src/app/api/graph/__tests__/routes.test.ts)
+- backend/vitest.config.ts (from vitest.config.ts)
+- frontend/next.config.mjs (from next.config.mjs)
+- frontend/src/components/assistant/GovernanceAssistant.tsx (from src/components/assistant/GovernanceAssistant.tsx)
+- shared/src/data/governance/institutions.ts (from src/data/governance/institutions.ts)
+- shared/src/data/governance/processes.ts (from src/data/governance/processes.ts)
+
+**Moved unchanged (`git mv`, 264 files)**
+
+- `src/app`, `src/components`, `src/store`, `src/middleware.ts`, `src/lib/utils.ts`, `src/types/next-auth.d.ts`, `public/`, `tailwind.config.ts`, `postcss.config.mjs`, `next-env.d.ts`, `.eslintrc.json` → `frontend/`
+- `src/lib/*` (rest), `src/worker`, `prisma/`, `scripts/` → `backend/`
+- `src/data/`, `src/types/index.ts`, `src/types/power-explorer.ts`, `src/lib/rag/types.ts` → `shared/src/data/`, `shared/src/types/` (`rag.ts`)
+
+## Change Log
+
+- 2026-12-14: Story 6.1 implemented (workspace split, Fastify skeleton, graph routes on Fastify, Docker, docs). Status → review.

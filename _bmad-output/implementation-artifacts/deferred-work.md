@@ -22,3 +22,8 @@
 - Graph party is the Person's current BELONGS_TO, not party at the selected date. Needs temporal party membership (Epic 5 source).
 - `/api/graph/expand` returns no `tenures`, so the client Time Travel resolver can't resolve expanded Offices at other dates. Handle in Epic 3 (client store).
 - Person `photoUrl` and Institution `establishedOn`/`abolishedOn` changes in Postgres have no Neo4j sync event; only Tenure syncs. Today the seed covers them.
+
+## Deferred from: dev of 6-1-workspaces-and-backend-skeleton.md (2026-12-14)
+
+- The two Neo4j integration files (`worker/__tests__/neo4j-sync.integration.test.ts`, `lib/services/__tests__/temporal-graph.integration.test.ts`) share one database and vitest runs them in parallel. Cleanup is prefix-scoped, but the temporal queries read by office type, so the sync test's nodes can leak into "historical subgraph resolves the earlier occupant" (failed 1 run in 3; passes alone). Fix: run integration files with `fileParallelism: false`, or scope the temporal fixtures so other data can't match.
+- Rate limiter Redis client fails open (`skipOnError`, no offline queue): requests that arrive before it connects, or during a Redis outage, are not counted. Intended trade-off (an outage must not hang the API); revisit if abuse shows up.
