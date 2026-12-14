@@ -11,6 +11,11 @@ import { graphRoutes } from "@/routes/graph";
 // wave A (constitution, elections, parties, judiciary, timeline, learn, institutions)
 
 // wave B (representatives, bureaucracy, simulator, citizen-action, sources)
+import { representativesRoutes } from "@/routes/representatives";
+import { bureaucracyRoutes } from "@/routes/bureaucracy";
+import { simulatorRoutes } from "@/routes/simulator";
+import { citizenActionRoutes } from "@/routes/citizen-action";
+import { sourcesRoutes } from "@/routes/sources";
 
 // wave C (search, assistant, media, moderation)
 
@@ -120,6 +125,11 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   // wave A
 
   // wave B
+  await app.register(representativesRoutes, { prefix: "/api" });
+  await app.register(bureaucracyRoutes, { prefix: "/api" });
+  await app.register(simulatorRoutes, { prefix: "/api" });
+  await app.register(citizenActionRoutes, { prefix: "/api" });
+  await app.register(sourcesRoutes, { prefix: "/api" });
 
   // wave C
 
