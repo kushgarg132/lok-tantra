@@ -10,20 +10,9 @@ import { RajyaSabhaPanel } from "./RajyaSabhaPanel";
 import { StateElectionPanel } from "./StateElectionPanel";
 import { ConstituencyPanel } from "./ConstituencyPanel";
 
-export interface PartyResult { party: string; color: string; seats: number; voteShare: number | null }
-export interface ElectionHistoryItem { year: number; totalSeats: number; majorWinner: string; majorSeats: number; turnout: number }
-export interface PartyYearRow { year: number; seats: number; voteShare: number }
-export interface StateResult {
-  state: string; code: string; seats: number; dominant: string; dominantColor: string;
-  dominantSeats: number; alliance: "NDA" | "INDIA" | "Other"; turnout: number;
-  ndaSeats: number; indiaSeats: number; otherSeats: number;
-}
+import type { AssemblyElection, ElectionHistoryItem, PartyResult, PartyYearRow, StateResult } from "@/types/views/elections";
 
-export interface AssemblyElection {
-  state: string; year: number; totalSeats: number;
-  winner: string; winnerColor: string; winnerSeats: number;
-  runnerUp: string; runnerUpSeats: number; turnout: number;
-}
+export type { AssemblyElection, ElectionHistoryItem, PartyResult, PartyYearRow, StateResult };
 
 interface Props {
   currentResults: PartyResult[];
