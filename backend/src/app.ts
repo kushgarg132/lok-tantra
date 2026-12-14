@@ -9,6 +9,13 @@ import { healthRoutes } from "@/routes/health";
 import { graphRoutes } from "@/routes/graph";
 // ── Route group imports: one block per implementation wave (Story 6.2) ──
 // wave A (constitution, elections, parties, judiciary, timeline, learn, institutions)
+import { constitutionRoutes } from "@/routes/constitution";
+import { electionsRoutes } from "@/routes/elections";
+import { partiesRoutes } from "@/routes/parties";
+import { judiciaryRoutes } from "@/routes/judiciary";
+import { timelineRoutes } from "@/routes/timeline";
+import { learnRoutes } from "@/routes/learn";
+import { institutionsRoutes } from "@/routes/institutions";
 
 // wave B (representatives, bureaucracy, simulator, citizen-action, sources)
 import { representativesRoutes } from "@/routes/representatives";
@@ -128,6 +135,13 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   await app.register(healthRoutes, { prefix: "/api" });
   await app.register(graphRoutes, { prefix: "/api" });
   // wave A
+  await app.register(constitutionRoutes, { prefix: "/api" });
+  await app.register(electionsRoutes, { prefix: "/api" });
+  await app.register(partiesRoutes, { prefix: "/api" });
+  await app.register(judiciaryRoutes, { prefix: "/api" });
+  await app.register(timelineRoutes, { prefix: "/api" });
+  await app.register(learnRoutes, { prefix: "/api" });
+  await app.register(institutionsRoutes, { prefix: "/api" });
 
   // wave B
   await app.register(representativesRoutes, { prefix: "/api" });
