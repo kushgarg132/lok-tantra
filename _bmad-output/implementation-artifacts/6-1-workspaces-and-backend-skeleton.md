@@ -1,6 +1,6 @@
 # Story 6.1: Workspaces and Backend Skeleton
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-07 from sprint-change-proposal-2026-12-07 (Epic 6, Decision 9). -->
 
@@ -88,6 +88,38 @@ so that all later work lands in the right app.
   - [x] 6.3 `npm run build -w frontend` must succeed.
   - [x] 6.4 Boot check: run `npm run start -w backend` against the Redis container, then `curl /api/health`, then stop it.
   - [x] 6.5 Integration tests against a temporary `neo4j:5` container, then `docker rm -fv` it and `docker rmi neo4j:5` (disk).
+
+### Review Findings
+
+- [x] [Review][Decision] Where env files live — Kush: per workspace. `backend/.env` (API, worker, scripts, Prisma CLI; `backend/src/env.ts`) and `frontend/.env.local` (Next), with `backend/.env.example` and `frontend/.env.example`; README, CONTRIBUTING, docs/deployment and compose (`env_file: backend/.env`, optional) updated.
+- [x] [Review][Patch] `trustProxy: true` lets a client spoof `X-Forwarded-For` and get a fresh rate-limit bucket per request; trust only private/loopback hops [backend/src/app.ts:16]
+- [x] [Review][Patch] Rate-limit Redis client has no `commandTimeout`: a connected but silent Redis hangs every request [backend/src/app.ts:40]
+- [x] [Review][Patch] Error handler turns Fastify's own 4xx (bad JSON 400, 413, 415, thrown httpErrors) into a logged 500 [backend/src/app.ts:21]
+- [x] [Review][Patch] Body/params validation errors are labelled "Invalid query parameters" [backend/src/app.ts:24]
+- [x] [Review][Patch] Malformed URLs (`/api/%`) get Fastify's default body, not the `{ error }` envelope (`frameworkErrors`) [backend/src/app.ts:16]
+- [x] [Review][Patch] Rate-limit class comes from the raw URL, so `/%61pi/...` lands in the looser `global` class; classify on the matched route [backend/src/app.ts:49]
+- [x] [Review][Patch] Unknown routes are not rate-limited (404 handler has no `rateLimit` preHandler) [backend/src/app.ts:34]
+- [x] [Review][Patch] `dotenv` runs after the hoisted imports in `server.ts`; load env in a first side-effect import [backend/src/server.ts:1]
+- [x] [Review][Patch] `dotenv` is a devDependency but loaded at runtime [backend/package.json]
+- [x] [Review][Patch] `.dockerignore` patterns are root-only: `backend/.env*`, tests and READMEs get into the images [.dockerignore]
+- [x] [Review][Patch] Local media storage writes under `process.cwd()/public/media`, now `backend/public` (Next serves `frontend/public`) [backend/src/lib/media/storage.ts:33]
+- [x] [Review][Patch] Shutdown: no force-exit timer, idle keep-alive sockets delay `close()` past Docker's 10 s grace, a second signal or a rejected `close()` is unhandled [backend/src/server.ts:13]
+- [x] [Review][Patch] CI workflow still uses the old layout (root prisma, tsc, lint, `Dockerfile.worker`) [.github/workflows/ci.yml]
+- [x] [Review][Patch] Docker HEALTHCHECK hard-codes port 4000 while `PORT` is configurable [backend/Dockerfile:24]
+- [x] [Review][Patch] `npx` as PID 1 in the images; run tsx directly so SIGTERM reaches the server [backend/Dockerfile, backend/Dockerfile.worker]
+- [x] [Review][Patch] Dev compose publishes neo4j (7474/7687) and backend (4000) on all interfaces; bind to 127.0.0.1 [docker-compose.yml]
+- [x] [Review][Patch] `BACKEND_URL` with a trailing slash yields `//api/...` (404) [frontend/next.config.mjs]
+- [x] [Review][Patch] Repeated query keys now 400 (array); old routes took the last value via `Object.fromEntries` [backend/src/app.ts]
+- [x] [Review][Patch] 429 body differs from the old middleware (`Rate limit exceeded. Please slow down.`) [backend/src/app.ts:30]
+- [x] [Review][Patch] Rate-limit Redis errors are silenced with no signal at all; log state changes [backend/src/app.ts:44]
+- [x] [Review][Patch] No tests for route classes, client IP extraction or the 404/429 envelopes with the limiter on [backend/src/routes/__tests__]
+- [x] [Review][Defer] Backend `lib/auth/options.ts` imports `next-auth`, declared only in the frontend (type-check works through hoisting; not on the server/worker import graph) [backend/src/lib/auth/options.ts] — deferred: Story 6.3 deletes it
+- [x] [Review][Defer] `vitest.config.ts`, `Dockerfile.worker` and the graph route test lost `git log --follow` history (moved and edited too much in one commit) — deferred: already pushed; history can't be fixed without a rewrite
+- [x] [Review][Defer] Frontend has no vitest config, so `@/` imports would not resolve in a future frontend test [frontend/package.json] — deferred, pre-existing (no frontend tests yet)
+- [x] [Review][Defer] Worker HEALTHCHECK only pings Redis, not the BullMQ processor [backend/Dockerfile.worker] — deferred, pre-existing
+- [x] [Review][Defer] `next.config` cache rule `/api/graph/:path*` gives proxied error responses `public, s-maxage=300` [frontend/next.config.mjs] — deferred, pre-existing rule
+- [x] [Review][Defer] `BACKEND_URL` unset in production silently falls back to localhost; rewrites are fixed at build time [frontend/next.config.mjs] — deferred: Story 6.4 generalises the rewrite
+- [x] [Review][Defer] Local media storage in the worker container: `/app/backend` is not writable by `node` and the files would not be served [backend/src/lib/media/storage.ts] — deferred: Story 5.5 decides media storage on the VM
 
 ## Dev Notes
 
@@ -184,6 +216,14 @@ Claude Opus 5.5 (claude-opus-5-5), two sessions (2026-12-07 moves/workspaces/Fas
 - _bmad-output/implementation-artifacts/sprint-status.yaml (modified)
 - _bmad-output/implementation-artifacts/6-1-workspaces-and-backend-skeleton.md (modified)
 
+**Review fixes (2026-12-14)**
+
+- backend/src/env.ts (new), backend/src/lib/security/__tests__/route-class.test.ts (new), backend/src/routes/__tests__/app.test.ts (new)
+- backend/.env.example (moved from .env.example, edited), frontend/.env.example (new)
+- backend/src/app.ts, backend/src/server.ts, backend/src/worker/index.ts, backend/src/lib/media/storage.ts, backend/scripts/ingest-es.ts, backend/scripts/seed-neo4j.ts, backend/package.json, package-lock.json
+- backend/Dockerfile, backend/Dockerfile.worker, .dockerignore, docker-compose.yml, frontend/next.config.mjs, .github/workflows/ci.yml
+- CLAUDE.md, README.md, CONTRIBUTING.md, docs/deployment.md, _bmad-output/project-context.md, _bmad-output/implementation-artifacts/deferred-work.md
+
 **Moved and edited**
 
 - backend/Dockerfile.worker (from Dockerfile.worker)
@@ -206,3 +246,4 @@ Claude Opus 5.5 (claude-opus-5-5), two sessions (2026-12-07 moves/workspaces/Fas
 ## Change Log
 
 - 2026-12-14: Story 6.1 implemented (workspace split, Fastify skeleton, graph routes on Fastify, Docker, docs). Status → review.
+- 2026-12-14: Code review (Blind Hunter, Edge Case Hunter, Acceptance Auditor): 1 decision, 21 patches applied, 7 deferred, 8 dismissed. 20 new tests (route classes, client IP, rate limiting on the memory store, error envelopes, query parsing): 101 passed, 7 skipped. Status → done.

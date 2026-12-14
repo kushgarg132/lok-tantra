@@ -27,3 +27,13 @@
 
 - The two Neo4j integration files (`worker/__tests__/neo4j-sync.integration.test.ts`, `lib/services/__tests__/temporal-graph.integration.test.ts`) share one database and vitest runs them in parallel. Cleanup is prefix-scoped, but the temporal queries read by office type, so the sync test's nodes can leak into "historical subgraph resolves the earlier occupant" (failed 1 run in 3; passes alone). Fix: run integration files with `fileParallelism: false`, or scope the temporal fixtures so other data can't match.
 - Rate limiter Redis client fails open (`skipOnError`, no offline queue): requests that arrive before it connects, or during a Redis outage, are not counted. Intended trade-off (an outage must not hang the API); revisit if abuse shows up.
+
+## Deferred from: code review of 6-1-workspaces-and-backend-skeleton.md (2026-12-14)
+
+- Backend `lib/auth/options.ts` imports `next-auth`, which only the frontend declares; type-check works through hoisting, and it is not on the server/worker import graph. Story 6.3 deletes the file.
+- `backend/vitest.config.ts`, `backend/Dockerfile.worker` and `backend/src/routes/__tests__/graph.test.ts` lost `git log --follow` history (moved and edited too much in one commit). Already pushed.
+- Frontend has no vitest config: a future frontend test importing `@/...` won't resolve. Add one with the first frontend test.
+- Worker HEALTHCHECK only pings Redis, not the BullMQ processor.
+- `next.config` cache rule `/api/graph/:path*` gives proxied error responses (400/429/500) `public, s-maxage=300`.
+- `BACKEND_URL` unset in production silently falls back to `http://localhost:4000`, and rewrites are fixed at build time. Story 6.4 generalises the rewrite; fail the build there when it is unset outside dev.
+- Local media storage inside the worker container: `/app/backend` is not writable by `node`, and files written there would not be served. Story 5.5 decides media storage on the VM.
