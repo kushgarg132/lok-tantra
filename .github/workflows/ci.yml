@@ -40,6 +40,9 @@ jobs:
       - name: Lint
         run: npm run lint -w frontend
 
+      - name: Frontend boundaries (no DB, queue or backend code)
+        run: npm run check:boundaries -w frontend
+
   # ── Unit tests ───────────────────────────────────────────────────────────────
   test:
     name: Unit Tests

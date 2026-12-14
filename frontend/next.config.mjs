@@ -2,7 +2,7 @@
 const nextConfig = {
   output: "standalone",
   experimental: {
-    // Compile TS from ../shared and (TEMP until Story 6.4) ../backend through the tsconfig aliases.
+    // Compile TS from ../shared through the tsconfig aliases (@/types, @/data).
     externalDir: true,
     // Sharp is a native module used server-side only for image processing
     serverComponentsExternalPackages: ["sharp"],

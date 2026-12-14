@@ -159,8 +159,8 @@ export async function middleware(req: NextRequest) {
     );
   }
 
-  // ── 2. /admin pages: signed-in ADMIN only. The backend guards its own routes, but until
-  //       Story 6.4 the admin pages still read the DB through the bridge, so this gate matters.
+  // ── 2. /admin pages: signed-in ADMIN only. The backend guards the admin data routes itself;
+  //       this gate keeps non-admins from seeing the admin UI at all.
   if (isAdminPage(pathname)) {
     const role = (await hasValidSession(req)) ? await currentRole(req) : null;
     if (role === "unavailable") {
