@@ -1,10 +1,10 @@
 # API Reference
 
-LokTantra exposes REST API routes at `/api/*`. Since Story 6.2 they are served by the Fastify backend (`backend/src/routes/`). The browser still calls same-origin `/api/*`: Next rewrites it to the backend (`BACKEND_URL`). Only `/api/auth/*` is still a Next route handler, until Story 6.3.
+LokTantra exposes REST API routes at `/api/*`. Since Story 6.2 they are served by the Fastify backend (`backend/src/routes/`). The browser still calls same-origin `/api/*`: Next rewrites it to the backend (`BACKEND_URL`). Since Story 6.3 Next serves no API route itself.
 
 ### Authentication and roles
 
-Protected routes read the signed-in user's session cookie. Until Story 6.3 that is the NextAuth JWT cookie; after 6.3, the backend's `lt_session`.
+Protected routes read the `lt_session` cookie that the auth routes below set: a JWT (HS256, `AUTH_JWT_SECRET`, 30 days) with `sub`, `role` and `email`, httpOnly, SameSite=Lax, Secure in production. A missing or invalid session gets 401 `{ "error": "Authentication required." }`; a lower role gets 403. A role change applies at the next sign-in.
 
 | Routes | Role needed |
 |---|---|
@@ -349,15 +349,31 @@ Submits a content flag from any user.
 
 ## Auth APIs
 
-### `GET/POST /api/auth/[...nextauth]`
-
-Standard NextAuth.js handlers for OAuth sign-in, sign-out, session, and CSRF.
+Served by the backend (`backend/src/routes/auth.ts`) since Story 6.3. `login`, `register` and `google` are in the `auth` rate-limit class (15/min per IP); `me` and `logout` are ordinary API routes. A user object is `{ id, email, name, image, role }` (`shared/src/types/auth.ts`). Sign-in endpoints answer 503 `{ "error": "Sign-in is not configured." }` when `AUTH_JWT_SECRET` (or, for Google, `GOOGLE_CLIENT_ID`) is unset.
 
 ### `POST /api/auth/register`
 
-Email/password registration.
+**Request body**: `{ name?, email, password }`. The password needs 10+ characters and a mix of cases, digits or symbols (`checkPasswordStrength`).
 
-**Request body**: `{ name, email, password }`. Returns `{ message: "Account created" }`.
+- 201 `{ message, user }` and sets `lt_session` (signed in).
+- 200 `{ message: "If this email is available, your account has been created." }` with no cookie when the email is taken, so the answer does not reveal accounts.
+- 400 `{ error }` for an invalid email, a weak password or a malformed body.
+
+### `POST /api/auth/login`
+
+**Request body**: `{ email, password }`. 200 `{ user }` and sets `lt_session`; 401 `{ "error": "Invalid email or password." }` (also for Google-only accounts, which have no password).
+
+### `POST /api/auth/google`
+
+**Request body**: `{ credential }`, the ID token from Google Identity Services. The backend verifies it with `google-auth-library` (signature, issuer, expiry, audience = `GOOGLE_CLIENT_ID`, verified email), then uses the linked Google account, else links the user with that email, else creates one. 200 `{ user }` and sets `lt_session`; 401 `{ "error": "Google sign-in failed." }`.
+
+### `POST /api/auth/logout`
+
+Clears `lt_session`. 200 `{ ok: true }`.
+
+### `GET /api/auth/me`
+
+200 `{ user }` for a valid session (read fresh from the database), else `{ user: null }`.
 
 ---
 

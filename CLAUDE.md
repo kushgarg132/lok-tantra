@@ -16,7 +16,7 @@ LokTantra is an interactive civic intelligence platform for understanding Indian
 - **Embeddings**: Voyage AI (`voyage-3`, 1024-dim) via `backend/src/lib/search/rag-pipeline.ts`
 - **AI**: Anthropic Claude API (`backend/src/lib/rag/generator.ts`, route at `backend/src/routes/assistant.ts`)
 - **Queue / ETL**: BullMQ + Redis (`backend/src/worker/`, `backend/src/lib/etl/`)
-- **Auth**: NextAuth.js v4 — Google OAuth + bcrypt email/password
+- **Auth**: backend-owned (Story 6.3) — `lt_session` httpOnly cookie with an HS256 JWT (`jose`, `AUTH_JWT_SECRET`); bcrypt email/password and Google Identity Services ID tokens (`google-auth-library`); routes in `backend/src/routes/auth.ts`
 - **Storage**: Local / Cloudflare R2 / AWS S3 (controlled by `STORAGE_PROVIDER` env)
 - **Validation**: Zod — required on ALL API routes (query params + request bodies)
 
@@ -37,7 +37,6 @@ shared/             # cross-app types (src/types) and static civic content (src/
 frontend/
   src/
     app/              # Next.js App Router pages
-    api/auth/         # NextAuth + register: the only Next API routes left (Story 6.3 moves them)
     admin/            # Admin dashboard (moderation, observability)
     power-structure/  # Governance hierarchy explorer
     constitution/     # Interactive constitution browser
@@ -50,7 +49,7 @@ frontend/
     parties/          # Political party profiles
     bureaucracy/      # Administrative hierarchy
     timeline/         # Political history timeline
-    auth/             # NextAuth sign-in page
+    auth/             # Sign-in page (calls the backend /api/auth/* routes)
   components/       # React components by feature
     admin/          # Observability dashboard, moderation queue, log stream, audit log
     assistant/      # GovernanceAssistant chatbot UI
@@ -68,7 +67,7 @@ frontend/
     providers/        # ThemeProvider
   lib/utils.ts      # UI helper (clsx/tailwind-merge), the only frontend lib file
 backend/src/lib/
-    auth/           # NextAuth options, permissions, role multipliers
+    auth/           # Session JWT (token.ts), cookie reader (session.ts), requireRole guard, Google ID-token check, permissions
     audit/          # Audit event service
     data/           # Typed Prisma query functions (data access layer)
     etl/            # BullMQ ingestors (adr, eci, prs, india-code) + normalization engine
@@ -102,7 +101,7 @@ New API routes go in the Fastify backend (`backend/src/routes/`). Every handler 
 5. **Tests** — through `buildApp({ rateLimit: false })` and `app.inject` (see `backend/src/routes/__tests__/graph.test.ts`); `rateLimit: "memory"` runs the real limiter on a local store (see `app.test.ts`).
 6. **Client IP** — `req.ip` trusts only loopback/private proxy hops (`TRUSTED_PROXIES` in `app.ts`); never read `X-Forwarded-For` yourself.
 
-The two Next auth routes (`frontend/src/app/api/auth/`) keep the old contract (try-catch + `safeParse` + `NextResponse.json`) until Story 6.3 moves them.
+Next serves no API routes (`frontend/src/app/api/` is gone since Story 6.3).
 
 ## Graph Query Safety
 - All variable-length Cypher paths must have a maximum hop count — never use unbounded `[*]`
@@ -122,11 +121,16 @@ Run from the repo root.
 - Env files are per workspace (each app runs from its own folder): `backend/.env` (API, worker, scripts, Prisma CLI; loaded by `backend/src/env.ts`, imported first) and `frontend/.env.local` (Next). Templates: `backend/.env.example`, `frontend/.env.example`.
 
 ## Transitional (Epic 6)
-- Frontend `tsconfig.json` maps `@/lib/*` to `./src/lib/*` then `../backend/src/lib/*`, so pages, components and the Next API routes that still import backend code keep compiling. Story 6.4 removes it and adds `check:boundaries`. Both apps map `@/types/*` and `@/data/*` to `shared/src/`.
-- Every `/api/*` route is served by the backend except `/api/auth/*` (NextAuth, register), which stays in Next until Story 6.3. `next.config.mjs` rewrites `/api/<anything but auth>` to `BACKEND_URL`.
-- Auth bridge until 6.3: the backend reads the NextAuth JWT cookie (`backend/src/lib/auth/session.ts`, needs the same `NEXTAUTH_SECRET` in `backend/.env`) and enforces roles with `requireRole(...)` (`lib/auth/guard.ts`): 401 without a session, 403 for a lower role. 6.3 swaps only the token format.
-- `frontend/src/middleware.ts` now does the security headers/CSP, the `/admin` page gate, and in-memory rate limits for pages and `/api/auth/*` only. The backend owns every other API rate limit (`backend/src/lib/security/route-class.ts`).
-- The frontend still depends on `@prisma/client`, `next-auth` and other server packages until 6.4.
+- Frontend `tsconfig.json` maps `@/lib/*` to `./src/lib/*` then `../backend/src/lib/*`, so pages and components that still import backend code keep compiling. Story 6.4 removes it and adds `check:boundaries`. Both apps map `@/types/*` and `@/data/*` to `shared/src/`.
+- Every `/api/*` route is served by the backend; `next.config.mjs` rewrites `/api/:path*` to `BACKEND_URL` (production Vercel rewrite in 6.4).
+- The frontend still depends on `@prisma/client` and `ioredis` (through the bridge) until 6.4.
+
+## Auth (Story 6.3)
+- The backend issues `lt_session` (HS256 JWT: `sub`, `role`, `email`; 30 days; httpOnly, SameSite=Lax, Path=/, Secure in production) from `POST /api/auth/login`, `/register` (201) and `/google`; `/logout` clears it; `GET /api/auth/me` returns `{ user }` or `{ user: null }`. `AUTH_JWT_SECRET` (32+ bytes) must be the same in `backend/.env` and `frontend/.env.local`.
+- Backend: protect routes with `onRequest: requireRole("ADMIN")` (`lib/auth/guard.ts`; 401 no/invalid session, 403 lower role, sets `req.user`); read an optional session with `getSessionUser(req)`. Tests: `sessionCookie(role)` from `routes/__tests__/helpers.ts`.
+- Frontend: `useAuth()` from `components/auth/AuthProvider.tsx` (`user`, `status`, `refresh`, `signOut`); `middleware.ts` verifies `lt_session` with `jose` only to gate `/admin` pages (UX; the backend is the boundary). Google sign-in is the GIS button (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`) posting the ID token to `/api/auth/google`.
+- The role lives in the token: a role change applies at the next sign-in.
+- Rate limits: the backend `auth` class (15/min) covers login, register and google only; the frontend middleware limits pages only.
 
 ## Data Sources
 - Election Commission of India (eci.gov.in)
@@ -148,7 +152,7 @@ Run from the repo root.
 - Route files must not import `@/lib/etl/queue` (or modules that import it) at the top: it opens Redis at import. Import it inside the handler; it registers its own shutdown closer
 
 ## Known Gaps (see AUDIT.md for full checklist and roadmap)
-- Next middleware rate limiter is in-memory (the Fastify backend's is on Redis); since Story 6.2 it covers only pages and `/api/auth/*`
+- Next middleware rate limiter is in-memory (the Fastify backend's is on Redis); it covers pages only
 - ETL ingestors lack `prisma.$transaction()` wrapping — partial-ingest risk on job failure
 - BullMQ has no dead-letter queue handler or alerting on exhausted retries
 - `recharts`, `maplibre-gl`, `d3` have zero active imports — remove when features confirmed dropped

@@ -1,9 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { classifyRoute } from "@/lib/security/route-class";
 
-describe("classifyRoute (same table as frontend/src/middleware.ts)", () => {
+describe("classifyRoute", () => {
   it.each([
-    ["/api/auth/signin",          "auth",   15],
+    ["/api/auth/login",           "auth",   15],
+    ["/api/auth/register",        "auth",   15],
+    ["/api/auth/google",          "auth",   15],
+    ["/api/auth/me",              "api",    200],
+    ["/api/auth/logout",          "api",    200],
+    ["/api/auth/login-x",         "api",    200],
     ["/api/assistant",            "ai",     10],
     ["/api/search?q=x",           "search", 60],
     ["/api/admin/queues",         "admin",  300],

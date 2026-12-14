@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { jwtVerify } from "jose";
 
 // ── Security headers added to every response ─────────────────────────────────
 function applySecurityHeaders(res: NextResponse): NextResponse {
@@ -15,21 +15,23 @@ function applySecurityHeaders(res: NextResponse): NextResponse {
       "default-src 'self'",
       // unsafe-eval is only required by Next.js HMR in development; never ship it to production
       isDev
-        ? "script-src 'self' 'unsafe-eval' 'unsafe-inline'"
-        : "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
+        ? "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://accounts.google.com/gsi/client"
+        : "script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client",
+      "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
       "img-src 'self' data: blob: https:",
       "font-src 'self' https://fonts.gstatic.com",
-      "connect-src 'self' https://api.anthropic.com https://api.voyageai.com",
+      "connect-src 'self' https://api.anthropic.com https://api.voyageai.com https://accounts.google.com/gsi/",
+      // Google Identity Services (sign-in button and its popup)
+      "frame-src https://accounts.google.com/gsi/",
       "frame-ancestors 'none'",
     ].join("; "),
   );
   return res;
 }
 
-// ── In-memory rate limiting for what Next still serves: pages and /api/auth/* ─
+// ── In-memory rate limiting for what Next serves itself: pages ───────────────
 // Every other /api/* route is rewritten to the Fastify backend, which rate-limits
-// it on Redis (backend/src/lib/security/route-class.ts). Story 6.3 moves /api/auth.
+// it on Redis (backend/src/lib/security/route-class.ts).
 const rateLimitCache = new Map<string, { count: number; resetAt: number }>();
 
 function checkRateLimitMemory(key: string, limit: number, windowMs: number): { allowed: boolean; remaining: number } {
@@ -57,11 +59,8 @@ function maybeCleanup() {
   });
 }
 
-// ── Route classification (pages and /api/auth only; the backend has the full table) ──
-function classifyRoute(pathname: string): { cls: string; limit: number; windowMs: number } {
-  if (isNextApiRoute(pathname))         return { cls: "auth",   limit: 15,  windowMs: 60_000 };
-  return                                       { cls: "global", limit: 500, windowMs: 60_000 };
-}
+// ── Rate limit for pages (every /api/* route is the backend's) ────────────────
+const PAGE_LIMIT = { cls: "global", limit: 500, windowMs: 60_000 };
 
 // ── Protected route patterns ──────────────────────────────────────────────────
 // /admin pages only: the backend enforces roles on /api/admin/* and /api/moderation/queue.
@@ -69,10 +68,20 @@ function isAdminPage(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
-// API routes Next still serves itself (NextAuth, register) until Story 6.3: the same
-// `auth` or `auth/...` test as the rewrite in next.config.mjs.
-function isNextApiRoute(pathname: string): boolean {
-  return pathname === "/api/auth" || pathname.startsWith("/api/auth/");
+// The session cookie the backend sets at sign-in (backend/src/lib/auth/token.ts).
+const SESSION_COOKIE = "lt_session";
+
+/** The role in a valid lt_session token, or null. HS256 only; same AUTH_JWT_SECRET as the backend. */
+async function sessionRole(req: NextRequest): Promise<string | null> {
+  const token  = req.cookies.get(SESSION_COOKIE)?.value;
+  const secret = new TextEncoder().encode(process.env.AUTH_JWT_SECRET ?? "");
+  if (!token || secret.length < 32) return null;
+  try {
+    const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"], clockTolerance: 15 });
+    return typeof payload.sub === "string" ? String(payload.role ?? "USER") : null;
+  } catch {
+    return null;
+  }
 }
 
 function isApiPath(pathname: string): boolean {
@@ -96,7 +105,7 @@ export async function middleware(req: NextRequest) {
 
   // Backend API routes: Next only proxies them (next.config rewrites); the backend
   // rate-limits and role-checks them. Security headers still apply below.
-  if (isApiPath(pathname) && !isNextApiRoute(pathname)) {
+  if (isApiPath(pathname)) {
     return applySecurityHeaders(NextResponse.next());
   }
 
@@ -107,7 +116,7 @@ export async function middleware(req: NextRequest) {
     "unknown"
   );
 
-  const { cls, limit, windowMs } = classifyRoute(pathname);
+  const { cls, limit, windowMs } = PAGE_LIMIT;
   const rlKey = `${cls}:${ip}`;
   const rl    = checkRateLimitMemory(rlKey, limit, windowMs);
 
@@ -127,13 +136,12 @@ export async function middleware(req: NextRequest) {
 
   // ── 2. /admin pages: signed-in ADMIN only (UX gate; the backend is the boundary) ──
   if (isAdminPage(pathname)) {
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-    if (!token) {
+    const role = await sessionRole(req);
+    if (!role) {
       const signInUrl = new URL("/auth/signin", req.url);
       signInUrl.searchParams.set("callbackUrl", pathname);
       return NextResponse.redirect(signInUrl);
     }
-    const role = (token.role as string) ?? "USER";
     if (role !== "ADMIN") {
       return new NextResponse(
         JSON.stringify({ error: "Admin access required." }),

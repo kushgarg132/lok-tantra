@@ -29,7 +29,7 @@ LokTantra is an interactive, open-source civic intelligence platform that makes 
 | Embeddings | Voyage AI (`voyage-3`, 1024-dim) |
 | AI Generation | Anthropic Claude (RAG assistant) |
 | Queue / ETL | BullMQ + Redis |
-| Auth | NextAuth.js v4 (Google OAuth + bcrypt email) |
+| Auth | Backend-issued JWT cookie `lt_session` (bcrypt email/password + Google Identity Services) |
 | Storage | Local filesystem / Cloudflare R2 / AWS S3 |
 | Styling | Tailwind CSS + Framer Motion |
 | Visualization | Cytoscape.js, D3.js, MapLibre GL |
@@ -44,7 +44,7 @@ LokTantra is an interactive, open-source civic intelligence platform that makes 
 - Node.js ≥ 18.x
 - Docker and Docker Compose (for local infrastructure)
 - `ANTHROPIC_API_KEY` (required for AI assistant)
-- `NEXTAUTH_SECRET` — generate with `openssl rand -base64 32`
+- `AUTH_JWT_SECRET` — generate with `openssl rand -base64 48`; the same value in `backend/.env` and `frontend/.env.local`
 
 ### Installation
 
@@ -59,7 +59,7 @@ npm install
 # 3. Configure environment: one file per app, because each runs from its own folder
 cp backend/.env.example backend/.env           # API, worker, scripts, Prisma CLI
 cp frontend/.env.example frontend/.env.local   # Next.js
-# Set DATABASE_URL, NEO4J_PASSWORD, ANTHROPIC_API_KEY (backend) and NEXTAUTH_SECRET (frontend) at minimum.
+# Set DATABASE_URL, NEO4J_PASSWORD, ANTHROPIC_API_KEY (backend) and AUTH_JWT_SECRET (both) at minimum.
 # Until Story 6.4 the frontend also needs the backend values listed at the bottom of its example.
 
 # 4. Start infrastructure (PostgreSQL, Redis, Neo4j; Elasticsearch with --profile search)

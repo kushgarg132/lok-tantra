@@ -111,7 +111,7 @@ See [README.md](README.md) for full setup instructions. The minimum to start con
 
 ```bash
 cp backend/.env.example backend/.env && cp frontend/.env.example frontend/.env.local
-# Set: DATABASE_URL, NEXTAUTH_SECRET, ANTHROPIC_API_KEY
+# Set: DATABASE_URL, AUTH_JWT_SECRET (same in both files), ANTHROPIC_API_KEY
 docker compose up -d postgres redis neo4j
 npm run db:push -w backend   # creates tables
 npm run db:seed -w backend   # loads initial data

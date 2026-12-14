@@ -68,7 +68,7 @@ jobs:
     env:
       DATABASE_URL:   postgresql://loktantra:loktantra_test@localhost:5432/loktantra_test
       REDIS_URL:      redis://localhost:6379
-      NEXTAUTH_SECRET: test-secret
+      AUTH_JWT_SECRET: ci-test-secret-that-is-at-least-32-bytes
     steps:
       - uses: actions/checkout@v4
 

@@ -8,13 +8,13 @@ LokTantra uses a dual-database architecture: **PostgreSQL** as the absolute sour
 
 The schema (`prisma/schema.prisma`) is divided into domain groups. All models use CUID primary keys.
 
-### 1.1 Auth Domain (NextAuth)
+### 1.1 Auth Domain
 
 | Model | Purpose |
 |-------|---------|
 | `User` | Platform user (Google OAuth or email/password). Roles: `USER`, `RESEARCHER`, `MODERATOR`, `ADMIN`. |
 | `Account` | OAuth provider account linked to a User. |
-| `Session` | Active user sessions (JWT strategy with NextAuth). |
+| `Session` | Unused since Story 6.3 (sessions are the backend's `lt_session` JWT); kept from the NextAuth schema. |
 | `VerificationToken` | Email verification tokens. |
 
 **Key indexes**: `User(email)` unique, `User(role)`, `Account(userId)`, `Session(userId)`, `Session(expires)`.

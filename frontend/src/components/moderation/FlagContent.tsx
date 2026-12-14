@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useSession } from "next-auth/react";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type FlagReason = "INACCURATE" | "POLITICALLY_BIASED" | "MISLEADING" | "MISSING_SOURCE" | "OUTDATED" | "INAPPROPRIATE" | "OTHER";
 
@@ -23,7 +23,7 @@ interface Props {
 }
 
 export default function FlagContent({ contentType, contentId, contentSnippet, className }: Props) {
-  const { status } = useSession();
+  const { status } = useAuth();
   const [open,    setOpen]    = useState(false);
   const [reason,  setReason]  = useState<FlagReason>("INACCURATE");
   const [details, setDetails] = useState("");

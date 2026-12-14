@@ -1,10 +1,12 @@
 // Route classes and per-minute limits for every /api route the backend serves.
-// frontend/src/middleware.ts keeps only the auth (15) and global (500) rows for what Next
-// still serves (pages, /api/auth until Story 6.3): change them together.
+// Since Story 6.3 the frontend middleware rate-limits pages only (its global row).
 export type RouteClass = { cls: string; limit: number };
 
+const AUTH_CREDENTIAL_ROUTES = /^\/api\/auth\/(login|register|google)\/?$/;
+
 export function classifyRoute(pathname: string): RouteClass {
-  if (pathname.startsWith("/api/auth"))            return { cls: "auth",   limit: 15  };
+  // Credential endpoints only: /api/auth/me runs on every page load and is "api".
+  if (AUTH_CREDENTIAL_ROUTES.test(pathname))     return { cls: "auth",   limit: 15  };
   if (pathname.startsWith("/api/assistant"))       return { cls: "ai",     limit: 10  };
   if (pathname.startsWith("/api/search"))          return { cls: "search", limit: 60  };
   if (pathname.startsWith("/api/admin"))           return { cls: "admin",  limit: 300 };

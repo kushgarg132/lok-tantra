@@ -1,7 +1,8 @@
 "use client";
 
-import { useSession, signOut } from "next-auth/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { useState } from "react";
 
 const ROLE_BADGE: Record<string, string> = {
@@ -12,14 +13,15 @@ const ROLE_BADGE: Record<string, string> = {
 };
 
 export default function UserMenu() {
-  const { data: session, status } = useSession();
+  const { user, status, signOut } = useAuth();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
 
   if (status === "loading") {
     return <div className="w-8 h-8 rounded-full bg-slate-700 animate-pulse" />;
   }
 
-  if (!session) {
+  if (!user) {
     return (
       <Link
         href="/auth/signin"
@@ -30,10 +32,10 @@ export default function UserMenu() {
     );
   }
 
-  const role   = (session.user as { role?: string }).role ?? "USER";
-  const initials = session.user?.name
-    ? session.user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()
-    : session.user?.email?.[0]?.toUpperCase() ?? "?";
+  const role     = user.role ?? "USER";
+  const initials = user.name
+    ? user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()
+    : user.email?.[0]?.toUpperCase() ?? "?";
 
   return (
     <div className="relative">
@@ -52,8 +54,8 @@ export default function UserMenu() {
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute right-0 top-10 z-50 w-56 rounded-xl border border-slate-700 bg-slate-900 shadow-xl p-1">
             <div className="px-3 py-2 border-b border-slate-700 mb-1">
-              <div className="text-sm font-semibold text-slate-200 truncate">{session.user?.name ?? "User"}</div>
-              <div className="text-xs text-slate-500 truncate">{session.user?.email}</div>
+              <div className="text-sm font-semibold text-slate-200 truncate">{user.name ?? "User"}</div>
+              <div className="text-xs text-slate-500 truncate">{user.email}</div>
               <span className={`inline-block mt-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold ${ROLE_BADGE[role] ?? ROLE_BADGE.USER}`}>
                 {role}
               </span>
@@ -80,7 +82,7 @@ export default function UserMenu() {
             )}
 
             <button
-              onClick={() => { setOpen(false); signOut({ callbackUrl: "/" }); }}
+              onClick={async () => { setOpen(false); await signOut(); router.push("/"); router.refresh(); }}
               className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-400 hover:bg-slate-800 hover:text-slate-200 rounded-lg transition-colors mt-1"
             >
               Sign out

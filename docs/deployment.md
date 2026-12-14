@@ -9,7 +9,7 @@ LokTantra runs locally via Docker Compose for development, and on Kubernetes in 
 ### Prerequisites
 - Docker and Docker Compose
 - Node.js ≥ 18
-- `openssl` (for generating `NEXTAUTH_SECRET`)
+- `openssl` (for generating `AUTH_JWT_SECRET`)
 
 ### Quick Start
 
@@ -21,8 +21,8 @@ npm install
 
 # 2. Configure environment
 cp backend/.env.example backend/.env && cp frontend/.env.example frontend/.env.local
-# Minimum required: DATABASE_URL, NEXTAUTH_SECRET, ANTHROPIC_API_KEY
-# Generate NEXTAUTH_SECRET: openssl rand -base64 32
+# Minimum required: DATABASE_URL, AUTH_JWT_SECRET (same value in both files), ANTHROPIC_API_KEY
+# Generate AUTH_JWT_SECRET: openssl rand -base64 48
 
 # 3. Start infrastructure services
 docker-compose up -d
@@ -59,8 +59,8 @@ All environment variables are documented in `backend/.env.example` and `frontend
 | Variable | Description |
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string: `postgresql://user:pass@host:5432/loktantra` |
-| `NEXTAUTH_SECRET` | JWT signing secret. Generate: `openssl rand -base64 32` |
-| `NEXTAUTH_URL` | Canonical app URL (e.g., `https://loktantra.in` in production) |
+| `AUTH_JWT_SECRET` | Signs the `lt_session` cookie (HS256, 32+ bytes), in `backend/.env` and, the same value, in `frontend/.env.local`. Generate: `openssl rand -base64 48` |
+| `GOOGLE_CLIENT_ID` / `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Optional: Google sign-in (backend verifies ID tokens; the frontend shows the button). Same OAuth web client id in both |
 | `ANTHROPIC_API_KEY` | Claude API key for AI assistant features |
 
 ### Optional (AI / Search)

@@ -12,8 +12,8 @@ interface EnvSpec {
 
 const REQUIRED_ENV: EnvSpec[] = [
   { key: "DATABASE_URL",      required: true,  description: "PostgreSQL connection string" },
-  { key: "NEXTAUTH_SECRET",   required: true,  description: "NextAuth session signing secret" },
-  { key: "NEXTAUTH_URL",      required: true,  description: "Canonical app URL for NextAuth callbacks" },
+  { key: "AUTH_JWT_SECRET",   required: true,  description: "lt_session JWT signing secret (HS256, at least 32 bytes)" },
+  { key: "GOOGLE_CLIENT_ID",  required: false, description: "Google sign-in client id (audience of the ID token)" },
   { key: "NEO4J_URI",         required: false, description: "Neo4j bolt URI (bolt://host:7687)" },
   { key: "NEO4J_USER",        required: false, description: "Neo4j username" },
   { key: "NEO4J_PASSWORD",    required: false, description: "Neo4j password" },

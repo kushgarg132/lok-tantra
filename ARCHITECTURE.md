@@ -94,7 +94,7 @@ All API route handlers must follow the contract established after the June 2026 
 | GET | `/api/graph/path` | Neo4j shortest path between nodes |
 | GET | `/api/health` | Service health check |
 | POST | `/api/auth/register` | Email registration |
-| GET/POST | `/api/auth/[...nextauth]` | NextAuth OAuth/session |
+| POST | `/api/auth/login`, `/register`, `/google`, `/logout`; GET `/api/auth/me` | Backend-owned auth, `lt_session` cookie (Story 6.3) |
 | GET | `/api/admin/audit` | Audit log (ADMIN only) |
 | GET | `/api/admin/observability` | Scraper health + queue depths (ADMIN only) |
 | GET | `/api/admin/observability/logs` | Redis log stream (ADMIN only) |
@@ -243,7 +243,7 @@ Logs are written to Redis as JSON entries (`obs:logs` list key) and streamed to 
 | Rate limiting | Middleware (in-memory, per-instance — planned: Redis distributed) |
 | AI rate limiting | Redis-backed `enforceRateLimit()` in `src/lib/security/rate-limiter.ts` |
 | Input sanitization | `sanitizeQuery()` in `src/lib/security/sanitizer.ts` |
-| Auth | NextAuth.js v4 with JWT strategy |
+| Auth | Backend JWT (HS256) in the httpOnly `lt_session` cookie; bcrypt passwords and Google ID tokens (Story 6.3) |
 | CSP | Set in middleware; `unsafe-eval` excluded in production |
 | Role enforcement | Middleware checks ADMIN/MODERATOR roles on protected routes |
 | Input validation | Zod schemas on all API routes |

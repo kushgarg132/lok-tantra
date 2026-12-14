@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { encode } from "next-auth/jwt";
+import { SignJWT, base64url } from "jose";
 import { sessionCookie, testApp, TEST_SECRET } from "@/routes/__tests__/helpers";
 import { requireRole } from "@/lib/auth/guard";
 
@@ -15,22 +15,39 @@ async function guarded() {
 }
 const call = async (url: string, cookie?: string) => (await guarded()).inject({ url, headers: cookie ? { cookie } : {} });
 
-describe("requireRole", () => {
+const key = (secret = TEST_SECRET) => new TextEncoder().encode(secret);
+const jwt = (claims: Record<string, unknown>, opts: { secret?: string; exp?: string | number } = {}) =>
+  new SignJWT(claims).setProtectedHeader({ alg: "HS256" }).setSubject("u1").setIssuedAt()
+    .setExpirationTime(opts.exp ?? "1h").sign(key(opts.secret));
+
+describe("requireRole on lt_session", () => {
   it("401 without a session", async () => {
     const res = await call("/api/x/admin");
     expect(res.statusCode).toBe(401);
     expect(res.json()).toEqual({ error: "Authentication required." });
   });
 
-  it("401 for a tampered or foreign-secret token", async () => {
-    const forged = await encode({ token: { id: "u", role: "ADMIN" }, secret: "another-secret" });
-    expect((await call("/api/x/admin", `next-auth.session-token=${forged}`)).statusCode).toBe(401);
-    expect((await call("/api/x/admin", "next-auth.session-token=not-a-jwe")).statusCode).toBe(401);
+  it("401 for a token signed with another secret, or garbage", async () => {
+    const forged = await jwt({ role: "ADMIN" }, { secret: "another-secret-that-is-also-32-bytes-long" });
+    expect((await call("/api/x/admin", `lt_session=${forged}`)).statusCode).toBe(401);
+    expect((await call("/api/x/admin", "lt_session=not-a-jwt")).statusCode).toBe(401);
+  });
+
+  it("401 for a tampered payload (role raised after signing)", async () => {
+    const [h, , s] = (await jwt({ role: "USER" })).split(".");
+    const payload = base64url.encode(JSON.stringify({ sub: "u1", role: "ADMIN", exp: Math.floor(Date.now() / 1000) + 3600 }));
+    expect((await call("/api/x/admin", `lt_session=${h}.${payload}.${s}`)).statusCode).toBe(401);
+  });
+
+  it("401 for an unsigned alg:none token", async () => {
+    const enc = (o: object) => base64url.encode(JSON.stringify(o));
+    const none = `${enc({ alg: "none", typ: "JWT" })}.${enc({ sub: "u1", role: "ADMIN", exp: Math.floor(Date.now() / 1000) + 3600 })}.`;
+    expect((await call("/api/x/admin", `lt_session=${none}`)).statusCode).toBe(401);
   });
 
   it("401 for an expired token", async () => {
-    const expired = await encode({ token: { id: "u", role: "ADMIN" }, secret: TEST_SECRET, maxAge: -60 });
-    expect((await call("/api/x/admin", `next-auth.session-token=${expired}`)).statusCode).toBe(401);
+    const expired = await jwt({ role: "ADMIN" }, { exp: Math.floor(Date.now() / 1000) - 60 });
+    expect((await call("/api/x/admin", `lt_session=${expired}`)).statusCode).toBe(401);
   });
 
   it("403 with the old middleware's messages for a lower role", async () => {
@@ -49,32 +66,23 @@ describe("requireRole", () => {
     expect((await call("/api/x/mod", await sessionCookie("ADMIN"))).json()).toEqual({ role: "ADMIN" });
   });
 
-  it("reads the Secure cookie name used over HTTPS", async () => {
-    const token = (await sessionCookie("ADMIN")).split("=")[1];
-    expect((await call("/api/x/admin", `__Secure-next-auth.session-token=${token}`)).statusCode).toBe(200);
-  });
-
   it("401, not 500, for a cookie with malformed %-encoding", async () => {
-    const res = await call("/api/x/admin", "next-auth.session-token=%E0%A4%A");
-    expect(res.statusCode).toBe(401);
-  });
-
-  it("reassembles NextAuth's chunked session cookie (.0, .1, ...)", async () => {
-    const token = (await sessionCookie("ADMIN")).split("=")[1];
-    const cut = Math.floor(token.length / 2);
-    const res = await call("/api/x/admin", `next-auth.session-token.1=${token.slice(cut)}; next-auth.session-token.0=${token.slice(0, cut)}`);
-    expect(res.statusCode).toBe(200);
+    expect((await call("/api/x/admin", "lt_session=%E0%A4%A")).statusCode).toBe(401);
   });
 
   it("does not let a stale or empty first cookie hide a valid one", async () => {
     const valid = await sessionCookie("ADMIN");
-    expect((await call("/api/x/admin", `__Secure-next-auth.session-token=garbage; ${valid}`)).statusCode).toBe(200);
-    expect((await call("/api/x/admin", `next-auth.session-token=; ${valid}`)).statusCode).toBe(200);
+    expect((await call("/api/x/admin", `lt_session=garbage; ${valid}`)).statusCode).toBe(200);
+    expect((await call("/api/x/admin", `lt_session=; ${valid}`)).statusCode).toBe(200);
   });
 
   it("treats an unknown role claim as USER", async () => {
-    const odd = await encode({ token: { id: "u", role: "admin" }, secret: TEST_SECRET });
-    const res = await call("/api/x/mod", `next-auth.session-token=${odd}`);
-    expect(res.statusCode).toBe(403);
+    const odd = await jwt({ role: "admin" });
+    expect((await call("/api/x/mod", `lt_session=${odd}`)).statusCode).toBe(403);
+  });
+
+  it("ignores the old NextAuth cookie", async () => {
+    const token = (await sessionCookie("ADMIN")).split("=")[1];
+    expect((await call("/api/x/admin", `next-auth.session-token=${token}`)).statusCode).toBe(401);
   });
 });
