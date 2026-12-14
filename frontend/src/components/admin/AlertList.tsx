@@ -1,6 +1,6 @@
 "use client";
 
-import type { AlertEvaluation } from "@/lib/observability/alert-engine";
+import type { AlertEvaluation, AlertEvent } from "@/types/observability";
 
 const SEV_STYLES = {
   critical: "bg-red-950/40 border-red-500/60 text-red-300",
@@ -10,20 +10,12 @@ const SEV_STYLES = {
 
 const SEV_ICON = { critical: "🔴", warning: "🟡", info: "🔵" };
 
-interface HistoryItem {
-  id:         string;
-  rule:       string;
-  severity:   string;
-  message:    string;
-  createdAt:  string | Date;
-}
-
 interface Props {
   active:  AlertEvaluation[];
-  history: HistoryItem[];
+  history: AlertEvent[];
 }
 
-function timeAgo(d: string | Date): string {
+function timeAgo(d: string): string {
   const ms = Date.now() - new Date(d).getTime();
   const m  = Math.floor(ms / 60000);
   if (m < 60)  return `${m}m ago`;

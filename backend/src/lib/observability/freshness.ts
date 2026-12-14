@@ -1,15 +1,9 @@
 const FRESH_H  = 24;
 const AGING_H  = 72;
 
-export interface FreshnessEntry {
-  source:      string;
-  url:         string;
-  lastFetched: Date | null;
-  ageHours:    number | null;
-  status:      "fresh" | "aging" | "stale" | "never";
-  fetchCount:  number;
-  srcStatus:   string;
-}
+import type { FreshnessEntry } from "@/types/observability";
+
+export type { FreshnessEntry };
 
 export async function getDataFreshness(): Promise<FreshnessEntry[]> {
   try {
@@ -28,7 +22,7 @@ export async function getDataFreshness(): Promise<FreshnessEntry[]> {
       return {
         source:      s.name,
         url:         s.url,
-        lastFetched: s.lastFetchedAt,
+        lastFetched: s.lastFetchedAt?.toISOString() ?? null,
         ageHours,
         status,
         fetchCount:  s.fetchCount,

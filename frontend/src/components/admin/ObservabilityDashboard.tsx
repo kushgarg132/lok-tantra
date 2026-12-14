@@ -6,9 +6,7 @@ import ScraperHealthGrid from "./ScraperHealthGrid";
 import AlertList from "./AlertList";
 import FreshnessTable from "./FreshnessTable";
 import LogStream from "./LogStream";
-import type { ScraperHealth } from "@/lib/observability/scraper-run";
-import type { FreshnessEntry } from "@/lib/observability/freshness";
-import type { AlertEvaluation } from "@/lib/observability/alert-engine";
+import type { ScraperHealth, FreshnessEntry, AlertEvaluation } from "@/types/observability";
 
 type QueueName = "api-fetch" | "scrape-html" | "pdf-ocr" | "image-ingest";
 type TabId = "queues" | "scrapers" | "alerts" | "freshness" | "logs";

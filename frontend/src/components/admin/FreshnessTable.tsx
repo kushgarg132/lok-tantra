@@ -1,6 +1,6 @@
 "use client";
 
-import type { FreshnessEntry } from "@/lib/observability/freshness";
+import type { FreshnessEntry } from "@/types/observability";
 
 const STATUS_BADGE: Record<FreshnessEntry["status"], string> = {
   fresh:  "bg-emerald-900/50 text-emerald-400 border border-emerald-700/50",
