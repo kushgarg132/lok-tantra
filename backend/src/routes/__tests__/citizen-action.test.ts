@@ -19,14 +19,18 @@ afterAll(async () => { await app.close(); });
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("GET /api/citizen-action", () => {
-  it("lists actions, paginated", async () => {
+  it("lists action summaries (no template or steps), paginated", async () => {
     const rows = [{ slug: "rti", title: "Right to Information (RTI)" }];
     m.findMany.mockResolvedValue(rows);
     m.count.mockResolvedValue(3);
     const res = await get("/api/citizen-action");
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: rows, total: 3, limit: 100, offset: 0 });
-    expect(m.findMany).toHaveBeenCalledWith({ orderBy: { title: "asc" }, take: 100, skip: 0 });
+    expect(m.findMany).toHaveBeenCalledWith({ select: expect.any(Object), orderBy: { title: "asc" }, take: 100, skip: 0 });
+    const { select } = m.findMany.mock.calls[0][0];
+    expect(Object.keys(select).sort()).toEqual(
+      ["cost", "description", "difficulty", "icon", "id", "legalBasis", "slug", "timeline", "title"],
+    );
   });
 
   it("honours limit and offset", async () => {

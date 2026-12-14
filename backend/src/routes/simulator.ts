@@ -10,6 +10,14 @@ const Query = z.object({
 
 const withSteps = { include: { steps: { orderBy: { order: "asc" as const } } } };
 
+// List rows are summaries: each step only as { order, title } (the count is steps.length);
+// step descriptions, outcomes, options and facts stay on the ?slug= detail.
+const listSelect = {
+  id: true, slug: true, name: true, description: true, category: true, difficulty: true,
+  estimatedTime: true, constitutionalBasis: true,
+  steps: { select: { order: true, title: true }, orderBy: { order: "asc" as const } },
+} as const;
+
 export const simulatorRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/simulator", { schema: { querystring: Query } }, async (req) => {
     const { slug, limit, offset } = req.query;
@@ -20,7 +28,7 @@ export const simulatorRoutes: FastifyPluginAsyncZod = async (app) => {
     }
 
     const [data, total] = await prisma.$transaction([
-      prisma.governanceProcess.findMany({ ...withSteps, orderBy: { name: "asc" }, take: limit, skip: offset }),
+      prisma.governanceProcess.findMany({ select: listSelect, orderBy: { name: "asc" }, take: limit, skip: offset }),
       prisma.governanceProcess.count(),
     ]);
     return { data, total, limit, offset };

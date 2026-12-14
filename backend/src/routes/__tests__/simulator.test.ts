@@ -20,14 +20,19 @@ afterAll(async () => { await app.close(); });
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("GET /api/simulator", () => {
-  it("lists processes with their steps, paginated", async () => {
-    const rows = [{ slug: "bill-passing", steps: [{ order: 1 }] }];
+  it("lists process summaries with step titles only, paginated", async () => {
+    const rows = [{ slug: "bill-passing", steps: [{ order: 1, title: "Drafting" }] }];
     m.findMany.mockResolvedValue(rows);
     m.count.mockResolvedValue(3);
     const res = await get("/api/simulator");
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: rows, total: 3, limit: 100, offset: 0 });
-    expect(m.findMany).toHaveBeenCalledWith({ ...steps, orderBy: { name: "asc" }, take: 100, skip: 0 });
+    expect(m.findMany).toHaveBeenCalledWith({ select: expect.any(Object), orderBy: { name: "asc" }, take: 100, skip: 0 });
+    const { select } = m.findMany.mock.calls[0][0];
+    expect(select.steps).toEqual({ select: { order: true, title: true }, orderBy: { order: "asc" } });
+    expect(Object.keys(select).sort()).toEqual(
+      ["category", "constitutionalBasis", "description", "difficulty", "estimatedTime", "id", "name", "slug", "steps"],
+    );
   });
 
   it("honours limit and offset", async () => {

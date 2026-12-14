@@ -9,12 +9,10 @@ import { CabinetSecretariatPanel } from "./CabinetSecretariatPanel";
 import { DistrictAdminPanel } from "./DistrictAdminPanel";
 import { AllIndiaServicesPanel } from "./AllIndiaServicesPanel";
 
-export interface BureaucraticLevelDB {
-  id: string; hierarchy: string; level: number; title: string; description: string;
-}
-export interface CivilServiceDB {
-  id: string; name: string; description: string; exam: string; cadre: string;
-}
+import type { BureaucraticLevel, CivilService } from "@/types/views/bureaucracy";
+
+export type BureaucraticLevelDB = BureaucraticLevel;
+export type CivilServiceDB = CivilService;
 
 type TabId = "policy" | "ias" | "ips" | "pmo" | "cabinet" | "district" | "services";
 

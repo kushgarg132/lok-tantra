@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import { apiGetOr } from "@/lib/api/server";
+import type { LearnView } from "@/types/views/learn";
 import { LearnDashboard } from "@/components/learn/LearnDashboard";
 
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Learn Indian Democracy",
@@ -10,17 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LearnPage() {
-  const paths = await prisma.learningPath
-    .findMany({
-      include: {
-        modules: {
-          orderBy: { order: "asc" },
-          select: { id: true, title: true, description: true, type: true, content: true, estimatedMinutes: true, order: true },
-        },
-      },
-      orderBy: { createdAt: "asc" },
-    })
-    .catch(() => []);
+  const { paths } = await apiGetOr<LearnView>("/api/views/learn", { paths: [] }, { revalidate: 86400 });
 
   return (
     <div className="min-h-screen">
