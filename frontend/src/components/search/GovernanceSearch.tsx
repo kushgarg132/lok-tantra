@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, useTransition } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import type { SearchHit, SearchDomain, SearchMode, SearchAnswer } from "@/lib/search/types";
+import type { SearchHit, SearchDomain, SearchMode, SearchAnswer } from "@/types/search";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface SearchState {

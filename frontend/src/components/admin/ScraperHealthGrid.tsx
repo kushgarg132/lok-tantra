@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ScraperHealth } from "@/lib/observability/scraper-run";
+import type { ScraperHealth } from "@/types/observability";
 
 const STATUS_STYLES: Record<ScraperHealth["status"], string> = {
   healthy:  "border-emerald-500/50 bg-emerald-950/20",
@@ -32,7 +32,7 @@ function fmt(ms: number): string {
   return `${(ms / 60000).toFixed(1)}m`;
 }
 
-function fmtAge(date: Date | null): string {
+function fmtAge(date: string | null): string {
   if (!date) return "never";
   const h = (Date.now() - new Date(date).getTime()) / 3600000;
   if (h < 1)  return `${Math.round(h * 60)}m ago`;

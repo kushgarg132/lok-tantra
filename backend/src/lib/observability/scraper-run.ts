@@ -1,13 +1,8 @@
 import Redis from "ioredis";
 import { incr, setGauge, recordTimeSeries } from "./metrics";
+import type { ScraperSource, ScraperHealth } from "@/types/observability";
 
-export type ScraperSource =
-  | "ADR_MYNETA"
-  | "ECI_PORTAL"
-  | "PRS_INDIA"
-  | "SUPREME_COURT"
-  | "INDIA_CODE_API"
-  | "IMAGE_INGEST";
+export type { ScraperSource, ScraperHealth };
 
 let _redis: Redis | null = null;
 function getRedis(): Redis | null {
@@ -90,17 +85,6 @@ export async function finishRun(runId: string | null, source: ScraperSource, opt
   }
 }
 
-export interface ScraperHealth {
-  source:               ScraperSource;
-  status:               "healthy" | "degraded" | "down" | "unknown";
-  lastSuccess:          Date | null;
-  lastError:            { ts: number; message?: string } | null;
-  consecutiveFailures:  number;
-  successRate:          number;
-  avgDurationMs:        number;
-  runsLast24h:          number;
-}
-
 export async function getScraperHealth(): Promise<ScraperHealth[]> {
   const sources: ScraperSource[] = [
     "ADR_MYNETA", "ECI_PORTAL", "PRS_INDIA", "SUPREME_COURT", "INDIA_CODE_API", "IMAGE_INGEST",
@@ -154,7 +138,7 @@ export async function getScraperHealth(): Promise<ScraperHealth[]> {
         lastSuccess                                                        ? "healthy"  :
         "unknown";
 
-      return { source, status, lastSuccess, lastError, consecutiveFailures, successRate, avgDurationMs, runsLast24h };
+      return { source, status, lastSuccess: lastSuccess?.toISOString() ?? null, lastError, consecutiveFailures, successRate, avgDurationMs, runsLast24h };
     })
   );
 }

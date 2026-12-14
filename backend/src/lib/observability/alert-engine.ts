@@ -1,9 +1,8 @@
 import Redis from "ioredis";
 
-export interface AlertRule {
-  id:       string;
-  name:     string;
-  severity: "critical" | "warning" | "info";
+import type { AlertEvaluation as AlertEvaluationWire, AlertRuleInfo } from "@/types/observability";
+
+export interface AlertRule extends AlertRuleInfo {
   check:    () => Promise<{ fired: boolean; message?: string; context?: Record<string, unknown> }>;
 }
 
@@ -123,12 +122,8 @@ export const ALERT_RULES: AlertRule[] = [
   },
 ];
 
-export type AlertEvaluation = {
-  rule:     AlertRule;
-  fired:    boolean;
-  message?: string;
-  context?: Record<string, unknown>;
-};
+/** The wire AlertEvaluation with the full rule; `check` is dropped when it is sent as JSON. */
+export type AlertEvaluation = AlertEvaluationWire & { rule: AlertRule };
 
 export async function evaluateAlerts(): Promise<AlertEvaluation[]> {
   const settled = await Promise.allSettled(

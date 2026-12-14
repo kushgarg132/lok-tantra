@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import { apiGetOr } from "@/lib/api/server";
+import type { PowerStructureView } from "@/types/views/power-structure";
 import { PowerHierarchyExplorer } from "@/components/power-structure/PowerHierarchyExplorer";
 
 export const metadata: Metadata = {
@@ -8,28 +9,10 @@ export const metadata: Metadata = {
     "Interactive visualization of India's governance hierarchy — from the people to local government",
 };
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function PowerStructurePage() {
-  const institutions = await prisma.institution.findMany({
-    include: { children: { select: { slug: true } } },
-    orderBy: { name: "asc" },
-  }).catch(() => [] as Awaited<ReturnType<typeof prisma.institution.findMany<{ include: { children: { select: { slug: true } } } }>>>);
-
-  const nodes = institutions.map((inst) => ({
-    id: inst.slug,
-    name: inst.name,
-    type: inst.type,
-    level: inst.level,
-    branch: inst.branch,
-    parent: institutions.find((i) => i.id === inst.parentId)?.slug ?? null,
-    children: inst.children.map((c) => c.slug),
-    powers: inst.powers,
-    constitutionalArticle: inst.constitutionalBasis,
-    appointedBy: inst.appointedBy,
-    removableBy: inst.removableBy,
-    reportsTo: inst.reportsTo,
-  }));
+  const { nodes } = await apiGetOr<PowerStructureView>("/api/views/power-structure", { nodes: [] }, { revalidate: 3600 });
 
   return (
     <div className="min-h-screen">
