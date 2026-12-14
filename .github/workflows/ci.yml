@@ -32,13 +32,13 @@ jobs:
         run: npm ci --frozen-lockfile
 
       - name: Generate Prisma client
-        run: npx prisma generate
+        run: npm run db:generate -w backend
 
       - name: Type-check
-        run: npx tsc --noEmit
+        run: npm run typecheck -w backend && npm run typecheck -w frontend && npx tsc --noEmit -p shared
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint -w frontend
 
   # ── Unit tests ───────────────────────────────────────────────────────────────
   test:
@@ -81,13 +81,14 @@ jobs:
         run: npm ci --frozen-lockfile
 
       - name: Generate Prisma client
-        run: npx prisma generate
+        run: npm run db:generate -w backend
 
       - name: Run DB migrations (test)
         run: npx prisma db push --skip-generate
+        working-directory: backend
 
       - name: Run tests
-        run: npx vitest run --reporter=verbose
+        run: npm test -w backend -- --reporter=verbose && npm test -w frontend
 
   # ── Docker build + security scan ─────────────────────────────────────────────
   build:
@@ -112,23 +113,22 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Docker metadata (app)
+      - name: Docker metadata (api)
         id: meta-app
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/app
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/api
           tags: |
             type=ref,event=branch
             type=ref,event=pr
             type=sha,prefix=sha-
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
-      - name: Build app image
+      - name: Build API image
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: Dockerfile
-          target: runner
+          file: backend/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta-app.outputs.tags }}
           labels: ${{ steps.meta-app.outputs.labels }}
@@ -152,18 +152,17 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: Dockerfile.worker
-          target: runner
+          file: backend/Dockerfile.worker
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta-worker.outputs.tags }}
           labels: ${{ steps.meta-worker.outputs.labels }}
           cache-from: type=gha
           cache-to:   type=gha,mode=max
 
-      - name: Trivy vulnerability scan (app)
+      - name: Trivy vulnerability scan (api)
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/app:sha-${{ github.sha }}
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/api:sha-${{ github.sha }}
           format: sarif
           output: trivy-app.sarif
           severity: CRITICAL,HIGH

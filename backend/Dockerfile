@@ -22,5 +22,6 @@ WORKDIR /app/backend
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:4000/api/health || exit 1
-CMD ["npx", "tsx", "src/server.ts"]
+  CMD wget -qO- "http://127.0.0.1:${PORT:-4000}/api/health" || exit 1
+# tsx directly, not npx, so SIGTERM from docker stop reaches the server.
+CMD ["/app/node_modules/.bin/tsx", "src/server.ts"]

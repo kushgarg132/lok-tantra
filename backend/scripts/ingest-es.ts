@@ -6,7 +6,7 @@
  *   npm run ingest:es -- --reset # wipe + rebuild all indices
  */
 
-import { config } from "dotenv"; config({ path: ".env.local" }); config();
+import "@/env";
 import { Client } from "@elastic/elasticsearch";
 import { ensureIndices, dropAndRecreate } from "../src/lib/search/indices";
 import { indexConstitution }   from "../src/lib/search/indexers/constitution.indexer";

@@ -35,7 +35,7 @@ const nextConfig = {
 
 // ── API routes served by the Fastify backend ─────────────────────────────────
 // Story 6.4 generalises this to /api/:path*, once no Next API route is left.
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4000";
+const BACKEND_URL = (process.env.BACKEND_URL ?? "http://localhost:4000").replace(/\/+$/, "");
 nextConfig.rewrites = async () => [
   { source: "/api/graph/temporal", destination: `${BACKEND_URL}/api/graph/temporal` },
   { source: "/api/graph/expand",   destination: `${BACKEND_URL}/api/graph/expand` },

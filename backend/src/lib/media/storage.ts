@@ -4,6 +4,10 @@ import * as path from "path";
 
 const provider = (process.env.STORAGE_PROVIDER || "local") as StorageProvider;
 
+// Local provider: files must land where Next serves /media from. The backend runs from
+// backend/, so the default points at the frontend's public folder. Set MEDIA_DIR elsewhere.
+const mediaDir = () => path.resolve(process.env.MEDIA_DIR || path.join("..", "frontend", "public", "media"));
+
 // Lazy-loaded S3 client — only instantiated when provider is r2 or s3
 let _s3Client: import("@aws-sdk/client-s3").S3Client | null = null;
 
@@ -30,7 +34,7 @@ export async function uploadObject(
   contentType = "image/webp"
 ): Promise<string> {
   if (provider === "local") {
-    const localPath = path.join(process.cwd(), "public", "media", key);
+    const localPath = path.join(mediaDir(), key);
     await fs.promises.mkdir(path.dirname(localPath), { recursive: true });
     await fs.promises.writeFile(localPath, buffer);
     return `/media/${key}`;
@@ -62,7 +66,7 @@ export async function uploadObject(
 
 export async function deleteObject(key: string): Promise<void> {
   if (provider === "local") {
-    const localPath = path.join(process.cwd(), "public", "media", key);
+    const localPath = path.join(mediaDir(), key);
     await fs.promises.unlink(localPath).catch(() => {});
     return;
   }

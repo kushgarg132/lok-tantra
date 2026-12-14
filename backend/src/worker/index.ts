@@ -1,3 +1,4 @@
+import "@/env";
 import { Worker, Queue } from "bullmq";
 import { redisConnection } from "../lib/etl/queue";
 import { ADRIngestor } from "../lib/etl/ingestors/adr.ingestor";

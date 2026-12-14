@@ -44,8 +44,8 @@ services:
     environment:
       NEO4J_AUTH: neo4j/loktantra_dev
     ports:
-      - "7474:7474"
-      - "7687:7687"
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
     volumes:
       - neo4j_data:/data
 
@@ -60,7 +60,7 @@ services:
       redis:    { condition: service_healthy }
       neo4j:    { condition: service_started }
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     environment:
       DATABASE_URL:   postgresql://loktantra:loktantra_dev@postgres:5432/loktantra
       REDIS_URL:      redis://redis:6379
@@ -69,7 +69,8 @@ services:
       NEO4J_PASSWORD: loktantra_dev
       NODE_ENV:       development
     env_file:
-      - .env.local
+      - path: backend/.env
+        required: false
 
   # ── BullMQ worker ───────────────────────────────────────────────────────────
   worker:
@@ -89,7 +90,8 @@ services:
       NEO4J_PASSWORD: loktantra_dev
       NODE_ENV:       development
     env_file:
-      - .env.local
+      - path: backend/.env
+        required: false
 
   # ── pgAdmin 4 ───────────────────────────────────────────────────────────────
   pgadmin:

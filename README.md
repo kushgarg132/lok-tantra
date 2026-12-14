@@ -56,9 +56,11 @@ cd democracy
 # 2. Install dependencies (all three workspaces)
 npm install
 
-# 3. Configure environment
-cp .env.example .env
-# Edit .env — set DATABASE_URL, NEXTAUTH_SECRET, ANTHROPIC_API_KEY at minimum
+# 3. Configure environment: one file per app, because each runs from its own folder
+cp backend/.env.example backend/.env           # API, worker, scripts, Prisma CLI
+cp frontend/.env.example frontend/.env.local   # Next.js
+# Set DATABASE_URL, NEO4J_PASSWORD, ANTHROPIC_API_KEY (backend) and NEXTAUTH_SECRET (frontend) at minimum.
+# Until Story 6.4 the frontend also needs the backend values listed at the bottom of its example.
 
 # 4. Start infrastructure (PostgreSQL, Redis, Neo4j; Elasticsearch with --profile search)
 docker compose up -d postgres redis neo4j

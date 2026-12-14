@@ -110,17 +110,18 @@ Your pull request must include:
 See [README.md](README.md) for full setup instructions. The minimum to start contributing:
 
 ```bash
-cp .env.example .env
+cp backend/.env.example backend/.env && cp frontend/.env.example frontend/.env.local
 # Set: DATABASE_URL, NEXTAUTH_SECRET, ANTHROPIC_API_KEY
-docker-compose up -d       # starts PostgreSQL, Neo4j, Redis, Elasticsearch
-npm run db:push            # creates tables
-npm run db:seed            # loads initial data
-npm run dev                # starts Next.js at localhost:3000
+docker compose up -d postgres redis neo4j
+npm run db:push -w backend   # creates tables
+npm run db:seed -w backend   # loads initial data
+npm run dev -w backend       # Fastify API at localhost:4000
+npm run dev -w frontend      # Next.js at localhost:3000
 ```
 
 For ETL work, run the worker in a separate terminal:
 ```bash
-npm run worker
+npm run worker -w backend
 ```
 
 ---

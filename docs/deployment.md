@@ -20,7 +20,7 @@ cd democracy
 npm install
 
 # 2. Configure environment
-cp .env.example .env
+cp backend/.env.example backend/.env && cp frontend/.env.example frontend/.env.local
 # Minimum required: DATABASE_URL, NEXTAUTH_SECRET, ANTHROPIC_API_KEY
 # Generate NEXTAUTH_SECRET: openssl rand -base64 32
 
@@ -53,7 +53,7 @@ npm run worker
 
 ## 2. Environment Variables
 
-All environment variables are documented in `.env.example`. The minimum set required to run the platform:
+All environment variables are documented in `backend/.env.example` and `frontend/.env.example`. The minimum set required to run the platform:
 
 ### Required
 | Variable | Description |

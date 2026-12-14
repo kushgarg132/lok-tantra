@@ -11,7 +11,7 @@
  *           HOLDS_POSITION · INTERPRETS · ADMINISTRATIVE_CONTROL_OVER · GOVERNS
  */
 
-import { config } from "dotenv"; config({ path: ".env.local" }); config();
+import "@/env";
 import neo4j, { type Driver } from "neo4j-driver";
 import { PrismaClient } from "@prisma/client";
 import { reconcileTenures, TENURE_ROW_INCLUDE } from "../src/lib/neo4j/tenure-sync";

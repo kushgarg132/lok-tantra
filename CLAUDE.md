@@ -99,7 +99,8 @@ New API routes go in the Fastify backend (`backend/src/routes/`). Every handler 
 2. **Zod schema** — declare `schema: { querystring, body, params }` with Zod through `FastifyPluginAsyncZod`; invalid input becomes 400 `{ error: "Invalid query parameters", details }`.
 3. **Pagination** — `limit` (max 100) and `offset` params on any list endpoint that could grow unboundedly
 4. **Selective `select`** — list queries must avoid fetching large text columns (e.g., article full text) unless specifically requested
-5. **Tests** — through `buildApp({ rateLimit: false })` and `app.inject` (see `backend/src/routes/__tests__/graph.test.ts`).
+5. **Tests** — through `buildApp({ rateLimit: false })` and `app.inject` (see `backend/src/routes/__tests__/graph.test.ts`); `rateLimit: "memory"` runs the real limiter on a local store (see `app.test.ts`).
+6. **Client IP** — `req.ip` trusts only loopback/private proxy hops (`TRUSTED_PROXIES` in `app.ts`); never read `X-Forwarded-For` yourself.
 
 The remaining Next API routes (`frontend/src/app/api/`) keep the old contract (try-catch + `safeParse` + `NextResponse.json`) until Story 6.2 ports them.
 
@@ -117,6 +118,8 @@ Run from the repo root.
 - `npm run build -w frontend` — production build (runs `prisma generate` first, transitional)
 - `npm run worker -w backend` — BullMQ ETL worker
 - `npm run db:generate -w backend`, `db:push`, `db:seed`, `db:studio` — Prisma
+
+- Env files are per workspace (each app runs from its own folder): `backend/.env` (API, worker, scripts, Prisma CLI; loaded by `backend/src/env.ts`, imported first) and `frontend/.env.local` (Next). Templates: `backend/.env.example`, `frontend/.env.example`.
 
 ## Transitional (Epic 6)
 - Frontend `tsconfig.json` maps `@/lib/*` to `./src/lib/*` then `../backend/src/lib/*`, so pages, components and the Next API routes that still import backend code keep compiling. Story 6.4 removes it and adds `check:boundaries`. Both apps map `@/types/*` and `@/data/*` to `shared/src/`.
