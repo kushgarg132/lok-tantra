@@ -9,19 +9,23 @@ const m = vi.hoisted(() => ({
   userCreate:        vi.fn(),
   accountFindUnique: vi.fn(),
   accountCreate:     vi.fn(),
+  userUpdate:        vi.fn(),
+  transaction:       vi.fn(),
   auditEvent:        vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
-    user:    { findUnique: m.userFindUnique, create: m.userCreate },
+    user:    { findUnique: m.userFindUnique, create: m.userCreate, update: m.userUpdate },
     account: { findUnique: m.accountFindUnique, create: m.accountCreate },
+    $transaction: m.transaction,
   },
 }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent }));
 
 import { testApp, sessionCookie, TEST_SECRET } from "./helpers";
 import { googleClient } from "@/lib/auth/google";
+import { generateKeyPairSync as genKeys } from "node:crypto";
 
 const PASSWORD = "Correct-horse-9";
 let hash: string;
@@ -59,6 +63,8 @@ afterAll(async () => { await app.close(); vi.unstubAllEnvs(); });
 beforeEach(() => {
   vi.clearAllMocks();
   m.accountCreate.mockResolvedValue({});
+  m.userUpdate.mockResolvedValue({});
+  m.transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops));
 });
 
 const post = (url: string, payload?: unknown, headers: Record<string, string> = {}) =>
@@ -160,7 +166,18 @@ describe("POST /api/auth/register", () => {
     expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "auth.register_duplicate" }));
   });
 
+  it("a concurrent register that took the email first (P2002) gets the generic 200, not a 500", async () => {
+    m.userFindUnique.mockResolvedValue(null);
+    m.userCreate.mockRejectedValue(Object.assign(new Error("Unique constraint"), { code: "P2002" }));
+    const res = await post("/api/auth/register", { email: "race@example.test", password: PASSWORD });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ message: "If this email is available, your account has been created." });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+  });
+
   it.each([
+    [{ email: "a@x.test", password: "Aa1-" + "x".repeat(69) }, "Password must be at most 72 bytes."],
+    [{ email: "a@x.test", password: "Aa1-" + "é".repeat(35) }, "Password must be at most 72 bytes."],
     [{ email: "not-an-email", password: PASSWORD }, "Valid email required."],
     [{ email: "a@x.test", password: "short" }, "Password must be at least 8 characters."],
     [{ email: "a@x.test", password: "alllowercase" }, "Mix uppercase letters, numbers, and symbols."],
@@ -181,17 +198,49 @@ describe("POST /api/auth/google", () => {
     const res = await post("/api/auth/google", { credential: googleIdToken({}) });
     expect(res.statusCode).toBe(200);
     expect(res.json().user).toMatchObject({ id: "g-user", email: "new@example.test" });
-    expect(m.accountCreate).toHaveBeenCalledWith({ data: { userId: "g-user", type: "oauth", provider: "google", providerAccountId: "g-123" } });
+    expect(m.userCreate.mock.calls[0][0].data).toMatchObject({
+      email: "new@example.test", name: "New Person", emailVerified: expect.any(Date),
+      accounts: { create: { type: "oauth", provider: "google", providerAccountId: "g-123" } },
+    });
     expect(res.headers["set-cookie"]).toMatch(/^lt_session=/);
   });
 
-  it("links an existing user by verified email", async () => {
+  it("links an existing user by verified email, removes its password and marks the email verified", async () => {
     m.accountFindUnique.mockResolvedValue(null);
-    m.userFindUnique.mockResolvedValue(USER);
+    m.userFindUnique.mockResolvedValue({ ...USER, password: hash, emailVerified: null });
     const res = await post("/api/auth/google", { credential: googleIdToken({ email: USER.email }) });
     expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ user: USER });
     expect(m.userCreate).not.toHaveBeenCalled();
+    expect(m.userUpdate).toHaveBeenCalledWith({ where: { id: "u1" }, data: { password: null, emailVerified: expect.any(Date) } });
     expect(m.accountCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: "u1", providerAccountId: "g-123" }) });
+    expect(m.transaction).toHaveBeenCalledTimes(1);
+    expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "auth.account_linked", reason: "google; password removed" }));
+  });
+
+  it("stores the Google display name sanitized", async () => {
+    m.accountFindUnique.mockResolvedValue(null);
+    m.userFindUnique.mockResolvedValue(null);
+    m.userCreate.mockImplementation(async ({ data }) => ({ ...USER, name: data.name }));
+    await post("/api/auth/google", { credential: googleIdToken({ name: "<img src=x onerror=1>Eve" }) });
+    expect(m.userCreate.mock.calls[0][0].data.name).toBe("Eve");
+  });
+
+  it("a concurrent sign-in that created the user first (P2002) is retried, not a 500", async () => {
+    m.accountFindUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ user: USER });
+    m.userFindUnique.mockResolvedValue(null);
+    m.userCreate.mockRejectedValueOnce(Object.assign(new Error("Unique constraint"), { code: "P2002" }));
+    const res = await post("/api/auth/google", { credential: googleIdToken({}) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ user: USER });
+  });
+
+  it("503, not a bad-token 401, when Google's certificates cannot be fetched", async () => {
+    const spy = vi.spyOn(googleClient(), "getFederatedSignonCertsAsync").mockRejectedValueOnce(new Error("ETIMEDOUT"));
+    const res = await post("/api/auth/google", { credential: googleIdToken({}) });
+    expect(res.statusCode).toBe(503);
+    expect(m.auditEvent).not.toHaveBeenCalledWith(expect.objectContaining({ action: "auth.signin_failed" }));
+    expect(spy).toHaveBeenCalled();
   });
 
   it("uses an already linked account", async () => {
@@ -214,7 +263,18 @@ describe("POST /api/auth/google", () => {
     expect(m.userCreate).not.toHaveBeenCalled();
   });
 
-  it("401 for a token signed with another key", async () => {
+  it("401 for an RS256 token signed with another RSA key under the same kid", async () => {
+    const { privateKey: otherKey } = genKeys("rsa", { modulusLength: 2048 });
+    const now = Math.floor(Date.now() / 1000);
+    const enc = (o: object) => base64url.encode(JSON.stringify(o));
+    const head = enc({ alg: "RS256", kid: KID, typ: "JWT" });
+    const body = enc({ iss: "https://accounts.google.com", aud: GOOGLE_CLIENT_ID, sub: "g-1", email: "x@y.z", email_verified: true, iat: now, exp: now + 600 });
+    const { createSign: cs } = await import("node:crypto");
+    const forged = `${head}.${body}.${base64url.encode(cs("RSA-SHA256").update(`${head}.${body}`).sign(otherKey))}`;
+    expect((await post("/api/auth/google", { credential: forged })).statusCode).toBe(401);
+  });
+
+  it("401 for an HS256 token (algorithm confusion)", async () => {
     const other = await new SignJWT({ email: "x@y.z", email_verified: true }).setProtectedHeader({ alg: "HS256", kid: KID })
       .setAudience(GOOGLE_CLIENT_ID).setIssuer("https://accounts.google.com").setSubject("g").setExpirationTime("5m").sign(new TextEncoder().encode("k".repeat(32)));
     expect((await post("/api/auth/google", { credential: other })).statusCode).toBe(401);
@@ -245,10 +305,39 @@ describe("GET /api/auth/me and POST /api/auth/logout", () => {
   });
 
   it("logout clears the cookie and audits the sign-out", async () => {
-    const res = await app.inject({ method: "POST", url: "/api/auth/logout", headers: { cookie: await sessionCookie("USER", "u1") } });
+    const res = await app.inject({ method: "POST", url: "/api/auth/logout", headers: { cookie: await sessionCookie("USER", "u1"), "content-type": "application/json" }, payload: "{}" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true });
     expect(res.headers["set-cookie"]).toMatch(/^lt_session=; Path=\/; Max-Age=0; HttpOnly; SameSite=Lax/);
     expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "auth.signout", userId: "u1" }));
+  });
+});
+
+describe("cross-site form posts (login CSRF)", () => {
+  it.each([
+    ["text/plain", '{"email":"att@x.test","password":"P","x":"="}'],
+    ["application/x-www-form-urlencoded", "email=att%40x.test&password=P"],
+    ["multipart/form-data; boundary=x", "--x--"],
+  ])("refuses %s on every auth POST with 415", async (contentType, payload) => {
+    m.userFindUnique.mockResolvedValue({ ...USER, password: hash });
+    for (const url of ["/api/auth/login", "/api/auth/register", "/api/auth/google", "/api/auth/logout"]) {
+      const res = await app.inject({ method: "POST", url, headers: { "content-type": contentType }, payload });
+      expect(res.statusCode).toBe(415);
+      expect(res.json()).toEqual({ error: "Content-Type must be application/json." });
+      expect(res.headers["set-cookie"]).toBeUndefined();
+    }
+  });
+
+  it("refuses a POST with no content type", async () => {
+    const res = await app.inject({ method: "POST", url: "/api/auth/logout" });
+    expect(res.statusCode).toBe(415);
+  });
+
+  it("accepts application/json with a charset and application/*+json", async () => {
+    m.userFindUnique.mockResolvedValue({ ...USER, password: hash });
+    for (const ct of ["application/json; charset=utf-8", "application/vnd.api+json"]) {
+      const res = await app.inject({ method: "POST", url: "/api/auth/login", headers: { "content-type": ct }, payload: JSON.stringify({ email: USER.email, password: PASSWORD }) });
+      expect(res.statusCode).toBe(200);
+    }
   });
 });

@@ -35,6 +35,9 @@ export function validateConfig(): void {
     if (spec.required && !value) {
       missing.push(`  ${spec.key}: ${spec.description}`);
     }
+    if (spec.key === "AUTH_JWT_SECRET" && value && Buffer.byteLength(value) < 32) {
+      missing.push(`  ${spec.key}: must be at least 32 bytes (sign-in is disabled below that)`);
+    }
     if (value && INSECURE_DEFAULTS[spec.key] === value) {
       insecure.push(`  ${spec.key} is using an insecure default value`);
     }

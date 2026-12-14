@@ -34,7 +34,7 @@ enum FlagStatus {
   ESCALATED
 }
 
-// ─── AUTH (NextAuth / Auth.js) ───────────────────────────────
+// ─── AUTH (backend-owned since Story 6.3; Session/VerificationToken unused) ───────────────────────────────
 
 model User {
   id            String    @id @default(cuid())

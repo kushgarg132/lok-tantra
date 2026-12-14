@@ -32,7 +32,7 @@ export async function signSession(user: { id: string; role: string; email: strin
 export async function verifySession(token: string, key = sessionKey()): Promise<SessionClaims | null> {
   if (!key) return null;
   try {
-    const { payload } = await jwtVerify(token, key, { algorithms: ["HS256"], clockTolerance: 15 });
+    const { payload } = await jwtVerify(token, key, { algorithms: ["HS256"], clockTolerance: 15, requiredClaims: ["exp", "sub"] });
     if (typeof payload.sub !== "string" || !payload.sub) return null;
     const role = ROLES.includes(payload.role as Role) ? (payload.role as Role) : "USER";
     return { sub: payload.sub, role, email: typeof payload.email === "string" ? payload.email : "" };

@@ -2,10 +2,13 @@ import { describe, it, expect, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { SignJWT, base64url } from "jose";
 import { sessionCookie, testApp, TEST_SECRET } from "@/routes/__tests__/helpers";
-import { requireRole } from "@/lib/auth/guard";
+import { requireRole, setRoleLookup } from "@/lib/auth/guard";
 
 let app: FastifyInstance | undefined;
-afterEach(async () => { await app?.close(); app = undefined; });
+afterEach(async () => {
+  await app?.close(); app = undefined;
+  setRoleLookup(async (user) => user.role); // the helpers' default
+});
 
 async function guarded() {
   app = await testApp();
@@ -84,5 +87,28 @@ describe("requireRole on lt_session", () => {
   it("ignores the old NextAuth cookie", async () => {
     const token = (await sessionCookie("ADMIN")).split("=")[1];
     expect((await call("/api/x/admin", `next-auth.session-token=${token}`)).statusCode).toBe(401);
+  });
+
+  it("uses the current DB role, not the token's: a demoted admin gets 403 at once", async () => {
+    setRoleLookup(async () => "USER");
+    const res = await call("/api/x/admin", await sessionCookie("ADMIN"));
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("a promoted user is let in before signing in again", async () => {
+    setRoleLookup(async () => "ADMIN");
+    const res = await call("/api/x/admin", await sessionCookie("USER", "u7"));
+    expect(res.statusCode).toBe(200);
+    expect(res.json().user).toMatchObject({ id: "u7", role: "ADMIN" });
+  });
+
+  it("401 for a deleted user's still-valid token", async () => {
+    setRoleLookup(async () => null);
+    expect((await call("/api/x/admin", await sessionCookie("ADMIN"))).statusCode).toBe(401);
+  });
+
+  it("401 for a token without exp", async () => {
+    const noExp = await new SignJWT({ role: "ADMIN" }).setProtectedHeader({ alg: "HS256" }).setSubject("u1").sign(key());
+    expect((await call("/api/x/admin", `lt_session=${noExp}`)).statusCode).toBe(401);
   });
 });

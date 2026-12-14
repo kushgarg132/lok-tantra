@@ -5,6 +5,7 @@ import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { safeCallback } from "@/lib/auth/callback";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 
@@ -17,26 +18,28 @@ declare global {
   interface Window { google?: { accounts: { id: GoogleId } } }
 }
 
-/** Only same-site paths, so ?callbackUrl= cannot send the user to another site. */
-function safeCallback(raw: string | null): string {
-  return raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/\\") ? raw : "/";
-}
+type PostResult = { ok: boolean; status: number; data: { error?: string; message?: string } };
 
-async function postJson(url: string, body: unknown): Promise<{ ok: boolean; status: number; data: { error?: string; message?: string } }> {
-  const res = await fetch(url, {
-    method:      "POST",
-    headers:     { "content-type": "application/json" },
-    credentials: "same-origin",
-    body:        JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, status: res.status, data };
+/** POSTs JSON; a network failure comes back as status 0 with an error message instead of throwing. */
+async function postJson(url: string, body: unknown): Promise<PostResult> {
+  try {
+    const res = await fetch(url, {
+      method:      "POST",
+      headers:     { "content-type": "application/json" },
+      credentials: "same-origin",
+      body:        JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  } catch {
+    return { ok: false, status: 0, data: { error: "Network error. Please check your connection and try again." } };
+  }
 }
 
 export default function SignInForm() {
   const router       = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl  = safeCallback(searchParams.get("callbackUrl"));
+  const callbackUrl  = safeCallback(searchParams.get("callbackUrl"), typeof window === "undefined" ? "http://localhost" : window.location.origin);
   const { refresh }  = useAuth();
 
   const [tab,      setTab]      = useState<"signin" | "register">("signin");
@@ -58,37 +61,46 @@ export default function SignInForm() {
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError(null);
-    const res = await postJson("/api/auth/login", { email, password });
-    if (res.ok) await finish();
-    else setError(res.data.error ?? "Sign-in failed. Please try again.");
-    setLoading(false);
+    try {
+      const res = await postJson("/api/auth/login", { email, password });
+      if (res.ok) await finish();
+      else setError(res.data.error ?? "Sign-in failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError(null); setSuccess(null);
-    const res = await postJson("/api/auth/register", { name, email, password });
-    if (!res.ok) {
-      setError(res.data.error ?? "Registration failed.");
-    } else if (res.status === 201) {
-      setSuccess("Account created! Signing you in…");
-      await finish();
-    } else {
-      // The generic answer for an email that may already exist: try these credentials, as before.
-      const login = await postJson("/api/auth/login", { email, password });
-      if (login.ok) await finish();
-      else setSuccess(res.data.message ?? "If this email is available, your account has been created.");
+    try {
+      const res = await postJson("/api/auth/register", { name, email, password });
+      if (!res.ok) {
+        setError(res.data.error ?? "Registration failed.");
+      } else if (res.status === 201) {
+        setSuccess("Account created! Signing you in…");
+        await finish();
+      } else {
+        // The generic answer for an email that may already exist: try these credentials, as before.
+        const login = await postJson("/api/auth/login", { email, password });
+        if (login.ok) await finish();
+        else setSuccess(res.data.message ?? "If this email is available, your account has been created.");
+      }
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   const handleGoogleCredential = useCallback(async (credential?: string) => {
     if (!credential) { setError("Google sign-in failed. Please try again."); return; }
     setLoading(true); setError(null);
-    const res = await postJson("/api/auth/google", { credential });
-    if (res.ok) await finish();
-    else setError(res.data.error ?? "Google sign-in failed. Please try again.");
-    setLoading(false);
+    try {
+      const res = await postJson("/api/auth/google", { credential });
+      if (res.ok) await finish();
+      else setError(res.data.error ?? "Google sign-in failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }, [finish]);
 
   useEffect(() => {
@@ -136,7 +148,7 @@ export default function SignInForm() {
             <form onSubmit={handleRegister} className="space-y-4">
               <Field label="Full name (optional)" type="text" value={name} onChange={setName} />
               <Field label="Email" type="email" value={email} onChange={setEmail} required />
-              <Field label="Password (min. 8 characters)" type="password" value={password} onChange={setPassword} required />
+              <Field label="Password (10+ characters)" type="password" value={password} onChange={setPassword} required />
               <SubmitButton loading={loading} label="Create account" />
             </form>
           )}

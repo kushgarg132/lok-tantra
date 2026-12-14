@@ -127,9 +127,11 @@ Run from the repo root.
 
 ## Auth (Story 6.3)
 - The backend issues `lt_session` (HS256 JWT: `sub`, `role`, `email`; 30 days; httpOnly, SameSite=Lax, Path=/, Secure in production) from `POST /api/auth/login`, `/register` (201) and `/google`; `/logout` clears it; `GET /api/auth/me` returns `{ user }` or `{ user: null }`. `AUTH_JWT_SECRET` (32+ bytes) must be the same in `backend/.env` and `frontend/.env.local`.
-- Backend: protect routes with `onRequest: requireRole("ADMIN")` (`lib/auth/guard.ts`; 401 no/invalid session, 403 lower role, sets `req.user`); read an optional session with `getSessionUser(req)`. Tests: `sessionCookie(role)` from `routes/__tests__/helpers.ts`.
-- Frontend: `useAuth()` from `components/auth/AuthProvider.tsx` (`user`, `status`, `refresh`, `signOut`); `middleware.ts` verifies `lt_session` with `jose` only to gate `/admin` pages (UX; the backend is the boundary). Google sign-in is the GIS button (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`) posting the ID token to `/api/auth/google`.
-- The role lives in the token: a role change applies at the next sign-in.
+- Backend: protect routes with `onRequest: requireRole("ADMIN")` (`lib/auth/guard.ts`; 401 no/invalid session or deleted user, 403 lower role, sets `req.user`); read an optional session with `getSessionUser(req)`. Tests: `sessionCookie(role)` from `routes/__tests__/helpers.ts` (the helpers make the guard take the token role as the DB role; `setRoleLookup` overrides it).
+- Frontend: `useAuth()` from `components/auth/AuthProvider.tsx` (`user`, `status`, `refresh`, `signOut`); `middleware.ts` gates `/admin` pages: it verifies `lt_session` with `jose`, then asks the backend's `/api/auth/me` for the current role (until 6.4 the admin pages read the DB through the bridge, so this gate is a real boundary). Google sign-in is the GIS button (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`) posting the ID token to `/api/auth/google`.
+- `requireRole` and the `/admin` page gate check the current role in the DB (the token role is not trusted), so a demotion or deletion applies at once. Logout only clears the cookie (no server-side revocation yet).
+- Auth POSTs require `content-type: application/json` (415 otherwise): this is the CSRF defence for the cookie, keep it.
+- Google sign-in links an existing email account and removes its password (the address is proven by Google).
 - Rate limits: the backend `auth` class (15/min) covers login, register and google only; the frontend middleware limits pages only.
 
 ## Data Sources

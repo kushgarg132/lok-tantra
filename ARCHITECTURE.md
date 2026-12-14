@@ -93,7 +93,6 @@ All API route handlers must follow the contract established after the June 2026 
 | GET | `/api/graph/hierarchy` | Neo4j institutional hierarchy |
 | GET | `/api/graph/path` | Neo4j shortest path between nodes |
 | GET | `/api/health` | Service health check |
-| POST | `/api/auth/register` | Email registration |
 | POST | `/api/auth/login`, `/register`, `/google`, `/logout`; GET `/api/auth/me` | Backend-owned auth, `lt_session` cookie (Story 6.3) |
 | GET | `/api/admin/audit` | Audit log (ADMIN only) |
 | GET | `/api/admin/observability` | Scraper health + queue depths (ADMIN only) |
@@ -245,7 +244,7 @@ Logs are written to Redis as JSON entries (`obs:logs` list key) and streamed to 
 | Input sanitization | `sanitizeQuery()` in `src/lib/security/sanitizer.ts` |
 | Auth | Backend JWT (HS256) in the httpOnly `lt_session` cookie; bcrypt passwords and Google ID tokens (Story 6.3) |
 | CSP | Set in middleware; `unsafe-eval` excluded in production |
-| Role enforcement | Middleware checks ADMIN/MODERATOR roles on protected routes |
+| Role enforcement | Backend `requireRole` (current role from the DB) on admin, moderation and media-write routes; the Next middleware only gates `/admin` pages |
 | Input validation | Zod schemas on all API routes |
 
 ---

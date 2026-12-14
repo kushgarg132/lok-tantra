@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { AuthUser, AuthUserResponse } from "@/types/auth";
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
@@ -20,25 +20,43 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const [user, setUser]     = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
 
+  // Each refresh/signOut takes a number; only the latest one may set the state, so a slow
+  // /me that started before a sign-in or sign-out cannot overwrite the newer answer.
+  const seq = useRef(0);
+
   const refresh = useCallback(async () => {
+    const mine = ++seq.current;
     try {
       const res = await fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" });
-      const data: AuthUserResponse = res.ok ? await res.json() : { user: null };
-      setUser(data.user);
-      setStatus(data.user ? "authenticated" : "unauthenticated");
+      // A 429 or 5xx says nothing about the session: keep what we have.
+      if (!res.ok) {
+        if (mine === seq.current) setStatus((s) => (s === "loading" ? "unauthenticated" : s));
+        return null;
+      }
+      const data: AuthUserResponse = await res.json();
+      if (mine === seq.current) {
+        setUser(data.user);
+        setStatus(data.user ? "authenticated" : "unauthenticated");
+      }
       return data.user;
     } catch {
-      setUser(null);
-      setStatus("unauthenticated");
+      if (mine === seq.current) setStatus((s) => (s === "loading" ? "unauthenticated" : s));
       return null;
     }
   }, []);
 
   const signOut = useCallback(async () => {
-    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
-    setUser(null);
-    setStatus("unauthenticated");
-  }, []);
+    const mine = ++seq.current;
+    const res = await fetch("/api/auth/logout", {
+      method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}",
+    }).catch(() => null);
+    if (res?.ok) {
+      if (mine === seq.current) { setUser(null); setStatus("unauthenticated"); }
+    } else {
+      // The cookie may still be valid (shared device): show the real state, not a fake sign-out.
+      await refresh();
+    }
+  }, [refresh]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 

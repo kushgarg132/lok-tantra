@@ -15,17 +15,36 @@ const FORBIDDEN: Partial<Record<Role, string>> = {
   MODERATOR: "Moderator access required.",
 };
 
+/** The user's current role, or null when the user no longer exists. */
+export type RoleLookup = (user: SessionUser) => Promise<Role | null>;
+
+const dbRole: RoleLookup = async (user) => {
+  const { prisma } = await import("@/lib/db");
+  const row = await prisma.user.findUnique({ where: { id: user.id }, select: { role: true } });
+  return (row?.role as Role | undefined) ?? null;
+};
+
+let lookupRole: RoleLookup = dbRole;
+
+/** Test hook: replaces the DB role lookup (null restores it). */
+export function setRoleLookup(fn: RoleLookup | null): void {
+  lookupRole = fn ?? dbRole;
+}
+
 /**
- * onRequest hook: 401 without a valid session, 403 when the user's role is below the lowest
- * role listed (roles are ranked, so requireRole("MODERATOR") also lets ADMIN in).
+ * onRequest hook: 401 without a valid session or for a deleted user, 403 when the user's
+ * current role (read from the DB, not the token, so a demotion applies at once) is below the
+ * lowest role listed. Roles are ranked, so requireRole("MODERATOR") also lets ADMIN in.
  */
 export function requireRole(...roles: [Role, ...Role[]]): onRequestHookHandler {
   return async function guard(req: FastifyRequest, reply: FastifyReply) {
-    const user = await getSessionUser(req);
-    if (!user) return reply.code(401).send({ error: "Authentication required." });
-    if (!roles.some((role) => hasRole(user.role, role))) {
+    const session = await getSessionUser(req);
+    if (!session) return reply.code(401).send({ error: "Authentication required." });
+    const role = await lookupRole(session);
+    if (!role) return reply.code(401).send({ error: "Authentication required." });
+    if (!roles.some((r) => hasRole(role, r))) {
       return reply.code(403).send({ error: FORBIDDEN[roles[0]] ?? "Access denied." });
     }
-    req.user = user;
+    req.user = { ...session, role };
   };
 }

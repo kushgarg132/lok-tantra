@@ -99,6 +99,15 @@ describe("rate limiting (memory store, same classes and keys as Redis)", () => {
     expect(res.headers["x-ratelimit-limit"]).toBe("10");
   });
 
+  it("limits the real sign-in route at the auth class (15/min)", async () => {
+    const a = await appWithProbes("memory");
+    const login = () => a.inject({ method: "POST", url: "/api/auth/login", headers: { "content-type": "application/json" }, payload: "{}" });
+    for (let i = 0; i < 15; i++) expect((await login()).statusCode).not.toBe(429);
+    const res = await login();
+    expect(res.statusCode).toBe(429);
+    expect(res.headers["x-ratelimit-limit"]).toBe("15");
+  });
+
   it("rate-limits unknown routes too", async () => {
     const a = await appWithProbes("memory");
     const res = await a.inject("/api/does-not-exist");

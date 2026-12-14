@@ -71,12 +71,6 @@ All environment variables are documented in `backend/.env.example` and `frontend
 | `ELASTICSEARCH_API_KEY` | For Elastic Cloud or protected clusters |
 | `SEARCH_INDEX_SECRET` | Protects the `POST /api/search/index` endpoint in production |
 
-### Optional (Auth)
-| Variable | Description |
-|----------|-------------|
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID (omit to disable Google sign-in) |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
-
 ### Optional (Graph)
 | Variable | Description |
 |----------|-------------|

@@ -4,7 +4,7 @@ LokTantra exposes REST API routes at `/api/*`. Since Story 6.2 they are served b
 
 ### Authentication and roles
 
-Protected routes read the `lt_session` cookie that the auth routes below set: a JWT (HS256, `AUTH_JWT_SECRET`, 30 days) with `sub`, `role` and `email`, httpOnly, SameSite=Lax, Secure in production. A missing or invalid session gets 401 `{ "error": "Authentication required." }`; a lower role gets 403. A role change applies at the next sign-in.
+Protected routes read the `lt_session` cookie that the auth routes below set: a JWT (HS256, `AUTH_JWT_SECRET`, 30 days) with `sub`, `role` and `email`, httpOnly, SameSite=Lax, Secure in production. A missing or invalid session gets 401 `{ "error": "Authentication required." }`; a lower role gets 403. The role is checked against the database on every protected request, so a demotion or deletion applies at once. Every auth POST must be sent as `application/json` (otherwise 415), so another site cannot post a sign-in form.
 
 | Routes | Role needed |
 |---|---|
@@ -353,10 +353,10 @@ Served by the backend (`backend/src/routes/auth.ts`) since Story 6.3. `login`, `
 
 ### `POST /api/auth/register`
 
-**Request body**: `{ name?, email, password }`. The password needs 10+ characters and a mix of cases, digits or symbols (`checkPasswordStrength`).
+**Request body**: `{ name?, email, password }`. The password needs 10+ characters and a mix of cases, digits or symbols (`checkPasswordStrength`), and at most 72 bytes (bcrypt's limit).
 
 - 201 `{ message, user }` and sets `lt_session` (signed in).
-- 200 `{ message: "If this email is available, your account has been created." }` with no cookie when the email is taken, so the answer does not reveal accounts.
+- 200 `{ message: "If this email is available, your account has been created." }` with no cookie when the email is taken. The body does not name the account, but the status still differs (known gap until email verification).
 - 400 `{ error }` for an invalid email, a weak password or a malformed body.
 
 ### `POST /api/auth/login`
@@ -365,7 +365,7 @@ Served by the backend (`backend/src/routes/auth.ts`) since Story 6.3. `login`, `
 
 ### `POST /api/auth/google`
 
-**Request body**: `{ credential }`, the ID token from Google Identity Services. The backend verifies it with `google-auth-library` (signature, issuer, expiry, audience = `GOOGLE_CLIENT_ID`, verified email), then uses the linked Google account, else links the user with that email, else creates one. 200 `{ user }` and sets `lt_session`; 401 `{ "error": "Google sign-in failed." }`.
+**Request body**: `{ credential }`, the ID token from Google Identity Services. The backend verifies it with `google-auth-library` (signature, issuer, expiry, audience = `GOOGLE_CLIENT_ID`, verified email), then uses the linked Google account, else links the user with that email (marking it verified and removing any password, since Google proves the address), else creates one. 503 when Google's certificates cannot be fetched. 200 `{ user }` and sets `lt_session`; 401 `{ "error": "Google sign-in failed." }`.
 
 ### `POST /api/auth/logout`
 

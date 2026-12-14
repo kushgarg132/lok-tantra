@@ -71,16 +71,40 @@ function isAdminPage(pathname: string): boolean {
 // The session cookie the backend sets at sign-in (backend/src/lib/auth/token.ts).
 const SESSION_COOKIE = "lt_session";
 
-/** The role in a valid lt_session token, or null. HS256 only; same AUTH_JWT_SECRET as the backend. */
-async function sessionRole(req: NextRequest): Promise<string | null> {
-  const token  = req.cookies.get(SESSION_COOKIE)?.value;
+const BACKEND_URL = (process.env.BACKEND_URL ?? "http://localhost:4000").replace(/\/+$/, "");
+
+/** True when one of the lt_session cookies is a valid HS256 token (same AUTH_JWT_SECRET as the backend). */
+async function hasValidSession(req: NextRequest): Promise<boolean> {
   const secret = new TextEncoder().encode(process.env.AUTH_JWT_SECRET ?? "");
-  if (!token || secret.length < 32) return null;
+  if (secret.length < 32) return false;
+  // Every copy, like the backend: a stale first cookie must not hide a valid one.
+  for (const { value } of req.cookies.getAll(SESSION_COOKIE)) {
+    try {
+      await jwtVerify(value, secret, { algorithms: ["HS256"], clockTolerance: 15, requiredClaims: ["exp", "sub"] });
+      return true;
+    } catch {
+      // try the next one
+    }
+  }
+  return false;
+}
+
+/**
+ * The user's current role from the backend (/api/auth/me reads the DB), so a demoted admin
+ * loses the admin pages at once, as on the backend's own routes. null when signed out;
+ * "unavailable" when the backend cannot be asked.
+ */
+async function currentRole(req: NextRequest): Promise<string | null | "unavailable"> {
   try {
-    const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"], clockTolerance: 15 });
-    return typeof payload.sub === "string" ? String(payload.role ?? "USER") : null;
+    const res = await fetch(`${BACKEND_URL}/api/auth/me`, {
+      headers: { cookie: req.headers.get("cookie") ?? "" },
+      cache: "no-store",
+    });
+    if (!res.ok) return "unavailable";
+    const data = (await res.json()) as { user: { role?: string } | null };
+    return data.user ? data.user.role ?? "USER" : null;
   } catch {
-    return null;
+    return "unavailable";
   }
 }
 
@@ -134,12 +158,19 @@ export async function middleware(req: NextRequest) {
     );
   }
 
-  // ── 2. /admin pages: signed-in ADMIN only (UX gate; the backend is the boundary) ──
+  // ── 2. /admin pages: signed-in ADMIN only. The backend guards its own routes, but until
+  //       Story 6.4 the admin pages still read the DB through the bridge, so this gate matters.
   if (isAdminPage(pathname)) {
-    const role = await sessionRole(req);
+    const role = (await hasValidSession(req)) ? await currentRole(req) : null;
+    if (role === "unavailable") {
+      return new NextResponse(
+        JSON.stringify({ error: "Could not check your access. Please try again." }),
+        { status: 503, headers: { "Content-Type": "application/json", "Retry-After": "5" } },
+      );
+    }
     if (!role) {
       const signInUrl = new URL("/auth/signin", req.url);
-      signInUrl.searchParams.set("callbackUrl", pathname);
+      signInUrl.searchParams.set("callbackUrl", `${pathname}${req.nextUrl.search}`);
       return NextResponse.redirect(signInUrl);
     }
     if (role !== "ADMIN") {
