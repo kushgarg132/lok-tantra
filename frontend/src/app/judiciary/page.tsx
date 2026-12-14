@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import { apiGetOr } from "@/lib/api/server";
+import type { JudiciaryView } from "@/types/views/judiciary";
 import { JudiciaryDashboard } from "@/components/judiciary/JudiciaryDashboard";
 
-export const revalidate = 86400; // Court and case data rarely changes
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Judiciary Intelligence — LokTantra",
@@ -11,14 +12,11 @@ export const metadata: Metadata = {
 };
 
 export default async function JudiciaryPage() {
-  const [courts, cases, writs] = await Promise.all([
-    prisma.court.findMany({ orderBy: { type: "asc" } }).catch(() => []),
-    prisma.landmarkCase.findMany({
-      include: { articlesInterpreted: true },
-      orderBy: { year: "asc" },
-    }).catch(() => []),
-    prisma.writ.findMany().catch(() => []),
-  ]);
+  const { courts, cases, writs } = await apiGetOr<JudiciaryView>(
+    "/api/views/judiciary",
+    { courts: [], cases: [], writs: [] },
+    { revalidate: 86400 }, // Court and case data rarely changes
+  );
 
   return (
     <div className="min-h-screen">

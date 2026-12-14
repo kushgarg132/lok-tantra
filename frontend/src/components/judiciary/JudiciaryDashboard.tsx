@@ -9,21 +9,11 @@ import { PILWorkflowPanel } from "./PILWorkflowPanel";
 import { AppealsFlowPanel } from "./AppealsFlowPanel";
 import { JudgmentGraphPanel } from "./JudgmentGraphPanel";
 import { JudicialReviewPanel } from "./JudicialReviewPanel";
+import type { JudiciaryCaseView, JudiciaryCourtView, JudiciaryWritView } from "@/types/views/judiciary";
 
-export interface CourtDB {
-  id: string; name: string; type: string; description?: string | null;
-  basis?: string | null; judges?: string | null; powers: string[];
-  courtCount?: string | null; courtChildren: string[];
-  city?: string | null; states: string[]; region?: string | null;
-  benches: string[]; sanctioned?: number | null; notable?: string | null;
-  jurisdiction?: string | null;
-}
-export interface CaseDB {
-  id: string; name: string; year: number; citation?: string | null;
-  summary: string; significance?: string | null; impact?: string | null;
-  articlesInterpreted: { id: string; number: string }[];
-}
-export interface WritDB { id: string; name: string; meaning: string; usage: string }
+export type CourtDB = JudiciaryCourtView;
+export type CaseDB = JudiciaryCaseView;
+export type WritDB = JudiciaryWritView;
 
 interface Props {
   courts: CourtDB[];

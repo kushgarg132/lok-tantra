@@ -95,6 +95,11 @@ Retrieves constitutional content.
 
 **Note**: Article list responses intentionally omit `text` (full article body) to reduce payload size. Fetch a single article via its `id` through a dedicated endpoint or include it via the `/api/constitution/explain` route.
 
+**List fields** (Story 6.4): lists return summary fields only.
+- `type=amendments` → `{ data, total, limit, offset }`, each `{ id, number, year, dateEnacted, description, significance }` (no `fullText`).
+- `type=cases` → `{ data, total, limit, offset }`, each `{ id, name, citation, year, dateDecided, significance, court: { id, name, type }, articlesInterpreted: [{ id, number, title }] }`. The case bodies (`summary`, `impact`) are not in the list; the page views `GET /api/views/constitution` and `GET /api/views/judiciary` carry them.
+- `type=parts`, `type=writs` → `{ data }` (fixed sets, not paginated).
+
 ---
 
 ### `GET /api/elections`
@@ -162,10 +167,11 @@ Retrieves judicial entities.
 | Param | Type | Description |
 |-------|------|-------------|
 | `type` | `courts \| cases \| writs` | Selects content type (default: all three combined) |
-| `limit` | integer | Default 100, max 200 (applies to cases) |
+| `limit` | integer | Default 100, max 100 (applies to cases; was 200 before Story 6.4) |
 | `offset` | integer | Default 0 |
 
-**Response** (type=cases): `{ data: LandmarkCase[], total, limit, offset }` — each case includes `court` (id, name, type) and `articlesInterpreted` (id, number, title).
+**Response** (type=cases): `{ data: LandmarkCaseSummary[], total, limit, offset }` — the same summary fields as `GET /api/constitution?type=cases` (`id, name, citation, year, dateDecided, significance`, `court` (id, name, type), `articlesInterpreted` (id, number, title)); no `summary` or `impact`.
+**Response** (no type): `{ data: { courts, cases, writs } }` — cases capped at 100, same summary fields.
 
 ---
 

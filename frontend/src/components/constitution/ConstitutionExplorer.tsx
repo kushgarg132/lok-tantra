@@ -8,6 +8,9 @@ import { DPSPExplorer } from "./DPSPExplorer";
 import { AmendmentTimeline } from "./AmendmentTimeline";
 import { DoctrineExplorer } from "./DoctrineCard";
 import { ConstitutionGraph } from "./ConstitutionGraph";
+import type {
+  ConstitutionAmendmentView, ConstitutionArticleView, ConstitutionCaseView,
+} from "@/types/views/constitution";
 
 const PREAMBLE = `WE, THE PEOPLE OF INDIA, having solemnly resolved to constitute India into a SOVEREIGN SOCIALIST SECULAR DEMOCRATIC REPUBLIC and to secure to all its citizens:
 
@@ -23,45 +26,9 @@ FRATERNITY assuring the dignity of the individual and the unity and integrity of
 
 IN OUR CONSTITUENT ASSEMBLY this twenty-sixth day of November, 1949, do HEREBY ADOPT, ENACT AND GIVE TO OURSELVES THIS CONSTITUTION.`;
 
-export interface ArticleDTO {
-  id: string;
-  number: string;
-  title: string;
-  text: string;
-  explanation: string | null;
-  category: string;
-  partNum?: number;
-  relatedArticles: string[];
-  amendments: { id: string; number: number; year: number; description: string; significance: string }[];
-  cases: { id: string; name: string }[];
-}
-
-export interface AmendmentDTO {
-  id: string;
-  number: number;
-  year: number;
-  title: string;
-  description: string | null;
-  significance?: string | null;
-  articlesAmended?: string[] | null;
-}
-
-export interface CaseDTO {
-  id: string;
-  name: string;
-  citation: string | null;
-  year: number;
-  summary: string;
-  significance: string;
-  impact: string | null;
-  articlesInterpreted: string[];
-}
-
-export interface PartDTO {
-  number: number;
-  name: string;
-  articles: string;
-}
+export type ArticleDTO = ConstitutionArticleView;
+export type AmendmentDTO = ConstitutionAmendmentView;
+export type CaseDTO = ConstitutionCaseView;
 
 type Tab = "search" | "preamble" | "articles" | "fundamental-rights" | "dpsp" | "amendments" | "cases" | "doctrines" | "graph";
 
@@ -78,13 +45,12 @@ const TABS: { id: Tab; label: string; shortLabel?: string }[] = [
 ];
 
 interface Props {
-  parts: PartDTO[];
   articles: ArticleDTO[];
   amendments: AmendmentDTO[];
   cases: CaseDTO[];
 }
 
-export function ConstitutionExplorer({ parts, articles, amendments, cases }: Props) {
+export function ConstitutionExplorer({ articles, amendments, cases }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>("search");
 
   return (

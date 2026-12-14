@@ -63,6 +63,22 @@ describe("GET /api/constitution", () => {
     expect(prisma.landmarkCase.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: {} }));
   });
 
+  it("amendment and case lists leave out the full-text columns", async () => {
+    prisma.amendment.findMany.mockResolvedValue([]);
+    prisma.amendment.count.mockResolvedValue(0);
+    prisma.landmarkCase.findMany.mockResolvedValue([]);
+    prisma.landmarkCase.count.mockResolvedValue(0);
+    await get("/api/constitution?type=amendments");
+    await get("/api/constitution?type=cases");
+    const am = prisma.amendment.findMany.mock.calls[0][0].select;
+    expect(am).toMatchObject({ id: true, number: true, year: true, description: true, significance: true });
+    expect(am).not.toHaveProperty("fullText");
+    const cs = prisma.landmarkCase.findMany.mock.calls[0][0];
+    expect(cs).not.toHaveProperty("include");
+    expect(cs.select).toMatchObject({ id: true, name: true, citation: true, year: true, significance: true });
+    for (const body of ["summary", "impact"]) expect(cs.select).not.toHaveProperty(body);
+  });
+
   it.each(["type=x", "limit=101", "offset=-1", `q=${"q".repeat(201)}`, `category=${"c".repeat(101)}`])("rejects %s with 400", async (q) => {
     const res = await get(`/api/constitution?${q}`);
     expect(res.statusCode).toBe(400);
