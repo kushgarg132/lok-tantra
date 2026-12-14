@@ -22,7 +22,9 @@ async function main() {
     let code = 0;
     try { await app.close(); } catch (err) { console.error("[server] app.close failed", err); code = 1; }
     // The rate limiter's Redis client closes in app.close(); BullMQ queues and their connection
-    // close through runClosers() if a route loaded lib/etl/queue.
+    // close through runClosers() if a route loaded lib/etl/queue. Other lazily created Redis
+    // singletons (lib/security/rate-limiter, media cache, metrics, logger) have no closer:
+    // process.exit below drops them.
     await Promise.allSettled([prisma.$disconnect(), closeNeo4jDriver(), runClosers()]);
     process.exit(code);
   };

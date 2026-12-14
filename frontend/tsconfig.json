@@ -1,6 +1,6 @@
 {
   "extends": "../tsconfig.base.json",
-  "//": "TEMP until Story 6.4: the @/lib/* fallback to ../backend/src/lib lets pages, components and the remaining Next API routes import backend code while Epic 6 moves them off it.",
+  "//": "TEMP until Story 6.4: the @/lib/* fallback to ../backend/src/lib lets pages, components and the auth API routes import backend code while Epic 6 moves them off it.",
   "compilerOptions": {
     "jsx": "preserve",
     "plugins": [{ "name": "next" }],

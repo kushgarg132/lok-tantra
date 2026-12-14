@@ -6,6 +6,9 @@ const nextConfig = {
     externalDir: true,
     // Sharp is a native module used server-side only for image processing
     serverComponentsExternalPackages: ["sharp"],
+    // The /api rewrite proxies to the backend with a 30 s default timeout; search reindex,
+    // batch media ingest and the assistant can take longer, as they could in-process before.
+    proxyTimeout: 120_000,
   },
   images: {
     remotePatterns: [

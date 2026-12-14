@@ -59,7 +59,7 @@ function maybeCleanup() {
 
 // ── Route classification (pages and /api/auth only; the backend has the full table) ──
 function classifyRoute(pathname: string): { cls: string; limit: number; windowMs: number } {
-  if (pathname.startsWith("/api/auth")) return { cls: "auth",   limit: 15,  windowMs: 60_000 };
+  if (isNextApiRoute(pathname))         return { cls: "auth",   limit: 15,  windowMs: 60_000 };
   return                                       { cls: "global", limit: 500, windowMs: 60_000 };
 }
 
@@ -69,9 +69,14 @@ function isAdminPage(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
-// API routes Next still serves itself (NextAuth, register) until Story 6.3.
+// API routes Next still serves itself (NextAuth, register) until Story 6.3: the same
+// `auth` or `auth/...` test as the rewrite in next.config.mjs.
 function isNextApiRoute(pathname: string): boolean {
-  return pathname.startsWith("/api/auth");
+  return pathname === "/api/auth" || pathname.startsWith("/api/auth/");
+}
+
+function isApiPath(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/");
 }
 
 // ── Main middleware ───────────────────────────────────────────────────────────
@@ -91,7 +96,7 @@ export async function middleware(req: NextRequest) {
 
   // Backend API routes: Next only proxies them (next.config rewrites); the backend
   // rate-limits and role-checks them. Security headers still apply below.
-  if (pathname.startsWith("/api") && !isNextApiRoute(pathname)) {
+  if (isApiPath(pathname) && !isNextApiRoute(pathname)) {
     return applySecurityHeaders(NextResponse.next());
   }
 

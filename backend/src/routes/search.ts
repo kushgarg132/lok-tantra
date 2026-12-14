@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -19,24 +20,34 @@ const VALID_MODES   = new Set<SearchMode>(["hybrid", "semantic", "lexical"]);
 // Lenient like the Next route: an unknown mode falls back to hybrid, unknown domains are dropped,
 // and limit is capped at 30 rather than rejected. Only non-numeric numbers are a 400 now.
 const SearchQuery = z.object({
-  q:        z.string().optional(),
+  q:        z.string().max(500).optional(),
   limit:    z.coerce.number().int().min(1).default(10),
-  answer:   z.string().optional(),
-  mode:     z.string().optional(),
-  domains:  z.string().optional(),
-  state:    z.string().optional(),
-  party:    z.string().optional(),
-  chamber:  z.string().optional(),
-  category: z.string().optional(),
-  branch:   z.string().optional(),
+  answer:   z.string().max(100).optional(),
+  mode:     z.string().max(100).optional(),
+  domains:  z.string().max(100).optional(),
+  state:    z.string().max(100).optional(),
+  party:    z.string().max(100).optional(),
+  chamber:  z.string().max(100).optional(),
+  category: z.string().max(100).optional(),
+  branch:   z.string().max(100).optional(),
   year:     z.coerce.number().int().optional(),
 });
 
-/** Bearer-token guard (SEARCH_INDEX_SECRET); open when unset (dev only). Runs before the body is parsed. */
+/**
+ * Bearer-token guard (SEARCH_INDEX_SECRET), run before the body is parsed. Open when unset only
+ * outside production; in production a missing secret closes the route.
+ */
 async function indexAuth(req: FastifyRequest, reply: FastifyReply) {
   const secret = process.env.SEARCH_INDEX_SECRET;
-  if (!secret) return;
-  if ((req.headers.authorization ?? "") !== `Bearer ${secret}`) {
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      return reply.code(503).send({ error: "Search indexing is not configured" });
+    }
+    return;
+  }
+  const given = Buffer.from(req.headers.authorization ?? "");
+  const expected = Buffer.from(`Bearer ${secret}`);
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
     return reply.code(401).send({ error: "Unauthorized" });
   }
 }

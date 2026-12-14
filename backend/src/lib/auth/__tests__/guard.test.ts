@@ -53,4 +53,28 @@ describe("requireRole", () => {
     const token = (await sessionCookie("ADMIN")).split("=")[1];
     expect((await call("/api/x/admin", `__Secure-next-auth.session-token=${token}`)).statusCode).toBe(200);
   });
+
+  it("401, not 500, for a cookie with malformed %-encoding", async () => {
+    const res = await call("/api/x/admin", "next-auth.session-token=%E0%A4%A");
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("reassembles NextAuth's chunked session cookie (.0, .1, ...)", async () => {
+    const token = (await sessionCookie("ADMIN")).split("=")[1];
+    const cut = Math.floor(token.length / 2);
+    const res = await call("/api/x/admin", `next-auth.session-token.1=${token.slice(cut)}; next-auth.session-token.0=${token.slice(0, cut)}`);
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("does not let a stale or empty first cookie hide a valid one", async () => {
+    const valid = await sessionCookie("ADMIN");
+    expect((await call("/api/x/admin", `__Secure-next-auth.session-token=garbage; ${valid}`)).statusCode).toBe(200);
+    expect((await call("/api/x/admin", `next-auth.session-token=; ${valid}`)).statusCode).toBe(200);
+  });
+
+  it("treats an unknown role claim as USER", async () => {
+    const odd = await encode({ token: { id: "u", role: "admin" }, secret: TEST_SECRET });
+    const res = await call("/api/x/mod", `next-auth.session-token=${odd}`);
+    expect(res.statusCode).toBe(403);
+  });
 });

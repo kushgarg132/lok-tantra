@@ -45,6 +45,7 @@
     "neo4j-driver": "^5.20.0",
     "next-auth": "^4.24.14",
     "pdf-parse": "^1.1.1",
+    "secure-json-parse": "^4.1.0",
     "sharp": "^0.33.0",
     "zod": "^3.23.0"
   },

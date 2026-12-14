@@ -13,7 +13,7 @@ import { lenientJson, jsonBody, INVALID_JSON } from "@/lib/http/lenient-json";
 const RequestSchema = z.object({
   message: z.string().min(1).max(2000).trim(),
   history: z
-    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() }))
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) }))
     .max(12)
     .optional()
     .default([]),

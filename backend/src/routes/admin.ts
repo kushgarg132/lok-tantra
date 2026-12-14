@@ -9,6 +9,7 @@ import { evaluateAlerts, getRecentAlerts, ALERT_RULES } from "@/lib/observabilit
 import { getMultiCounters } from "@/lib/observability/metrics";
 import type { QueueName } from "@/lib/observability/recovery";
 import { adminQueuesRoutes } from "@/routes/admin-queues";
+import { lenientJson } from "@/lib/http/lenient-json";
 
 // lib/observability/recovery and lib/observability/diagnostics import lib/etl/queue, which opens
 // Redis at import: they and lib/etl/queue are imported lazily inside the handlers.
@@ -21,6 +22,14 @@ const COUNTER_KEYS = SOURCES.flatMap((s) => [
 const SourceSchema = z.enum(SOURCES);
 
 const VALID_QUEUES = new Set<QueueName>(["api-fetch", "scrape-html", "pdf-ocr", "image-ingest"]);
+
+const RecoveryAction = z.enum(["requeue-all", "requeue", "drain"]);
+const RecoveryBody = z.object({
+  queue: z.string().max(50).optional().default(""),
+  // Was `Number(limit) || 50` with no bound.
+  limit: z.preprocess((v) => (v === undefined || v === null || v === "" || v === 0 ? undefined : v),
+    z.coerce.number().int().min(1).max(500).default(50)),
+});
 
 const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 
@@ -105,6 +114,8 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       r = new Redis(process.env.REDIS_URL || "redis://localhost:6379", {
         connectTimeout: 2000, maxRetriesPerRequest: 1,
       });
+      // Without a listener ioredis logs "Unhandled error event" on every call while Redis is down.
+      r.on("error", () => {});
 
       const raw = await r.lrange("obs:logs", 0, Math.min(limit * 4, 3000) - 1);
 
@@ -123,28 +134,30 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
     }
   });
 
-  // No body schema: a missing or non-object body falls through to "Unknown action", as before.
-  app.post("/observability/recovery", async (req, reply) => {
-    const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
-    const action = String(body.action ?? "");
-    const queue  = String(body.queue  ?? "") as QueueName;
-    const { requeueFailed, requeueAllFailed, drainQueue } = await import("@/lib/observability/recovery");
+  // The body is read leniently (any content type, malformed = no action), so a missing,
+  // empty or non-object body falls through to "Unknown action", as before.
+  await app.register(async (scope) => {
+    lenientJson(scope);
+    scope.post("/observability/recovery", async (req, reply) => {
+      const action = RecoveryAction.safeParse((req.body as { action?: unknown } | null)?.action);
+      if (!action.success) {
+        return reply.code(400).send({ error: "Unknown action. Use: requeue-all | requeue | drain" });
+      }
+      const parsed = RecoveryBody.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "Invalid request body", details: parsed.error.flatten() });
+      }
+      const { queue, limit } = parsed.data;
+      if (action.data !== "requeue-all" && !VALID_QUEUES.has(queue as QueueName)) {
+        return reply.code(400).send({ error: "Invalid queue name" });
+      }
 
-    if (action === "requeue-all") {
-      return { results: await requeueAllFailed(Number(body.limit) || 50) };
-    }
-
-    if (action === "requeue") {
-      if (!VALID_QUEUES.has(queue)) return reply.code(400).send({ error: "Invalid queue name" });
-      return { result: await requeueFailed(queue, Number(body.limit) || 50) };
-    }
-
-    if (action === "drain") {
-      if (!VALID_QUEUES.has(queue)) return reply.code(400).send({ error: "Invalid queue name" });
-      return { result: await drainQueue(queue) };
-    }
-
-    return reply.code(400).send({ error: "Unknown action. Use: requeue-all | requeue | drain" });
+      // Loaded only for a valid request: it opens the BullMQ Redis connection at import.
+      const { requeueFailed, requeueAllFailed, drainQueue } = await import("@/lib/observability/recovery");
+      if (action.data === "requeue-all") return { results: await requeueAllFailed(limit) };
+      if (action.data === "requeue") return { result: await requeueFailed(queue as QueueName, limit) };
+      return { result: await drainQueue(queue as QueueName) };
+    });
   });
 
   app.post("/scrapers/:source/run", {

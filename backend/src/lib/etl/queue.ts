@@ -46,10 +46,8 @@ export const imageIngestQueue = new Queue("image-ingest", {
  * Utility to gracefully close all queues (used in worker shutdown)
  */
 export async function closeQueues() {
-  await apiFetchQueue.close();
-  await scrapeHtmlQueue.close();
-  await pdfOcrQueue.close();
-  await imageIngestQueue.close();
+  // allSettled: one failing close must not skip the others or the connection.
+  await Promise.allSettled([apiFetchQueue, scrapeHtmlQueue, pdfOcrQueue, imageIngestQueue].map((q) => q.close()));
   redisConnection.disconnect();
 }
 

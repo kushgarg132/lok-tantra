@@ -102,7 +102,7 @@ New API routes go in the Fastify backend (`backend/src/routes/`). Every handler 
 5. **Tests** — through `buildApp({ rateLimit: false })` and `app.inject` (see `backend/src/routes/__tests__/graph.test.ts`); `rateLimit: "memory"` runs the real limiter on a local store (see `app.test.ts`).
 6. **Client IP** — `req.ip` trusts only loopback/private proxy hops (`TRUSTED_PROXIES` in `app.ts`); never read `X-Forwarded-For` yourself.
 
-The remaining Next API routes (`frontend/src/app/api/`) keep the old contract (try-catch + `safeParse` + `NextResponse.json`) until Story 6.2 ports them.
+The two Next auth routes (`frontend/src/app/api/auth/`) keep the old contract (try-catch + `safeParse` + `NextResponse.json`) until Story 6.3 moves them.
 
 ## Graph Query Safety
 - All variable-length Cypher paths must have a maximum hop count — never use unbounded `[*]`
@@ -148,7 +148,7 @@ Run from the repo root.
 - Route files must not import `@/lib/etl/queue` (or modules that import it) at the top: it opens Redis at import. Import it inside the handler; it registers its own shutdown closer
 
 ## Known Gaps (see AUDIT.md for full checklist and roadmap)
-- Next middleware rate limiter is in-memory (the Fastify backend's is on Redis); it goes away with the last Next API route in Story 6.2
+- Next middleware rate limiter is in-memory (the Fastify backend's is on Redis); since Story 6.2 it covers only pages and `/api/auth/*`
 - ETL ingestors lack `prisma.$transaction()` wrapping — partial-ingest risk on job failure
 - BullMQ has no dead-letter queue handler or alerting on exhausted retries
 - `recharts`, `maplibre-gl`, `d3` have zero active imports — remove when features confirmed dropped

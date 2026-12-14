@@ -83,7 +83,7 @@ describe("POST /api/assistant", () => {
     expect(res.json()).toEqual({ error: "Invalid JSON" });
   });
 
-  it.each([{}, { message: "" }, { message: "x".repeat(2001) }, { message: "hi", history: [{ role: "system", content: "x" }] }])(
+  it.each([{}, { message: "" }, { message: "x".repeat(2001) }, { message: "hi", history: [{ role: "system", content: "x" }] }, { message: "hi", history: [{ role: "user", content: "x".repeat(4001) }] }])(
     "400 Invalid request for %j", async (body) => {
       const res = await ask(body);
       expect(res.statusCode).toBe(400);

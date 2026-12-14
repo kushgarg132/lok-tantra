@@ -17,8 +17,9 @@ const ListQuery = z.object({
 // Strings, not numbers: the old route treated an empty value as absent and fell through to
 // the next parameter, which z.coerce.number() would turn into 0.
 const DiscoverQuery = z.object({
-  lat:          z.string().max(32).optional(),
-  lng:          z.string().max(32).optional(),
+  // Parsed with parseFloat as before; non-numeric or out-of-range coordinates are a 400 instead of NaN downstream.
+  lat:          z.string().max(32).refine((v) => Math.abs(parseFloat(v)) <= 90, "Invalid latitude").optional(),
+  lng:          z.string().max(32).refine((v) => Math.abs(parseFloat(v)) <= 180, "Invalid longitude").optional(),
   pincode:      z.string().max(10).optional(),
   constituency: z.string().max(100).optional(),
   state:        z.string().max(100).optional(),

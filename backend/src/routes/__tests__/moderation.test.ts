@@ -151,6 +151,18 @@ describe("PATCH /api/moderation/queue", () => {
     expect(m.resolveFlag).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [{ flagId: { a: 1 }, status: "ESCALATED" }],
+    [{ flagId: 123, status: "ESCALATED" }],
+    [{ flagId: "f1", status: "ESCALATED", note: "x".repeat(2001) }],
+    [{ flagId: "f1", status: "ESCALATED", note: { a: 1 } }],
+  ])("400 Invalid body. for a wrongly typed or over-long field (%j)", async (payload) => {
+    const res = await json("PATCH", "/api/moderation/queue", payload, admin);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: "Invalid body." });
+    expect(m.resolveFlag).not.toHaveBeenCalled();
+  });
+
   it("401 without a session, 403 for a USER", async () => {
     const body = { flagId: "f1", status: "ESCALATED" };
     expect((await json("PATCH", "/api/moderation/queue", body)).statusCode).toBe(401);

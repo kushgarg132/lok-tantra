@@ -1,3 +1,4 @@
+import { lenientJson, INVALID_JSON } from "@/lib/http/lenient-json";
 import { z } from "zod";
 import Fuse from "fuse.js";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -90,11 +91,9 @@ const CLAUDE_API_URL = "https://api.anthropic.com/v1/messages";
 
 // Mirrors the old `(body.query || "").trim()`: a falsy query is "", a non-string one is invalid.
 const ExplainBody = z.object({
-  query: z.preprocess((v) => v || "", z.string()),
+  query: z.preprocess((v) => v || "", z.string().max(500)),
 });
 
-// Marks a body that is not valid JSON, so the handler can answer the old "Invalid request body".
-const INVALID_JSON = Symbol("invalid-json");
 
 // Build a short context snippet for the query
 function buildContext(query: string): string {
@@ -409,11 +408,7 @@ export const constitutionRoutes: FastifyPluginAsyncZod = async (app) => {
   // explain parses its own body so a malformed or empty one gets the old
   // "Invalid request body" 400 instead of Fastify's parser error.
   await app.register(async (scope) => {
-    // Like request.json(), read any content type as JSON.
-    scope.removeAllContentTypeParsers();
-    scope.addContentTypeParser("*", { parseAs: "string" }, (_req, body, done) => {
-      try { done(null, JSON.parse(body.toString())); } catch { done(null, INVALID_JSON); }
-    });
+    lenientJson(scope);
 
     scope.post("/constitution/explain", async (req, reply) => {
       const parsed = req.body === INVALID_JSON ? null : ExplainBody.safeParse(req.body);

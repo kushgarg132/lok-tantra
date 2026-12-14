@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, onTestFinished } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 const m = vi.hoisted(() => {
@@ -19,6 +19,7 @@ const m = vi.hoisted(() => {
     runDiagnostics:    vi.fn(),
     lrange:            vi.fn(),
     disconnect:        vi.fn(),
+    on:                vi.fn(),
     apiFetchQueue:     fakeQueue("api-fetch"),
     scrapeHtmlQueue:   fakeQueue("scrape-html"),
     pdfOcrQueue:       fakeQueue("pdf-ocr"),
@@ -44,7 +45,7 @@ vi.mock("@/lib/etl/queue", () => {
   return { apiFetchQueue: m.apiFetchQueue, scrapeHtmlQueue: m.scrapeHtmlQueue, pdfOcrQueue: m.pdfOcrQueue };
 });
 vi.mock("ioredis", () => ({
-  default: vi.fn().mockImplementation(() => ({ lrange: m.lrange, disconnect: m.disconnect })),
+  default: vi.fn().mockImplementation(() => ({ lrange: m.lrange, disconnect: m.disconnect, on: m.on })),
 }));
 
 import { testApp, sessionCookie } from "./helpers";
@@ -52,9 +53,12 @@ import { testApp, sessionCookie } from "./helpers";
 let app: FastifyInstance;
 let admin: string;
 let moderator: string;
+let queueLoadsAfterBuild = -1;
 
 beforeAll(async () => {
   app = await testApp();
+  // Captured before any test runs, so the check below does not depend on test order.
+  queueLoadsAfterBuild = m.queueModuleLoads;
   admin = await sessionCookie("ADMIN");
   moderator = await sessionCookie("MODERATOR");
 });
@@ -93,8 +97,10 @@ describe("admin guard", () => {
   it("does not call any service or load the queues for a rejected request", async () => {
     await app.inject({ method: "POST", url: "/api/admin/scrapers/ECI_PORTAL/run", headers: { cookie: moderator } });
     expect(m.apiFetchQueue.add).not.toHaveBeenCalled();
-    // buildApp and every rejected request above left lib/etl/queue (and its Redis connection) unloaded.
-    expect(m.queueModuleLoads).toBe(0);
+  });
+
+  it("buildApp does not load lib/etl/queue (and its Redis connection)", () => {
+    expect(queueLoadsAfterBuild).toBe(0);
   });
 });
 
@@ -209,6 +215,7 @@ describe("GET /api/admin/observability/logs", () => {
     expect(res.json()).toEqual({ entries: [{ level: "error", source: "etl.eci", msg: "b" }], total: 1 });
     expect(m.lrange).toHaveBeenCalledWith("obs:logs", 0, 19);
     expect(m.disconnect).toHaveBeenCalled();
+    expect(m.on).toHaveBeenCalledWith("error", expect.any(Function));
   });
 
   it("defaults to 100 entries and no filter", async () => {
@@ -270,6 +277,43 @@ describe("POST /api/admin/observability/recovery", () => {
   });
 });
 
+describe("POST /api/admin/observability/recovery: body validation", () => {
+  const raw = (payload: string, contentType = "application/json") =>
+    app.inject({ method: "POST", url: "/api/admin/observability/recovery", headers: { cookie: admin, "content-type": contentType }, payload });
+
+  it.each(["{bad", ""])("answers the old Unknown action 400 for a malformed or empty body (%j)", async (payload) => {
+    const res = await raw(payload);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "Unknown action. Use: requeue-all | requeue | drain" });
+  });
+
+  it("reads a JSON body sent as text/plain, like req.json() did", async () => {
+    m.requeueAllFailed.mockResolvedValue([]);
+    const res = await raw(JSON.stringify({ action: "requeue-all" }), "text/plain");
+    expect(res.statusCode).toBe(200);
+    expect(m.requeueAllFailed).toHaveBeenCalledWith(50);
+  });
+
+  it.each([1e9, -5, "Infinity", 2.5])("rejects limit %j with 400 before touching the queues", async (limit) => {
+    const res = await post("/api/admin/observability/recovery", { action: "requeue-all", limit });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: "Invalid request body" });
+    expect(m.requeueAllFailed).not.toHaveBeenCalled();
+  });
+
+  it.each([0, null, ""])("treats limit %j as the default 50, like Number(limit) || 50", async (limit) => {
+    m.requeueAllFailed.mockResolvedValue([]);
+    await post("/api/admin/observability/recovery", { action: "requeue-all", limit });
+    expect(m.requeueAllFailed).toHaveBeenCalledWith(50);
+  });
+
+  it("rejects a __proto__ key (prototype poisoning) as a malformed body", async () => {
+    const res = await raw('{"action":"requeue-all","__proto__":{"x":1}}');
+    expect(res.statusCode).toBe(400);
+    expect(m.requeueAllFailed).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /api/admin/scrapers/:source/run", () => {
   it("enqueues a manual sync", async () => {
     m.apiFetchQueue.add.mockResolvedValue({ id: "job-1" });
@@ -293,7 +337,8 @@ describe("POST /api/admin/scrapers/:source/run", () => {
 
   it("hides queue errors behind a 500", async () => {
     m.apiFetchQueue.add.mockRejectedValue(new Error("Redis: NOAUTH"));
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => spy.mockRestore());
     const res = await post("/api/admin/scrapers/ECI_PORTAL/run");
     expect(res.statusCode).toBe(500);
     expect(res.json()).toEqual({ error: "Internal server error" });

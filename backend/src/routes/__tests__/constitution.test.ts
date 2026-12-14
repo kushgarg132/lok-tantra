@@ -155,6 +155,8 @@ describe("POST /api/constitution/explain", () => {
     ["an empty body", ""],
     ["a null body", "null"],
     ["a non-string query", JSON.stringify({ query: 42 })],
+    ["an over-long query", JSON.stringify({ query: "x".repeat(501) })],
+    ["a __proto__ key", '{"query":"art 21","__proto__":{"x":1}}'],
   ])("answers 400 Invalid request body for %s", async (_name, payload) => {
     const res = await post(payload);
     expect(res.statusCode).toBe(400);

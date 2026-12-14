@@ -25,6 +25,12 @@ const QueueQuery = z.object({
 
 const RESOLVE_STATUSES = ["RESOLVED_VALID", "RESOLVED_INVALID", "ESCALATED"] as const;
 type ResolveStatus = (typeof RESOLVE_STATUSES)[number];
+// Checked after the old presence/status messages, so those stay the same.
+const ResolveBody = z.object({
+  flagId: z.string().min(1).max(64),
+  status: z.enum(RESOLVE_STATUSES),
+  note:   z.string().max(2000).optional(),
+});
 
 export const moderationRoutes: FastifyPluginAsyncZod = async (app) => {
   // Bodies validated in the handlers to keep the old messages (FlagContent / ModerationQueue show them)
@@ -88,14 +94,19 @@ export const moderationRoutes: FastifyPluginAsyncZod = async (app) => {
     const raw = jsonBody(req.body);
     if (raw === INVALID_JSON) return reply.code(400).send({ error: "Invalid body." });
 
-    const { flagId, status, note } = (raw ?? {}) as { flagId?: string; status?: string; note?: string };
-    if (!flagId || !status) return reply.code(400).send({ error: "flagId and status required." });
-    if (!RESOLVE_STATUSES.includes(status as ResolveStatus)) {
+    const obj = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    if (!obj.flagId || !obj.status) return reply.code(400).send({ error: "flagId and status required." });
+    if (!RESOLVE_STATUSES.includes(obj.status as ResolveStatus)) {
       return reply.code(400).send({ error: "Invalid status." });
     }
+    const parsed = ResolveBody.safeParse(obj);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "Invalid body.", details: parsed.error.flatten() });
+    }
+    const { flagId, status, note } = parsed.data;
 
     const userId = req.user!.id;
-    await resolveFlag(flagId, userId, status as ResolveStatus, note);
+    await resolveFlag(flagId, userId, status, note);
 
     await auditEvent({
       action:     "moderation.resolve_flag",

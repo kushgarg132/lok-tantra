@@ -141,6 +141,12 @@ describe("GET /api/representatives/discover", () => {
     ] });
   });
 
+  it.each(["lat=abc&lng=def", "lat=91&lng=10", "lat=10&lng=-181"])("400 for bad coordinates (%s), not NaN downstream", async (q) => {
+    const res = await get(`/api/representatives/discover?${q}`);
+    expect(res.statusCode).toBe(400);
+    expect(m.byLocation).not.toHaveBeenCalled();
+  });
+
   it("prefers lat/lng, then pincode, then constituency", async () => {
     m.byLocation.mockResolvedValue([]);
     m.byPinCode.mockResolvedValue([]);

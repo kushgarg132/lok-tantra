@@ -129,6 +129,31 @@ describe("/api/search/index", () => {
     expect((await post(undefined, { authorization: "Bearer s3cret" })).statusCode).toBe(200);
   });
 
+  it("POST is closed (503) in production when SEARCH_INDEX_SECRET is unset", async () => {
+    vi.stubEnv("SEARCH_INDEX_SECRET", "");
+    vi.stubEnv("NODE_ENV", "production");
+    const res = await post(JSON.stringify({ reset: true }));
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ error: "Search indexing is not configured" });
+    expect(m.dropAndRecreate).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it("POST reads a JSON body whatever its content type, like req.json() did", async () => {
+    m.getESClient.mockReturnValue(client);
+    okIndexers();
+    for (const ct of ["application/merge-patch+json", "text/plain"]) {
+      const res = await app.inject({ method: "POST", url: "/api/search/index", payload: JSON.stringify({ reset: true }), headers: { "content-type": ct } });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ reset: true });
+    }
+  });
+
+  it("GET /api/search rejects an over-long q with 400", async () => {
+    const res = await app.inject({ url: `/api/search?q=${"a".repeat(501)}` });
+    expect(res.statusCode).toBe(400);
+  });
+
   it("POST 503 when Elasticsearch is not configured", async () => {
     m.getESClient.mockReturnValue(null);
     const res = await post();
