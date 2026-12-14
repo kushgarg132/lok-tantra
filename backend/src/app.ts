@@ -13,6 +13,10 @@ import { graphRoutes } from "@/routes/graph";
 // wave B (representatives, bureaucracy, simulator, citizen-action, sources)
 
 // wave C (search, assistant, media, moderation)
+import { searchRoutes } from "@/routes/search";
+import { assistantRoutes } from "@/routes/assistant";
+import { mediaRoutes } from "@/routes/media";
+import { moderationRoutes } from "@/routes/moderation";
 
 // wave D (admin)
 
@@ -122,6 +126,10 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   // wave B
 
   // wave C
+  await app.register(searchRoutes, { prefix: "/api" });
+  await app.register(assistantRoutes, { prefix: "/api" });
+  await app.register(mediaRoutes, { prefix: "/api" });
+  await app.register(moderationRoutes, { prefix: "/api" });
 
   // wave D
 
