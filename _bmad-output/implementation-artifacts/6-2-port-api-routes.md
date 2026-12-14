@@ -4,7 +4,7 @@ baseline_commit: b46541b
 
 # Story 6.2: Port All API Routes to the Backend
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-14 from epics.md Epic 6 and sprint-change-proposal-2026-12-07 (Decision 9). -->
 
@@ -104,6 +104,34 @@ so that the frontend can drop its API routes.
     - `curl` a public route, `/api/admin/queues` without a session (expect 401), and `/api/health`.
     - Then run `next dev` with `BACKEND_URL` and `curl` one route through the Next rewrite.
   - [x] 7.4 `docker build -f backend/Dockerfile .` builds. Then `docker rmi` it and `docker builder prune -f`.
+
+### Review Findings
+
+- [x] [Review][Decision] List endpoints fetch large text columns, and two keep limits over 100 — `GET /constitution?type=amendments` returns `fullText`; citizen-action, simulator (steps), timeline and judiciary/constitution cases return every column; judiciary (200) and timeline (500) exceed the max-100 rule. Trimming changes response bodies that the 6.4 pages will consume. Options: trim now, or keep parity and settle fields and limits in 6.4 when the pages call these endpoints. **Kush (2026-12-14): defer to 6.4**, logged in deferred-work.md.
+- [x] [Review][Patch] `getSessionUser` throws `URIError` on a malformed %-encoded cookie, so guarded routes and the public assistant/flag routes answer 500 [backend/src/lib/auth/session.ts:15]
+- [x] [Review][Patch] NextAuth chunked session cookies (`.0`, `.1`, ...) are not reassembled, so large sessions get 401 [backend/src/lib/auth/session.ts:9]
+- [x] [Review][Patch] A stale or empty first cookie hides a valid one (only the first candidate is decoded) [backend/src/lib/auth/session.ts:24]
+- [x] [Review][Patch] Role claim is cast, not checked against the role set [backend/src/lib/auth/session.ts]
+- [x] [Review][Patch] Missing `NEXTAUTH_SECRET` silently makes every guarded route 401; warn once [backend/src/lib/auth/session.ts]
+- [x] [Review][Patch] `POST /search/index` is open when `SEARCH_INDEX_SECRET` is unset, even in production, and compares the bearer with `!==`; fail closed in production, constant-time compare [backend/src/routes/search.ts]
+- [x] [Review][Patch] Unbounded public inputs reach the LLM and ES: assistant `history[].content`, explain `query`, search `q` and filter strings [backend/src/routes/assistant.ts, constitution.ts, search.ts]
+- [x] [Review][Patch] `PATCH /moderation/queue` and `POST /admin/observability/recovery` have no Zod; recovery `limit` is unbounded; recovery loads the BullMQ module before checking the action [backend/src/routes/moderation.ts, admin.ts]
+- [x] [Review][Patch] `lenientJson` uses bare `JSON.parse`, dropping Fastify's prototype-poisoning protection [backend/src/lib/http/lenient-json.ts]
+- [x] [Review][Patch] Lenient routes reject bodies the old `req.json()` accepted: no content type (415), `application/*+json` (415), `text/plain` (parsed as a string) [backend/src/lib/http/lenient-json.ts]
+- [x] [Review][Patch] Recovery with an empty or malformed JSON body gets Fastify's message instead of the old "Unknown action" [backend/src/routes/admin.ts:128]
+- [x] [Review][Patch] `/admin/observability/logs` creates an ioredis client per request with no `error` listener (unhandled error log on every call while Redis is down) [backend/src/routes/admin.ts]
+- [x] [Review][Patch] The Next rewrite proxy times out at 30 s (default `proxyTimeout`); reindex, batch ingest and assistant can exceed it [frontend/next.config.mjs]
+- [x] [Review][Patch] Middleware `startsWith("/api")` also matches pages like `/apidocs`, and `/api/authx` gets the Next auth class though the rewrite sends it to the backend [frontend/src/middleware.ts]
+- [x] [Review][Patch] `/representatives/discover` passes NaN coordinates downstream for non-numeric `lat`/`lng` [backend/src/routes/representatives.ts]
+- [x] [Review][Patch] `frontend/package.json` keeps `bullmq`, `neo4j-driver`, `fuse.js` though nothing in the frontend (bridge included) imports them; TEMP notes in package.json/tsconfig are stale [frontend/package.json, frontend/tsconfig.json]
+- [x] [Review][Patch] `closeQueues` closes queues one by one, so one rejection skips the rest and the connection; the shutdown comment overstates what closes [backend/src/lib/etl/queue.ts, backend/src/server.ts]
+- [x] [Review][Patch] Tests: `admin.test.ts` "never loads the queue" depends on test order, and a `console.error` spy is never restored [backend/src/routes/__tests__/admin.test.ts]
+- [x] [Review][Patch] Unrecorded deviations: audit `result`/`since`/`until` now 400; content-type parity (after the fix above); add them to the Dev Agent Record [story file]
+- [x] [Review][Defer] Client IP through the Next rewrite: Next keeps a client-sent `X-Forwarded-For` (no `xfwd`), so behind Next alone a client can choose its rate-limit bucket and flag-dedup IP; without XFF all users share Next's IP [frontend/next.config.mjs, backend/src/app.ts] — deferred: the production chain (Vercel → Nginx → backend, `real_ip`) is Stories 6.4/5.5; dev-only exposure today
+- [x] [Review][Defer] Destructive admin actions (drain, requeue, scraper run, media delete/ingest) write no audit event [backend/src/routes/admin.ts, media.ts] — deferred, pre-existing (old routes had none)
+- [x] [Review][Defer] Unknown `party` filter on `/representatives` is ignored (returns unfiltered list) [backend/src/routes/representatives.ts] — deferred, pre-existing behaviour
+- [x] [Review][Defer] Bull Board shows 3 queues, not `image-ingest` [backend/src/routes/admin-queues.ts] — deferred, pre-existing (old board had the same 3)
+- [x] [Review][Defer] `/api/health/ready` opens a Redis connection and runs a DB query per anonymous call and exposes `version` [backend/src/routes/health.ts] — deferred, pre-existing (same as the old `/api/health`); revisit with the VM deploy (5.5)
 
 ## Dev Notes
 
@@ -307,6 +335,23 @@ Claude Opus 5.5 (claude-opus-5-5): lead (Task 1, merges, Tasks 5–7) plus four 
   - no session on `/api/moderation/queue` gives 401 instead of 403, and `/api/admin` gives 401 JSON instead of the old 302 redirect;
   - judiciary (max 200) and timeline (max 500, default 200) keep their old caps for parity, against the max-100 rule; this is commented in the code and is a two-line change if the rule should win;
   - a malformed JSON body on `/admin/observability/recovery` gets Fastify's 400 instead of "Unknown action"; `constitution/explain` with a primitive body gets "Invalid request body" instead of "Query is required".
+- Review patches (2026-12-14, all 19 applied; backend 397 passed, 7 skipped):
+  - **Session reader:** a malformed %-encoded cookie now gives 401, not 500. NextAuth chunked cookies (`.0`, `.1`, ...) are reassembled. Every candidate cookie is tried, so a stale first one no longer hides a valid one. An unknown role claim becomes USER. A missing `NEXTAUTH_SECRET` logs one warning.
+  - **Body parsing:** `lenientJson` reads any content type as JSON (none, `text/plain`, `application/*+json`), like `req.json()` did, using `secure-json-parse`. A `__proto__` or `constructor.prototype` key counts as a malformed body. `constitution/explain` and `admin/observability/recovery` use it too, so recovery's malformed or empty body gets "Unknown action" again.
+  - **Validation:**
+    - recovery has Zod, with `limit` 1–500, where 0, null or empty mean 50 as before;
+    - moderation PATCH has Zod after the old presence and status messages: `flagId` ≤ 64, `note` ≤ 2000 as a string;
+    - caps: assistant `history[].content` 4000, explain `query` 500, search `q` 500 and filters 100;
+    - discover `lat`/`lng` must be numeric and in range (400).
+  - **Search index:** closed (503) in production when `SEARCH_INDEX_SECRET` is unset; the bearer is compared in constant time.
+  - **Other fixes:**
+    - the `/observability/logs` client gets an `error` listener;
+    - `closeQueues` closes the queues with allSettled;
+    - the Next rewrite `proxyTimeout` is 120 s;
+    - middleware API matching is `/api` or `/api/...`, and the auth test is `auth` or `auth/...`, the same as the rewrite;
+    - `bullmq`, `neo4j-driver` and `fuse.js` are removed from the frontend.
+  - **Tests:** admin tests no longer depend on test order, and the console spy is restored.
+- Further accepted deviations, recorded after review: audit `result` must be success/failure/blocked and `since`/`until` must be dates (400, were passed through); the content types above are parsed again, so they are no longer a deviation.
 - Not paginated, because the sets are bounded by design (commented in the code): bureaucracy, election party results (capped at 500), constitution parts/writs, judiciary courts/writs. Seed counts are all under 100.
 
 ### File List
@@ -376,4 +421,5 @@ Claude Opus 5.5 (claude-opus-5-5): lead (Task 1, merges, Tasks 5–7) plus four 
 
 ## Change Log
 
+- 2026-12-14: Code review (Blind Hunter, Edge Case Hunter, Acceptance Auditor): 1 decision (deferred to 6.4), 19 patches applied, 5 deferred, 6 dismissed. Status → done.
 - 2026-12-14: Story 6.2 implemented: 37 handlers on Fastify, backend role guard on the NextAuth session, Bull Board on Fastify, frontend cut-over. Status → review.

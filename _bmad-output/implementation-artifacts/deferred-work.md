@@ -37,3 +37,12 @@
 - `next.config` cache rule `/api/graph/:path*` gives proxied error responses (400/429/500) `public, s-maxage=300`.
 - `BACKEND_URL` unset in production silently falls back to `http://localhost:4000`, and rewrites are fixed at build time. Story 6.4 generalises the rewrite; fail the build there when it is unset outside dev.
 - Local media storage inside the worker container: `/app/backend` is not writable by `node`, and files written there would not be served. Story 5.5 decides media storage on the VM.
+
+## Deferred from: code review of 6-2-port-api-routes.md (2026-12-14)
+
+- Client IP through the Next rewrite: Next 14 proxies external rewrites without `xfwd`, so a client-sent `X-Forwarded-For` reaches the backend unchanged and the backend (trusting Next's loopback/private peer) uses it. Behind Next alone a client can choose its rate-limit bucket, the per-IP AI limit and the flag-dedup IP; with no XFF all users share Next's IP. Fix with the production chain (Vercel → Nginx `real_ip` → backend) in Stories 6.4/5.5.
+- Destructive admin actions (queue drain/requeue, scraper run, media soft-delete/ingest) write no audit event. Pre-existing.
+- `/api/representatives?party=<unknown>` ignores the filter and returns the unfiltered list. Pre-existing.
+- Bull Board lists 3 queues (`api-fetch`, `scrape-html`, `pdf-ocr`), not `image-ingest`. Pre-existing.
+- `/api/health/ready` opens a Redis connection and queries Postgres on every anonymous call and exposes `version`. Pre-existing (old `/api/health`); revisit with the VM deploy (5.5).
+- Decision (Kush, 2026-12-14), for Story 6.4: list endpoints still return heavy fields and two exceed the max-100 rule. Heavy fields: `GET /constitution?type=amendments` (`fullText`), citizen-action (all columns), simulator (steps with options/outcomes), timeline (all columns) and judiciary/constitution cases (full case bodies). Limits: judiciary 200, timeline 500. Trim fields with `select` and cap limits at 100 when 6.4 wires the pages to these endpoints and their real field needs are known.
