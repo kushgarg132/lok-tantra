@@ -1,0 +1,317 @@
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import type { FastifyInstance } from "fastify";
+
+const m = vi.hoisted(() => {
+  const fakeQueue = (name: string) => ({ name, metaValues: { version: "bullmq:5.78.0" }, add: vi.fn() });
+  return {
+    queueModuleLoads:  0,
+    queryAuditLog:     vi.fn(),
+    getAuditStats:     vi.fn(),
+    getScraperHealth:  vi.fn(),
+    getDataFreshness:  vi.fn(),
+    evaluateAlerts:    vi.fn(),
+    getRecentAlerts:   vi.fn(),
+    getMultiCounters:  vi.fn(),
+    getQueueDepths:    vi.fn(),
+    requeueFailed:     vi.fn(),
+    requeueAllFailed:  vi.fn(),
+    drainQueue:        vi.fn(),
+    runDiagnostics:    vi.fn(),
+    lrange:            vi.fn(),
+    disconnect:        vi.fn(),
+    apiFetchQueue:     fakeQueue("api-fetch"),
+    scrapeHtmlQueue:   fakeQueue("scrape-html"),
+    pdfOcrQueue:       fakeQueue("pdf-ocr"),
+  };
+});
+
+vi.mock("@/lib/audit/service", () => ({ queryAuditLog: m.queryAuditLog, getAuditStats: m.getAuditStats }));
+vi.mock("@/lib/observability/scraper-run", () => ({ getScraperHealth: m.getScraperHealth }));
+vi.mock("@/lib/observability/freshness", () => ({ getDataFreshness: m.getDataFreshness }));
+vi.mock("@/lib/observability/alert-engine", () => ({
+  evaluateAlerts: m.evaluateAlerts,
+  getRecentAlerts: m.getRecentAlerts,
+  ALERT_RULES: [{ id: "r1", name: "Rule one", severity: "critical", extra: "dropped" }],
+}));
+vi.mock("@/lib/observability/metrics", () => ({ getMultiCounters: m.getMultiCounters }));
+vi.mock("@/lib/observability/recovery", () => ({
+  getQueueDepths: m.getQueueDepths, requeueFailed: m.requeueFailed,
+  requeueAllFailed: m.requeueAllFailed, drainQueue: m.drainQueue,
+}));
+vi.mock("@/lib/observability/diagnostics", () => ({ runDiagnostics: m.runDiagnostics }));
+vi.mock("@/lib/etl/queue", () => {
+  m.queueModuleLoads++;
+  return { apiFetchQueue: m.apiFetchQueue, scrapeHtmlQueue: m.scrapeHtmlQueue, pdfOcrQueue: m.pdfOcrQueue };
+});
+vi.mock("ioredis", () => ({
+  default: vi.fn().mockImplementation(() => ({ lrange: m.lrange, disconnect: m.disconnect })),
+}));
+
+import { testApp, sessionCookie } from "./helpers";
+
+let app: FastifyInstance;
+let admin: string;
+let moderator: string;
+
+beforeAll(async () => {
+  app = await testApp();
+  admin = await sessionCookie("ADMIN");
+  moderator = await sessionCookie("MODERATOR");
+});
+afterAll(async () => { await app.close(); });
+beforeEach(() => { vi.clearAllMocks(); });
+
+const get = (url: string, cookie = admin) => app.inject({ method: "GET", url, headers: { cookie } });
+const post = (url: string, body?: unknown, cookie = admin) =>
+  app.inject({ method: "POST", url, headers: { cookie }, ...(body === undefined ? {} : { payload: body as object }) });
+
+const ROUTES: Array<["GET" | "POST", string]> = [
+  ["GET",  "/api/admin/audit"],
+  ["GET",  "/api/admin/observability"],
+  ["GET",  "/api/admin/observability/alerts"],
+  ["GET",  "/api/admin/observability/diagnostics"],
+  ["GET",  "/api/admin/observability/logs"],
+  ["POST", "/api/admin/observability/recovery"],
+  ["POST", "/api/admin/scrapers/ECI_PORTAL/run"],
+  ["GET",  "/api/admin/queues"],
+  ["GET",  "/api/admin/queues/api/queues"],
+];
+
+describe("admin guard", () => {
+  it.each(ROUTES)("%s %s answers 401 without a session", async (method, url) => {
+    const res = await app.inject({ method, url });
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toEqual({ error: "Authentication required." });
+  });
+
+  it.each(ROUTES)("%s %s answers 403 for a MODERATOR", async (method, url) => {
+    const res = await app.inject({ method, url, headers: { cookie: moderator } });
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual({ error: "Admin access required." });
+  });
+
+  it("does not call any service or load the queues for a rejected request", async () => {
+    await app.inject({ method: "POST", url: "/api/admin/scrapers/ECI_PORTAL/run", headers: { cookie: moderator } });
+    expect(m.apiFetchQueue.add).not.toHaveBeenCalled();
+    // buildApp and every rejected request above left lib/etl/queue (and its Redis connection) unloaded.
+    expect(m.queueModuleLoads).toBe(0);
+  });
+});
+
+describe("GET /api/admin/audit", () => {
+  it("returns the audit log page with filters, limit and offset", async () => {
+    const page = { logs: [{ id: "a1", action: "login" }], total: 1 };
+    m.queryAuditLog.mockResolvedValue(page);
+    const res = await get("/api/admin/audit?limit=50&offset=10&action=log&result=failure&userId=u1&resource=r&since=2026-01-01");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(page);
+    expect(m.queryAuditLog).toHaveBeenCalledWith({
+      userId: "u1", action: "log", resource: "r", result: "failure",
+      since: new Date("2026-01-01"), until: undefined, limit: 50, offset: 10,
+    });
+  });
+
+  it("defaults to limit 100, offset 0", async () => {
+    m.queryAuditLog.mockResolvedValue({ logs: [], total: 0 });
+    await get("/api/admin/audit");
+    expect(m.queryAuditLog).toHaveBeenCalledWith(expect.objectContaining({ limit: 100, offset: 0 }));
+  });
+
+  it("returns stats for view=stats", async () => {
+    const stats = { total: 3, byAction: { login: 3 }, byResult: { success: 3 } };
+    m.getAuditStats.mockResolvedValue(stats);
+    const res = await get("/api/admin/audit?view=stats");
+    expect(res.json()).toEqual(stats);
+    expect(m.getAuditStats).toHaveBeenCalledWith(undefined);
+    expect(m.queryAuditLog).not.toHaveBeenCalled();
+  });
+
+  it.each(["limit=101", "limit=0", "offset=-1", "limit=abc", "result=bogus", "since=not-a-date"])("rejects %s with 400", async (q) => {
+    const res = await get(`/api/admin/audit?${q}`);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: "Invalid query parameters", details: expect.any(Array) });
+    expect(m.queryAuditLog).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/admin/observability", () => {
+  it("returns the dashboard snapshot", async () => {
+    m.getScraperHealth.mockResolvedValue([{ source: "ECI_PORTAL" }]);
+    m.getDataFreshness.mockResolvedValue([{ table: "t" }]);
+    m.evaluateAlerts.mockResolvedValue([{ id: "r1", fired: false }]);
+    m.getQueueDepths.mockResolvedValue({ "api-fetch": { waiting: 1 } });
+    m.getMultiCounters.mockResolvedValue({ "scraper.ECI_PORTAL.runs.success": 2 });
+    const res = await get("/api/admin/observability");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      ts: expect.any(Number),
+      scraperHealth: [{ source: "ECI_PORTAL" }],
+      freshness: [{ table: "t" }],
+      alerts: [{ id: "r1", fired: false }],
+      queueDepths: { "api-fetch": { waiting: 1 } },
+      counters: { "scraper.ECI_PORTAL.runs.success": 2 },
+    });
+    expect(m.getMultiCounters).toHaveBeenCalledWith(expect.arrayContaining(["scraper.IMAGE_INGEST.runs.failed"]));
+  });
+
+  it("falls back to empty values for failed parts", async () => {
+    for (const fn of [m.getScraperHealth, m.getDataFreshness, m.evaluateAlerts, m.getQueueDepths, m.getMultiCounters]) {
+      fn.mockRejectedValue(new Error("down"));
+    }
+    const res = await get("/api/admin/observability");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ts: expect.any(Number), scraperHealth: [], freshness: [], alerts: [], queueDepths: {}, counters: {} });
+  });
+});
+
+describe("GET /api/admin/observability/alerts", () => {
+  it("returns fired alerts, history and the rule list", async () => {
+    m.evaluateAlerts.mockResolvedValue([{ id: "r1", fired: true }, { id: "r2", fired: false }]);
+    m.getRecentAlerts.mockResolvedValue([{ id: "h1" }]);
+    const res = await get("/api/admin/observability/alerts");
+    expect(res.json()).toEqual({
+      active: [{ id: "r1", fired: true }],
+      history: [{ id: "h1" }],
+      rules: [{ id: "r1", name: "Rule one", severity: "critical" }],
+    });
+    expect(m.getRecentAlerts).toHaveBeenCalledWith(50);
+  });
+
+  it("falls back to empty lists when Redis fails", async () => {
+    m.evaluateAlerts.mockRejectedValue(new Error("down"));
+    m.getRecentAlerts.mockRejectedValue(new Error("down"));
+    const res = await get("/api/admin/observability/alerts");
+    expect(res.json()).toMatchObject({ active: [], history: [] });
+  });
+});
+
+describe("GET /api/admin/observability/diagnostics", () => {
+  it.each([["healthy", 200], ["degraded", 207], ["unhealthy", 503]] as const)("maps %s to %i", async (overall, status) => {
+    const result = { overall, checks: [], ts: 1 };
+    m.runDiagnostics.mockResolvedValue(result);
+    const res = await get("/api/admin/observability/diagnostics");
+    expect(res.statusCode).toBe(status);
+    expect(res.json()).toEqual(result);
+  });
+});
+
+describe("GET /api/admin/observability/logs", () => {
+  const lines = [
+    { level: "info",  source: "etl.eci", msg: "a" },
+    { level: "error", source: "etl.eci", msg: "b" },
+    { level: "error", source: "api",     msg: "c" },
+  ].map((e) => JSON.stringify(e));
+
+  it("filters by level and source and caps at limit", async () => {
+    m.lrange.mockResolvedValue([...lines, "not json"]);
+    const res = await get("/api/admin/observability/logs?level=error&source=etl&limit=5");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ entries: [{ level: "error", source: "etl.eci", msg: "b" }], total: 1 });
+    expect(m.lrange).toHaveBeenCalledWith("obs:logs", 0, 19);
+    expect(m.disconnect).toHaveBeenCalled();
+  });
+
+  it("defaults to 100 entries and no filter", async () => {
+    m.lrange.mockResolvedValue(lines);
+    const res = await get("/api/admin/observability/logs?level=");
+    expect(res.json().total).toBe(3);
+    expect(m.lrange).toHaveBeenCalledWith("obs:logs", 0, 399);
+  });
+
+  it("answers 200 with the Redis unavailable body when Redis fails", async () => {
+    m.lrange.mockRejectedValue(new Error("ECONNREFUSED"));
+    const res = await get("/api/admin/observability/logs");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ entries: [], total: 0, error: "Redis unavailable" });
+  });
+
+  it.each(["limit=501", "limit=0", "limit=abc", "level=fatal", `source=${"x".repeat(101)}`])("rejects %s with 400", async (q) => {
+    const res = await get(`/api/admin/observability/logs?${q}`);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: "Invalid query parameters", details: expect.any(Array) });
+    expect(m.lrange).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/admin/observability/recovery", () => {
+  it("requeues all failed jobs", async () => {
+    m.requeueAllFailed.mockResolvedValue([{ queue: "api-fetch", requeued: 2 }]);
+    const res = await post("/api/admin/observability/recovery", { action: "requeue-all", limit: 10 });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ results: [{ queue: "api-fetch", requeued: 2 }] });
+    expect(m.requeueAllFailed).toHaveBeenCalledWith(10);
+  });
+
+  it("requeues one queue with the default limit", async () => {
+    m.requeueFailed.mockResolvedValue({ queue: "pdf-ocr", requeued: 1 });
+    const res = await post("/api/admin/observability/recovery", { action: "requeue", queue: "pdf-ocr" });
+    expect(res.json()).toEqual({ result: { queue: "pdf-ocr", requeued: 1 } });
+    expect(m.requeueFailed).toHaveBeenCalledWith("pdf-ocr", 50);
+  });
+
+  it("drains a queue", async () => {
+    m.drainQueue.mockResolvedValue({ drained: 4 });
+    const res = await post("/api/admin/observability/recovery", { action: "drain", queue: "image-ingest" });
+    expect(res.json()).toEqual({ result: { drained: 4 } });
+  });
+
+  it.each(["requeue", "drain"])("rejects %s on an unknown queue with the old 400", async (action) => {
+    const res = await post("/api/admin/observability/recovery", { action, queue: "nope" });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "Invalid queue name" });
+    expect(m.requeueFailed).not.toHaveBeenCalled();
+    expect(m.drainQueue).not.toHaveBeenCalled();
+  });
+
+  it.each([[{ action: "explode" }], [undefined]])("rejects an unknown or missing action (%j) with the old 400", async (body) => {
+    const res = await post("/api/admin/observability/recovery", body);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "Unknown action. Use: requeue-all | requeue | drain" });
+  });
+});
+
+describe("POST /api/admin/scrapers/:source/run", () => {
+  it("enqueues a manual sync", async () => {
+    m.apiFetchQueue.add.mockResolvedValue({ id: "job-1" });
+    const res = await post("/api/admin/scrapers/PRS_INDIA/run");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ jobId: "job-1", source: "PRS_INDIA" });
+    expect(m.apiFetchQueue.add).toHaveBeenCalledWith(
+      "manual-sync", { source: "PRS_INDIA" }, { jobId: expect.stringMatching(/^manual-sync:PRS_INDIA:\d+$/) },
+    );
+  });
+
+  it("rejects an unknown source with the flattened Zod error", async () => {
+    const res = await post("/api/admin/scrapers/BOGUS/run");
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: "Invalid source",
+      details: { formErrors: [expect.stringContaining("Invalid enum value")], fieldErrors: {} },
+    });
+    expect(m.apiFetchQueue.add).not.toHaveBeenCalled();
+  });
+
+  it("hides queue errors behind a 500", async () => {
+    m.apiFetchQueue.add.mockRejectedValue(new Error("Redis: NOAUTH"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await post("/api/admin/scrapers/ECI_PORTAL/run");
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({ error: "Internal server error" });
+  });
+});
+
+describe("Bull Board at /api/admin/queues", () => {
+  it("serves the UI as HTML to an ADMIN", async () => {
+    const res = await get("/api/admin/queues");
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/text\/html/);
+    expect(res.body).toContain("/api/admin/queues");
+  });
+
+  it("knows the three ETL queues and not the image-ingest queue", async () => {
+    for (const name of ["api-fetch", "scrape-html", "pdf-ocr"]) {
+      expect((await get(`/api/admin/queues/api/queues/${name}/job-data-schema`)).statusCode).toBe(200);
+    }
+    expect((await get("/api/admin/queues/api/queues/image-ingest/job-data-schema")).statusCode).toBe(404);
+  });
+});
