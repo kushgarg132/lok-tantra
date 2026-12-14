@@ -2,6 +2,7 @@ import "@/env";
 import { buildApp } from "@/app";
 import { prisma } from "@/lib/db";
 import { closeNeo4jDriver } from "@/lib/neo4j/driver";
+import { runClosers } from "@/lib/lifecycle/closers";
 
 // Docker gives 10 s between SIGTERM and SIGKILL: exit on our own before that.
 const SHUTDOWN_TIMEOUT_MS = 8_000;
@@ -20,8 +21,9 @@ async function main() {
     timer.unref();
     let code = 0;
     try { await app.close(); } catch (err) { console.error("[server] app.close failed", err); code = 1; }
-    // The rate limiter's Redis client closes in app.close(); the API opens no other Redis connection.
-    await Promise.allSettled([prisma.$disconnect(), closeNeo4jDriver()]);
+    // The rate limiter's Redis client closes in app.close(); BullMQ queues and their connection
+    // close through runClosers() if a route loaded lib/etl/queue.
+    await Promise.allSettled([prisma.$disconnect(), closeNeo4jDriver(), runClosers()]);
     process.exit(code);
   };
   process.on("SIGINT", () => void shutdown("SIGINT"));

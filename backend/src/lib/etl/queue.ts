@@ -1,5 +1,6 @@
 import { Queue, QueueOptions } from "bullmq";
 import Redis from "ioredis";
+import { registerCloser } from "@/lib/lifecycle/closers";
 
 // Centralized Redis connection for BullMQ
 export const redisConnection = new Redis(process.env.REDIS_URL || "redis://localhost:6379", {
@@ -51,3 +52,6 @@ export async function closeQueues() {
   await imageIngestQueue.close();
   redisConnection.disconnect();
 }
+
+// API shutdown closes these through runClosers(), only if a route loaded this module.
+registerCloser(closeQueues);

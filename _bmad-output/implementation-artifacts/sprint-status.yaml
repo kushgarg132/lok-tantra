@@ -98,7 +98,7 @@ development_status:
 
   epic-6: in-progress
   6-1-workspaces-and-backend-skeleton: done
-  6-2-port-api-routes: ready-for-dev
+  6-2-port-api-routes: in-progress
   6-3-backend-owned-auth: backlog
   6-4-frontend-on-api-only: backlog
   epic-6-retrospective: optional

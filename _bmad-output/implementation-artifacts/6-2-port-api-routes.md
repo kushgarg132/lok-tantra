@@ -1,6 +1,10 @@
+---
+baseline_commit: b46541b
+---
+
 # Story 6.2: Port All API Routes to the Backend
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created by bmad-create-story 2026-12-14 from epics.md Epic 6 and sprint-change-proposal-2026-12-07 (Decision 9). -->
 
@@ -243,7 +247,7 @@ Only legacy k8s files and scripts call `/api/health`.
 - Don't touch `auth/*` routes, NextAuth options or the sign-in page (Story 6.3).
 - Don't change pages to fetch from the API (Story 6.4).
 
-### Decisions for Kush (defaults applied unless he says otherwise)
+### Decisions for Kush (all three defaults confirmed by Kush 2026-12-14)
 
 1. **Health:** `/api/health` stays liveness, and the readiness check moves to `/api/health/ready`. The alternative is to keep the old readiness body at `/api/health` and point the Docker HEALTHCHECK at a new `/api/health/live`.
 2. **Media writes:** put `POST /media/ingest` and `DELETE /media/entity/:type/:id` behind ADMIN. The alternative is to port them unauthenticated as today and defer.

@@ -7,6 +7,15 @@ import {
 import { classifyRoute } from "@/lib/security/route-class";
 import { healthRoutes } from "@/routes/health";
 import { graphRoutes } from "@/routes/graph";
+// ── Route group imports: one block per implementation wave (Story 6.2) ──
+// wave A (constitution, elections, parties, judiciary, timeline, learn, institutions)
+
+// wave B (representatives, bureaucracy, simulator, citizen-action, sources)
+
+// wave C (search, assistant, media, moderation)
+
+// wave D (admin)
+
 
 /** rateLimit: true = Redis (default), "memory" = the plugin's local store (tests), false = off. */
 export type AppOptions = { rateLimit?: boolean | "memory"; logger?: boolean };
@@ -105,7 +114,16 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   if (limited) app.setNotFoundHandler({ preHandler: app.rateLimit() }, notFound);
   else app.setNotFoundHandler(notFound);
 
+  // ── Route groups, all under /api ──
   await app.register(healthRoutes, { prefix: "/api" });
   await app.register(graphRoutes, { prefix: "/api" });
+  // wave A
+
+  // wave B
+
+  // wave C
+
+  // wave D
+
   return app;
 }
