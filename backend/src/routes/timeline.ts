@@ -7,13 +7,17 @@ const VALID_CATEGORIES = [
   "foreign_policy", "emergency", "governance", "independence",
 ] as const;
 
+// The event description is one or two sentences, so the list keeps it; it drops relatedData (JSON) and createdAt.
+const listSelect = {
+  id: true, date: true, displayDate: true, title: true, description: true, category: true, significance: true,
+} as const;
+
 export const timelineRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/timeline", {
     schema: {
       querystring: z.object({
         category: z.enum(VALID_CATEGORIES).optional(),
-        // default 200, max 500 (not the usual 100): kept from the Next route for contract parity.
-        limit:    z.coerce.number().int().min(1).max(500).default(200),
+        limit:    z.coerce.number().int().min(1).max(100).default(100),
         offset:   z.coerce.number().int().min(0).default(0),
       }),
     },
@@ -22,7 +26,7 @@ export const timelineRoutes: FastifyPluginAsyncZod = async (app) => {
     const where = category ? { category } : undefined;
 
     const [events, total] = await prisma.$transaction([
-      prisma.timelineEvent.findMany({ where, orderBy: { date: "asc" }, take: limit, skip: offset }),
+      prisma.timelineEvent.findMany({ where, select: listSelect, orderBy: { date: "asc" }, take: limit, skip: offset }),
       prisma.timelineEvent.count({ where }),
     ]);
 

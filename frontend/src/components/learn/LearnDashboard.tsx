@@ -4,26 +4,10 @@ import { useState } from "react";
 import { useLearnStore } from "@/store/learnStore";
 import type { Level } from "@/data/learn/curriculum";
 
-export interface LearningPathDB {
-  id: string;
-  slug: string;
-  title: string;
-  description: string;
-  level: string;
-  estimatedHours: number;
-  color: string;
-  prerequisites: string[];
-  modules: LearningModuleDB[];
-}
-export interface LearningModuleDB {
-  id: string;
-  title: string;
-  description: string;
-  type: string;
-  content: string;
-  estimatedMinutes: number;
-  order: number;
-}
+import type { LearningModule, LearningPath } from "@/types/views/learn";
+
+export type LearningPathDB = LearningPath;
+export type LearningModuleDB = LearningModule;
 
 const LEVEL_CONFIG: Record<string, { label: string; color: string; accent: string; bg: string }> = {
   beginner:     { label: "Beginner",     color: "text-emerald-600 dark:text-emerald-400", accent: "#10b981", bg: "bg-emerald-100 dark:bg-emerald-900/30" },

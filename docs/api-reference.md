@@ -178,10 +178,10 @@ Retrieves political history events.
 | Param | Type | Description |
 |-------|------|-------------|
 | `category` | `constitution \| elections \| legislation \| judiciary \| foreign_policy \| emergency \| governance \| independence` | Filter by category |
-| `limit` | integer | Default 200, max 500 |
+| `limit` | integer | Default 100, max 100 |
 | `offset` | integer | Default 0 |
 
-**Response**: `{ data: TimelineEvent[], total, limit, offset }`
+**Response**: `{ data: TimelineEvent[], total, limit, offset }` — summary fields only: `id`, `date`, `displayDate`, `title`, `description` (one or two sentences), `category`, `significance` (no `relatedData`, `createdAt`).
 
 ---
 
@@ -197,6 +197,40 @@ Retrieves learning paths and modules.
 
 **Response** (slug): `{ data: LearningPath }` — includes modules ordered by `order`.  
 **Response** (list): `{ data: LearningPath[] }` — all paths with modules ordered by `estimatedHours`.
+
+---
+
+### `GET /api/citizen-action`
+
+Retrieves citizen action guides (RTI, PIL, grievances).
+
+**Query params**
+
+| Param | Type | Description |
+|-------|------|-------------|
+| `slug` | string (max 100) | Fetch one guide in full (with `steps` and `template`); unknown slug answers `{ data: null }` |
+| `limit` | integer | Default 100, max 100 |
+| `offset` | integer | Default 0 |
+
+**Response** (slug): `{ data: CitizenAction | null }`.  
+**Response** (list): `{ data, total, limit, offset }` — summary fields only, ordered by title: `id`, `slug`, `title`, `description`, `icon`, `difficulty`, `cost`, `timeline`, `legalBasis` (no `template`, `steps`).
+
+---
+
+### `GET /api/simulator`
+
+Retrieves governance processes for the simulator.
+
+**Query params**
+
+| Param | Type | Description |
+|-------|------|-------------|
+| `slug` | string (max 100) | Fetch one process with its full steps (ordered by `order`); unknown slug answers `{ data: null }` |
+| `limit` | integer | Default 100, max 100 |
+| `offset` | integer | Default 0 |
+
+**Response** (slug): `{ data: GovernanceProcess | null }` — full steps (description, actor, outcomes, options, fact, ...).  
+**Response** (list): `{ data, total, limit, offset }` — ordered by name: `id`, `slug`, `name`, `description`, `category`, `difficulty`, `estimatedTime`, `constitutionalBasis` and `steps: { order, title }[]` only (step count = `steps.length`).
 
 ---
 

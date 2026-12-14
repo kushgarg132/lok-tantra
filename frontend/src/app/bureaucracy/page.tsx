@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import { apiGetOr } from "@/lib/api/server";
+import type { BureaucracyView } from "@/types/views/bureaucracy";
 import { BureaucracyDashboard } from "@/components/bureaucracy/BureaucracyDashboard";
+
+export const dynamic = "force-dynamic";
+
+const EMPTY: BureaucracyView = { levels: [], services: [], ministryCount: 0 };
 
 export const metadata: Metadata = {
   title: "Bureaucracy & Administration — LokTantra",
@@ -8,11 +13,8 @@ export const metadata: Metadata = {
 };
 
 export default async function BureaucracyPage() {
-  const [levels, services, ministryCount] = await Promise.all([
-    prisma.bureaucraticLevel.findMany({ orderBy: [{ hierarchy: "asc" }, { level: "asc" }] }).catch(() => []),
-    prisma.civilService.findMany({ orderBy: { name: "asc" } }).catch(() => []),
-    prisma.ministry.count().catch(() => 0),
-  ]);
+  // Static reference data: cached for a day.
+  const { levels, services, ministryCount } = await apiGetOr("/api/views/bureaucracy", EMPTY, { revalidate: 86400 });
 
   return (
     <div className="min-h-screen">

@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import { apiGetOr } from "@/lib/api/server";
+import type { CitizenActionView } from "@/types/views/citizen-action";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Citizen Action Center",
@@ -7,7 +10,8 @@ export const metadata: Metadata = {
 };
 
 export default async function CitizenActionPage() {
-  const actions = await prisma.citizenAction.findMany({ orderBy: { title: "asc" } }).catch(() => []);
+  // Static reference data: cached for a day.
+  const { actions } = await apiGetOr<CitizenActionView>("/api/views/citizen-action", { actions: [] }, { revalidate: 86400 });
 
   return (
     <div className="min-h-screen">

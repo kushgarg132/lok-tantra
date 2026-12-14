@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import { apiGetOr } from "@/lib/api/server";
+import type { TimelineView } from "@/types/views/timeline";
 
-export const revalidate = 86400; // Historical timeline data is static
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Political History",
@@ -18,7 +19,8 @@ const categoryColors: Record<string, { bg: string; text: string; dot: string }> 
 };
 
 export default async function TimelinePage() {
-  const events = await prisma.timelineEvent.findMany({ orderBy: { date: "asc" } }).catch(() => []);
+  // Historical timeline data is static: cached for a day.
+  const { events } = await apiGetOr<TimelineView>("/api/views/timeline", { events: [] }, { revalidate: 86400 });
 
   return (
     <div className="min-h-screen">
