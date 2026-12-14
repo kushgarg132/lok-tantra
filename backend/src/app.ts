@@ -20,6 +20,7 @@ import { sourcesRoutes } from "@/routes/sources";
 // wave C (search, assistant, media, moderation)
 
 // wave D (admin)
+import { adminRoutes } from "@/routes/admin";
 
 
 /** rateLimit: true = Redis (default), "memory" = the plugin's local store (tests), false = off. */
@@ -134,6 +135,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   // wave C
 
   // wave D
+  await app.register(adminRoutes, { prefix: "/api/admin" });
 
   return app;
 }
