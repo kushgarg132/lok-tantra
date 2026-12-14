@@ -55,7 +55,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     // Idle keep-alive sockets (Nginx, the Next proxy) must not hold up close() on shutdown.
     forceCloseConnections: "idle",
     // Same parsing as the Next routes' Object.fromEntries(searchParams): a repeated key keeps its last value.
-    querystringParser: (str) => Object.fromEntries(new URLSearchParams(str)),
+    routerOptions: { querystringParser: (str) => Object.fromEntries(new URLSearchParams(str)) },
     // Router-level errors (e.g. a malformed %-encoding) get the same envelope as everything else.
     frameworkErrors: (error, _req, reply) => {
       const status = error.statusCode && error.statusCode < 500 ? error.statusCode : 400;
