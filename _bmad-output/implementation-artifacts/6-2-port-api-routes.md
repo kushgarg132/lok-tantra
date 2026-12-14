@@ -4,7 +4,7 @@ baseline_commit: b46541b
 
 # Story 6.2: Port All API Routes to the Backend
 
-Status: in-progress
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-14 from epics.md Epic 6 and sprint-change-proposal-2026-12-07 (Decision 9). -->
 
@@ -39,71 +39,71 @@ so that the frontend can drop its API routes.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Foundations (AC 3, 5, 6)
-  - [ ] 1.1 `backend/src/lib/auth/session.ts`: `getSessionUser(req): Promise<{ id: string; role: Role; email?: string } | null>`.
+- [x] Task 1: Foundations (AC 3, 5, 6)
+  - [x] 1.1 `backend/src/lib/auth/session.ts`: `getSessionUser(req): Promise<{ id: string; role: Role; email?: string } | null>`.
     - **Transitional until 6.3:** read the NextAuth cookie (`__Secure-next-auth.session-token`, or `next-auth.session-token` in dev) and decode it with `decode({ token, secret: process.env.NEXTAUTH_SECRET })` from `next-auth/jwt`. The token carries `id` and `role` (see `lib/auth/options.ts` callbacks).
     - Return null on a missing, expired or tampered token. Never throw.
     - Declare `next-auth` in `backend/package.json` (TEMP until 6.3, same version as the frontend).
     - Story 6.3 replaces only the inside of this function.
-  - [ ] 1.2 `backend/src/lib/auth/guard.ts`: `requireRole(...roles: Role[])` returns a Fastify `onRequest` hook.
+  - [x] 1.2 `backend/src/lib/auth/guard.ts`: `requireRole(...roles: Role[])` returns a Fastify `onRequest` hook.
     - It uses `hasRole` from `lib/auth/permissions.ts`.
     - No user: 401 `{ error: "Authentication required." }`. Wrong role: 403 `{ error: "Admin access required." }` or `{ error: "Moderator access required." }` (the messages from the old middleware).
     - It decorates `req.user`. Add a `declare module "fastify"` augmentation for `user`.
     - The 401 replaces the old middleware's 302 redirect for `/api/admin`. API callers get JSON, and the `/admin` pages are still gated by the frontend middleware.
-  - [ ] 1.3 Test helpers in `backend/src/routes/__tests__/helpers.ts`:
+  - [x] 1.3 Test helpers in `backend/src/routes/__tests__/helpers.ts`:
     - `testApp()` = `buildApp({ rateLimit: false })`;
     - a `sessionCookie(role)` helper that encodes a real NextAuth JWT with `encode()` from `next-auth/jwt` and a test secret;
     - a typed Prisma mock pattern: `vi.mock("@/lib/db", ...)` with only the delegates a test needs.
-  - [ ] 1.4 `buildApp` registers each route group plugin under the `/api` prefix: one file per group in `backend/src/routes/`, named after the URL segment (`constitution.ts`, `elections.ts`, ..., `admin.ts`, `moderation.ts`).
-  - [ ] 1.5 Keep `buildApp` free of import-time side effects in tests. `lib/etl/queue.ts` opens a BullMQ Redis connection when imported, so route files that need queues import them lazily inside handlers (`await import("@/lib/etl/queue")`), as the old media DELETE route already does, or tests `vi.mock` it. Running `npm test` without Redis must not print ECONNREFUSED spam or hang.
-- [ ] Task 2: Port the public read routes (AC 1, 3, 5). One plugin file per group, with a parity test each:
-  - [ ] 2.1 constitution (`GET /constitution`, `GET /constitution/search`, `POST /constitution/explain`)
-  - [ ] 2.2 elections, parties, judiciary, timeline, learn
-  - [ ] 2.3 institutions (keeps the `slug` → single + 404 branch)
-  - [ ] 2.4 representatives (`GET /representatives`, `GET /representatives/:id`, `GET /representatives/discover`)
-  - [ ] 2.5 bureaucracy, simulator, citizen-action (no validation or try/catch today: add Zod for the params they read; see "Pagination on routes that have none" below)
-  - [ ] 2.6 graph: add `/graph/hierarchy`, `/graph/network` and `/graph/path` to the existing `routes/graph.ts`
-  - [ ] 2.7 sources (`GET /sources/verify`)
-  - [ ] 2.8 health: see "Health" below
-- [ ] Task 3: Port the search, AI and media routes (AC 1, 3, 5)
-  - [ ] 3.1 search: `GET /search`, plus `POST`/`GET /search/index` (bearer `SEARCH_INDEX_SECRET` guard kept as is, open when unset)
-  - [ ] 3.2 assistant `POST /assistant`. Use `getSessionUser` for the role multiplier and `userId`, and `req.ip` for the anonymous `rlId`. The per-user AI limit from `enforceRateLimit` stays, on top of the route-class limit.
-  - [ ] 3.3 media: `GET` and `DELETE /media/entity/:type/:id`, and `POST /media/ingest`. Auth is an open question: see "Decisions for Kush".
-- [ ] Task 4: Port the moderation and admin routes (AC 1, 2, 3, 6)
-  - [ ] 4.1 moderation:
+  - [x] 1.4 `buildApp` registers each route group plugin under the `/api` prefix: one file per group in `backend/src/routes/`, named after the URL segment (`constitution.ts`, `elections.ts`, ..., `admin.ts`, `moderation.ts`).
+  - [x] 1.5 Keep `buildApp` free of import-time side effects in tests. `lib/etl/queue.ts` opens a BullMQ Redis connection when imported, so route files that need queues import them lazily inside handlers (`await import("@/lib/etl/queue")`), as the old media DELETE route already does, or tests `vi.mock` it. Running `npm test` without Redis must not print ECONNREFUSED spam or hang.
+- [x] Task 2: Port the public read routes (AC 1, 3, 5). One plugin file per group, with a parity test each:
+  - [x] 2.1 constitution (`GET /constitution`, `GET /constitution/search`, `POST /constitution/explain`)
+  - [x] 2.2 elections, parties, judiciary, timeline, learn
+  - [x] 2.3 institutions (keeps the `slug` → single + 404 branch)
+  - [x] 2.4 representatives (`GET /representatives`, `GET /representatives/:id`, `GET /representatives/discover`)
+  - [x] 2.5 bureaucracy, simulator, citizen-action (no validation or try/catch today: add Zod for the params they read; see "Pagination on routes that have none" below)
+  - [x] 2.6 graph: add `/graph/hierarchy`, `/graph/network` and `/graph/path` to the existing `routes/graph.ts`
+  - [x] 2.7 sources (`GET /sources/verify`)
+  - [x] 2.8 health: see "Health" below
+- [x] Task 3: Port the search, AI and media routes (AC 1, 3, 5)
+  - [x] 3.1 search: `GET /search`, plus `POST`/`GET /search/index` (bearer `SEARCH_INDEX_SECRET` guard kept as is, open when unset)
+  - [x] 3.2 assistant `POST /assistant`. Use `getSessionUser` for the role multiplier and `userId`, and `req.ip` for the anonymous `rlId`. The per-user AI limit from `enforceRateLimit` stays, on top of the route-class limit.
+  - [x] 3.3 media: `GET` and `DELETE /media/entity/:type/:id`, and `POST /media/ingest`. Auth is an open question: see "Decisions for Kush".
+- [x] Task 4: Port the moderation and admin routes (AC 1, 2, 3, 6)
+  - [x] 4.1 moderation:
     - `POST /moderation/flag` stays public. It keeps the optional session, its own `enforceRateLimit`, and the 409 on a duplicate.
     - `GET` and `PATCH /moderation/queue` use `requireRole("MODERATOR", "ADMIN")`.
-  - [ ] 4.2 admin plugin, registered at prefix `/api/admin` with `onRequest: requireRole("ADMIN")` for the whole plugin:
+  - [x] 4.2 admin plugin, registered at prefix `/api/admin` with `onRequest: requireRole("ADMIN")` for the whole plugin:
     - `GET /audit`
     - `GET /observability`, plus `GET /observability/alerts`, `/diagnostics` and `/logs`
     - `POST /observability/recovery`
     - `POST /scrapers/:source/run`
-  - [ ] 4.3 Bull Board:
+  - [x] 4.3 Bull Board:
     - Use `@bull-board/fastify` and `@bull-board/api` at 9.14.x (Fastify 5 line, needs bullmq ≥ 5.56; installed 5.78).
     - Use `FastifyAdapter` with `setBasePath("/api/admin/queues")`, registered inside the ADMIN-guarded plugin so the UI and its JSON API are both guarded.
     - Queues: `apiFetchQueue`, `scrapeHtmlQueue` and `pdfOcrQueue`, imported lazily or at plugin registration (see 1.5).
     - Test: 401 without a session; with an ADMIN session, `GET /api/admin/queues` returns 200 HTML.
-  - [ ] 4.4 `logs`: it opens a fresh ioredis client per request today. Keep the behaviour (500-entry cap, `level` and `source` filters), with Zod for `limit`, `level` and `source`.
-- [ ] Task 5: Frontend cut-over (AC 4, 7, 8)
-  - [ ] 5.1 Delete every `frontend/src/app/api/*` route except `auth/` with `git rm`. Delete the `__tests__` left there, if any.
-  - [ ] 5.2 `next.config.mjs`: replace the two graph rewrites with one `{ source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` }`. Plain array rewrites run after the filesystem routes, so `/api/auth/*` (NextAuth, register) are still served by Next. Keep the Cache-Control `headers()` tiers as they are.
-  - [ ] 5.3 `frontend/src/middleware.ts`:
+  - [x] 4.4 `logs`: it opens a fresh ioredis client per request today. Keep the behaviour (500-entry cap, `level` and `source` filters), with Zod for `limit`, `level` and `source`.
+- [x] Task 5: Frontend cut-over (AC 4, 7, 8)
+  - [x] 5.1 Delete every `frontend/src/app/api/*` route except `auth/` with `git rm`. Delete the `__tests__` left there, if any.
+  - [x] 5.2 `next.config.mjs`: replace the two graph rewrites with one `{ source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` }`. Plain array rewrites run after the filesystem routes, so `/api/auth/*` (NextAuth, register) are still served by Next. Keep the Cache-Control `headers()` tiers as they are.
+  - [x] 5.3 `frontend/src/middleware.ts`:
     - Keep the security headers and CSP, and the `/admin` page gate (redirect to sign-in).
     - Rate limiting and the API role checks now apply only to `/api/auth/*`. Remove the `/api/admin` and `/api/moderation/queue` checks, which the backend now does.
     - Update the comment on the route table so it says which copy is live.
-  - [ ] 5.4 Remove `hono`, `@bull-board/api` and `@bull-board/hono` from `frontend/package.json`. Remove any other server dep that no remaining frontend file imports. Grep before removing: pages still import Prisma, and 6.4 handles that.
-  - [ ] 5.5 Update `frontend/package.json`'s `"//"` TEMP note and the CLAUDE.md "Transitional (Epic 6)" section: the only Next routes left are `auth/*`.
-- [ ] Task 6: Docs (AC 5)
-  - [ ] 6.1 `docs/api-reference.md`: note that the API is served by the Fastify backend, and add the 401/403 behaviour on admin and moderation. Add the health change if Kush keeps the default.
-  - [ ] 6.2 `_bmad-output/project-context.md`: the guard and session helper, the lazy queue import rule, and the test helpers.
-- [ ] Task 7: Verify (AC 3, 8)
-  - [ ] 7.1 `npm test -w backend`: all 101 existing tests plus the new parity tests.
-  - [ ] 7.2 `tsc --noEmit` for `backend`, `frontend` and `shared`. Then `npm run build -w frontend`: the build output must list no `/api/*` route except `auth`.
-  - [ ] 7.3 Boot check:
+  - [x] 5.4 Remove `hono`, `@bull-board/api` and `@bull-board/hono` from `frontend/package.json`. Remove any other server dep that no remaining frontend file imports. Grep before removing: pages still import Prisma, and 6.4 handles that.
+  - [x] 5.5 Update `frontend/package.json`'s `"//"` TEMP note and the CLAUDE.md "Transitional (Epic 6)" section: the only Next routes left are `auth/*`.
+- [x] Task 6: Docs (AC 5)
+  - [x] 6.1 `docs/api-reference.md`: note that the API is served by the Fastify backend, and add the 401/403 behaviour on admin and moderation. Add the health change if Kush keeps the default.
+  - [x] 6.2 `_bmad-output/project-context.md`: the guard and session helper, the lazy queue import rule, and the test helpers.
+- [x] Task 7: Verify (AC 3, 8)
+  - [x] 7.1 `npm test -w backend`: all 101 existing tests plus the new parity tests.
+  - [x] 7.2 `tsc --noEmit` for `backend`, `frontend` and `shared`. Then `npm run build -w frontend`: the build output must list no `/api/*` route except `auth`.
+  - [x] 7.3 Boot check:
     - Start the backend against a temporary Redis and Postgres (or Redis only, with routes that need Postgres expected to return 500).
     - `curl` a public route, `/api/admin/queues` without a session (expect 401), and `/api/health`.
     - Then run `next dev` with `BACKEND_URL` and `curl` one route through the Next rewrite.
-  - [ ] 7.4 `docker build -f backend/Dockerfile .` builds. Then `docker rmi` it and `docker builder prune -f`.
+  - [x] 7.4 `docker build -f backend/Dockerfile .` builds. Then `docker rmi` it and `docker builder prune -f`.
 
 ## Dev Notes
 
@@ -267,10 +267,113 @@ Only legacy k8s files and scripts call `/api/health`.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5): lead (Task 1, merges, Tasks 5–7) plus four parallel implementers in git worktrees (waves A–D for Tasks 2–4).
+
 ### Debug Log References
+
+- `npm test -w backend`: 368 passed, 7 skipped (Neo4j integration gated). Each wave saw its tests fail before implementing.
+- `tsc --noEmit` backend, frontend, shared: clean. `npm run build -w frontend`: succeeds; the only API routes in its output are `/api/auth/[...nextauth]` and `/api/auth/register`.
+- Route parity: `app.printRoutes()` lists a backend route for all 37 old handlers, plus `/api/health/ready` and the Bull Board API.
+- Boot check (temporary Redis, no Postgres):
+  - backend direct: `/api/health` 200 `{status:"ok"}`; `/api/health/ready` 503 unhealthy (postgres error, redis ok); `/api/admin/queues` and `/api/moderation/queue` 401 without a session; `POST /api/constitution/explain {}` 400 "Query is required"; `/api/parties` 500 envelope (no DB).
+  - through `next dev` with `BACKEND_URL`: `/api/health` 200 from the backend; `/api/auth/providers` still served by NextAuth; `/api/admin/queues` 401 without a session and 200 HTML with a real NextAuth ADMIN cookie, the same as direct.
+- `docker build -f backend/Dockerfile .`: built. The container served `/api/health` 200, and `/api/admin/queues` returned 401 without a session. Image removed, `docker builder prune -f` freed 3.2 GB.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- Kush's decisions (2026-12-14), all defaults:
+  - `/api/health` stays liveness, and readiness moved to `/api/health/ready`;
+  - media writes are ADMIN-only;
+  - the backend decodes the NextAuth JWT (`next-auth/jwt`) until 6.3.
+- Task 1:
+  - `lib/auth/session.ts` (`getSessionUser`) and `lib/auth/guard.ts` (`requireRole`, with the 401/403 messages of the old middleware, sets `req.user`).
+  - `lib/lifecycle/closers.ts`: `lib/etl/queue` registers `closeQueues`, and `server.ts` runs the closers on shutdown, so the API closes BullMQ only if a route loaded it.
+  - Test helpers `testApp()` and `sessionCookie(role)`.
+  - `next-auth` declared in the backend (TEMP until 6.3).
+- Tasks 2–4 ran as parallel waves A–D, one plugin file and one test file per group, merged with no conflicts.
+  - Wave C added `lib/http/lenient-json.ts` so routes keep their own "Invalid JSON" messages. `constitution/explain` uses its own any-content-type parser, because the old route also read `text/plain` bodies.
+  - Bull Board: `@bull-board/fastify` and `@bull-board/api` 9.14.0, with `setBasePath("/api/admin/queues")`, inside the ADMIN-guarded admin plugin. The queues are attached on the first allowed request, so `buildApp` opens no Redis connection.
+- `querystringParser` moved under `routerOptions` (Fastify deprecation FSTDEP022).
+- Task 5:
+  - All `frontend/src/app/api/*` deleted except `auth/`.
+  - `next.config` rewrites `/api/:path((?!auth(?:/|$)).*)` to `BACKEND_URL`. Array rewrites run before dynamic routes, so `/api/auth/[...nextauth]` has to be excluded in the pattern. Verified through `next dev`.
+  - The middleware keeps the headers/CSP, the `/admin` page gate, and the in-memory limits for pages and `/api/auth`. The API role checks are gone; the backend enforces them.
+  - `hono` and `@bull-board/*` are removed from the frontend.
+- **Contract deviations (accepted; no frontend caller affected):**
+  - stricter validation now returns 400 where a bad value used to fail silently or 500, for example: unknown bureaucracy `type`, graph `depth` (1–5), numeric params on search/moderation/audit/logs, length caps on ids, `q` and `url`;
+  - `citizen-action` and `simulator` lists gained `total`, `limit` and `offset`;
+  - the moderation queue limit cap went from 200 to 100 (clamped), and `/admin/audit` `limit` over 100 is now a 400 (the only caller sends 100);
+  - no session on `/api/moderation/queue` gives 401 instead of 403, and `/api/admin` gives 401 JSON instead of the old 302 redirect;
+  - judiciary (max 200) and timeline (max 500, default 200) keep their old caps for parity, against the max-100 rule; this is commented in the code and is a two-line change if the rule should win;
+  - a malformed JSON body on `/admin/observability/recovery` gets Fastify's 400 instead of "Unknown action"; `constitution/explain` with a primitive body gets "Invalid request body" instead of "Query is required".
+- Not paginated, because the sets are bounded by design (commented in the code): bureaucracy, election party results (capped at 500), constitution parts/writs, judiciary courts/writs. Seed counts are all under 100.
 
 ### File List
+
+- .gitignore (modified)
+- CLAUDE.md (modified)
+- backend/package.json (modified)
+- backend/src/app.ts (modified)
+- backend/src/lib/auth/__tests__/guard.test.ts (new)
+- backend/src/lib/auth/guard.ts (new)
+- backend/src/lib/auth/session.ts (new)
+- backend/src/lib/etl/queue.ts (modified)
+- backend/src/lib/http/lenient-json.ts (new)
+- backend/src/lib/lifecycle/closers.ts (new)
+- backend/src/lib/security/route-class.ts (modified)
+- backend/src/routes/__tests__/admin.test.ts (new)
+- backend/src/routes/__tests__/assistant.test.ts (new)
+- backend/src/routes/__tests__/bureaucracy.test.ts (new)
+- backend/src/routes/__tests__/citizen-action.test.ts (new)
+- backend/src/routes/__tests__/constitution.test.ts (new)
+- backend/src/routes/__tests__/elections.test.ts (new)
+- backend/src/routes/__tests__/graph.test.ts (modified)
+- backend/src/routes/__tests__/health.test.ts (new)
+- backend/src/routes/__tests__/helpers.ts (new)
+- backend/src/routes/__tests__/institutions.test.ts (new)
+- backend/src/routes/__tests__/judiciary.test.ts (new)
+- backend/src/routes/__tests__/learn.test.ts (new)
+- backend/src/routes/__tests__/media.test.ts (new)
+- backend/src/routes/__tests__/moderation.test.ts (new)
+- backend/src/routes/__tests__/parties.test.ts (new)
+- backend/src/routes/__tests__/representatives.test.ts (new)
+- backend/src/routes/__tests__/search.test.ts (new)
+- backend/src/routes/__tests__/simulator.test.ts (new)
+- backend/src/routes/__tests__/sources.test.ts (new)
+- backend/src/routes/__tests__/timeline.test.ts (new)
+- backend/src/routes/admin-queues.ts (new)
+- backend/src/routes/admin.ts (new)
+- backend/src/routes/assistant.ts (new)
+- backend/src/routes/bureaucracy.ts (new)
+- backend/src/routes/citizen-action.ts (new)
+- backend/src/routes/constitution.ts (new)
+- backend/src/routes/elections.ts (moved from frontend/src/app/api/elections/route.ts)
+- backend/src/routes/graph.ts (modified)
+- backend/src/routes/health.ts (modified)
+- backend/src/routes/institutions.ts (new)
+- backend/src/routes/judiciary.ts (new)
+- backend/src/routes/learn.ts (new)
+- backend/src/routes/media.ts (new)
+- backend/src/routes/moderation.ts (new)
+- backend/src/routes/parties.ts (new)
+- backend/src/routes/representatives.ts (new)
+- backend/src/routes/search.ts (new)
+- backend/src/routes/simulator.ts (new)
+- backend/src/routes/sources.ts (new)
+- backend/src/routes/timeline.ts (new)
+- backend/src/server.ts (modified)
+- docs/api-reference.md (modified)
+- frontend/next.config.mjs (modified)
+- frontend/package.json (modified)
+- frontend/src/middleware.ts (modified)
+- package-lock.json (modified)
+- _bmad-output/project-context.md (modified)
+- _bmad-output/implementation-artifacts/6-2-port-api-routes.md (new)
+- _bmad-output/implementation-artifacts/sprint-status.yaml (modified)
+
+**Deleted (`git rm`), 34 files:** every `frontend/src/app/api/**/route.ts` except `auth/[...nextauth]` and `auth/register`.
+
+## Change Log
+
+- 2026-12-14: Story 6.2 implemented: 37 handlers on Fastify, backend role guard on the NextAuth session, Bull Board on Fastify, frontend cut-over. Status → review.
