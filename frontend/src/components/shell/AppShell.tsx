@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { AskBar } from "./AskBar";
 import { BottomNav } from "./BottomNav";
 import { CommandDialog } from "./CommandDialog";
+import { ExplainThis } from "./ExplainThis";
 import { TopNav } from "./TopNav";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -46,6 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className={cn("flex-1 md:pb-0", showAskBar ? "pb-[calc(7.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(3.5rem+env(safe-area-inset-bottom))]")}>{children}</main>
       {showAskBar && <AskBar onAsk={(q) => { setOpen(true); askOn(q); }} />}
       <BottomNav />
+      <ExplainThis state={state} onAsk={askOn} onRetry={retry} />
       <CommandDialog open={open} onOpenChange={setOpen} state={state} onAsk={askOn} onRetry={retry} />
     </>
   );
