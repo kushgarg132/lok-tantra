@@ -128,15 +128,19 @@ export interface PersonProfile {
   partyAbbreviation: string | null;
   /** All Tenures, earliest start first. */
   tenures: ProfileTenure[];
-  /** The Office held on the requested date; null when none. */
-  currentOffice: OfficeProfile | null;
+  /** Every Office held on the requested date, earliest start first; [] when none (a PM is also an MP). */
+  currentOffices: OfficeProfile[];
   accountability: {
     /** Declared assets as stored (ADR/MyNeta JSON); null when not recorded. */
     assets: unknown | null;
     criminalCases: unknown | null;
+    /** Latest year first. */
     elections: ProfileElection[];
+    /** Source of assets and criminal cases. */
     source: string;
-    /** When the Person's record was last updated (YYYY-MM-DD); null when unknown. */
+    /** Source of the election history. */
+    electionsSource: string;
+    /** When the ADR/MyNeta data was last imported (YYYY-MM-DD); null until the ingest records it. */
     updatedAt: string | null;
   };
   source: string;
