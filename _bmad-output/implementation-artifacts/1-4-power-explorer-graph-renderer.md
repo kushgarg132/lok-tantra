@@ -83,17 +83,17 @@ So for AC 6 and AC 7:
 Cytoscape draws to `<canvas>`; there is no DOM inside a node. Use Cytoscape styles only, no HTML-label plugin:
 - Card body: `shape: "round-rectangle"` (office/institution) or `"ellipse"` (person), fixed `width`/`height` (around 180×110), `background-color` per register and theme.
 - Text: a multi-line `label` built from the node data (`text-wrap: "wrap"`, `text-max-width`, `text-valign: "center"`), `font-family` the display stack. Canvas text uses fonts already loaded by the page.
-- Occupant photo: `background-image: data(photoUrl)` on occupied nodes only (selector `node[photoUrl]`), with `background-width`/`background-position-*` placing a small circle-cropped inset (`background-clip: "node"` won't crop to a circle inside a rectangle; use a separate approach if needed, see open question 2). Photos come from external https hosts: set `"background-image-crossorigin": "null"` so hosts without CORS still draw. CSP `img-src` already allows `https:`.
+- Occupant photo: `background-image: data(photoUrl)` on occupied nodes only (selector `node[photoUrl]`), with `background-width`/`background-position-*` placing a small circle-cropped inset (square inset with a rounded saffron border, Decision 2). Photos come from external https hosts: set `"background-image-crossorigin": "null"` so hosts without CORS still draw. CSP `img-src` already allows `https:`.
 - Party-tag chip: the dot can't sit inside a text label. Draw it with a second background image: a tiny inline SVG data URI of a filled circle in `party-tag-{slot}`, positioned before the abbreviation line. The abbreviation stays in the label in normal ink (DESIGN.md: never the party hue as text or fill).
 - State badge (shape + text, never colour alone): occupied = solid border, full opacity; vacant = `state-vacant` outline only, no fill, label line "Vacant"; not-established/discontinued = 20% opacity, `border-style: "dashed"`, label line "Not yet established" / "Discontinued".
-- Provenance line: last label line, `Power Graph · <activeDate> · Source: <source>`. One label means one font; accept the display font for the whole card.
+- Provenance line: last label line, `Power Graph · <activeDate> · Source: Constitution of India; LokTantra records` (Decision 3). One label means one font; accept the display font for the whole card.
 - Edges: `curve-style: "bezier"`, `target-arrow-shape: "triangle"`, `label: data(label)`, colour `edge-base` / `edge-base-dark`. Citation dot: edges with `citationArticle` get a mid-edge marker (`mid-target-arrow-shape: "circle"`, colour `#34d399`).
 
 ### Depth-of-field (AC 9)
 
 - `depthLayers(focusedNodeId, edges)`: focused = the node; connected = nodes sharing an edge with it; field = the rest. Apply as classes `focused` / `connected` / `field`.
 - Focused: opacity 1, scale 1. Connected: `opacity: 0.85`, about 0.95 of the size. Field: dimmed (around `opacity: 0.45`) and smaller text.
-- Cytoscape has no per-node blur on canvas. Get the "light defocus" with opacity and lower text contrast; see open question 1 before adding anything heavier. Reduced-motion rules don't apply here: blur and dimming are static (DESIGN.md).
+- Cytoscape has no per-node blur on canvas. Get the "light defocus" with opacity and lower text contrast; Decision 1: dimming only. Reduced-motion rules don't apply here: blur and dimming are static (DESIGN.md).
 
 ### Tap targets (AC 11)
 
@@ -157,11 +157,11 @@ Local run: `docker run -d -p 127.0.0.1:7688:7687 -e NEO4J_AUTH=neo4j/testpasswor
 - [Source: _bmad-output/implementation-artifacts/6-4-frontend-on-api-only.md]
 - [Source: _bmad-output/project-context.md]
 
-### Open questions (answer before or during dev)
+### Decisions (Kush, 2026-12-15)
 
-1. **Field blur (AC 9):** Cytoscape can't blur single nodes on canvas. Is dim + reduced label contrast acceptable as the "light blur", or should Field nodes render on a second, CSS-blurred Cytoscape layer (more code, double draw cost)?
-2. **Occupant photo crop:** a round photo inside a rectangular card needs either a pre-cropped image or a second overlay node per occupied Office. Accept a square inset with rounded border for now?
-3. **Provenance source text:** what goes after "Source:" for the graph view? Proposed: "Constitution of India; LokTantra records" until Story 5.4 brings per-holder sources.
+1. **Field blur (AC 9):** dim only. Field nodes get lower opacity and fainter text, no real blur and no second canvas layer.
+2. **Occupant photo:** square inset with a rounded saffron border, drawn with standard Cytoscape background-image styles. No overlay node, no pre-cropping.
+3. **Provenance source text:** `Source: Constitution of India; LokTantra records` (one constant in `graph-model.ts`) until Story 5.4 brings per-holder sources.
 
 ## Dev Agent Record
 
