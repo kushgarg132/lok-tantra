@@ -4,7 +4,7 @@ baseline_commit: 1ec2fd2
 
 # Story 2.2: Career Path
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 2 (Story 2.2), FR-3, UX-DR7 (stub), EXPERIENCE.md Voice & Tone + Interaction (career-path tap), review-neutrality.md finding 5, and the Story 2.1 code, review and deferred work. -->
 
