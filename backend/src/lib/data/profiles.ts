@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { isActiveOn, resolveOfficeState } from "@/lib/data/tenure-rules";
+import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import { articlesOf } from "@/lib/services/temporal-graph";
 import type { OfficeProfile, PersonProfile } from "@/types/power-explorer";
 
@@ -53,9 +53,13 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
 
   const inst = await prisma.institution.findUnique({
     where: { id },
-    select: { id: true, name: true, constitutionalBasis: true, powers: true, appointedBy: true, removableBy: true },
+    select: {
+      id: true, name: true, constitutionalBasis: true, powers: true, appointedBy: true, removableBy: true,
+      establishedOn: true, abolishedOn: true,
+    },
   });
-  if (!inst) return null;
+  // Not established yet or abolished on `date`: no profile for that date, same rule as the graph.
+  if (!inst || windowState(inst, at)) return null;
   return {
     id: inst.id, kind: "institution", title: inst.name, institutionName: null,
     ...basis(inst.constitutionalBasis), powers: inst.powers,

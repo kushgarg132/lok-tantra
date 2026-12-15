@@ -56,11 +56,21 @@ describe("getOfficeProfile", () => {
     prisma.position.findUnique.mockResolvedValue(null);
     prisma.institution.findUnique.mockResolvedValue({
       id: "inst-sc", name: "Supreme Court", constitutionalBasis: "Articles 124 to 147", powers: ["Judicial review"],
-      appointedBy: null, removableBy: null,
+      appointedBy: null, removableBy: null, establishedOn: null, abolishedOn: null,
     });
     const p = await getOfficeProfile("inst-sc", "2020-01-01");
     expect(p).toMatchObject({ id: "inst-sc", kind: "institution", title: "Supreme Court", institutionName: null, holder: null, powers: ["Judicial review"] });
     expect(p?.constitutionalArticles[0]).toBe("124");
+  });
+
+  it("returns null for an Institution outside its existence window on the date", async () => {
+    prisma.position.findUnique.mockResolvedValue(null);
+    const inst = { id: "inst-p", name: "Planning Commission", constitutionalBasis: null, powers: [], appointedBy: null, removableBy: null,
+      establishedOn: new Date("1950-03-15"), abolishedOn: new Date("2015-01-01") };
+    prisma.institution.findUnique.mockResolvedValue(inst);
+    expect(await getOfficeProfile("inst-p", "1949-01-01")).toBeNull();
+    expect(await getOfficeProfile("inst-p", "2016-01-01")).toBeNull();
+    expect(await getOfficeProfile("inst-p", "2015-01-01")).toMatchObject({ id: "inst-p" }); // abolition day still shown
   });
 
   it("returns null when neither exists", async () => {
