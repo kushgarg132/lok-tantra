@@ -92,3 +92,16 @@ describe("connectionsOf (Story 1.7)", () => {
     expect(focusAnnouncement(nodes[0], 1)).toBe("Prime Minister, Institution, in existence. 1 connection.");
   });
 });
+
+describe("review fixes (Story 1.7 code review)", () => {
+  it("says 'Loading connections.' instead of a count while the expand is in flight", () => {
+    expect(focusAnnouncement(nodes[0], null)).toBe("Prime Minister, Institution, in existence. Loading connections.");
+  });
+  it("never reads 'undefined' or 'null' for unknown type, state or edge type", () => {
+    const odd = node("odd", "Odd", { type: "tribunal" as GraphNodeData["type"], state: "suspended" as GraphNodeData["state"] });
+    const e = { ...edge("appoints", "pm", "odd"), type: "nominates" as GraphEdgeData["type"], label: "" };
+    const [c] = connectionsOf("pm", [nodes[0], odd], [e]);
+    expect(connectionText(c)).toBe("Peer: nominates Odd, tribunal, suspended");
+    expect(focusAnnouncement(odd, 0)).toBe("Odd, tribunal, suspended. 0 connections.");
+  });
+});

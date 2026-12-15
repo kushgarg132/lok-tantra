@@ -4,7 +4,7 @@ baseline_commit: 674a9b6
 
 # Story 1.7: Accessibility Companion List
 
-Status: review
+Status: in-progress
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 1 (Story 1.7), UX-DR18, NFR-4, EXPERIENCE.md Accessibility Floor, and the Story 1.4/1.5/1.6 code, reviews and deferred work. -->
 
@@ -73,6 +73,21 @@ so that I can traverse the power graph using my assistive technology.
     - Accessibility snapshot (`page.locator('nav[aria-label="Graph connections"]').ariaSnapshot()`) lists the buttons with their full names; the live region holds the announcement.
     - Canvas tap still animates exactly once (sample the pan mid-animation as in 1.5).
   - [x] 4.3 AC 7 (real screen reader): this VM has no NVDA/VoiceOver. Record the accessibility-tree check from 4.2 as the automated proxy, and leave AC 7 for Kush to confirm by hand (VoiceOver on a Mac/iPhone, or NVDA on Windows) against the deployed preview; list the exact steps in the Completion Notes.
+
+### Review Findings
+
+Code review 2026-12-15 (Blind Hunter, Edge Case Hunter, Acceptance Auditor).
+
+- [x] [Review][Patch] List-click flag is a boolean, not tied to the target: a click that leaves `focusedNodeId` unchanged keeps it set, and the next canvas tap or Search pulls focus into the hidden list [frontend/src/components/power-explorer/AccessibilityCompanionList.tsx:46]
+- [x] [Review][Patch] Live region says "N connections loaded." after a date change or Retry (loadGraph keeps the same root focus); reset the announcement baseline when `baseNodeIds` changes [frontend/src/components/power-explorer/AccessibilityCompanionList.tsx:22]
+- [x] [Review][Patch] Focus announcement reads "0 connections" while the expand is still loading; leave the count out while loading (the "N connections loaded." message follows) [frontend/src/components/power-explorer/AccessibilityCompanionList.tsx:29]
+- [x] [Review][Patch] Heading focus runs in `useEffect`, after the activated button unmounts: `focus-within` drops for a frame and the panel flickers; use `useLayoutEffect` [frontend/src/components/power-explorer/AccessibilityCompanionList.tsx:38]
+- [x] [Review][Patch] Focused heading has `outline-hidden`, so a sighted keyboard user sees no focus indicator after activating an item (Decision 1, WCAG 2.4.7) [frontend/src/components/power-explorer/AccessibilityCompanionList.tsx:55]
+- [x] [Review][Patch] Unknown node `type`/`state` or an unknown edge type with an empty label reads "undefined"/"null" in accessible text; fall back to the raw value / humanised edge type [frontend/src/components/power-explorer/connections.ts:28]
+- [x] [Review][Patch] Full layout centres on the render-time `focusedNodeId` from its closure; a focus change before the async layout runs is centred wrong and `centredRef` blocks the follow-up; read the current focus from the store [frontend/src/components/power-explorer/PowerExplorerGraph.tsx:162]
+- [x] [Review][Patch] Camera follow returns early when the Focused node is not in cy yet and never retries when it arrives (matters for FR-8 Search); re-run the follow check after the data effect adds elements [frontend/src/components/power-explorer/PowerExplorerGraph.tsx:195]
+- [x] [Review][Defer] Keyboard focus drops to `<body>` when focus changes from outside the list while a list button has focus [frontend/src/components/power-explorer/AccessibilityCompanionList.tsx:46] — deferred, only reachable once Search (FR-8) drives focus
+- [x] [Review][Defer] No tests for the component (announcements, heading focus, reveal) or the camera-follow effect [frontend/src/components/power-explorer/AccessibilityCompanionList.tsx] — deferred, pre-existing: frontend vitest runs in node with no jsdom; covered later by Playwright
 
 ## Dev Notes
 
@@ -151,3 +166,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-15: Implemented (bmad-dev-story): connections model, companion list, camera follows focus. Status → review; AC 7 awaits Kush's screen-reader check.
+- 2026-12-15: Code review (bmad-code-review): 8 patches applied (list-click target id, announcement baseline reset on a new base graph, "Loading connections." instead of a count, heading focus in a layout effect with a visible ring, fallback text for unknown type/state/edge, layout and camera read the current focus from the store and follow a node once it is drawn), 2 deferred. Keyboard path checked in Chromium against production data. Status → in-progress: AC 7 (Kush's NVDA/VoiceOver check) still open.

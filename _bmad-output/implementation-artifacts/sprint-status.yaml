@@ -60,7 +60,7 @@ development_status:
   1-4-power-explorer-graph-renderer: done
   1-5-node-expansion-graph-traversal: done
   1-6-citation-panel: done
-  1-7-accessibility-companion-list: review
+  1-7-accessibility-companion-list: in-progress  # review patches applied 2026-12-15; AC 7 screen-reader check (Kush) open
   epic-1-retrospective: optional
 
   epic-2: backlog
@@ -89,7 +89,7 @@ development_status:
   5-2-updater-worker-scheduler-legacy-ingestor-removal: backlog
   5-3-review-queue-alerts: backlog
   5-4-office-holders-feed-with-historical-backfill: backlog
-  5-5-deploy-loktantra-and-the-updater-on-the-vm: backlog
+  5-5-deploy-loktantra-and-the-updater-on-the-vm: in-progress  # API, worker, Neo4j, Redis, Vercel live 2026-12-15; updater run (AC5) waits on 5.1-5.4
   5-6-accountability-feed-myneta: backlog
   5-7-ai-wrapper-plain-language-summaries: backlog
   5-8-bills-feed: backlog
@@ -106,11 +106,11 @@ development_status:
   epic-6-retrospective: optional
 
   epic-7: in-progress
-  7-1-stack-upgrade: review
-  7-2-answer-engine-api: review
-  7-3-gazette-design-system: in-progress
-  7-4-global-shell: backlog
-  7-5-ask-home-and-shareable-answers: in-progress
-  7-6-explain-this: backlog
-  7-7-quality-gates-deploy-user-test: backlog
+  7-1-stack-upgrade: done
+  7-2-answer-engine-api: done
+  7-3-gazette-design-system: done
+  7-4-global-shell: done
+  7-5-ask-home-and-shareable-answers: done
+  7-6-explain-this: done
+  7-7-quality-gates-deploy-user-test: in-progress  # e2e/axe/Lighthouse + deploy + smoke done 2026-12-15; 5-user test pending (owner)
   epic-7-retrospective: optional

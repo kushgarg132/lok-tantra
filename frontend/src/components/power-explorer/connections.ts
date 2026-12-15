@@ -33,6 +33,7 @@ export function stateText(n: GraphNodeData): string {
     case "vacant": return "vacant";
     case "not-established": return "not yet established";
     case "discontinued": return "discontinued";
+    default: return String(n.state); // unknown value from the API: say it, never "undefined"
   }
 }
 
@@ -49,7 +50,8 @@ export function connectionsOf(focusedId: string | null, nodes: GraphNodeData[], 
     if (!fromSource && e.target !== focusedId) continue;
     const other = byId.get(fromSource ? e.target : e.source);
     if (!other || other.id === focusedId) continue;
-    const t = EDGE[e.type] ?? { higher: null, fromSource: e.label, fromTarget: e.label };
+    const lbl = e.label || String(e.type).replace(/_/g, " ");
+    const t = EDGE[e.type] ?? { higher: null, fromSource: lbl, fromTarget: lbl };
     const relation = fromSource ? t.fromSource : t.fromTarget;
     const prev = out.get(other.id);
     if (prev) {
@@ -62,18 +64,20 @@ export function connectionsOf(focusedId: string | null, nodes: GraphNodeData[], 
       rank: otherIsHigher === null ? "peer" : otherIsHigher ? "superior" : "subordinate",
       relation,
       name: other.label,
-      typeText: TYPE_TEXT[other.type],
+      typeText: typeText(other),
       stateText: stateText(other),
     });
   }
   return Array.from(out.values()).sort((a, b) => ORDER[a.rank] - ORDER[b.rank] || a.name.localeCompare(b.name));
 }
 
+const typeText = (n: GraphNodeData) => TYPE_TEXT[n.type] ?? String(n.type);
+
 const RANK_TEXT: Record<Rank, string> = { superior: "Superior", peer: "Peer", subordinate: "Subordinate" };
 
 /** The button's full accessible text. */
 export const connectionText = (c: Connection) => `${RANK_TEXT[c.rank]}: ${c.relation} ${c.name}, ${c.typeText}, ${c.stateText}`;
 
-/** Live-region text when the Focused node changes: label, type, state, connection count. */
-export const focusAnnouncement = (n: GraphNodeData, count: number) =>
-  `${n.label}, ${TYPE_TEXT[n.type]}, ${stateText(n)}. ${count} connection${count === 1 ? "" : "s"}.`;
+/** Live-region text when the Focused node changes: label, type, state, connection count (null while loading). */
+export const focusAnnouncement = (n: GraphNodeData, count: number | null) =>
+  `${n.label}, ${typeText(n)}, ${stateText(n)}. ${count === null ? "Loading connections." : `${count} connection${count === 1 ? "" : "s"}.`}`;

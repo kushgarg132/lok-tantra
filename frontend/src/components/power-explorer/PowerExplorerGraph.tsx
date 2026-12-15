@@ -104,6 +104,17 @@ export function PowerExplorerGraph() {
   // Whether nodes are currently tap-disabled; null = unknown (forces the next zoom event to apply it).
   const belowRef = useRef<boolean | null>(null);
 
+  // The camera follows focus, whatever changed it (canvas tap, companion list, later Search), Story 1.7 Decision 2.
+  // Reads the store, not render values, so it also works from the async data effect once the node has arrived.
+  const followFocus = (cy: cytoscape.Core) => {
+    const { focusedNodeId: fid, baseNodeIds: base } = usePowerExplorerStore.getState();
+    if (!fid || fid === centredRef.current || layoutBaseRef.current !== base) return; // a new base graph: its layout centres
+    const node = cy.$id(fid);
+    if (node.empty()) return; // not drawn yet: the data effect calls this again when it adds elements
+    centredRef.current = fid;
+    traverse(cy, node);
+  };
+
   // Full layout on a new root/date (rooted at the PM, centred on the focus); otherwise add/remove the difference in place.
   useEffect(() => {
     let cancelled = false;
@@ -150,6 +161,7 @@ export function PowerExplorerGraph() {
         applyClasses(cy);
         belowRef.current = null;
         cy.emit("zoom");
+        followFocus(cy);
         return;
       }
       layoutBaseRef.current = baseNodeIds;
@@ -159,10 +171,12 @@ export function PowerExplorerGraph() {
       cy.layout({ name: "breadthfirst", roots, directed: false, spacingFactor: 1.15, avoidOverlap: true, animate: false } as cytoscape.LayoutOptions).run();
       cy.fit(undefined, 32);
       if (cy.zoom() < MIN_READABLE_ZOOM) cy.zoom(MIN_READABLE_ZOOM);
-      const focus = focusedNodeId ? cy.$id(focusedNodeId) : cy.collection();
+      // The focus now, not at render: it may have moved while cytoscape was loading.
+      const fid = usePowerExplorerStore.getState().focusedNodeId;
+      const focus = fid ? cy.$id(fid) : cy.collection();
       cy.stop(true); // a traverse started before this layout no longer applies
       cy.center(focus.nonempty() ? focus : undefined);
-      centredRef.current = focusedNodeId;
+      centredRef.current = focus.nonempty() ? fid : null;
       belowRef.current = null; // new elements: re-apply the tap state
       cy.emit("zoom");
     });
@@ -186,15 +200,9 @@ export function PowerExplorerGraph() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme]);
 
-  // The camera follows focus, whatever changed it (canvas tap, companion list, later Search), Story 1.7 Decision 2.
-  // A new base graph is centred by its full layout instead.
+  // Focus changes move the camera (see followFocus); a new base graph is centred by its full layout instead.
   useEffect(() => {
-    const cy = cyRef.current;
-    if (!cy || !focusedNodeId || focusedNodeId === centredRef.current || layoutBaseRef.current !== baseNodeIds) return;
-    const node = cy.$id(focusedNodeId);
-    if (node.empty()) return;
-    centredRef.current = focusedNodeId;
-    traverse(cy, node);
+    if (cyRef.current) followFocus(cyRef.current); // followFocus reads the store and refs only
   }, [focusedNodeId, baseNodeIds]);
 
   // Refocus or expand state change: recompute the depth layers and the loading halo only.

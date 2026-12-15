@@ -84,3 +84,8 @@
 
 - The citation sheet has no exit animation: it unmounts on close (no AnimatePresence). Revisit when Story 2.1 builds the profile sheet on the same component.
 - No component tests for Sheet (Escape on the top sheet only, focus return, swipe-to-close), CitationPanel loading/error states, CitationTargets placement or the `/constitution?article=` deep link: the frontend has no DOM test setup (vitest node environment). Covered only by the Story 1.6 browser check.
+
+## Deferred from: code review of 1-7-accessibility-companion-list (2026-12-15)
+
+- Keyboard focus drops to `<body>` when the Focused node changes from outside the companion list while a list button has focus (`AccessibilityCompanionList.tsx`). Only reachable once Search (FR-8) drives focus; handle in Story 4.2.
+- No tests for `AccessibilityCompanionList` (announcement state, heading focus, sr-only reveal) or the camera-follow effect in `PowerExplorerGraph.tsx`: frontend vitest runs in node without jsdom. Cover with Playwright when the Power hub is rebuilt.
