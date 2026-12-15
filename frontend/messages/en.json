@@ -23,5 +23,6 @@
   "error.generic": "Something went wrong.",
   "error.timeout": "This is taking too long.",
   "error.retry": "Retry",
-  "error.notFound": "We could not find that page."
+  "error.notFound": "We could not find that page.",
+  "ui.close": "Close"
 }
