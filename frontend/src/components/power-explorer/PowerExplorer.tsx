@@ -8,7 +8,8 @@ import { GraphSkeleton } from "./GraphSkeleton";
 import { SheetStack } from "@/components/ui/sheet-stack";
 import { CANVAS_BG, canvasTheme } from "./graph-model";
 
-// The citation panel (and framer-motion with it) loads on the first citation tap, not with the page.
+// The profile sheet and citation panel (and motion with them) load on first use, not with the page.
+const ProfileSheet = dynamic(() => import("./ProfileSheet").then((m) => m.ProfileSheet), { ssr: false });
 const CitationPanel = dynamic(() => import("./CitationPanel").then((m) => m.CitationPanel), { ssr: false });
 
 // Cytoscape needs the DOM: client-only, in its own chunk (Architecture Decision 6).
@@ -35,7 +36,7 @@ function LoadNotice({ onRetry, busy, message = "Could not load the latest graph.
 
 /** Power Explorer: loads the graph on mount and switches between skeleton, graph and the load-failure notice. */
 export function PowerExplorer() {
-  const { nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeIds, expandError, expandNode, citation } = usePowerExplorerStore();
+  const { nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeIds, expandError, expandNode, citation, profile } = usePowerExplorerStore();
   const [requested, setRequested] = useState(false);
   const bg = { backgroundColor: CANVAS_BG[canvasTheme(useTheme().theme)] };
 
@@ -44,8 +45,11 @@ export function PowerExplorer() {
     const s = usePowerExplorerStore.getState();
     if (s.nodes.length > 0 && s.loadedDate === s.activeDate) setRequested(true);
     else loadGraph().finally(() => setRequested(true));
-    // Leaving the page closes the citation, so Back never reopens a stale panel.
-    return () => usePowerExplorerStore.getState().closeCitation();
+    // Leaving the page closes the citation and profile, so Back never reopens a stale panel.
+    return () => {
+      usePowerExplorerStore.getState().closeCitation();
+      usePowerExplorerStore.getState().closeProfile();
+    };
   }, [loadGraph]);
 
   const retry = () => void loadGraph();
@@ -80,6 +84,8 @@ export function PowerExplorer() {
     <SheetStack>
       <div className="relative h-[calc(100vh-12rem)] min-h-[480px] w-full">
         {body}
+        {/* Before the citation: a citation opened from the profile stacks on top of it. */}
+        {profile && <ProfileSheet />}
         {citation && <CitationPanel />}
       </div>
     </SheetStack>

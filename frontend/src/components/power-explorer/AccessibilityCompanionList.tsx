@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePowerExplorerStore } from "@/store/powerExplorerStore";
 import { connectionText, connectionsOf, focusAnnouncement } from "./connections";
+import { profileTarget } from "./profile-model";
+import { t } from "@/lib/i18n";
 
 /**
  * Screen-reader and keyboard route through the Power Graph (Story 1.7, UX-DR18): the Focused node's connections as
@@ -10,7 +12,7 @@ import { connectionText, connectionsOf, focusAnnouncement } from "./connections"
  * the focus stays visible); activating an item focuses that node, which moves the camera and expands it.
  */
 export function AccessibilityCompanionList() {
-  const { nodes, edges, focusedNodeId, expandingNodeIds, baseNodeIds, focusNode } = usePowerExplorerStore();
+  const { nodes, edges, focusedNodeId, expandingNodeIds, baseNodeIds, focusNode, openProfile } = usePowerExplorerStore();
   const focused = nodes.find((n) => n.id === focusedNodeId) ?? null;
   const items = useMemo(() => connectionsOf(focusedNodeId, nodes, edges), [focusedNodeId, nodes, edges]);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -57,6 +59,14 @@ export function AccessibilityCompanionList() {
           <h2 ref={headingRef} tabIndex={-1} className="mb-2 text-sm font-semibold outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-saffron-500">
             Connections of {focused.label}{loading ? " (loading)" : ""}
           </h2>
+          {/* Keyboard route to the profile sheet (Story 2.1 AC 11): the same sheet the Focused-node tap opens. */}
+          <button
+            type="button"
+            onClick={() => openProfile(profileTarget(focused))}
+            className="mb-1 min-h-11 w-full rounded-lg px-2 text-left text-sm font-medium hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-saffron-500 dark:hover:bg-navy-800"
+          >
+            {t("profile.open", { name: focused.label })}
+          </button>
           {items.length === 0 ? (
             <p className="text-sm text-slate-600 dark:text-slate-300">No connections loaded for {focused.label}.</p>
           ) : (

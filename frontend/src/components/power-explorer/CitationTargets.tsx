@@ -15,11 +15,11 @@ const SIDE_PANEL_W = 400; // Sheet's md+ width
  */
 export function CitationTargets({ cy }: { cy: cytoscape.Core }) {
   useCyFrame(cy);
-  const { nodes, edges, focusedNodeId, openCitation, citation } = usePowerExplorerStore();
+  const { nodes, edges, focusedNodeId, openCitation, citation, profile } = usePowerExplorerStore();
   if (cy.destroyed() || !focusedNodeId) return null;
   const w = cy.width(), h = cy.height();
-  // From md the open panel covers the canvas's right 400px: targets under it must not stay clickable or focusable.
-  const right = citation && window.matchMedia("(min-width: 768px)").matches ? w - SIDE_PANEL_W : w;
+  // From md an open panel (citation or profile) covers the canvas's right 400px: targets under it must not stay clickable or focusable.
+  const right = (citation || profile) && window.matchMedia("(min-width: 768px)").matches ? w - SIDE_PANEL_W : w;
   const inView = (x: number, y: number) => x >= 0 && y >= 0 && x <= right && y <= h;
   const focused = nodes.find((n) => n.id === focusedNodeId);
   const names = new Map(nodes.map((n) => [n.id, n.label]));
