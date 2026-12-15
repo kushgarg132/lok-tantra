@@ -4,7 +4,7 @@ baseline_commit: 6d6a9b8
 
 # Story 6.4: Frontend on the API Only
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-14 from epics.md Epic 6 (Story 6.4) and architecture Decision 9. -->
 
@@ -44,8 +44,21 @@ so that it builds and deploys with no database access.
   - [x] 3.1 Remove the `@/lib/*` bridge to `../backend/src/lib` from `frontend/tsconfig.json`.
   - [x] 3.2 Remove `@prisma/client`, `prisma`, `ioredis` from the frontend; drop `prisma generate` from its build.
   - [x] 3.3 `npm run check:boundaries` (frontend): fails on any import of the server packages or of backend code.
-- [x] Task 4: Rewrites (AC 5): `next.config` rewrite in development only; `frontend/vercel.ts` rewrite to `BACKEND_URL` in production.
+- [x] Task 4: Rewrites (AC 5): `next.config` rewrite in development, and for a self-hosted `next start` built with `BACKEND_URL` or `API_BASE_URL` (not on Vercel); `frontend/vercel.json` rewrite to the VM in production. A Vercel build with neither URL set fails (review decision 2026-12-15).
 - [x] Task 5: Verify: backend tests, tsc, check:boundaries, `next build` with no DB/Redis env (no connection attempts), pages through `next dev` against the backend.
+
+### Review Findings
+
+- [x] [Review][Patch] Production backend URL unset fails silently (decided 2026-12-15: fail the build on Vercel only, `VERCEL=1` with neither `API_BASE_URL` nor `BACKEND_URL`; local `next build` with no env keeps working) [frontend/next.config.mjs, frontend/src/lib/api/server.ts:12]
+- [x] [Review][Patch] `next.config` rewrite (decided 2026-12-15: keep the self-host rewrite, target `BACKEND_URL` else `API_BASE_URL`, and amend Task 4) [frontend/next.config.mjs:43]
+- [x] [Review][Patch] View endpoints declare no Zod schema (AC 2, CLAUDE.md "Zod on ALL API routes"): add an empty strict `querystring` schema [backend/src/routes/views/*.ts]
+- [x] [Review][Patch] One non-numeric `obs:scraper:last_success:<src>` value now throws RangeError in `toISOString()` and empties the whole scraper-health panel (before the change it serialised as `null`) [backend/src/lib/observability/scraper-run.ts:141]
+- [x] [Review][Patch] `unstable_cache` key has no deployment part: Vercel's data cache outlives deploys, so a view shape change can serve old JSON for up to `revalidate` seconds [frontend/src/lib/api/server.ts:34]
+- [x] [Review][Patch] `check:boundaries` misses template-literal `import()`, mid-line `import "x"`, `require.resolve`, and does not scan `shared/src` (compiled into the frontend) [frontend/scripts/check-boundaries.mjs:13]
+- [x] [Review][Patch] Comment and Task 4 say `vercel.ts`; the file shipped is `vercel.json` [frontend/src/lib/api/client.ts]
+- [x] [Review][Defer] Rewrite target `https://loktantra.161.118.167.148.nip.io` has no Nginx site or container yet (`/api/health` gives no connection) [frontend/vercel.json:4] — deferred, the VM deploy is Story 5.5
+- [x] [Review][Defer] `apiFetch` (typed client) has no callers; ~11 client components still call `fetch("/api/...")` directly [frontend/src/lib/api/client.ts] — deferred, pre-existing calls already use relative `/api`
+- [x] [Review][Defer] `apiGetOr` turns a backend outage or 500 into a 200 page with empty data and no error UI [frontend/src/lib/api/server.ts:37] — deferred, pre-existing behaviour (old `.catch(() => [])`) kept by the spec
 
 ## Dev Notes
 
@@ -197,3 +210,4 @@ claude-opus-5-5 (orchestrator) with four parallel implementer subagents in workt
 ## Change Log
 
 - 2026-12-14: Story created and implemented (view endpoints, API client, boundaries, rewrites, list trims). Status → review.
+- 2026-12-15: Code review (3 layers): 2 decisions resolved, 7 patches applied (view Zod schemas, Vercel build guard, self-host rewrite target, cache key per deploy, scraper-health Invalid Date guard, wider check:boundaries, vercel.json comment), 3 deferred, 8 dismissed. Status done.

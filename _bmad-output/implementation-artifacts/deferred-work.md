@@ -59,3 +59,9 @@
 - Case `summary`/`impact` are now only in `/api/views/constitution` and `/api/views/judiciary`: the case lists dropped them (6.2 decision) and there is no case detail endpoint. Add `GET /api/judiciary?id=` if a client needs one case's body.
 - A view is all-or-nothing: one failed query answers 500 and the page renders its whole empty state (the old pages fell back per query).
 - `ObservabilityDashboard` still holds alert history and diagnostics as `any[]`. Pre-existing.
+
+## Deferred from: code review of 6-4-frontend-on-api-only.md (2026-12-15)
+
+- `frontend/vercel.json` rewrites `/api/*` to `https://loktantra.161.118.167.148.nip.io`, which has no Nginx site or container yet: browser `/api` calls fail in production until Story 5.5 deploys the backend.
+- `frontend/src/lib/api/client.ts` `apiFetch` has no callers; about 11 client components (RepresentativeDiscovery, GovernanceSearch, admin, AuthProvider, GovernanceAssistant, SemanticSearch, FlagContent) still call `fetch("/api/...")` untyped. Behaviour is right (relative `/api`).
+- `apiGetOr` turns a backend outage or 500 into a 200 page with empty data and no error UI or non-200 status for monitoring. Same as the old `.catch(() => [])`, but now any Vercel-to-VM network failure triggers it.
