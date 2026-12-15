@@ -31,7 +31,7 @@ function LoadNotice({ onRetry, busy, message = "Could not load the latest graph.
 
 /** Power Explorer: loads the graph on mount and switches between skeleton, graph and the load-failure notice. */
 export function PowerExplorer() {
-  const { nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeId, expandError, expandNode } = usePowerExplorerStore();
+  const { nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeIds, expandError, expandNode } = usePowerExplorerStore();
   const [requested, setRequested] = useState(false);
   const bg = { backgroundColor: CANVAS_BG[canvasTheme(useTheme().theme)] };
 
@@ -52,7 +52,7 @@ export function PowerExplorer() {
               <LoadNotice
                 message={expandError}
                 onRetry={() => void expandNode(focusedNodeId)}
-                busy={expandingNodeId === focusedNodeId}
+                busy={expandingNodeIds.includes(focusedNodeId)}
               />
             )}
           </div>

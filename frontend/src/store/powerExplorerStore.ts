@@ -17,9 +17,10 @@ interface PowerExplorerState {
   error: string | null;
   /** Node ids of the last loadGraph result: the "prior subgraph" a collapse never removes. */
   baseNodeIds: string[];
-  /** What each expansion added, by expanded node id. */
+  /** What each expansion added and returned, by expanded node id. */
   expansions: Expansions;
-  expandingNodeId: string | null;
+  /** Nodes whose connections are loading (each shows the halo). */
+  expandingNodeIds: string[];
   expandError: string | null;
   /** Fetch the depth-2 graph at activeDate. A failure keeps the last loaded graph. */
   loadGraph: () => Promise<void>;
@@ -33,8 +34,10 @@ interface PowerExplorerState {
 
 // Each load gets a number; only the latest one may write (a slower older response is dropped).
 let loadSeq = 0;
-// Expansions in flight, by node id: the debounce (AC 8), even with several nodes expanding at once.
-const inFlight = new Set<string>();
+// Expansions in flight, node id -> request token: the debounce (AC 8), even with several nodes expanding at once.
+// The token lets a stale request's cleanup leave a newer request for the same node alone.
+const inFlight = new Map<string, number>();
+let requestSeq = 0;
 
 /** Graph state, Tenure cache, active date and focused Node for Power Explorer (Architecture §5.6). */
 export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
@@ -48,21 +51,21 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   error: null,
   baseNodeIds: [],
   expansions: {},
-  expandingNodeId: null,
+  expandingNodeIds: [],
   expandError: null,
 
   loadGraph: async () => {
     const seq = ++loadSeq;
     inFlight.clear(); // expansions in flight belong to the old graph; their results are dropped
-    // The error stays until a load succeeds, so the notice can show "Retrying…".
-    set({ isLoading: true });
+    // The error stays until a load succeeds, so the notice can show "Retrying…". Expands in flight are now stale.
+    set({ isLoading: true, expandingNodeIds: [] });
     try {
       const { data } = await apiFetch<{ data: TemporalGraph }>(`/api/graph/temporal?date=${get().activeDate}&depth=2`);
       if (seq !== loadSeq) return;
       set({
         nodes: data.nodes, edges: data.edges, tenureCache: data.tenures,
         rootId: data.rootId, focusedNodeId: data.rootId, isLoading: false, error: null,
-        baseNodeIds: data.nodes.map((n) => n.id), expansions: {}, expandingNodeId: null, expandError: null,
+        baseNodeIds: data.nodes.map((n) => n.id), expansions: {}, expandingNodeIds: [], expandError: null,
       });
     } catch (err) {
       if (seq !== loadSeq) return;
@@ -81,26 +84,33 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
     const { expansions, activeDate } = get();
     if (inFlight.has(id) || expansions[id]) return;
     const seq = loadSeq; // a loadGraph meanwhile makes this result stale
-    inFlight.add(id);
-    set({ expandingNodeId: id, expandError: null });
-    // Clear the indicator only if it still points at this node (another expand may have started since).
-    const done = (s: PowerExplorerState) => (s.expandingNodeId === id ? null : s.expandingNodeId);
+    const token = ++requestSeq;
+    inFlight.set(id, token);
+    set((s) => ({ expandingNodeIds: [...s.expandingNodeIds, id], expandError: null }));
+    const done = (s: PowerExplorerState) => s.expandingNodeIds.filter((x) => x !== id);
     try {
       const { data } = await apiFetch<{ data: { nodes: GraphNodeData[]; edges: GraphEdgeData[] } }>(
         `/api/graph/expand?nodeId=${encodeURIComponent(id)}&date=${activeDate}`,
       );
       if (seq !== loadSeq) return;
-      const m = mergeNeighborhood(get(), data);
+      const cur = get();
+      // Collapsed away (a parent's ×) while loading: don't bring it back detached.
+      if (cur.expansions[id] || !cur.nodes.some((n) => n.id === id)) {
+        set((s) => ({ expandingNodeIds: done(s) }));
+        return;
+      }
+      const m = mergeNeighborhood(cur, data);
       set((s) => ({
-        nodes: m.nodes, edges: m.edges, expandingNodeId: done(s),
-        expansions: { ...s.expansions, [id]: { nodeIds: m.newNodeIds, edgeIds: m.newEdgeIds } },
+        nodes: m.nodes, edges: m.edges, expandingNodeIds: done(s),
+        expansions: { ...s.expansions, [id]: { nodeIds: m.newNodeIds, edgeIds: m.newEdgeIds, seenIds: data.nodes.map((n) => n.id) } },
       }));
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[power-explorer]", err);
-      set((s) => ({ expandingNodeId: done(s), expandError: "Could not load connections." }));
+      // Report only for the node the user is on: the banner's Retry targets the focused node.
+      set((s) => ({ expandingNodeIds: done(s), ...(s.focusedNodeId === id ? { expandError: "Could not load connections." } : {}) }));
     } finally {
-      inFlight.delete(id);
+      if (inFlight.get(id) === token) inFlight.delete(id);
     }
   },
 

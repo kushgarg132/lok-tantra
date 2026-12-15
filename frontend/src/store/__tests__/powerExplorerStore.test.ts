@@ -93,7 +93,6 @@ describe("usePowerExplorerStore", () => {
     await first;
     expect(usePowerExplorerStore.getState()).toMatchObject({ nodes: [], rootId: null, isLoading: false });
   });
-
 });
 
 describe("expansion (Story 1.5)", () => {
@@ -109,7 +108,7 @@ describe("expansion (Story 1.5)", () => {
   });
 
   it("loadGraph records the base node ids and clears expansions", () => {
-    expect(st()).toMatchObject({ baseNodeIds: ["pm", "a"], expansions: {}, expandingNodeId: null, expandError: null });
+    expect(st()).toMatchObject({ baseNodeIds: ["pm", "a"], expansions: {}, expandingNodeIds: [], expandError: null });
   });
 
   it("focusing a node expands it once: merges new nodes and records what was added", async () => {
@@ -118,7 +117,7 @@ describe("expansion (Story 1.5)", () => {
     expect(apiFetch).toHaveBeenCalledWith(`/api/graph/expand?nodeId=a&date=${st().activeDate}`);
     expect(st().focusedNodeId).toBe("a");
     expect(st().nodes.map((n) => n.id)).toEqual(["pm", "a", "x"]);
-    expect(st().expansions).toEqual({ a: { nodeIds: ["x"], edgeIds: ["reports_to:x:a"] } });
+    expect(st().expansions).toEqual({ a: { nodeIds: ["x"], edgeIds: ["reports_to:x:a"], seenIds: ["a", "pm", "x"] } });
     await st().focusNode("pm");
     await st().focusNode("a");
     expect(apiFetch).toHaveBeenCalledTimes(1);
@@ -133,20 +132,20 @@ describe("expansion (Story 1.5)", () => {
     let resolve!: (v: unknown) => void;
     apiFetch.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
     const first = st().focusNode("a");
-    expect(st().expandingNodeId).toBe("a");
+    expect(st().expandingNodeIds).toEqual(["a"]);
     await st().expandNode("a");
     resolve({ data: { nodes: [node("a")], edges: [] } });
     await first;
     expect(apiFetch).toHaveBeenCalledTimes(1);
-    expect(st()).toMatchObject({ expandingNodeId: null, expansions: { a: { nodeIds: [], edgeIds: [] } } });
+    expect(st()).toMatchObject({ expandingNodeIds: [], expansions: { a: { nodeIds: [], edgeIds: [], seenIds: ["a"] } } });
   });
 
   it("a failed expand sets expandError, records nothing, and a retry works", async () => {
     apiFetch.mockRejectedValueOnce(new Error("GET answered 500")).mockResolvedValueOnce({ data: { nodes: [node("x")], edges: [] } });
     await st().focusNode("a");
-    expect(st()).toMatchObject({ focusedNodeId: "a", expandingNodeId: null, expandError: "Could not load connections.", expansions: {} });
+    expect(st()).toMatchObject({ focusedNodeId: "a", expandingNodeIds: [], expandError: "Could not load connections.", expansions: {} });
     await st().expandNode("a");
-    expect(st()).toMatchObject({ expandError: null, expansions: { a: { nodeIds: ["x"], edgeIds: [] } } });
+    expect(st()).toMatchObject({ expandError: null, expansions: { a: { nodeIds: ["x"], edgeIds: [], seenIds: ["x"] } } });
   });
 
   it("collapse removes only what the expansion added", async () => {
@@ -167,20 +166,67 @@ describe("expansion (Story 1.5)", () => {
     resolve({ data: { nodes: [node("x")], edges: [] } });
     await pending;
     expect(st().nodes.map((n) => n.id)).toEqual(["pm", "a"]);
-    expect(st()).toMatchObject({ expansions: {}, expandingNodeId: null });
+    expect(st()).toMatchObject({ expansions: {}, expandingNodeIds: [] });
   });
 
-  it("two nodes expanding at once: each fetched once, the indicator follows the latest", async () => {
+  it("two nodes expanding at once: each fetched once, each shows the halo until its own fetch ends", async () => {
     let resolveA!: (v: unknown) => void;
     apiFetch.mockReturnValueOnce(new Promise((r) => { resolveA = r; })).mockReturnValueOnce(new Promise(() => {}));
     const a = st().expandNode("a");
-    void st().expandNode("x");
-    expect(st().expandingNodeId).toBe("x");
+    void st().expandNode("pm");
+    expect(st().expandingNodeIds).toEqual(["a", "pm"]);
     await st().expandNode("a"); // still in flight: no second request
-    resolveA({ data: { nodes: [node("z")], edges: [] } });
+    resolveA({ data: { nodes: [node("a"), node("z")], edges: [] } });
     await a;
-    expect(st().expandingNodeId).toBe("x");
-    expect(st().expansions.a).toEqual({ nodeIds: ["z"], edgeIds: [] });
+    expect(st().expandingNodeIds).toEqual(["pm"]);
+    expect(st().expansions.a).toEqual({ nodeIds: ["z"], edgeIds: [], seenIds: ["a", "z"] });
     expect(apiFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("a reload that fails during an expand clears the halo", async () => {
+    apiFetch.mockReturnValueOnce(new Promise(() => {})).mockRejectedValueOnce(new Error("offline"));
+    void st().focusNode("a");
+    await st().loadGraph();
+    expect(st()).toMatchObject({ expandingNodeIds: [], error: "Could not load the latest graph." });
+  });
+
+  it("a failed expand of a node no longer focused shows no error", async () => {
+    let reject!: (e: unknown) => void;
+    apiFetch.mockReturnValueOnce(new Promise((_, r) => { reject = r; }));
+    const pending = st().focusNode("a");
+    await st().focusNode("pm");
+    reject(new Error("GET answered 500"));
+    await pending;
+    expect(st()).toMatchObject({ focusedNodeId: "pm", expandError: null, expandingNodeIds: [] });
+  });
+
+  it("a stale request finishing after a reload keeps the debounce of a new request for the same node", async () => {
+    let resolveOld!: (v: unknown) => void;
+    apiFetch
+      .mockReturnValueOnce(new Promise((r) => { resolveOld = r; }))
+      .mockResolvedValueOnce({ data: base })
+      .mockReturnValueOnce(new Promise(() => {}));
+    const old = st().expandNode("a");
+    await st().loadGraph();
+    void st().expandNode("a"); // new request after the reload
+    resolveOld({ data: { nodes: [node("x")], edges: [] } });
+    await old;
+    await st().expandNode("a"); // still in flight: must not fetch again
+    expect(apiFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("drops an expand result whose node was collapsed away meanwhile", async () => {
+    apiFetch.mockResolvedValueOnce({ data: { nodes: [node("a"), node("x")], edges: [e("x", "a")] } });
+    await st().focusNode("a");
+    let resolveX!: (v: unknown) => void;
+    apiFetch.mockReturnValueOnce(new Promise((r) => { resolveX = r; }));
+    const pending = st().focusNode("x");
+    await st().focusNode("pm");
+    st().collapse("a"); // removes x
+    resolveX({ data: { nodes: [node("x"), node("q")], edges: [e("q", "x")] } });
+    await pending;
+    expect(st().nodes.map((n) => n.id)).toEqual(["pm", "a"]);
+    expect(st().expansions).toEqual({});
+    expect(st().expandingNodeIds).toEqual([]);
   });
 });

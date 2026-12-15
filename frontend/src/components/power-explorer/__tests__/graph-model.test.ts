@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph } from "@/types/power-explorer";
 import {
-  GRAPH_SOURCE, assignPartySlots, canvasTheme, cardLabel, collapseNeighborhood, mergeNeighborhood, chipSvg, depthLayers, tapThresholdZoom, toElements,
+  GRAPH_SOURCE, assignPartySlots, canvasTheme, cardLabel, collapseNeighborhood, freeSlot, mergeNeighborhood, chipSvg, depthLayers, tapThresholdZoom, toElements,
 } from "@/components/power-explorer/graph-model";
 
 const base: GraphNodeData = {
@@ -147,33 +147,45 @@ describe("mergeNeighborhood", () => {
 });
 
 describe("collapseNeighborhood", () => {
-  // base: root - a ; expansion of a added x, y ; expansion of x added y (shared) and z
+  // base: root - a ; a's expansion added x, y ; x's expansion returned x, a, y (already there) and added z
   const nodes = ["root", "a", "x", "y", "z"].map((id) => office(id, null));
   const edges = [edge("a", "root"), edge("x", "a"), edge("y", "a"), edge("y", "x"), edge("z", "x"), edge("x", "root")];
+  const exp = (nodeIds: string[], seenIds: string[] = nodeIds) => ({ nodeIds, edgeIds: [], seenIds });
   const state = (over: Partial<Parameters<typeof collapseNeighborhood>[0]> = {}) => ({
     nodes, edges, baseNodeIds: ["root", "a"], focusedNodeId: "a",
-    expansions: { a: { nodeIds: ["x", "y"], edgeIds: ["reports_to:x:a", "reports_to:y:a"] }, x: { nodeIds: ["z"], edgeIds: ["reports_to:z:x"] } },
+    expansions: { a: exp(["x", "y"], ["a", "x", "y"]), x: exp(["z"], ["x", "a", "y", "z"]) },
     ...over,
   });
 
   it("removes what the expansion added and every edge touching a removed node", () => {
-    const r = collapseNeighborhood(state({ expansions: { a: { nodeIds: ["x", "y"], edgeIds: [] } } }), "a");
+    const r = collapseNeighborhood(state({ expansions: { a: exp(["x", "y"]) } }), "a");
     expect(r.removeNodeIds.sort()).toEqual(["x", "y"]);
     expect(r.removeEdgeIds.sort()).toEqual(["reports_to:x:a", "reports_to:x:root", "reports_to:y:a", "reports_to:y:x", "reports_to:z:x"].sort());
   });
-  it("spares base nodes, nodes another expansion added, the focused node and the expanded node", () => {
-    const r = collapseNeighborhood(state({
-      focusedNodeId: "y",
-      expansions: { a: { nodeIds: ["root", "a", "x", "y"], edgeIds: [] }, x: { nodeIds: ["x"], edgeIds: [] } },
-    }), "a");
-    expect(r.removeNodeIds).toEqual([]);
+  it("spares base nodes, the focused node and the expanded node", () => {
+    const r = collapseNeighborhood(state({ focusedNodeId: "y", expansions: { a: exp(["root", "a", "x", "y"]) } }), "a");
+    expect(r.removeNodeIds).toEqual(["x"]);
+  });
+  it("keeps another open expansion's anchor and every node its response returned, even ones it didn't add", () => {
+    expect(collapseNeighborhood(state(), "a")).toEqual({ removeNodeIds: [], removeEdgeIds: [] });
   });
   it("is empty for a node that has no expansion", () => {
     expect(collapseNeighborhood(state(), "root")).toEqual({ removeNodeIds: [], removeEdgeIds: [] });
   });
-  it("keeps a node that has its own active expansion, and what that expansion added", () => {
-    const r = collapseNeighborhood(state(), "a");
-    expect(r.removeNodeIds).toEqual(["y"]);
-    expect(r.removeEdgeIds.sort()).toEqual(["reports_to:y:a", "reports_to:y:x"]);
+});
+
+describe("freeSlot", () => {
+  it("takes the slot straight below when it is free", () => {
+    const p = freeSlot({ x: 0, y: 0 }, [{ x: 0, y: 0 }]);
+    expect(p.x).toBeCloseTo(0);
+    expect(p.y).toBeGreaterThan(0);
+  });
+  it("never overlaps a taken card", () => {
+    const taken = [{ x: 0, y: 0 }];
+    for (let i = 0; i < 12; i++) {
+      const p = freeSlot({ x: 0, y: 0 }, taken);
+      for (const q of taken) expect(Math.abs(q.x - p.x) >= 264 || Math.abs(q.y - p.y) >= 144).toBe(true);
+      taken.push(p);
+    }
   });
 });

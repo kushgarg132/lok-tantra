@@ -13,11 +13,15 @@ export function CollapseButtons({ cy, items, onCollapse }: {
 }) {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
-    // Follow pan, zoom and element changes.
-    cy.on("viewport add remove position", rerender);
-    return () => { cy.off("viewport add remove position", rerender); };
+    // Follow pan, zoom, element, size and style changes; at most one rerender per frame.
+    const EVENTS = "viewport add remove position resize style";
+    let frame = 0;
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; rerender(); }); };
+    cy.on(EVENTS, schedule);
+    return () => { cancelAnimationFrame(frame); if (!cy.destroyed()) cy.off(EVENTS, schedule); };
   }, [cy]);
 
+  if (cy.destroyed()) return null;
   const w = cy.width(), h = cy.height();
   return (
     <>

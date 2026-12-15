@@ -99,7 +99,8 @@ export function toElements(graph: TemporalGraph, date: string, theme: Theme, foc
 // ── Expansion (Story 1.5) ──────────────────────────────────────────────────────
 
 type Neighborhood = { nodes: GraphNodeData[]; edges: GraphEdgeData[] };
-export type Expansions = Record<string, { nodeIds: string[]; edgeIds: string[] }>;
+/** Per expanded node: the ids it added (what its collapse removes) and every node id its response returned. */
+export type Expansions = Record<string, { nodeIds: string[]; edgeIds: string[]; seenIds: string[] }>;
 
 /** Merge an expanded neighbourhood in, deduped by id (an id already present keeps its object). */
 export function mergeNeighborhood(current: Neighborhood, added: Neighborhood) {
@@ -117,8 +118,8 @@ export function mergeNeighborhood(current: Neighborhood, added: Neighborhood) {
 
 /**
  * What collapsing `nodeId`'s expansion removes: the nodes it added, except base-graph nodes, nodes another
- * active expansion added or anchors, the focused node and the expanded node itself; and every edge touching a removed node.
- * Edges between remaining nodes stay: they are still true relations.
+ * active expansion returned or anchors, the focused node and the expanded node itself; and every edge touching a
+ * removed node. Edges between remaining nodes stay, even ones this expansion added: they are still true relations.
  */
 export function collapseNeighborhood(
   state: Neighborhood & { baseNodeIds: string[]; expansions: Expansions; focusedNodeId: string | null },
@@ -130,10 +131,31 @@ export function collapseNeighborhood(
   for (const [id, exp] of Object.entries(state.expansions)) {
     if (id === nodeId) continue;
     keep.add(id); // another expanded node anchors its own neighbourhood
-    exp.nodeIds.forEach((n) => keep.add(n));
+    exp.seenIds.forEach((n) => keep.add(n)); // …which includes neighbours that were already on screen
   }
   const removeNodeIds = own.nodeIds.filter((id) => !keep.has(id));
   const gone = new Set(removeNodeIds);
   const removeEdgeIds = state.edges.filter((e) => gone.has(e.source) || gone.has(e.target)).map((e) => e.id);
   return { removeNodeIds, removeEdgeIds };
+}
+
+type Point = { x: number; y: number };
+
+/**
+ * Nearest free slot for a new node around `center`: rings of growing radius, straight below first (hierarchy reads
+ * downward), alternating sides. A slot is free when its card does not overlap any card in `taken`.
+ */
+export function freeSlot(center: Point, taken: Point[], w = NODE_W, h = NODE_H, gap = 24, maxRings = 8): Point {
+  const free = (p: Point) => taken.every((q) => Math.abs(q.x - p.x) >= w + gap || Math.abs(q.y - p.y) >= h + gap);
+  for (let ring = 1; ring <= maxRings; ring++) {
+    const r = ring * (h + gap) * 1.6;
+    const steps = 8 * ring;
+    for (let i = 0; i < steps; i++) {
+      const k = i % 2 ? (i + 1) / 2 : -i / 2; // 0, +1, -1, +2, -2 … steps from straight down
+      const t = Math.PI / 2 + (2 * Math.PI * k) / steps;
+      const p = { x: center.x + r * Math.cos(t) * 1.6, y: center.y + r * Math.sin(t) };
+      if (free(p)) return p;
+    }
+  }
+  return { x: center.x, y: center.y + (maxRings + 1) * (h + gap) * 1.6 }; // shortcut: crowded beyond 8 rings, may overlap
 }
