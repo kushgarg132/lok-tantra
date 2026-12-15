@@ -1,4 +1,5 @@
 // Pure helpers of the profile sheet (Story 2.1). Layout is chosen by entity kind only: nothing here reads the party.
+import { t } from "@/lib/i18n";
 import type { GraphNodeData } from "@/types/power-explorer";
 
 /** The open profile: an Office/Institution (by Position or Institution id) or a Person. */
@@ -15,7 +16,7 @@ export const sectionsFor = (kind: "office" | "institution" | "person"): SectionI
 
 /** Provenance line (AC 4); the source is unknown until the route answers. */
 export const profileProvenance = (source: string | null, date: string) =>
-  `Power Graph · ${date} · Source: ${source ?? "loading"}`;
+  t("profile.provenance", { date, source: source ?? t("profile.loading") });
 
 /** The profile a Focused node opens (Decision 1): an office node's id is its Position id. */
 export const profileTarget = (node: GraphNodeData): ProfileRef =>
@@ -28,6 +29,9 @@ export function nodeFor(p: ProfileRef, nodes: GraphNodeData[]): GraphNodeData | 
     : (n: GraphNodeData) => (n.type === "person" ? n.id : n.personId) === p.id;
   return nodes.find(match) ?? null;
 }
+
+/** After a graph reload: a Person profile always stays; an Office profile only while its node is in the graph. */
+export const keepProfile = (p: ProfileRef, nodes: GraphNodeData[]) => p.kind === "person" || nodeFor(p, nodes) !== null;
 
 export interface ProfileHeader {
   title: string;

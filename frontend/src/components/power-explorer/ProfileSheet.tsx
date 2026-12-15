@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { apiFetch } from "@/lib/api/client";
+import { ApiError, apiFetch } from "@/lib/api/client";
 import { t, type MessageKey } from "@/lib/i18n";
 import { usePowerExplorerStore } from "@/store/powerExplorerStore";
 import type { OfficeProfile, PersonProfile } from "@/types/power-explorer";
@@ -14,7 +14,7 @@ import { EntityAvatar } from "@/components/media/EntityAvatar";
 import { articleReference } from "./citation-model";
 import { headerFrom, nodeFor, profileProvenance, sectionsFor, type ProfileHeader, type SectionId } from "./profile-model";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ok"; data: OfficeProfile | PersonProfile };
+type Load = { status: "loading" } | { status: "error"; notFound: boolean } | { status: "ok"; data: OfficeProfile | PersonProfile };
 
 const SECTION_TITLE: Record<SectionId, MessageKey> = {
   career: "profile.section.career",
@@ -29,7 +29,7 @@ const asText = (v: unknown) => (typeof v === "string" || typeof v === "number" ?
 
 function Glyph({ header }: { header: ProfileHeader }) {
   if (header.glyph === "person") {
-    return <EntityAvatar name={header.title} photoUrl={header.photoUrl} color="#5C5A55" size="lg" className="rounded-card!" />;
+    return <EntityAvatar name={header.title} photoUrl={header.photoUrl} color="var(--color-ink-muted)" size="lg" className="rounded-card!" />;
   }
   return (
     <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-card border border-line text-ink">
@@ -48,7 +48,8 @@ function Section({ id, load, onRetry, children }: { id: SectionId; load: Load; o
     <section aria-labelledby={`profile-${id}`} className="space-y-2">
       <h3 id={`profile-${id}`} className={`border-b border-line pb-1 text-ink-muted ${labelCaps}`}>{title}</h3>
       {load.status === "loading" && <Skeleton lines={3} height="0.875rem" />}
-      {load.status === "error" && (
+      {load.status === "error" && load.notFound && <p className="text-sm text-ink">{t("profile.notFound")}</p>}
+      {load.status === "error" && !load.notFound && (
         <div className="flex items-center gap-3">
           <p className="text-sm text-ink">{t("profile.loadError", { section: title })}</p>
           <Button variant="secondary" onClick={onRetry}>{t("error.retry")}</Button>
@@ -59,38 +60,43 @@ function Section({ id, load, onRetry, children }: { id: SectionId; load: Load; o
   );
 }
 
-/** Profile sheet (Story 2.1): header from the graph node, sections from the profile route. Plain bodies; 2.2–2.4 enrich them. */
+/** Profile sheet (Story 2.1): header from the route once loaded (the graph node until then), sections from the route. Plain bodies; 2.2–2.4 enrich them. */
 export function ProfileSheet() {
   const { profile, closeProfile, openProfile, openCitation, nodes, activeDate } = usePowerExplorerStore();
-  const [load, setLoad] = useState<Load>({ status: "loading" });
+  // Tagged with the profile it belongs to, so a switched profile never shows the previous one's data.
+  const [loaded, setLoaded] = useState<{ key: string; load: Load } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const profileKey = profile ? `${profile.kind}:${profile.id}` : "";
 
   useEffect(() => {
     if (!profile) return;
     let live = true; // a newer profile, date or retry drops this answer
-    setLoad({ status: "loading" });
+    const key = `${profile.kind}:${profile.id}`;
+    setLoaded({ key, load: { status: "loading" } });
     apiFetch<{ data: OfficeProfile | PersonProfile }>(`/api/graph/${profile.kind}/${encodeURIComponent(profile.id)}?date=${activeDate}`)
-      .then(({ data }) => { if (live) setLoad({ status: "ok", data }); })
+      .then(({ data }) => { if (live) setLoaded({ key, load: { status: "ok", data } }); })
       .catch((err) => {
         console.error("[profile-sheet]", err);
-        if (live) setLoad({ status: "error" });
+        if (live) setLoaded({ key, load: { status: "error", notFound: err instanceof ApiError && err.status === 404 } });
       });
     return () => { live = false; };
   }, [profile, activeDate, attempt]);
 
   if (!profile) return null;
+  const load: Load = loaded?.key === profileKey ? loaded.load : { status: "loading" };
   const data = load.status === "ok" ? load.data : null;
   const node = nodeFor(profile, nodes);
-  // The node can be collapsed away while the sheet is open: fall back to the route's data.
-  const header: ProfileHeader = node ? headerFrom(node, profile.kind)
-    : data && "name" in data ? { title: data.name, glyph: "person", photoUrl: data.photoUrl, holder: null }
-    : data ? { title: data.title, glyph: data.kind, photoUrl: null, holder: null }
-    : { title: "", glyph: profile.kind, photoUrl: null, holder: null };
-  const kind = profile.kind === "person" ? "person" : (node?.type ?? (data && "kind" in data ? data.kind : "office"));
+  const fromNode = node ? headerFrom(node, profile.kind) : null;
+  // Route data wins once loaded (the node can be collapsed away); never an empty title.
+  const base: ProfileHeader = data && "name" in data ? { title: data.name, glyph: "person", photoUrl: data.photoUrl, holder: null }
+    : data ? { title: data.title, glyph: data.kind, photoUrl: null, holder: data.holder && { personId: data.holder.personId, name: data.holder.name } }
+    : fromNode ?? { title: "", glyph: profile.kind, photoUrl: null, holder: null };
+  const header: ProfileHeader = { ...base, title: base.title || fromNode?.title || t("profile.untitled") };
+  const kind = profile.kind === "person" ? "person" : (data && "kind" in data ? data.kind : (node?.type ?? "office"));
   const provenance = profileProvenance(data?.source ?? null, activeDate);
   const retry = () => setAttempt((n) => n + 1);
   const person = data && "tenures" in data ? data : null;
-  const office = data && "tenures" in data ? data.currentOffice : (data as OfficeProfile | null);
+  const offices = person ? person.currentOffices : data ? [data as OfficeProfile] : [];
 
   const bodies: Record<SectionId, () => ReactNode> = {
     career: () => (person && person.tenures.length > 0 ? (
@@ -104,34 +110,38 @@ export function ProfileSheet() {
       </ul>
     ) : <p className={muted}>{t("profile.noTenures")}</p>),
     powers: () => {
-      if (!office) return <p className={muted}>{t("profile.noOffice", { date: activeDate })}</p>;
+      if (offices.length === 0) return <p className={muted}>{t("profile.noOffice", { date: activeDate })}</p>;
       return (
-        <div className="space-y-2">
-          {person && <p className="text-sm font-semibold text-ink">{office.title}</p>}
-          {office.powers.length > 0
-            ? <ul>{office.powers.map((p) => <li key={p} className={row}>{p}</li>)}</ul>
-            : <p className={muted}>{t("profile.noPowers")}</p>}
-          {(office.constitutionalBasisText || office.constitutionalArticles.length > 0) && (
-            <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink">
-              <span className={muted}>{t("profile.basis")}:</span>
-              {office.constitutionalArticles.length === 0 && <span>{office.constitutionalBasisText}</span>}
-              {office.constitutionalArticles.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  aria-label={t("profile.citationOf", { name: office.title, refs: articleReference(a, office.constitutionalBasisText) })}
-                  onClick={(ev) => openCitation({
-                    articles: [a], text: office.constitutionalBasisText, label: office.title, from: "office", opener: ev.currentTarget,
-                  })}
-                  className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center rounded-chip ${focusRing}`}
-                >
-                  <Chip className="text-accent">Art. {a}</Chip>
-                </button>
-              ))}
+        <div className="space-y-5">
+          {offices.map((office, i) => (
+            <div key={`${i}-${office.id}`} className="space-y-2">
+              {person && <p className="text-sm font-semibold text-ink">{office.title}</p>}
+              {office.powers.length > 0
+                ? <ul>{office.powers.map((p, j) => <li key={`${j}-${p}`} className={row}>{p}</li>)}</ul>
+                : <p className={muted}>{t("profile.noPowers")}</p>}
+              {(office.constitutionalBasisText || office.constitutionalArticles.length > 0) && (
+                <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink">
+                  <span className={muted}>{t("profile.basis")}:</span>
+                  {office.constitutionalArticles.length === 0 && <span>{office.constitutionalBasisText}</span>}
+                  {office.constitutionalArticles.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      aria-label={t("profile.citationOf", { name: office.title, refs: articleReference(a, office.constitutionalBasisText) })}
+                      onClick={(ev) => openCitation({
+                        articles: [a], text: office.constitutionalBasisText, label: office.title, from: "office", opener: ev.currentTarget,
+                      })}
+                      className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center rounded-chip ${focusRing}`}
+                    >
+                      <Chip className="text-accent">{t("profile.article", { a })}</Chip>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {office.appointedBy && <p className="text-sm text-ink"><span className={muted}>{t("profile.appointedBy")}:</span> {office.appointedBy}</p>}
+              {office.removableBy && <p className="text-sm text-ink"><span className={muted}>{t("profile.removableBy")}:</span> {office.removableBy}</p>}
             </div>
-          )}
-          {office.appointedBy && <p className="text-sm text-ink"><span className={muted}>{t("profile.appointedBy")}:</span> {office.appointedBy}</p>}
-          {office.removableBy && <p className="text-sm text-ink"><span className={muted}>{t("profile.removableBy")}:</span> {office.removableBy}</p>}
+          ))}
         </div>
       );
     },
@@ -150,8 +160,8 @@ export function ProfileSheet() {
           {group("profile.assets", a.assets != null ? <p className="whitespace-pre-wrap text-sm text-ink">{asText(a.assets)}</p> : missing)}
           {group("profile.criminalCases", a.criminalCases != null ? <p className="whitespace-pre-wrap text-sm text-ink">{asText(a.criminalCases)}</p> : missing)}
           {group("profile.elections", a.elections.length > 0 ? (
-            <ul>{a.elections.map((e) => <li key={`${e.year}-${e.constituency}`} className={row}>{e.year}, {e.constituency}: {t(e.result === "won" ? "profile.won" : "profile.lost")}</li>)}</ul>
-          ) : missing)}
+            <ul>{a.elections.map((e, i) => <li key={`${i}-${e.year}-${e.constituency}`} className={row}>{e.year}, {e.constituency}: {t(e.result === "won" ? "profile.won" : "profile.lost")}</li>)}</ul>
+          ) : <p className={muted}>{t("profile.notAvailable", { source: a.electionsSource })}</p>)}
           {a.updatedAt && <p className={`pt-1 ${muted}`}>{t("profile.updated", { date: a.updatedAt })}</p>}
         </div>
       );
@@ -160,7 +170,9 @@ export function ProfileSheet() {
 
   return (
     <Sheet
+      key={profileKey} // each profile opens fresh: half snap, top of the body, focus on ×
       open
+      returnFocus={profile.opener}
       onClose={closeProfile}
       label={t("profile.label", { name: header.title })}
       initialSnap="half"
@@ -170,11 +182,11 @@ export function ProfileSheet() {
           <div aria-hidden className="flex items-center gap-3">
             <span className={`text-ink-muted ${labelCaps}`}>{t("profile.scrubber")}</span>
             <span className="relative h-px flex-1 bg-line">
-              <span className="absolute right-0 top-1/2 size-2 -translate-y-1/2 rounded-[1px] bg-accent" />
+              <span className="absolute right-0 top-1/2 size-2 -translate-y-1/2 rounded-card bg-accent" />
             </span>
             <span className={`font-body text-ink ${labelCaps}`}>{activeDate}</span>
           </div>
-          <p className="font-body text-[11px] text-ink-muted">{provenance}</p>
+          <p className="font-body text-xs text-ink-muted">{provenance}</p>
         </div>
       }
     >
@@ -189,7 +201,8 @@ export function ProfileSheet() {
         {header.holder && (
           <Button
             variant="secondary"
-            onClick={() => openProfile({ kind: "person", id: header.holder!.personId })}
+            // This button unmounts with the old sheet: focus returns to the canvas on close.
+            onClick={() => openProfile({ kind: "person", id: header.holder!.personId, opener: document.querySelector<HTMLElement>("[data-sheet-return]") })}
             className="w-full justify-start font-body text-sm normal-case tracking-normal"
           >
             {t("profile.heldBy", { name: header.holder.name })}

@@ -59,5 +59,10 @@
   "profile.lost": "lost",
   "profile.notAvailable": "Data not available from {source}.",
   "profile.updated": "Last updated {date}",
-  "profile.scrubber": "Time travel"
+  "profile.scrubber": "Time travel",
+  "profile.provenance": "Power Graph · {date} · Source: {source}",
+  "profile.loading": "loading",
+  "profile.article": "Art. {a}",
+  "profile.notFound": "Not in LokTantra's records yet.",
+  "profile.untitled": "Profile"
 }

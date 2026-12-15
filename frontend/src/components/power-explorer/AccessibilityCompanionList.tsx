@@ -62,7 +62,7 @@ export function AccessibilityCompanionList() {
           {/* Keyboard route to the profile sheet (Story 2.1 AC 11): the same sheet the Focused-node tap opens. */}
           <button
             type="button"
-            onClick={() => openProfile(profileTarget(focused))}
+            onClick={(ev) => openProfile({ ...profileTarget(focused), opener: ev.currentTarget })}
             className="mb-1 min-h-11 w-full rounded-lg px-2 text-left text-sm font-medium hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-saffron-500 dark:hover:bg-navy-800"
           >
             {t("profile.open", { name: focused.label })}

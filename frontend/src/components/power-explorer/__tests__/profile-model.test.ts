@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { headerFrom, nodeFor, profileProvenance, profileTarget, sectionsFor } from "@/components/power-explorer/profile-model";
+import { headerFrom, keepProfile, nodeFor, profileProvenance, profileTarget, sectionsFor } from "@/components/power-explorer/profile-model";
 import type { GraphNodeData } from "@/types/power-explorer";
 
 const node = (over: Partial<GraphNodeData>): GraphNodeData => ({
@@ -57,5 +57,11 @@ describe("profile model (Story 2.1)", () => {
     expect(nodeFor({ kind: "person", id: "p-1" }, nodes)).toBe(pm);
     expect(nodeFor({ kind: "person", id: "p-2" }, nodes)).toBeNull();
     expect(nodeFor({ kind: "office", id: "gone" }, nodes)).toBeNull();
+  });
+
+  it("keepProfile: a Person stays across reloads, an Office only while its node is there", () => {
+    expect(keepProfile({ kind: "person", id: "p-1" }, [])).toBe(true);
+    expect(keepProfile({ kind: "office", id: "pos-pm" }, [pm])).toBe(true);
+    expect(keepProfile({ kind: "office", id: "pos-pm" }, [vacant])).toBe(false);
   });
 });

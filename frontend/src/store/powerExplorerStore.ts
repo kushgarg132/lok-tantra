@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { apiFetch } from "@/lib/api/client";
 import { collapseNeighborhood, mergeNeighborhood, type Expansions } from "@/components/power-explorer/graph-model";
-import { nodeFor, type ProfileRef } from "@/components/power-explorer/profile-model";
+import { keepProfile, type ProfileRef } from "@/components/power-explorer/profile-model";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from "@/types/power-explorer";
 
 /** Today's date in India, YYYY-MM-DD (the backend defaults to the same). */
@@ -51,10 +51,10 @@ interface PowerExplorerState {
   /** Date of the graph currently loaded (null before the first load): Back to the page keeps it (Kush, 2026-12-15). */
   loadedDate: string | null;
   closeCitation: () => void;
-  /** The open profile sheet (Story 2.1). */
-  profile: ProfileRef | null;
+  /** The open profile sheet (Story 2.1); `opener` gets focus on close (canvas taps leave it unset). */
+  profile: (ProfileRef & { opener?: HTMLElement | null }) | null;
   /** Open a profile, replacing any open one (no stacking, AC 7). */
-  openProfile: (p: ProfileRef) => void;
+  openProfile: (p: ProfileRef & { opener?: HTMLElement | null }) => void;
   closeProfile: () => void;
 }
 
@@ -102,8 +102,8 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
         rootId: data.rootId, focusedNodeId: data.rootId, isLoading: false, error: null,
         baseNodeIds: data.nodes.map((n) => n.id), expansions: {}, expandingNodeIds: [], expandError: null,
         loadedDate: get().activeDate, citation: null, // a new graph: an open citation belongs to the old one
-        // The profile stays open (and refetches for the new date) while its node is still in the graph.
-        profile: profile && nodeFor(profile, data.nodes) ? profile : null,
+        // The profile stays open and refetches for the new date (an Office one only while its node is still there).
+        profile: profile && keepProfile(profile, data.nodes) ? profile : null,
       });
     } catch (err) {
       if (seq !== loadSeq) return;
