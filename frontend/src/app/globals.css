@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap')
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap')
 layer(base);
 
 @import 'tailwindcss';
@@ -40,8 +40,35 @@ layer(base);
   --color-chakra-900: #001e0c;
 
   --font-sans: Inter, system-ui, sans-serif;
-  --font-display: Plus Jakarta Sans, Inter, system-ui, sans-serif;
-  --font-mono: JetBrains Mono, monospace;
+  --font-display: var(--font-fraunces), var(--font-noto-serif-deva), Georgia, serif;
+  --font-body: var(--font-source-sans), var(--font-noto-sans-deva), system-ui, sans-serif;
+  --font-mono: var(--font-source-sans), var(--font-noto-sans-deva), system-ui, sans-serif;
+  --font-deva: var(--font-noto-sans-deva), system-ui, sans-serif;
+
+  --color-bg: #fbfaf6;
+  --color-surface: #ffffff;
+  --color-ink: #141414;
+  --color-ink-muted: #5c5a55;
+  --color-line: #1a1a1a;
+  --color-line-soft: #e7e3da;
+  --color-chip: #f3f0e8;
+  --color-accent: #c8331b;
+  --color-accent-ink: #ffffff;
+  --color-cite: #c8331b;
+  --color-party-1: #62569f;
+  --color-party-2: #76569f;
+  --color-party-3: #89569f;
+  --color-party-4: #9d569f;
+  --color-party-5: #9f568e;
+  --color-party-6: #9f567a;
+  --color-party-overflow: #6b7280;
+
+  --radius-card: 2px;
+  --radius-chip: 2px;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 150ms;
+  --dur-move: 400ms;
 
   --animate-fade-in: fadeIn 0.5s ease-out;
   --animate-slide-up: slideUp 0.5s ease-out;
@@ -155,38 +182,32 @@ layer(base);
 }
 
 @layer base {
-  :root {
-    --color-bg: 255 255 255;
-    --color-bg-secondary: 248 250 252;
-    --color-bg-tertiary: 241 245 249;
-    --color-text: 15 23 42;
-    --color-text-secondary: 71 85 105;
-    --color-text-tertiary: 148 163 184;
-    --color-border: 226 232 240;
-    --color-accent: 249 115 22;
-    --color-accent-secondary: 0 0 128;
-    --color-accent-tertiary: 4 106 56;
-  }
-
-  .dark {
-    --color-bg: 15 23 42;
-    --color-bg-secondary: 30 41 59;
-    --color-bg-tertiary: 51 65 85;
-    --color-text: 248 250 252;
-    --color-text-secondary: 203 213 225;
-    --color-text-tertiary: 148 163 184;
-    --color-border: 51 65 85;
-    --color-accent: 251 146 60;
-    --color-accent-secondary: 96 165 250;
-    --color-accent-tertiary: 52 211 153;
-  }
-
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgb(var(--color-border)) transparent;
+    scrollbar-color: var(--color-line-soft) transparent;
   }
 
   body {
     @apply bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-50 antialiased;
+  }
+}
+
+.dark {
+  --color-bg: #121110;
+  --color-surface: #1b1a18;
+  --color-ink: #f1eee6;
+  --color-ink-muted: #a8a398;
+  --color-line: #d9d4c8;
+  --color-line-soft: #2e2c28;
+  --color-chip: #24221f;
+  --color-accent: #f0603f;
+  --color-accent-ink: #121110;
+  --color-cite: #f0603f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-move: 0ms;
   }
 }
