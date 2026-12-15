@@ -31,3 +31,7 @@ export function exploreHref(card: AnswerCard): string {
   if (b.type === "article") return `/constitution?article=${encodeURIComponent(b.ref)}`;
   return `/power?on=${on}`;
 }
+
+export function shareTarget(card: AnswerCard, origin: string): { url: string; title: string; text: string } {
+  return { url: `${origin}/a/${card.slug}`, title: card.question, text: card.shortAnswer };
+}

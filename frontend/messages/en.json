@@ -30,5 +30,9 @@
   "error.timeout": "This is taking too long.",
   "error.retry": "Retry",
   "error.notFound": "We could not find that page.",
-  "ui.close": "Close"
+  "ui.close": "Close",
+  "home.title": "Ask how India is governed",
+  "home.lead": "Every answer cites the Constitution or an official source, with the date it was checked.",
+  "home.backToAsk": "Ask a question",
+  "brand.name": "LokTantra"
 }
