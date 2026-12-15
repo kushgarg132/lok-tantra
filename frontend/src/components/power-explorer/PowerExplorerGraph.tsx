@@ -10,6 +10,7 @@ import { personNodeStyles } from "./nodes/PersonNode";
 import { stateStyles } from "./nodes/card";
 import { CollapseButtons } from "./CollapseButtons";
 import { CitationTargets } from "./CitationTargets";
+import { AccessibilityCompanionList } from "./AccessibilityCompanionList";
 
 const EDGE: Record<Theme, string> = { light: "#64748b", dark: "#94a3b8" };
 const MIN_READABLE_ZOOM = 0.85;
@@ -94,6 +95,8 @@ export function PowerExplorerGraph() {
   const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, baseNodeIds, expansions, expandingNodeIds, collapse } = usePowerExplorerStore();
   // The base graph of the last full layout; any other change is an incremental update (expand/collapse).
   const layoutBaseRef = useRef<string[] | null>(null);
+  // The node the camera is on (set by a full layout or a traverse).
+  const centredRef = useRef<string | null>(null);
   const [cyReady, setCyReady] = useState<cytoscape.Core | null>(null);
   const theme = canvasTheme(themeSetting);
   const themeRef = useRef(theme);
@@ -120,7 +123,8 @@ export function PowerExplorerGraph() {
           belowRef.current = below;
           cy!.nodes().toggleClass("tap-disabled", below);
         });
-        // Tap rule (AC 9): a non-Focused node traverses to it; the Focused node will open the profile sheet (Story 2.1).
+        // Tap rule (1.5 AC 9): a non-Focused node becomes the focus (the camera follows, see below); the Focused node
+        // will open the profile sheet (Story 2.1).
         cy.on("tap", "node", (evt) => {
           const node = evt.target as cytoscape.NodeSingular;
           const store = usePowerExplorerStore.getState();
@@ -130,7 +134,6 @@ export function PowerExplorerGraph() {
             return;
           }
           void store.focusNode(node.id());
-          traverse(cy!, node);
         });
         cyRef.current = cy;
         cy.style(stylesheet(theme));
@@ -157,7 +160,9 @@ export function PowerExplorerGraph() {
       cy.fit(undefined, 32);
       if (cy.zoom() < MIN_READABLE_ZOOM) cy.zoom(MIN_READABLE_ZOOM);
       const focus = focusedNodeId ? cy.$id(focusedNodeId) : cy.collection();
+      cy.stop(true); // a traverse started before this layout no longer applies
       cy.center(focus.nonempty() ? focus : undefined);
+      centredRef.current = focusedNodeId;
       belowRef.current = null; // new elements: re-apply the tap state
       cy.emit("zoom");
     });
@@ -181,6 +186,17 @@ export function PowerExplorerGraph() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme]);
 
+  // The camera follows focus, whatever changed it (canvas tap, companion list, later Search), Story 1.7 Decision 2.
+  // A new base graph is centred by its full layout instead.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy || !focusedNodeId || focusedNodeId === centredRef.current || layoutBaseRef.current !== baseNodeIds) return;
+    const node = cy.$id(focusedNodeId);
+    if (node.empty()) return;
+    centredRef.current = focusedNodeId;
+    traverse(cy, node);
+  }, [focusedNodeId, baseNodeIds]);
+
   // Refocus or expand state change: recompute the depth layers and the loading halo only.
   useEffect(() => {
     if (cyRef.current) applyClasses(cyRef.current);
@@ -200,6 +216,8 @@ export function PowerExplorerGraph() {
         className="h-full min-h-[480px] w-full touch-none"
         style={{ backgroundColor: CANVAS[theme] }}
       />
+      {/* Tab order after the canvas: the connections list, then the overlays (Story 1.7 AC 6). */}
+      <AccessibilityCompanionList />
       {cyReady && <CitationTargets cy={cyReady} />}
       {cyReady && (
         <CollapseButtons
