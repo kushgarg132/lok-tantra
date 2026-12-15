@@ -6,12 +6,13 @@ const m = vi.hoisted(() => ({
   autoCheckResponse: vi.fn(), auditEvent: vi.fn(), findByKey: vi.fn(), findBySlug: vi.fn(), saveCard: vi.fn(),
 }));
 vi.mock("@/lib/rag/knowledge", () => ({ retrieveRelevantChunks: m.retrieveRelevantChunks }));
-vi.mock("@/lib/answer/generate", () => ({ generateAnswerCard: m.generateAnswerCard }));
+vi.mock("@/lib/answer/generate", () => ({ generateAnswerCard: m.generateAnswerCard, isOffline: () => !process.env.ANTHROPIC_API_KEY }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard }));
 vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: m.enforceRateLimit }));
 vi.mock("@/lib/moderation/service", () => ({ autoCheckResponse: m.autoCheckResponse }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent }));
 
+import { afterEach } from "vitest";
 import { testApp } from "@/routes/__tests__/helpers";
 import { answerKey, answerSlug } from "@/lib/answer/key";
 
@@ -32,6 +33,7 @@ const today = new Date().toISOString().slice(0, 10);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.ANTHROPIC_API_KEY = "k";
   m.enforceRateLimit.mockResolvedValue({ blocked: false, headers: {} });
   m.retrieveRelevantChunks.mockReturnValue(chunks);
   m.generateAnswerCard.mockResolvedValue(gen);
@@ -41,6 +43,7 @@ beforeEach(() => {
   m.saveCard.mockImplementation(async (_k: string, c: unknown) => c);
 });
 
+afterEach(() => { delete process.env.ANTHROPIC_API_KEY; });
 const ask = (payload: unknown) => app.inject({ method: "POST", url: "/api/ask", payload: payload as object });
 
 describe("POST /api/ask", () => {
@@ -60,7 +63,7 @@ describe("POST /api/ask", () => {
     expect(res.json().status).toBe("answered");
     expect(m.findByKey).toHaveBeenCalledWith(key);
     expect(m.retrieveRelevantChunks).toHaveBeenCalledWith("who appoints the pm", 5);
-    expect(m.autoCheckResponse).toHaveBeenCalledWith("The President.\nArt 75.\nArt. 75 The PM is appointed by the President.");
+    expect(m.autoCheckResponse).toHaveBeenCalledWith("who appoints the pm\nThe President.\nArt 75.\nArt. 75 The PM is appointed by the President.\na\nb\nc");
     expect(m.saveCard).toHaveBeenCalledWith(key, { ...gen, slug: answerSlug("who appoints the pm", key) });
   });
 
@@ -72,7 +75,7 @@ describe("POST /api/ask", () => {
       status: "no_sourced_answer", question: "who appoints the pm",
       nearest: [
         { ref: "Art. 75", label: "Article 75", href: "/constitution?article=75" },
-        { ref: "Basic structure", label: "Basic structure", href: "/power" },
+        { ref: "Basic structure", label: "Basic structure", href: "/power-explorer" },
       ],
     });
     expect(m.saveCard).not.toHaveBeenCalled();
@@ -84,6 +87,30 @@ describe("POST /api/ask", () => {
     expect(res.json().status).toBe("no_sourced_answer");
     expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "ask.neutrality_block" }));
     expect(m.saveCard).not.toHaveBeenCalled();
+  });
+
+  it("neutrality scan also covers the question and follow-ups", async () => {
+    m.generateAnswerCard.mockResolvedValue({ ...gen, followUps: ["vote for party X", "b", "c"] });
+    await ask({ question: "who appoints the pm" });
+    expect(m.autoCheckResponse.mock.calls[0][0]).toContain("vote for party X");
+    expect(m.autoCheckResponse.mock.calls[0][0]).toContain("who appoints the pm");
+  });
+
+  it("keeps a Tamil question; emoji-only is 400", async () => {
+    const q = "பிரதமரை யார் நியமிக்கிறார்?";
+    expect((await ask({ question: q })).statusCode).toBe(200);
+    expect(m.retrieveRelevantChunks).toHaveBeenCalledWith("பிரதமரை யார் நியமிக்கிறார்?", 5);
+    const res = await ask({ question: "🙂🙂" });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "Invalid request" });
+  });
+
+  it("stores offline cards under an offline: key and offline- slug", async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    await ask({ question: "who appoints the pm" });
+    const hash = answerKey("who appoints the pm", today);
+    expect(m.findByKey).toHaveBeenCalledWith(`offline:${hash}`);
+    expect(m.saveCard).toHaveBeenCalledWith(`offline:${hash}`, expect.objectContaining({ slug: `offline-${answerSlug("who appoints the pm", hash)}` }));
   });
 
   it("accepts 500 Devanagari characters with emoji, rejects 501", async () => {

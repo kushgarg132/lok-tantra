@@ -7,11 +7,13 @@ export function stripHtml(input: string): string {
     .trim();
 }
 
+// Any letter, mark or digit in any script, plus basic punctuation. new RegExp: tsconfig target < es6 rejects the u flag in a literal.
+const QUERY_DISALLOWED = new RegExp("[^\\p{L}\\p{M}\\p{N}_\\s\\-.,?!:;'\"()[\\]@#]", "gu");
+
 // Sanitize a search query (allow letters, digits, spaces, common punctuation)
 export function sanitizeQuery(q: string, maxLen = 500): string {
   return stripHtml(q)
-    // eslint-disable-next-line no-control-regex
-    .replace(/[^\w\s\-.,?!:;'"()[\]@#ऀ-ॿঀ-৿਀-੿଀-୿]/g, " ")
+    .replace(QUERY_DISALLOWED, " ")
     .replace(/\s+/g, " ")
     .slice(0, maxLen)
     .trim();

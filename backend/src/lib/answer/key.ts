@@ -9,6 +9,6 @@ export function answerKey(question: string, asOf: string): string {
 }
 
 export function answerSlug(question: string, key: string): string {
-  const base = question.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
-  return `${base || "q"}-${key.slice(0, 8)}`;
+  const base = question.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 55).replace(/-+$/, "");
+  return `${base || "q"}-${key.slice(0, 12)}`;
 }
