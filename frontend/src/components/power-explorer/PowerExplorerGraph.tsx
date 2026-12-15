@@ -11,6 +11,7 @@ import { stateStyles } from "./nodes/card";
 import { CollapseButtons } from "./CollapseButtons";
 import { CitationTargets } from "./CitationTargets";
 import { AccessibilityCompanionList } from "./AccessibilityCompanionList";
+import { profileTarget } from "./profile-model";
 
 const EDGE: Record<Theme, string> = { light: "#64748b", dark: "#94a3b8" };
 const MIN_READABLE_ZOOM = 0.85;
@@ -135,13 +136,18 @@ export function PowerExplorerGraph() {
           cy!.nodes().toggleClass("tap-disabled", below);
         });
         // Tap rule (1.5 AC 9): a non-Focused node becomes the focus (the camera follows, see below); the Focused node
-        // will open the profile sheet (Story 2.1).
+        // opens the profile sheet (Story 2.1).
         cy.on("tap", "node", (evt) => {
           const node = evt.target as cytoscape.NodeSingular;
           const store = usePowerExplorerStore.getState();
           if (node.id() === store.focusedNodeId) {
-            // Re-expand after its × (Kush, 2026-12-15); with connections loaded this opens the profile sheet (Story 2.1).
-            if (node.id() !== store.rootId && !store.expansions[node.id()]) void store.expandNode(node.id());
+            // Re-expand after its × (Kush, 2026-12-15); with connections loaded this opens the profile sheet.
+            const collapsed = node.id() !== store.rootId && !store.expansions[node.id()] && !store.expandingNodeIds.includes(node.id());
+            if (collapsed) void store.expandNode(node.id());
+            else {
+              const data = store.nodes.find((n) => n.id === node.id());
+              if (data) store.openProfile(profileTarget(data));
+            }
             return;
           }
           void store.focusNode(node.id());

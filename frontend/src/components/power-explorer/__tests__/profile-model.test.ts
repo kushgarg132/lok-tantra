@@ -1,0 +1,61 @@
+import { describe, it, expect } from "vitest";
+import { headerFrom, nodeFor, profileProvenance, profileTarget, sectionsFor } from "@/components/power-explorer/profile-model";
+import type { GraphNodeData } from "@/types/power-explorer";
+
+const node = (over: Partial<GraphNodeData>): GraphNodeData => ({
+  id: "x", type: "office", label: "X", state: "vacant",
+  personId: null, occupantName: null, photoUrl: null, partyAbbreviation: null, partyTagSlot: null,
+  positionId: null, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
+  tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null,
+  ...over,
+});
+const pm = node({
+  id: "pos-pm", label: "Prime Minister", positionId: "pos-pm", state: "occupied",
+  personId: "p-1", occupantName: "A. Person", photoUrl: "/media/a.jpg", partyAbbreviation: "ABC", partyTagSlot: 1,
+});
+const vacant = node({ id: "pos-dpm", label: "Deputy Prime Minister", positionId: "pos-dpm", state: "vacant" });
+const parliament = node({ id: "inst-parl", type: "institution", label: "Parliament", state: "occupied" });
+
+describe("profile model (Story 2.1)", () => {
+  it("sectionsFor: fixed order, by kind only", () => {
+    expect(sectionsFor("office")).toEqual(["powers"]);
+    expect(sectionsFor("institution")).toEqual(["powers"]);
+    expect(sectionsFor("person")).toEqual(["career", "powers", "accountability"]);
+  });
+
+  it("profileProvenance names the date and source", () => {
+    expect(profileProvenance("Constitution of India", "2026-12-15")).toBe("Power Graph · 2026-12-15 · Source: Constitution of India");
+    expect(profileProvenance(null, "2026-12-15")).toBe("Power Graph · 2026-12-15 · Source: loading");
+  });
+
+  it("headerFrom an occupied office: office glyph and a holder row", () => {
+    expect(headerFrom(pm, "office")).toEqual({ title: "Prime Minister", glyph: "office", photoUrl: null, holder: { personId: "p-1", name: "A. Person" } });
+  });
+  it("headerFrom a vacant office and an institution: no holder", () => {
+    expect(headerFrom(vacant, "office")).toEqual({ title: "Deputy Prime Minister", glyph: "office", photoUrl: null, holder: null });
+    expect(headerFrom(parliament, "office")).toEqual({ title: "Parliament", glyph: "institution", photoUrl: null, holder: null });
+  });
+  it("headerFrom an office for its holder's person profile", () => {
+    expect(headerFrom(pm, "person")).toEqual({ title: "A. Person", glyph: "person", photoUrl: "/media/a.jpg", holder: null });
+  });
+  it("same header shape whatever the party (no party branching)", () => {
+    const other = { ...pm, partyAbbreviation: "XYZ", partyTagSlot: 5 };
+    const none = { ...pm, partyAbbreviation: null, partyTagSlot: null };
+    expect(headerFrom(other, "office")).toEqual(headerFrom(pm, "office"));
+    expect(headerFrom(none, "person")).toEqual(headerFrom(pm, "person"));
+  });
+
+  it("profileTarget: office/institution by position or node id, person node by id", () => {
+    expect(profileTarget(pm)).toEqual({ kind: "office", id: "pos-pm" });
+    expect(profileTarget(parliament)).toEqual({ kind: "office", id: "inst-parl" });
+    expect(profileTarget(node({ id: "p-9", type: "person", label: "B" }))).toEqual({ kind: "person", id: "p-9" });
+  });
+
+  it("nodeFor finds the profile's node, or null when it left the graph", () => {
+    const nodes = [pm, vacant, parliament];
+    expect(nodeFor({ kind: "office", id: "inst-parl" }, nodes)).toBe(parliament);
+    expect(nodeFor({ kind: "person", id: "p-1" }, nodes)).toBe(pm);
+    expect(nodeFor({ kind: "person", id: "p-2" }, nodes)).toBeNull();
+    expect(nodeFor({ kind: "office", id: "gone" }, nodes)).toBeNull();
+  });
+});

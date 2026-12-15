@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { apiFetch } from "@/lib/api/client";
 import { collapseNeighborhood, mergeNeighborhood, type Expansions } from "@/components/power-explorer/graph-model";
+import { nodeFor, type ProfileRef } from "@/components/power-explorer/profile-model";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from "@/types/power-explorer";
 
 /** Today's date in India, YYYY-MM-DD (the backend defaults to the same). */
@@ -50,6 +51,11 @@ interface PowerExplorerState {
   /** Date of the graph currently loaded (null before the first load): Back to the page keeps it (Kush, 2026-12-15). */
   loadedDate: string | null;
   closeCitation: () => void;
+  /** The open profile sheet (Story 2.1). */
+  profile: ProfileRef | null;
+  /** Open a profile, replacing any open one (no stacking, AC 7). */
+  openProfile: (p: ProfileRef) => void;
+  closeProfile: () => void;
 }
 
 // Each load gets a number; only the latest one may write (a slower older response is dropped).
@@ -75,9 +81,12 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   expandError: null,
   citation: null,
   loadedDate: null,
+  profile: null,
 
   openCitation: (c) => set((s) => ({ citation: { ...c, date: s.activeDate, seq: (s.citation?.seq ?? 0) + 1 } })),
   closeCitation: () => set({ citation: null }),
+  openProfile: (p) => set({ profile: p }),
+  closeProfile: () => set({ profile: null }),
 
   loadGraph: async () => {
     const seq = ++loadSeq;
@@ -87,11 +96,14 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
     try {
       const { data } = await apiFetch<{ data: TemporalGraph }>(`/api/graph/temporal?date=${get().activeDate}&depth=2`);
       if (seq !== loadSeq) return;
+      const profile = get().profile;
       set({
         nodes: data.nodes, edges: data.edges, tenureCache: data.tenures,
         rootId: data.rootId, focusedNodeId: data.rootId, isLoading: false, error: null,
         baseNodeIds: data.nodes.map((n) => n.id), expansions: {}, expandingNodeIds: [], expandError: null,
         loadedDate: get().activeDate, citation: null, // a new graph: an open citation belongs to the old one
+        // The profile stays open (and refetches for the new date) while its node is still in the graph.
+        profile: profile && nodeFor(profile, data.nodes) ? profile : null,
       });
     } catch (err) {
       if (seq !== loadSeq) return;
