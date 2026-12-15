@@ -29,8 +29,11 @@ export type RawSubgraph = { nodes: RawNode[]; edges: RawEdge[]; tenures: RawTenu
 // ── Mapping ───────────────────────────────────────────────────────────────────
 
 export const CONVENTION = "convention, not codified";
-// Word boundary so "Part 12" is not read as Article 12; "Arts." covers lists.
-const ARTICLE = /\bArt(?:icle|s)?\.?\s*(\d+[A-Z]?)\b/i;
+// One "Art./Article/Arts." group with its list or range, e.g. "Arts. 74, 75 and 78", "Art. 74-75", "Art. 75(1)(a)".
+// Word boundary so "Part 12" is not read as Article 12. Case-sensitive numbers so "and" is never a suffix.
+const NUM = String.raw`\d+[A-Z]{0,2}(?:\([^)]*\))*`;
+const ARTICLE_GROUP = new RegExp(String.raw`\b[Aa]rt(?:icles?|s)?\.?\s*(${NUM}(?:\s*(?:,|and|&|-|–|to)\s*${NUM})*)`, "g");
+const RANGE_MAX = 10; // "Art. 74-75" lists both; a wider range names only its ends
 
 const EDGE_TYPES: Record<string, { type: GraphEdgeData["type"]; label: string }> = {
   APPOINTS:   { type: "appoints",   label: "appoints" },
@@ -40,7 +43,24 @@ const EDGE_TYPES: Record<string, { type: GraphEdgeData["type"]; label: string }>
 };
 
 const day = (s: string | null) => (s ? new Date(s) : null);
-const articleOf = (basis: string | null) => basis?.match(ARTICLE)?.[1] ?? null;
+/** Every article number a basis cites, in order, deduped; sub-clauses dropped ("75(1)" -> "75"). */
+export function articlesOf(basis: string | null): string[] {
+  const out: string[] = [];
+  for (const [, group] of Array.from((basis ?? "").matchAll(ARTICLE_GROUP))) {
+    const tokens = Array.from(group.replace(/\([^)]*\)/g, "").matchAll(/(\d+)([A-Z]{0,2})|(-|–|to)/g));
+    tokens.forEach((t, i) => {
+      if (t[3]) return;
+      const prev = tokens[i - 1], from = tokens[i - 2];
+      if (prev?.[3] && from && !from[2] && !t[2]) {
+        const a = Number(from[1]), b = Number(t[1]);
+        if (b > a && b - a <= RANGE_MAX) for (let n = a + 1; n < b; n++) out.push(String(n));
+      }
+      out.push(t[1] + t[2]);
+    });
+  }
+  return Array.from(new Set(out));
+}
+const articleOf = (basis: string | null) => articlesOf(basis)[0] ?? null;
 
 /**
  * Office grounding shown on the node: the article number, else the source text as written
@@ -57,7 +77,7 @@ export function emptyNode(id: string, type: GraphNodeData["type"], label: string
   return {
     id, type, label, state: "vacant",
     personId: null, occupantName: null, photoUrl: null, partyAbbreviation: null, partyTagSlot: null,
-    positionId: null, constitutionalBasis: null,
+    positionId: null, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
     tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null,
   };
 }
@@ -84,6 +104,8 @@ export function buildTemporalGraph(raw: RawSubgraph, date: string, rootId: strin
     if (n.kind === "office") {
       node.positionId = n.id;
       node.constitutionalBasis = basisLabel(n.basis);
+      node.constitutionalArticles = articlesOf(n.basis);
+      node.constitutionalBasisText = n.basis?.trim() || null;
     }
     if (tenure) {
       node.personId = tenure.personId;
@@ -109,7 +131,8 @@ export function buildTemporalGraph(raw: RawSubgraph, date: string, rootId: strin
     const id = `${t.type}:${e.source}:${e.target}`;
     if (seen.has(id)) continue;
     seen.add(id);
-    edges.push({ id, source: e.source, target: e.target, type: t.type, label: t.label, citationArticle: articleOf(e.basis), citationId: null });
+    edges.push({ id, source: e.source, target: e.target, type: t.type, label: t.label,
+      citationArticle: articleOf(e.basis), citationArticles: articlesOf(e.basis), citationText: e.basis?.trim() || null, citationId: null });
   }
 
   const tenureSummaries: TenureSummary[] = raw.tenures.map((t) => ({

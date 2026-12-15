@@ -10,7 +10,7 @@ const graph: TemporalGraph = {
   nodes: [{
     id: "pm", type: "institution", label: "Prime Minister", state: "occupied",
     personId: null, occupantName: null, photoUrl: null, partyAbbreviation: null, partyTagSlot: null,
-    positionId: null, constitutionalBasis: null,
+    positionId: null, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
     tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null,
   }],
   edges: [],
@@ -97,7 +97,7 @@ describe("usePowerExplorerStore", () => {
 
 describe("expansion (Story 1.5)", () => {
   const node = (id: string) => ({ ...graph.nodes[0], id, label: id });
-  const e = (s: string, t: string) => ({ id: `reports_to:${s}:${t}`, source: s, target: t, type: "reports_to" as const, label: "reports to", citationArticle: null, citationId: null });
+  const e = (s: string, t: string) => ({ id: `reports_to:${s}:${t}`, source: s, target: t, type: "reports_to" as const, label: "reports to", citationArticle: null, citationArticles: [], citationText: null, citationId: null });
   const base: TemporalGraph = { ...graph, nodes: [node("pm"), node("a")], edges: [e("a", "pm")], rootId: "pm" };
   const st = () => usePowerExplorerStore.getState();
 

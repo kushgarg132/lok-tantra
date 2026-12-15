@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildTemporalGraph, emptyNode, basisLabel, isRealIsoDate, CONVENTION, type RawSubgraph } from "@/lib/services/temporal-graph";
+import { buildTemporalGraph, emptyNode, basisLabel, articlesOf, isRealIsoDate, CONVENTION, type RawSubgraph } from "@/lib/services/temporal-graph";
 
 const raw: RawSubgraph = {
   nodes: [
@@ -59,8 +59,8 @@ describe("buildTemporalGraph", () => {
   it("edges: typed, labelled, deduplicated, non-structural dropped, citation article parsed", () => {
     const g = buildTemporalGraph(raw, "2025-01-01");
     expect(g.edges).toEqual([
-      { id: "appoints:inst-pres:inst-pmo", source: "inst-pres", target: "inst-pmo", type: "appoints", label: "appoints", citationArticle: "75", citationId: null },
-      { id: "part_of:pos-pm:inst-pmo", source: "pos-pm", target: "inst-pmo", type: "part_of", label: "part of", citationArticle: null, citationId: null },
+      { id: "appoints:inst-pres:inst-pmo", source: "inst-pres", target: "inst-pmo", type: "appoints", label: "appoints", citationArticle: "75", citationArticles: ["75"], citationText: "Art. 75(1)", citationId: null },
+      { id: "part_of:pos-pm:inst-pmo", source: "pos-pm", target: "inst-pmo", type: "part_of", label: "part of", citationArticle: null, citationArticles: [], citationText: null, citationId: null },
     ]);
   });
 
@@ -96,5 +96,36 @@ describe("isRealIsoDate", () => {
     expect(isRealIsoDate("2024-00-10")).toBe(false);
     expect(isRealIsoDate("2024-2-1")).toBe(false);
     expect(isRealIsoDate("2024-02-01T00:00:00Z")).toBe(false);
+  });
+});
+
+describe("articlesOf (every article a basis cites, Story 1.6)", () => {
+  it.each([
+    ["Art. 75(1)", ["75"]],
+    ["Art. 52", ["52"]],
+    ["Article 239AA", ["239AA"]],
+    ["Art. 74-75", ["74", "75"]],
+    ["Arts. 74–75", ["74", "75"]],
+    ["Art. 74, 75 and 78", ["74", "75", "78"]],
+    ["Art. 74 read with Art. 75(1)(a)", ["74", "75"]],
+    ["Arts. 1 to 40", ["1", "40"]], // wider than 10: both ends only
+    ["Art. 75, 75(2)", ["75"]],
+    ["convention", []],
+    ["Part 12 of the CBR Act 1963", []],
+    [null, []],
+  ])("%s -> %j", (basis, expected) => {
+    expect(articlesOf(basis)).toEqual(expected);
+  });
+});
+
+describe("citation fields in the contract", () => {
+  it("Office nodes carry every article and the basis as written; other nodes carry none", () => {
+    const g = buildTemporalGraph(raw, "2020-01-01");
+    expect(node(g, "pos-pm")).toMatchObject({ constitutionalArticles: ["75"], constitutionalBasisText: "Art. 75(1)" });
+    expect(node(g, "pos-dpm")).toMatchObject({ constitutionalArticles: [], constitutionalBasisText: null });
+    expect(node(g, "inst-pres")).toMatchObject({ constitutionalArticles: [], constitutionalBasisText: null });
+  });
+  it("emptyNode has the new keys", () => {
+    expect(emptyNode("x", "office", "X")).toMatchObject({ constitutionalArticles: [], constitutionalBasisText: null });
   });
 });

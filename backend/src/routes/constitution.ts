@@ -30,6 +30,17 @@ export const CASE_LIST_SELECT = {
   articlesInterpreted: { select: { id: true, number: true, title: true } },
 } as const;
 
+// ─── GET /constitution/articles ──────────────────────────────────────────────
+
+// Citation panel (Story 1.6): explainers for 1-10 article numbers, e.g. ?numbers=74,75.
+const ArticlesQuery = z.object({
+  numbers: z.string()
+    .transform((s) => Array.from(new Set(s.split(","))))
+    .pipe(z.array(z.string().regex(/^\d{1,3}[A-Z]{0,2}$/)).min(1).max(10)),
+}).strict();
+
+const ARTICLE_SUMMARY_SELECT = { number: true, title: true, explanation: true, isRepealed: true } as const;
+
 // ─── GET /constitution/search ────────────────────────────────────────────────
 
 const ARTICLE_RE = /\bart(?:icle)?\.?\s*(\d+[A-Z]?(?:\(\d+\))?(?:\([a-z]\))?)/gi;
@@ -280,6 +291,14 @@ export const constitutionRoutes: FastifyPluginAsyncZod = async (app) => {
     ]);
 
     return { data: articles, total, limit, offset };
+  });
+
+  app.get("/constitution/articles", { schema: { querystring: ArticlesQuery } }, async (req) => {
+    const numbers = req.query.numbers;
+    const rows = await prisma.constitutionArticle.findMany({ where: { number: { in: numbers } }, select: ARTICLE_SUMMARY_SELECT });
+    const byNumber = new Map(rows.map((r) => [r.number, r]));
+    // Requested order; numbers not in the DB are left out (the panel says the explainer is not recorded yet).
+    return { data: numbers.flatMap((n) => byNumber.get(n) ?? []) };
   });
 
   app.get("/constitution/search", { schema: { querystring: SearchQuery } }, async (req) => {

@@ -249,3 +249,31 @@ describe("POST /api/constitution/explain", () => {
     });
   });
 });
+
+describe("GET /api/constitution/articles (citation panel, Story 1.6)", () => {
+  const row = (number: string) => ({ number, title: `T${number}`, explanation: `E${number}`, isRepealed: false });
+
+  it("returns the requested articles in the requested order, unknown omitted, never the full text", async () => {
+    prisma.constitutionArticle.findMany.mockResolvedValue([row("75"), row("74")]);
+    const res = await get("/api/constitution/articles?numbers=75,999,74");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: [row("75"), row("74")] });
+    const call = prisma.constitutionArticle.findMany.mock.calls[0][0];
+    expect(call.where).toEqual({ number: { in: ["75", "999", "74"] } });
+    expect(call.select).toEqual({ number: true, title: true, explanation: true, isRepealed: true });
+  });
+
+  it("dedupes repeated numbers and accepts suffixed articles", async () => {
+    prisma.constitutionArticle.findMany.mockResolvedValue([row("239AA")]);
+    expect((await get("/api/constitution/articles?numbers=239AA,239AA")).json()).toEqual({ data: [row("239AA")] });
+    expect(prisma.constitutionArticle.findMany.mock.calls[0][0].where).toEqual({ number: { in: ["239AA"] } });
+  });
+
+  it.each(["", "numbers=", "numbers=75;drop", "numbers=1,2,3,4,5,6,7,8,9,10,11", "numbers=75&x=1", "numbers=1234"])(
+    "400 on %j", async (qs) => {
+      const res = await get(`/api/constitution/articles?${qs}`);
+      expect(res.statusCode).toBe(400);
+      expect(prisma.constitutionArticle.findMany).not.toHaveBeenCalled();
+    },
+  );
+});

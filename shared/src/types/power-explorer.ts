@@ -19,6 +19,10 @@ export interface GraphNodeData {
   // Office-specific
   positionId: string | null;
   constitutionalBasis: string | null;
+  /** Every article number the Office's basis cites ([] = none, e.g. a statute or convention). */
+  constitutionalArticles: string[];
+  /** The basis as written, e.g. "Art. 75(1)"; null when not recorded. */
+  constitutionalBasisText: string | null;
   // Tenure context
   tenureStartDate: string | null;
   tenureEndDate: string | null;
@@ -33,6 +37,10 @@ export interface GraphEdgeData {
   type: "reports_to" | "appoints" | "supervises" | "elected_from" | "part_of";
   label: string;
   citationArticle: string | null;
+  /** Every article number the edge's basis cites ([] = none). */
+  citationArticles: string[];
+  /** The basis as written, e.g. "Art. 74-75"; null when not recorded. */
+  citationText: string | null;
   citationId: string | null;
 }
 

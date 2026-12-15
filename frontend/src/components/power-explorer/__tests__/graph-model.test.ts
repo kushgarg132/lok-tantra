@@ -7,7 +7,7 @@ import {
 const base: GraphNodeData = {
   id: "", type: "office", label: "", state: "vacant",
   personId: null, occupantName: null, photoUrl: null, partyAbbreviation: null, partyTagSlot: null,
-  positionId: null, constitutionalBasis: null,
+  positionId: null, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
   tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null,
 };
 const office = (id: string, party: string | null, extra: Partial<GraphNodeData> = {}): GraphNodeData => ({
@@ -16,7 +16,7 @@ const office = (id: string, party: string | null, extra: Partial<GraphNodeData> 
   ...extra,
 });
 const edge = (source: string, target: string, citationArticle: string | null = null): GraphEdgeData => ({
-  id: `reports_to:${source}:${target}`, source, target, type: "reports_to", label: "reports to", citationArticle, citationId: null,
+  id: `reports_to:${source}:${target}`, source, target, type: "reports_to", label: "reports to", citationArticle, citationArticles: citationArticle ? [citationArticle] : [], citationText: citationArticle && `Art. ${citationArticle}`, citationId: null,
 });
 
 describe("assignPartySlots", () => {
