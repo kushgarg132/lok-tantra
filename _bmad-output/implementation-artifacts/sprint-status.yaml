@@ -57,7 +57,7 @@ development_status:
   1-3-temporal-graph-api: done
   1-4-power-explorer-graph-renderer: done
   1-5-node-expansion-graph-traversal: done
-  1-6-citation-panel: backlog
+  1-6-citation-panel: ready-for-dev
   1-7-accessibility-companion-list: backlog
   epic-1-retrospective: optional
 
