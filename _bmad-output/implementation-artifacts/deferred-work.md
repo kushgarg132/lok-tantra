@@ -79,3 +79,8 @@
 - New neighbours of an expanded node can land outside the viewport (rings 2+ or a small phone screen); the camera stays on the expanded node. Needs a mobile check and a decision on zoom vs readable size.
 - graph-traverse (camera move) only runs from a canvas tap. Story 1.7's connections list and Search need it exposed, e.g. a store camera target the graph follows.
 - No component tests for the tap rule, traverse/reduced motion, canvas placement or CollapseButtons: the frontend has no DOM test setup (vitest node environment). Covered only by the Story 1.5 browser check.
+
+## Deferred from: code review of 1-6-citation-panel.md (2026-12-15)
+
+- The citation sheet has no exit animation: it unmounts on close (no AnimatePresence). Revisit when Story 2.1 builds the profile sheet on the same component.
+- No component tests for Sheet (Escape on the top sheet only, focus return, swipe-to-close), CitationPanel loading/error states, CitationTargets placement or the `/constitution?article=` deep link: the frontend has no DOM test setup (vitest node environment). Covered only by the Story 1.6 browser check.

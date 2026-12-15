@@ -4,7 +4,7 @@ baseline_commit: 728d46a
 
 # Story 1.6: Citation Panel
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 1 (Story 1.6), architecture §5.3 and the FR-6 row, DESIGN.md (edge, citation-panel, sheet snap points, typography), EXPERIENCE.md, and the Story 1.4/1.5 code and reviews. -->
 
@@ -69,6 +69,26 @@ so that I understand the legal basis of power relationships without leaving the 
 - [x] Task 7: Verify
   - [x] 7.1 `npm test -w backend`, `npm test -w frontend`, `npm run typecheck`, `npm run check:boundaries -w frontend`, `npm run build -w frontend` (no DB/Redis env).
   - [x] 7.2 Local check (fixture Neo4j as in Story 1.5, plus a scratch Postgres or a Prisma mock for the articles route — the scratch `serve.ts` can stub `prisma.constitutionArticle.findMany` for the check). Headless Chromium at 375×812 and 1280×900: the Focused PM Office shows an "Art. 75" chip; tapping it opens the sheet at half (mobile) / side panel (desktop) with the accent rule, mono reference, explainer, link and provenance; a cited edge's midpoint button opens it; an edge with "Art. 74-75" lists two blocks; the graph pans/taps behind the sheet at half; swipe down → peek → closed; Escape and × close, focus returns to the button, the viewport doesn't move; the article link goes to `/constitution?article=75`, which shows Article 75 expanded; Back returns to the graph; forced 500 on the articles route shows the inline error with Retry; reduced motion: no slide animation.
+
+### Review Findings
+
+Code review 2026-12-15 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). 1 decision, 12 patches, 2 deferred, 4 dismissed (no route collision: `/constitution` and `/constitution/articles` are distinct and the route tests boot the app; `/constitution` was already `force-dynamic`, so `?article=` adds no backend calls; the deep-link key is `article.number`, matching the expand key; the Safari "button not focused on click" case is covered by the explicit opener patch).
+
+- [x] [Review][Decision] Back from `/constitution` does not restore the graph — resolved (Kush, 2026-12-15): keep the loaded graph for the same date (no reload on Back); applied as a patch. `PowerExplorer` calls `loadGraph()` on every mount, which resets focus to the PM and drops expansions, so "Read Article N in full" then Back loses the user's place. Options: keep the loaded graph when it is for the same date (skip the reload), or always reload fresh data (accept the reset; Story 3.4 owns the focused-anchor rule).
+- [x] [Review][Patch] A citation with more than 10 articles (seeded "Art. 52-62" expands to 11) or a 4-digit number makes the route answer 400 for the whole request; Retry repeats it forever. Fetch in chunks of 10, and stop the parser reading ordinals/years ("10th Schedule", "1950") as articles [backend/src/lib/services/temporal-graph.ts:articlesOf, frontend/src/components/power-explorer/CitationPanel.tsx]
+- [x] [Review][Patch] Opening another citation while the panel is open keeps the old snap, scroll and opener, and doesn't move focus to ×; remount the sheet per citation and pass the tapped button as the explicit return-focus target (also covers browsers that don't focus a clicked button) [frontend/src/components/ui/Sheet.tsx, frontend/src/store/powerExplorerStore.ts]
+- [x] [Review][Patch] The citation stays in the store after leaving the page, so Back reopens a stale panel over the graph; close it on unmount and on loadGraph [frontend/src/components/power-explorer/PowerExplorer.tsx]
+- [x] [Review][Patch] Swipe area on mobile is ~18px tall; make the handle row at least 44px [frontend/src/components/ui/Sheet.tsx]
+- [x] [Review][Patch] SheetStack runs a side effect (closing the replaced sheet) inside a state updater, which can fire twice; and it only mounts with the citation, so it can't host the profile sheet (AC 9). Move the stack to its own light module, mount it once around the explorer, close the replaced sheet outside the updater [frontend/src/components/ui/Sheet.tsx, PowerExplorer.tsx]
+- [x] [Review][Patch] On desktop the first render takes the mobile path (useMdUp starts false), so the side panel grows from height 0 instead of sliding in; initialise from matchMedia [frontend/src/components/ui/Sheet.tsx:useMdUp]
+- [x] [Review][Patch] For one frame an uncached article shows "not in LokTantra's records yet"; each failed article renders its own role=alert (repeated announcements) and Retry swaps the focused button away. Derive pending from the cache, show one alert with one Retry that stays mounted (disabled, "Retrying…") [frontend/src/components/power-explorer/CitationPanel.tsx]
+- [x] [Review][Patch] Provenance date reads the live activeDate; record the date on the citation when it opens [frontend/src/components/power-explorer/CitationPanel.tsx, store]
+- [x] [Review][Patch] Office chip hit area has no min width (44px only by accident of text width); edge target aria-labels can read "undefined" when a node label is missing [frontend/src/components/power-explorer/CitationTargets.tsx]
+- [x] [Review][Patch] At md+ targets under the open 400px side panel stay focusable/clickable; skip targets behind it [frontend/src/components/power-explorer/CitationTargets.tsx]
+- [x] [Review][Patch] `articleReference("75", "Art. 75, 75(2)")` gives "Article 75(2)", narrowing a citation of the whole article; prefer the bare article when it is cited bare. Article prefix lost case-insensitivity ("ARTICLE 75" no longer parsed) [frontend/src/components/power-explorer/citation-model.ts, backend temporal-graph.ts]
+- [x] [Review][Patch] Deep link only applies on first mount: a soft navigation from `?article=74` to `?article=75` keeps the old tab/expansion; key the explorer on the article [frontend/src/app/constitution/page.tsx]
+- [x] [Review][Defer] No exit animation: the panel unmounts on close (no AnimatePresence) — deferred, cosmetic; revisit with Story 2.1's sheet
+- [x] [Review][Defer] No component tests for Sheet (Escape on the top sheet, focus return, swipe-to-close), CitationPanel states, CitationTargets placement or the deep link; the frontend has no DOM test setup — deferred, covered by the browser check (same gap as Story 1.5)
 
 ## Dev Notes
 
@@ -154,6 +174,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `Sheet` (`components/ui/`): non-modal, half by default, pointer-event swipe (one step per swipe, 60px or 500px/s), side panel at md+, Escape/× close only the top sheet, focus back to the opener or `[data-sheet-return]`, pinned `footer`, `SheetStack` with max depth 2 (pure logic in `sheet-model.ts`, tested).
 - `CitationTargets` share `useCyFrame` with `CollapseButtons` (extracted). The office chip straddles the card's bottom border at the left, clear of the card text, the × and the party chip.
 - `SheetStack` currently wraps only the citation panel and mounts with it (lazy chunk); Story 2.1 moves it up to wrap the profile sheet too.
+- Review patches: articles fetched in batches of 10 with in-flight dedupe (seeded "Art. 52-62" = 11); parser reads at most 3 digits with an upper-case suffix and nothing glued after it (no "10th", no years), any-case "Art./Article" prefix; one sheet per citation (`key={seq}`) with the tapped button as `returnFocus`; citation carries its graph date; `loadGraph` closes the citation and records `loadedDate`, and Back keeps a graph already loaded for the same date (Kush's decision); the stack lives in `ui/sheet-stack.tsx` (no framer-motion), mounted once around the explorer, closing a replaced sheet outside the state updater; `useMdUp` reads matchMedia at once; 44px handle row; one error notice with a Retry that stays mounted; chip `minWidth` 44; targets under the md+ side panel are not rendered; `articleReference` keeps a bare citation whole; the constitution explorer is keyed on `?article=`.
 - `/constitution?article=N` opens the articles tab with that article expanded and scrolled into view (static article data fills in without Postgres, so the deep link worked in the check).
 
 ### File List
@@ -171,3 +192,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-15: Story created (bmad-create-story) with Kush's decisions (focused-area DOM targets, shared Sheet). Status → ready-for-dev.
 - 2026-12-15: Implemented (bmad-dev-story). Backend 503 passed / 7 skipped, frontend 70, typecheck, boundaries and build green; browser check passed at 1280 and 375. Status → review.
+- 2026-12-15: Code review (3 layers): 1 decision (keep the graph on Back), 12 patches applied, 2 deferred, 4 dismissed. Backend 508 passed / 7 skipped, frontend 73, browser checks rerun. Status done.
