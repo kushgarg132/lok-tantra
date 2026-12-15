@@ -1,8 +1,10 @@
-# Production on the Oracle VM (Story 5.5, first cut): the Fastify API plus a private Redis.
-# Postgres is the host's shared-postgres (database `loktantra`), reached over the external
-# `shared-db` network; the frontend is on Vercel. Neo4j and the worker are not deployed yet,
-# so graph routes degrade. Secrets live in backend/.env in the deploy clone (gitignored).
-#   export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml up -d --build backend
+# Production on the Oracle VM (Story 5.5): the Fastify API, the BullMQ worker (legacy ingestors +
+# neo4j-sync consumer), a private Redis and a private Neo4j (no host ports). Postgres is the host's
+# shared-postgres (database `loktantra`), reached over the external `shared-db` network; the
+# frontend is on Vercel. Secrets live in backend/.env in the deploy clone (gitignored); Neo4j reads
+# NEO4J_PASSWORD from the root .env there (compose interpolation).
+#   export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker \
+#     && docker compose -f docker-compose.vm.yml up -d backend worker
 name: loktantra
 
 services:
@@ -16,6 +18,23 @@ services:
       timeout: 3s
       retries: 5
 
+  neo4j:
+    image: neo4j:5
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set NEO4J_PASSWORD in the root .env}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 1g
+      NEO4J_server_memory_pagecache_size: 512m
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/7687"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
   backend:
     build:
       context: .
@@ -24,6 +43,7 @@ services:
     restart: unless-stopped
     depends_on:
       redis: { condition: service_healthy }
+      neo4j: { condition: service_healthy }
     ports:
       - "127.0.0.1:8087:4000"
     env_file:
@@ -31,8 +51,33 @@ services:
     environment:
       NODE_ENV: production
       REDIS_URL: redis://redis:6379
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD}
       GIT_SHA: ${GIT_SHA:-dev}
     networks: [default, shared-db]
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.worker
+    container_name: loktantra-worker
+    restart: unless-stopped
+    depends_on:
+      redis: { condition: service_healthy }
+      neo4j: { condition: service_healthy }
+    env_file:
+      - backend/.env
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD}
+    networks: [default, shared-db]
+
+volumes:
+  neo4j_data:
 
 networks:
   shared-db:
