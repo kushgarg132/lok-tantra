@@ -50,6 +50,8 @@ export interface TemporalGraph {
   edges: GraphEdgeData[];
   resolvedDate: string;
   tenures: TenureSummary[];
+  /** The start node (the PM for /graph/temporal), the graph's initial focus; null when the graph is empty. */
+  rootId: string | null;
 }
 
 // ── Neo4j Sync Event ─────────────────────────────────────────

@@ -33,7 +33,8 @@ RETURN n.id AS id,
        coalesce(n.title, n.name, n.id) AS label,
        n.constitutionalBasis AS basis,
        toString(w.establishedOn) AS establishedOn,
-       toString(w.abolishedOn) AS abolishedOn
+       toString(w.abolishedOn) AS abolishedOn,
+       n.slug AS slug
 `;
 
 const SUBGRAPH_EDGES_CYPHER = `
@@ -222,7 +223,8 @@ export class GraphService {
       this.executeQuery<RawEdge>(SUBGRAPH_EDGES_CYPHER, { ids }, true),
       this.executeQuery<RawTenure>(SUBGRAPH_TENURES_CYPHER, { ids: nodes.filter((n) => n.kind === "office").map((n) => n.id) }, true),
     ]);
-    return buildTemporalGraph({ nodes, edges, tenures }, date);
+    const rootId = by === "id" ? start : nodes.find((n) => n.kind === "institution" && n.slug === start)?.id ?? null;
+    return buildTemporalGraph({ nodes, edges, tenures }, date, rootId);
   }
 
   /** National-layer graph centered on the PM, resolved at `date` (YYYY-MM-DD). Empty if the PM node is missing. */
@@ -230,7 +232,7 @@ export class GraphService {
     const graph = await this.loadSubgraph("slug", "pm", depth, true, date);
     if (graph) return graph;
     console.warn("[GraphService] No Institution with slug 'pm' in Neo4j; returning an empty graph. Run scripts/seed-neo4j.ts.");
-    return { nodes: [], edges: [], resolvedDate: date, tenures: [] };
+    return { nodes: [], edges: [], resolvedDate: date, tenures: [], rootId: null };
   }
 
   /** One-hop neighborhood of an Institution or Office at `date`; null if the node does not exist. */

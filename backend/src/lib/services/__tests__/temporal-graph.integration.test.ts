@@ -44,6 +44,7 @@ describe.skipIf(!uri)("GraphService temporal methods against a real Neo4j", () =
     const ids = g.nodes.map((n) => n.id);
     expect(ids).toEqual(expect.arrayContaining([p + "pmo", p + "pres", p + "pm", p + "dpm"]));
     expect(ids).not.toContain(p + "far"); // 2 hops away, depth 1
+    expect(g.rootId).toBe(p + "pmo");
     expect(g.nodes.find((n) => n.id === p + "pm")).toMatchObject({
       state: "occupied", personId: p + "b", photoUrl: "https://x/b.jpg", partyAbbreviation: "BJP", partyTagSlot: null,
       tenureStartDate: "2014-05-26", constitutionalBasis: "75",

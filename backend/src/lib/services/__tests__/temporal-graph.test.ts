@@ -24,6 +24,12 @@ const raw: RawSubgraph = {
 const node = (g: ReturnType<typeof buildTemporalGraph>, id: string) => g.nodes.find((n) => n.id === id)!;
 
 describe("buildTemporalGraph", () => {
+  it("rootId: the start node when it is in the graph, else null", () => {
+    expect(buildTemporalGraph(raw, "2025-01-01", "inst-pmo").rootId).toBe("inst-pmo");
+    expect(buildTemporalGraph(raw, "2025-01-01", "missing").rootId).toBeNull();
+    expect(buildTemporalGraph(raw, "2025-01-01").rootId).toBeNull();
+  });
+
   it("current date: PM occupied with occupant fields, DPM vacant", () => {
     const g = buildTemporalGraph(raw, "2025-01-01");
     expect(node(g, "pos-pm")).toMatchObject({

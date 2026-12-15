@@ -10,6 +10,7 @@ export type RawNode = {
   basis: string | null;
   establishedOn: string | null;
   abolishedOn: string | null;
+  slug?: string | null;
 };
 export type RawEdge = { source: string; rel: string; target: string; basis: string | null };
 export type RawTenure = {
@@ -61,8 +62,8 @@ export function emptyNode(id: string, type: GraphNodeData["type"], label: string
   };
 }
 
-/** Resolve every Node to its state at `date` and map to the graph contract. Pure. */
-export function buildTemporalGraph(raw: RawSubgraph, date: string): TemporalGraph {
+/** Resolve every Node to its state at `date` and map to the graph contract. Pure. `rootId` = the start node. */
+export function buildTemporalGraph(raw: RawSubgraph, date: string, rootId: string | null = null): TemporalGraph {
   const at = new Date(date);
   const tenures = raw.tenures.map((t) => ({ ...t, startDate: new Date(t.startDate), endDate: day(t.endDate) }));
 
@@ -115,7 +116,7 @@ export function buildTemporalGraph(raw: RawSubgraph, date: string): TemporalGrap
     positionId: t.positionId, personId: t.personId, startDate: t.startDate, endDate: t.endDate, startDateApproximate: t.startDateApproximate,
   }));
 
-  return { nodes, edges, resolvedDate: date, tenures: tenureSummaries };
+  return { nodes, edges, resolvedDate: date, tenures: tenureSummaries, rootId: rootId && nodes.some((n) => n.id === rootId) ? rootId : null };
 }
 
 // ── Request params ────────────────────────────────────────────────────────────
