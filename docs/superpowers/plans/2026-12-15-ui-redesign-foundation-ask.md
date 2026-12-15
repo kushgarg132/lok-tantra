@@ -241,7 +241,7 @@ it("treats a refusal stop_reason as no sourced answer", async () => { /* stop_re
 
 - [ ] **Step 1: Write the failing tests.**
   - `key.test.ts`: `normalizeQuestion("  Who appoints the PM?? ")` is `"who appoints the pm"`; `answerKey` is equal for `"Who appoints the PM?"` and `"who appoints  the pm"` with the same date and differs across dates; `answerSlug("Who appoints the PM?", "abcdef1234")` is `"who-appoints-the-pm-abcdef12"`; a Devanagari-only question gives a slug starting `"q-"`.
-  - `store.test.ts` (mock `@/lib/db/prisma` or the project's Prisma client module, as other data tests do): `saveCard` called twice with the same key resolves both times to the same stored card (implement with `upsert` keyed on `key`, `update: {}`), and `findBySlug` returns `null` for an unknown slug.
+  - `store.test.ts` (mock `prisma` from `@/lib/db` with `vi.mock("@/lib/db", () => ({ prisma }))`, as `routes/__tests__/views-learn.test.ts` does): `saveCard` called twice with the same key resolves both times to the same stored card (implement with `upsert` keyed on `key`, `update: {}`), and `findBySlug` returns `null` for an unknown slug.
 - [ ] **Step 2: Run** `npx vitest run src/lib/answer -w backend`. Expected: FAIL.
 - [ ] **Step 3: Add the model and implement `key.ts` and `store.ts`.** `npm run db:generate -w backend`.
 - [ ] **Step 4: Run the tests and `npm run typecheck -w backend`.** Expected: PASS.
@@ -326,7 +326,7 @@ Not an implementation task. Build the three direction comps from spec §8.1 (Gaz
   - `highlightParts(quote: string, highlight: string): { text: string; marked: boolean }[]` (case-insensitive first match; whole quote unmarked when absent).
   - `compareWidths(items): { label: string; value: number; pct: number }[]` (`pct` relative to the max, 0–100).
   - `exploreHref(card: AnswerCard): string` → relation: `/power?focus=<first office or institution node id>&on=<asOf>`; article: `/constitution?article=<n>`; others: `/power?on=<asOf>`.
-  - `<AnswerCard card={…} onFollowUp={(q: string) => void} />` and `<AnswerCardSkeleton question={…} />`; the provenance line always rendered, never behind a disclosure; Why collapsed by default (`<details>`).
+  - `<AnswerCard card={…} onFollowUp={(q: string) => void} />` and `<AnswerCardSkeleton question={…} />`; the provenance line always rendered, never behind a disclosure; Why collapsed by default (`<details>`); each citation chip opens a `HoverCard` with the citation's `text` and `source` at 768 px and above, and a `Sheet` below 768 px.
 - [ ] **Step 1: Write the failing tests** for the four pure functions with the exact outputs above (include a highlight not found in the quote, and a compare list with one zero value).
 - [ ] **Step 2: Run** `npm test -w frontend`. Expected: FAIL.
 - [ ] **Step 3: Implement** the model and components. `RelationBlock` draws nodes as positioned elements and edges as one `aria-hidden` SVG, circles for `person`, rounded squares for `office`/`institution`, and lists the relations as text for screen readers. `CompareBlock` uses one neutral bar colour. Share images reuse these components later, so keep them free of client-only hooks.
@@ -360,7 +360,7 @@ Not an implementation task. Build the three direction comps from spec §8.1 (Gaz
 
 **Interfaces:**
 - Produces: `HUBS` in `hubs.ts`: `[{ id: "ask", href: "/" }, { id: "power", href: "/power-explorer" }, { id: "constitution", href: "/constitution" }, { id: "me", href: "/representatives" }, { id: "elections", href: "/elections" }]` (labels via `t("nav.<id>")`). Hrefs point at today's routes until each hub's own plan moves it.
-- `BottomNav` shows below 768 px, `TopNav` at 768 px and above. `AskBar` is pinned above `BottomNav` on phones and hidden on the home page (which has its own). `CommandDialog` opens on ⌘K / Ctrl+K (a listener on the shell, not a global keydown on `document` from components) and from a search button in `TopNav`; submitting asks the question and shows the card in the dialog; it also lists matching `SUGGESTED_QUESTIONS` as you type.
+- `BottomNav` shows below 768 px, `TopNav` at 768 px and above. `AskBar` is pinned above `BottomNav` on phones and hidden on the home page (which has its own). `CommandDialog` opens on ⌘K / Ctrl+K (a listener on the shell, not a global keydown on `document` from components) and from a search button in `TopNav`; submitting asks the question and shows the card in the dialog; it also lists matching `SUGGESTED_QUESTIONS` as you type. `AskBar` and `CommandDialog` pass the current URL's `on` query parameter (spec §5.2) to `ask(question, on)`.
 - [ ] **Step 1: Build the components** with Task 10 primitives and `useAsk`.
 - [ ] **Step 2: Verify** at 390 px and 1280 px widths in the browser: tabs reach every hub, ⌘K opens and Esc closes the dialog, focus returns to the trigger, the AskBar does not cover page content (pad the main area by its height).
 - [ ] **Step 3: Run** `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend`. Expected: PASS.
