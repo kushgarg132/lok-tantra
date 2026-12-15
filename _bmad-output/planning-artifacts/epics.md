@@ -39,6 +39,12 @@ FR-10: Accountability Data, election results, bills, acts, and Constitution Benc
 
 FR-11: An admin can review, approve, edit, reject, or undo any detected change. Changes failing a rule, unmatched records, and AI-written text are never shown before approval. Mass-change runs are held as a whole. Every review action is logged.
 
+FR-12: A user can ask a plain-language question about Indian governance and get an answer card: a short answer (at most 25 words), one visual block (relation, article, timeline, stat or compare), a Why (at most 3 sentences), citations that each come from a retrieved source, a provenance line and exactly 3 follow-up questions. When no sourced answer exists, the user sees "no sourced answer" with the nearest pages instead. Unsourced or non-neutral text is never shown (redesign spec 2026-12-15).
+
+FR-13: Every answered card has a permanent shareable URL (`/a/<slug>`) and a share image showing the question, the short answer and the provenance line.
+
+FR-14: A user can select text anywhere in the app and tap "Explain this" to get an answer card for it.
+
 ### Non-Functional Requirements
 
 NFR-1: Performance — initial graph load and re-render must be interactive on mobile within a budget TBD by performance spike (PRD Open Question #1). Pre-approved fallback: anchored-to-transitions scrubber if continuous scrub can't hit the budget.
@@ -93,15 +99,15 @@ AR-16: Separate backend (Fastify, TypeScript) and frontend (Next.js) apps in one
 
 UX-DR1: Implement party-tag color palette — 6 colors in violet→magenta→rose arc (hues 250°–330°, 30% saturation, 48% lightness, 16° intervals) plus overflow neutral gray. Deterministic alphabetical assignment by party abbreviation (DESIGN.md Colors).
 
-UX-DR2: Build `node-card-person` component — circle shape, saffron register, headline typography name, party-tag chip, Office label, persistent provenance line ("Power Graph · [date] · Source: [source]") inside the card frame (DESIGN.md Components).
+UX-DR2: Build `node-card-person` component — circle shape, ink register (Gazette, see UX-DR25; saffron dropped as party-coded), headline typography name, party-tag chip, Office label, persistent provenance line ("Power Graph · [date] · Source: [source]") inside the card frame (DESIGN.md Components).
 
-UX-DR3: Build `node-card-office` component — rounded-square shape, navy register, headline title, occupant inset or state glyph, same provenance line as person card (DESIGN.md Components).
+UX-DR3: Build `node-card-office` component — rounded-square shape (2px corners), ink register (Gazette, see UX-DR25), headline title, occupant inset or state glyph, same provenance line as person card (DESIGN.md Components).
 
-UX-DR4: Build `edge` component — directional line/arc with arrowhead, relationship-type label, optional citation dot in chakra-400 (DESIGN.md Components).
+UX-DR4: Build `edge` component — directional line/arc with arrowhead, relationship-type label, optional citation dot in the citation accent `--color-cite` (Gazette vermilion, see UX-DR25).
 
 UX-DR5: Build `party-tag-chip` component — rounded-full, neutral surface fill, party color renders only as small leading dot beside data-font abbreviation (DESIGN.md Components).
 
-UX-DR6: Build `citation-panel` component — overlay sheet with chakra accent rule, data-font Article reference, body-font plain-language explainer, link to `/constitution` (DESIGN.md Components).
+UX-DR6: Build `citation-panel` component — overlay sheet with a `--color-cite` accent rule (Gazette, see UX-DR25), data-font Article reference, body-font plain-language explainer, link to `/constitution` (DESIGN.md Components).
 
 UX-DR7: Build `time-travel-scrubber` component — continuous track/fill/thumb, data-font date readout, approximate-date glyph for year-only records (DESIGN.md Components).
 
@@ -129,13 +135,17 @@ UX-DR18: Build `AccessibilityCompanionList` — hidden DOM list mirroring focuse
 
 UX-DR19: Enforce 44px minimum tap target at all zoom levels. Below-threshold Nodes become tap-disabled but reachable via Search and connections list (DESIGN.md Layout, EXPERIENCE.md).
 
-UX-DR20: Dark mode as default canvas register (navy.900 background). Light mode fully supported via class-strategy toggle (DESIGN.md Brand & Style).
+UX-DR20: Light mode (Gazette paper `#FBFAF6`) is the default canvas when the user has made no choice. Dark mode (`#121110`) is fully designed and available through the class-strategy toggle. Changed 2026-12-15 by the owner with the redesign; previously dark navy.900 by default.
 
 UX-DR21: Bottom-sheet snap points — peek (120px) / half (50vh) / full (92vh). Swipe-down to step through snap points. Graph visible and interactive at peek/half (EXPERIENCE.md Component Patterns).
 
 UX-DR22: Responsive scale-up for ≥md viewports — canvas gains breathing room, profile/citation may render as side panels rather than bottom sheets [ASSUMPTION] (EXPERIENCE.md Responsive).
 
 UX-DR23: Hover progressive enhancement for pointer input — light preview highlight on hover, never a required interaction path (EXPERIENCE.md Responsive).
+
+UX-DR24: Global shell — bottom tabs below 768 px, top navigation at 768 px and above, a pinned Ask bar on phones (hidden on the home page), and a Ctrl/⌘K command dialog that asks questions and lists suggested ones (redesign spec 2026-12-15).
+
+UX-DR25: Gazette visual direction — tokens (colour, type, radius, motion) as Tailwind 4 `@theme` variables with designed dark values; Fraunces display, Source Sans 3 body, Noto Serif/Sans Devanagari partners; 2px corners; rules instead of shadows; one vermilion accent. Exact values: "Chosen direction" in `docs/superpowers/plans/2026-12-15-ui-redesign-foundation-ask.md`.
 
 ### FR Coverage Map
 
@@ -160,6 +170,8 @@ UX-DR23: Hover progressive enhancement for pointer input — light preview highl
 | FR-9, FR-10, FR-11 | Epic 5 | Continuous data updates and Review Queue |
 | AR-11..AR-15 | Epic 5 | Data Updater pipeline |
 | NFR-7 | Epic 5 | Deterministic first, minimal AI |
+| FR-12, FR-13, FR-14 | Epic 7 | Ask, answer cards, share pages, Explain this |
+| UX-DR24, UX-DR25 | Epic 7 | Global shell and Gazette design system |
 
 ## Epic List
 
@@ -198,6 +210,13 @@ LokTantra's data stays current on its own: office holders (with historical backf
 LokTantra runs as two apps in one repo: a Fastify backend that owns data, API, worker and auth, and a Next.js frontend that only renders and calls the API.
 **ARs covered:** AR-16 (new)
 **Sequencing:** Runs immediately after Story 1.3 and before Story 1.4.
+
+### Epic 7: Ask and Answer Cards (UI redesign, part 1)
+A user can ask any question about how India is governed and get a short, sourced, neutral answer card they can share, from a new Ask-first home and global shell in the Gazette design. Epics 2–4 are then built in the same design: the later "Power hub" plan is written from their stories, not as a separate rebuild.
+**FRs covered:** FR-12, FR-13, FR-14
+**UX-DRs covered:** UX-DR24, UX-DR25 (and the restyled UX-DR2, 3, 4, 6, 20)
+**Spec and plan:** `docs/superpowers/specs/2026-12-15-ui-redesign-design.md`, `docs/superpowers/plans/2026-12-15-ui-redesign-foundation-ask.md` (plan tasks named per story below).
+**Sequencing:** Runs now, before Epic 2. Restyling the finished Epic 1 graph is part of the Power hub plan.
 
 **Path note for all later stories:** files named `src/app/api/...` are Fastify routes in `backend/src/routes/`. `src/components/`, `src/app/<page>` and `src/store/` live in `frontend/src/`. `src/lib/data`, `src/lib/services`, `src/lib/neo4j`, `src/worker` and `src/lib/updater` live in `backend/src/`. Shared types live in `shared/`.
 
@@ -920,3 +939,48 @@ LokTantra runs as two apps in one repo: a Fastify backend that owns data, API, w
 4. `next build` in `frontend/` succeeds with no database or Redis env vars set and no connection attempts in its logs.
 5. `next.config` rewrites `/api/:path*` to `BACKEND_URL` in development. `vercel.json` (or `vercel.ts`) rewrites `/api/:path*` to the VM in production.
 6. Public civic pages keep or add `revalidate` caching, so a page view is not one backend call per request.
+
+### Epic 7: Ask and Answer Cards
+
+#### Story 7.1 — Stack Upgrade
+**As a** developer, **I want** Next 16, React 19, Tailwind 4 and `motion`, **so that** the redesign can use view transitions and CSS-first tokens.
+**Implements:** UX-DR25 (prerequisite). **Plan tasks:** 1, 2, 3.
+##### Acceptance Criteria
+1. Each upgrade is its own commit with no visual change; existing tests, typecheck, build and `check:boundaries` pass after each.
+
+#### Story 7.2 — Answer Engine API
+**As** Aman, **I want** my question answered from LokTantra's sources, **so that** I can trust the answer.
+**Implements:** FR-12, FR-13 (API). **Plan tasks:** 4, 5, 6, 7.
+##### Acceptance Criteria
+1. `POST /api/ask` returns an answered card or `no_sourced_answer`; every citation comes from a retrieved chunk; the neutrality check runs before the card is stored or returned.
+2. `GET /api/answers/:slug` serves stored cards; the same question asked twice at once yields one card.
+
+#### Story 7.3 — Gazette Design System
+**As** a user, **I want** a consistent, readable, neutral look in light and dark, **so that** the app feels like one trustworthy publication.
+**Implements:** UX-DR20, UX-DR25. **Plan tasks:** 9, 10, 11.
+##### Acceptance Criteria
+1. Tokens, fonts, `t()` strings, primitives and the AnswerCard with its five block renderers exist; WCAG AA contrast in both themes; 44 px targets; reduced motion turns transitions into cuts.
+
+#### Story 7.4 — Global Shell
+**As** Aman on a phone, **I want** one-thumb navigation and a question box everywhere, **so that** I can ask from any page.
+**Implements:** UX-DR24, UX-DR20 (light default). **Plan task:** 13.
+##### Acceptance Criteria
+1. Bottom tabs below 768 px, top nav above; pinned Ask bar; Ctrl/⌘K dialog; the theme is light when the user has not chosen one.
+
+#### Story 7.5 — Ask Home and Shareable Answers
+**As** Aman, **I want** to ask, read and share in under two minutes, **so that** I can pass on what I learned.
+**Implements:** FR-12, FR-13. **Plan tasks:** 12, 14.
+##### Acceptance Criteria
+1. The home asks and shows the card, then the URL becomes `/a/<slug>`; that page and its share image render; unknown slugs give a 404 page and a generic image; errors show Retry and keep the question.
+
+#### Story 7.6 — Explain This
+**As** a reader, **I want** to select a phrase and have it explained, **so that** jargon never stops me.
+**Implements:** FR-14. **Plan task:** 15.
+##### Acceptance Criteria
+1. Selecting 3–300 characters outside an input shows "Explain this"; tapping it opens the answer card in a sheet.
+
+#### Story 7.7 — Quality Gates, Deploy and First User Test
+**As** the owner, **I want** the flow tested, measured and in front of real users, **so that** I know it works.
+**Implements:** NFR-1, NFR-3, NFR-4. **Plan tasks:** 16, 17.
+##### Acceptance Criteria
+1. Playwright flow and axe checks pass; Lighthouse budgets (LCP < 2.5 s, JS < 200 KB, CLS < 0.1) pass; production smoke test passes; findings from 5 users are written up.

@@ -385,6 +385,7 @@ Not an implementation task. Build the three direction comps from spec §8.1 (Gaz
 
 **Interfaces:**
 - Produces: `HUBS` in `hubs.ts`: `[{ id: "ask", href: "/" }, { id: "power", href: "/power-explorer" }, { id: "constitution", href: "/constitution" }, { id: "me", href: "/representatives" }, { id: "elections", href: "/elections" }]` (labels via `t("nav.<id>")`). Hrefs point at today's routes until each hub's own plan moves it.
+- Theme default (epics UX-DR20, changed 2026-12-15): `ThemeProvider` starts in `"light"` when nothing is stored, not `"system"`; the user's stored choice still wins.
 - `BottomNav` shows below 768 px, `TopNav` at 768 px and above. `AskBar` is pinned above `BottomNav` on phones and hidden on the home page (which has its own). `CommandDialog` opens on ⌘K / Ctrl+K (a listener on the shell, not a global keydown on `document` from components) and from a search button in `TopNav`; submitting asks the question and shows the card in the dialog; it also lists matching `SUGGESTED_QUESTIONS` as you type. `AskBar` and `CommandDialog` pass the current URL's `on` query parameter (spec §5.2) to `ask(question, on)`.
 - [ ] **Step 1: Build the components** with Task 10 primitives and `useAsk`.
 - [ ] **Step 2: Verify** at 390 px and 1280 px widths in the browser: tabs reach every hub, ⌘K opens and Esc closes the dialog, focus returns to the trigger, the AskBar does not cover page content (pad the main area by its height).

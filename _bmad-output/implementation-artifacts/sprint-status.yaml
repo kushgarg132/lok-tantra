@@ -42,6 +42,8 @@
 #   → 3.2 → 3.3 → 3.4 → 3.5
 #   → 4.1 → 4.2 → 4.3
 #   → 5.6 → 5.7 → 5.8 → 5.9 → 5.10 → 5.11
+#   UI redesign (owner, 2026-12-15): Epic 7 runs now, before 2.1; 7.1 → 7.2 → 7.3 → 7.4 → 7.5 → 7.6 → 7.7.
+#   Epics 2–4 are then built in the Gazette design through the Power hub plan.
 
 generated: 2026-12-07
 last_updated: 2026-12-15
@@ -102,3 +104,13 @@ development_status:
   6-3-backend-owned-auth: done
   6-4-frontend-on-api-only: done
   epic-6-retrospective: optional
+
+  epic-7: in-progress
+  7-1-stack-upgrade: review
+  7-2-answer-engine-api: review
+  7-3-gazette-design-system: in-progress
+  7-4-global-shell: backlog
+  7-5-ask-home-and-shareable-answers: in-progress
+  7-6-explain-this: backlog
+  7-7-quality-gates-deploy-user-test: backlog
+  epic-7-retrospective: optional
