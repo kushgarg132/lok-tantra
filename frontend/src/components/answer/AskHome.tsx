@@ -40,7 +40,7 @@ export function AskHome() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 md:py-12">
+    <div className="mx-auto max-w-3xl px-4 font-body py-8 md:py-12">
       <h1 className="m-0 font-display text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] md:text-5xl">{t("home.title")}</h1>
       <p className="m-0 mt-3 text-base text-ink-muted">{t("home.lead")}</p>
       <form onSubmit={submit} className="mt-6 flex gap-2">
