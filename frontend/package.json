@@ -9,7 +9,9 @@
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit -p .",
-    "check:boundaries": "node scripts/check-boundaries.mjs"
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "e2e": "playwright test",
+    "lhci": "lhci autorun"
   },
   "dependencies": {
     "@loktantra/shared": "*",
@@ -36,6 +38,9 @@
     "zustand": "^4.5.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.17.0",
+    "@playwright/test": "^1.62.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/d3": "^7.4.0",
     "@types/node": "^20.14.0",

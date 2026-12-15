@@ -19,3 +19,8 @@ infra/k8s/02-secrets.yaml
 
 .vercel
 .claude/worktrees/
+
+# Playwright / Lighthouse CI output
+frontend/test-results/
+frontend/playwright-report/
+frontend/.lighthouseci/

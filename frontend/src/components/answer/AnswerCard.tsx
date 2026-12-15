@@ -6,9 +6,9 @@ import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/Button";
 import { HoverCard } from "@/components/ui/HoverCard";
 import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { focusRing, labelCaps, motionColors } from "@/components/ui/focus";
 import { exploreHref, provenanceLine } from "./answer-model";
+export { AnswerCardSkeleton } from "./AnswerCardSkeleton";
 import { RelationBlock } from "./blocks/RelationBlock";
 import { ArticleBlock } from "./blocks/ArticleBlock";
 import { TimelineBlock } from "./blocks/TimelineBlock";
@@ -91,17 +91,6 @@ export function AnswerCard({ card, onFollowUp, onShare }: { card: Card; onFollow
           </div>
         </div>
       )}
-    </article>
-  );
-}
-
-export function AnswerCardSkeleton({ question }: { question: string }) {
-  return (
-    <article aria-busy="true" aria-label={t("ask.loading")} className="border border-line bg-surface p-4 font-body text-ink">
-      <p className={`m-0 text-ink-muted ${labelCaps}`}>{question}</p>
-      <Skeleton className="mt-3" height="1.75rem" lines={2} />
-      <Skeleton className="mt-4" height="6rem" />
-      <p className="sr-only" role="status">{t("ask.loading")}</p>
     </article>
   );
 }

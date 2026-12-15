@@ -1,0 +1,19 @@
+{
+  "ci": {
+    "collect": {
+      "url": ["http://127.0.0.1:3100/"],
+      "startServerCommand": "npx next start -H 127.0.0.1 -p 3100",
+      "startServerReadyPattern": "Ready",
+      "numberOfRuns": 3,
+      "settings": { "chromeFlags": "--no-sandbox --headless=new" }
+    },
+    "assert": {
+      "assertions": {
+        "largest-contentful-paint": ["error", { "maxNumericValue": 2500 }],
+        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.1 }],
+        "total-byte-weight": ["error", { "maxNumericValue": 600000 }],
+        "resource-summary:script:size": ["error", { "maxNumericValue": 204800 }]
+      }
+    }
+  }
+}

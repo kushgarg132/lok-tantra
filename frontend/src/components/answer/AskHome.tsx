@@ -1,15 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState, type FormEvent } from "react";
 import { SUGGESTED_QUESTIONS } from "@/data/suggested-questions";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { focusRing, labelCaps, motionColors } from "@/components/ui/focus";
-import { AnswerCardSkeleton } from "./AnswerCard";
-import { NoSourcedAnswer } from "./NoSourcedAnswer";
-import { ShareableCard } from "./ShareableCard";
+import { AnswerCardSkeleton } from "./AnswerCardSkeleton";
 import { useAsk } from "./useAsk";
+
+// The card and its blocks only matter after an answer arrives; keep them out of the first load (200 KB budget).
+const ShareableCard = dynamic(() => import("./ShareableCard").then((m) => m.ShareableCard));
+const NoSourcedAnswer = dynamic(() => import("./NoSourcedAnswer").then((m) => m.NoSourcedAnswer));
 
 export function AskHome() {
   const { state, ask, retry } = useAsk();

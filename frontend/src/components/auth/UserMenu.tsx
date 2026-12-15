@@ -25,7 +25,7 @@ export default function UserMenu() {
     return (
       <Link
         href="/auth/signin"
-        className="px-3 py-1.5 text-sm rounded-lg bg-orange-600 hover:bg-orange-500 text-white font-medium transition-colors"
+        className="flex min-h-11 items-center px-3 text-sm rounded-card bg-accent text-accent-ink font-semibold no-underline transition-colors hover:opacity-90"
       >
         Sign in
       </Link>

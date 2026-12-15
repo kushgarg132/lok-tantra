@@ -1,14 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useAsk } from "@/components/answer/useAsk";
 import { cn } from "@/lib/utils";
 import { AskBar } from "./AskBar";
 import { BottomNav } from "./BottomNav";
-import { CommandDialog } from "./CommandDialog";
 import { ExplainThis } from "./ExplainThis";
 import { TopNav } from "./TopNav";
+
+// Loaded on first open, so Radix Dialog and the card code stay out of the first load.
+const CommandDialog = dynamic(() => import("./CommandDialog").then((m) => m.CommandDialog));
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpenState] = useState(false);
@@ -22,6 +25,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       return v;
     });
   }, []);
+  const [everOpened, setEverOpened] = useState(false);
+  useEffect(() => { if (open) setEverOpened(true); }, [open]);
   const { state, ask, retry } = useAsk();
   const showAskBar = usePathname() !== "/";
 
@@ -48,7 +53,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {showAskBar && <AskBar onAsk={(q) => { setOpen(true); askOn(q); }} />}
       <BottomNav />
       <ExplainThis state={state} onAsk={askOn} onRetry={retry} />
-      <CommandDialog open={open} onOpenChange={setOpen} state={state} onAsk={askOn} onRetry={retry} />
+      {everOpened && <CommandDialog open={open} onOpenChange={setOpen} state={state} onAsk={askOn} onRetry={retry} />}
     </>
   );
 }

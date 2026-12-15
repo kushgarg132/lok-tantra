@@ -1,11 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/Button";
-import { Sheet } from "@/components/ui/Sheet";
-import { AnswerCard, AnswerCardSkeleton } from "@/components/answer/AnswerCard";
-import { NoSourcedAnswer } from "@/components/answer/NoSourcedAnswer";
+import { AnswerCardSkeleton } from "@/components/answer/AnswerCardSkeleton";
 import type { AskState } from "@/components/answer/ask-model";
 import { explainQuestion } from "./explain-model";
 
@@ -15,12 +14,19 @@ interface Props {
   onRetry: () => void;
 }
 
+// Sheet, cards and blocks load on the first tap of "Explain this", not with the page.
+const Sheet = dynamic(() => import("@/components/ui/Sheet").then((m) => m.Sheet));
+const AnswerCard = dynamic(() => import("@/components/answer/AnswerCard").then((m) => m.AnswerCard));
+const NoSourcedAnswer = dynamic(() => import("@/components/answer/NoSourcedAnswer").then((m) => m.NoSourcedAnswer));
+
 const EDITABLE = "input, textarea, [contenteditable=''], [contenteditable='true']";
 
 /** Floating "Explain this" button on selected text; the answer opens in a Sheet. Shares AppShell's ask flow. */
 export function ExplainThis({ state, onAsk, onRetry }: Props) {
   const [pop, setPop] = useState<{ question: string; x: number; y: number } | null>(null);
   const [open, setOpen] = useState(false);
+  const [everOpened, setEverOpened] = useState(false);
+  useEffect(() => { if (open) setEverOpened(true); }, [open]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -56,7 +62,7 @@ export function ExplainThis({ state, onAsk, onRetry }: Props) {
           {t("explain.button")}
         </button>
       )}
-      <Sheet open={open} onClose={() => setOpen(false)} label={t("explain.label")}>
+      {everOpened && <Sheet open={open} onClose={() => setOpen(false)} label={t("explain.label")}>
         {state.phase === "loading" && <AnswerCardSkeleton question={state.question} />}
         {state.phase === "error" && (
           <div role="alert">
@@ -67,7 +73,7 @@ export function ExplainThis({ state, onAsk, onRetry }: Props) {
         {state.phase === "done" && (state.result.status === "answered"
           ? <AnswerCard card={state.result.card} onFollowUp={onAsk} />
           : <NoSourcedAnswer question={state.result.question} nearest={state.result.nearest} />)}
-      </Sheet>
+      </Sheet>}
     </>
   );
 }
