@@ -1,0 +1,52 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useAsk } from "@/components/answer/useAsk";
+import { cn } from "@/lib/utils";
+import { AskBar } from "./AskBar";
+import { BottomNav } from "./BottomNav";
+import { CommandDialog } from "./CommandDialog";
+import { TopNav } from "./TopNav";
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const [open, setOpenState] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  // The dialog has no Radix trigger, so remember the opener and refocus it on close.
+  const setOpen = useCallback((next: boolean | ((o: boolean) => boolean)) => {
+    setOpenState((prev) => {
+      const v = typeof next === "function" ? next(prev) : next;
+      if (v && !prev) opener.current = document.activeElement as HTMLElement | null;
+      if (!v && prev) setTimeout(() => opener.current?.focus(), 0);
+      return v;
+    });
+  }, []);
+  const { state, ask, retry } = useAsk();
+  const showAskBar = usePathname() !== "/";
+
+  // The URL's `on` date (spec 5.2), read at submit time so no Suspense boundary is needed.
+  const askOn = useCallback((question: string) => {
+    ask(question, new URLSearchParams(window.location.search).get("on") ?? undefined);
+  }, [ask]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setOpen]);
+
+  return (
+    <>
+      <TopNav onSearch={() => setOpen(true)} />
+      <main className={cn("flex-1 md:pb-0", showAskBar ? "pb-[calc(7.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(3.5rem+env(safe-area-inset-bottom))]")}>{children}</main>
+      {showAskBar && <AskBar onAsk={(q) => { setOpen(true); askOn(q); }} />}
+      <BottomNav />
+      <CommandDialog open={open} onOpenChange={setOpen} state={state} onAsk={askOn} onRetry={retry} />
+    </>
+  );
+}

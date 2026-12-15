@@ -1,0 +1,34 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { focusRing, labelCaps, motionColors } from "@/components/ui/focus";
+import { HUBS, isActive } from "./hubs";
+
+export function TopNav({ onSearch }: { onSearch: () => void }) {
+  const pathname = usePathname();
+  return (
+    <header className="hidden border-b-[3px] border-double border-line bg-bg md:block">
+      <div className="mx-auto flex max-w-[1440px] items-center gap-6 px-6">
+        <Link href="/" className={`py-3 font-display text-xl font-semibold text-ink no-underline ${focusRing}`}>LokTantra</Link>
+        <nav aria-label="Primary" className="flex flex-1 gap-1">
+          {HUBS.map((h) => (
+            <Link
+              key={h.id}
+              href={h.href}
+              aria-current={isActive(h.href, pathname) ? "page" : undefined}
+              className={cn(`flex min-h-11 items-center border-b-2 border-transparent px-3 text-ink no-underline ${labelCaps} ${motionColors} ${focusRing}`, isActive(h.href, pathname) && "border-accent text-accent")}
+            >
+              {t(h.label)}
+            </Link>
+          ))}
+        </nav>
+        <button type="button" onClick={onSearch} className={`min-h-11 cursor-pointer rounded-card border border-line px-3 text-ink hover:bg-chip ${labelCaps} ${motionColors} ${focusRing}`}>
+          {t("shell.search")} <kbd className="ml-2 font-body text-ink-muted">Ctrl K</kbd>
+        </button>
+      </div>
+    </header>
+  );
+}

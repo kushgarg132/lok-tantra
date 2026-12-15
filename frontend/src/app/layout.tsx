@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import AuthProvider from "@/components/auth/AuthProvider";
-import { Header } from "@/components/layout/Header";
-import { MobileSidebar } from "@/components/layout/MobileSidebar";
-import { Footer } from "@/components/layout/Footer";
+import { AppShell } from "@/components/shell/AppShell";
 import { Fraunces, Source_Sans_3, Noto_Serif_Devanagari, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 
@@ -47,10 +45,7 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col">
         <AuthProvider>
           <ThemeProvider>
-            <Header />
-            <MobileSidebar />
-            <main className="flex-1">{children}</main>
-            <Footer />
+            <AppShell>{children}</AppShell>
           </ThemeProvider>
         </AuthProvider>
       </body>
