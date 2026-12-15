@@ -2,6 +2,8 @@
 // Used as static fallback when DB is not yet fully seeded,
 // and as the Fuse.js search corpus.
 
+import { POWER_ARTICLES } from "./articles-powers-data";
+
 export interface ArticleData {
   number: string;
   title: string;
@@ -776,5 +778,6 @@ export const ARTICLES_DATA: ArticleData[] = [
     partNum: 6,
     relatedArticles: ["32", "227", "136", "131"],
     keywords: ["High Court", "writs", "habeas corpus", "mandamus", "writ petition", "Article 226"],
-  },
+  },  // Articles cited by Office power statements (Story 2.3).
+  ...POWER_ARTICLES,
 ];

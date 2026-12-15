@@ -1,10 +1,12 @@
 import { prisma } from "@/lib/db";
 import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import { articlesOf } from "@/lib/services/temporal-graph";
+import { parseStatements } from "@/lib/data/power-statements";
 import type { OfficeProfile, PersonProfile } from "@/types/power-explorer";
 
-const OFFICE_SOURCE = "Constitution of India; LokTantra records";
 const PERSON_SOURCE = "LokTantra records";
+// An Office with no constitutional article doesn't cite the Constitution; its powers name their own sources.
+const officeSource = (basisText: string | null) => (articlesOf(basisText).length > 0 ? "Constitution of India; LokTantra records" : PERSON_SOURCE);
 const ACCOUNTABILITY_SOURCE = "ADR/MyNeta";
 const ELECTIONS_SOURCE = "Election Commission of India";
 
@@ -23,7 +25,7 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
   const position = await prisma.position.findUnique({
     where: { id },
     select: {
-      id: true, title: true, constitutionalBasis: true, powers: true, appointedBy: true, removableBy: true,
+      id: true, title: true, constitutionalBasis: true, powerStatements: true, appointedBy: true, removableBy: true,
       institution: { select: { name: true, establishedOn: true, abolishedOn: true } },
       tenures: {
         // Only tenures overlapping the date (both ends inclusive, as tenure-rules); resolveOfficeState picks one.
@@ -46,21 +48,21 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
     if (state === "not-established" || state === "discontinued") return state;
     return {
       id: position.id, kind: "office", title: position.title, institutionName: inst.name,
-      ...basis(position.constitutionalBasis), powers: position.powers,
+      ...basis(position.constitutionalBasis), powers: parseStatements(position.powerStatements, position.id),
       appointedBy: position.appointedBy, removableBy: position.removableBy,
       holder: tenure && {
         personId: tenure.person.id, name: tenure.person.name, photoUrl: tenure.person.photoUrl,
         partyAbbreviation: tenure.person.party?.abbreviation ?? null,
         tenureStartDate: ymd(tenure.startDate), startDateApproximate: tenure.startDateApproximate,
       },
-      source: OFFICE_SOURCE,
+      source: officeSource(position.constitutionalBasis),
     };
   }
 
   const inst = await prisma.institution.findUnique({
     where: { id },
     select: {
-      id: true, name: true, constitutionalBasis: true, powers: true, appointedBy: true, removableBy: true,
+      id: true, name: true, constitutionalBasis: true, powerStatements: true, appointedBy: true, removableBy: true,
       establishedOn: true, abolishedOn: true,
     },
   });
@@ -70,8 +72,8 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
   if (absent) return absent;
   return {
     id: inst.id, kind: "institution", title: inst.name, institutionName: null,
-    ...basis(inst.constitutionalBasis), powers: inst.powers,
-    appointedBy: inst.appointedBy, removableBy: inst.removableBy, holder: null, source: OFFICE_SOURCE,
+    ...basis(inst.constitutionalBasis), powers: parseStatements(inst.powerStatements, inst.id),
+    appointedBy: inst.appointedBy, removableBy: inst.removableBy, holder: null, source: officeSource(inst.constitutionalBasis),
   };
 }
 

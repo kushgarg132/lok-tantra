@@ -87,6 +87,17 @@ export interface ProfileHolder {
   startDateApproximate: boolean;
 }
 
+/** One power of an Office (Story 2.3), stored in `powerStatements` on Institution and Position. */
+export interface PowerStatement {
+  /** One short factual sentence. */
+  text: string;
+  /** Bare Article numbers as in ConstitutionArticle.number ("75", "243G"); empty unless basis is "constitution". */
+  articles: string[];
+  basis: "constitution" | "statute" | "convention";
+  /** The law, rules or reference a non-constitutional power comes from; null for "constitution". */
+  source: string | null;
+}
+
 export interface OfficeProfile {
   /** The Position id (kind "office") or the Institution id (kind "institution"). */
   id: string;
@@ -94,10 +105,10 @@ export interface OfficeProfile {
   title: string;
   /** The Institution an Office belongs to; null for an Institution. */
   institutionName: string | null;
-  /** The basis as written, e.g. "Art. 75(1)", or "convention, not codified"; null when not recorded. */
+  /** The basis as written, e.g. "Art. 75(1)"; null when the Office has no constitutional article. */
   constitutionalBasisText: string | null;
   constitutionalArticles: string[];
-  powers: string[];
+  powers: PowerStatement[];
   appointedBy: string | null;
   removableBy: string | null;
   /** Who holds the Office on the requested date; always null for an Institution. */

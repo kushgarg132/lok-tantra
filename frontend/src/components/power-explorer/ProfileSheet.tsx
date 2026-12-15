@@ -11,8 +11,8 @@ import { Chip } from "@/components/ui/Chip";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { focusRing, labelCaps } from "@/components/ui/focus";
 import { EntityAvatar } from "@/components/media/EntityAvatar";
-import { articleReference } from "./citation-model";
-import { careerDate, careerNote, headerFrom, mechanismLabel, nodeFor, profileProvenance, sectionsFor, type ProfileHeader, type SectionId } from "./profile-model";
+import { referenceList } from "./citation-model";
+import { basisLabel, careerDate, careerNote, headerFrom, primaryBasis, mechanismLabel, nodeFor, profileProvenance, sectionsFor, type ProfileHeader, type SectionId } from "./profile-model";
 
 type Absence = "not-established" | "discontinued";
 type Load = { status: "loading" } | { status: "error"; notFound: boolean; reason?: Absence } | { status: "ok"; data: OfficeProfile | PersonProfile };
@@ -170,35 +170,46 @@ export function ProfileSheet() {
       if (offices.length === 0) return <p className={muted}>{t("profile.noOffice", { date })}</p>;
       return (
         <div className="space-y-5">
-          {offices.map((office, i) => (
+          {offices.map((office, i) => {
+            const primary = primaryBasis(office);
+            return (
             <div key={`${i}-${office.id}`} className="space-y-2">
               {person && <p className="text-sm font-semibold text-ink">{office.title}</p>}
-              {office.powers.length > 0
-                ? <ul>{office.powers.map((p, j) => <li key={`${j}-${p}`} className={row}>{p}</li>)}</ul>
-                : <p className={muted}>{t("profile.noPowers")}</p>}
-              {(office.constitutionalBasisText || office.constitutionalArticles.length > 0) && (
-                <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink">
-                  <span className={muted}>{t("profile.basis")}:</span>
-                  {office.constitutionalArticles.length === 0 && <span>{office.constitutionalBasisText}</span>}
-                  {office.constitutionalArticles.map((a) => (
-                    <button
-                      key={a}
-                      type="button"
-                      aria-label={t("profile.citationOf", { name: office.title, refs: articleReference(a, office.constitutionalBasisText) })}
-                      onClick={(ev) => openCitation({
-                        articles: [a], text: office.constitutionalBasisText, label: office.title, from: "office", opener: ev.currentTarget,
-                      })}
-                      className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center rounded-chip ${focusRing}`}
-                    >
-                      <Chip className="text-accent">{t("profile.article", { a })}</Chip>
-                    </button>
+              {primary && <p className={muted}>{primary}</p>}
+              {office.powers.length > 0 ? (
+                <ul>
+                  {office.powers.map((p, j) => (
+                    <li key={j} className={row}>
+                      <span className="block">{p.text}</span>
+                      {p.articles.length > 0 ? (
+                        <span className="flex flex-wrap gap-x-1">
+                          {p.articles.map((a) => (
+                            <button
+                              key={a}
+                              type="button"
+                              aria-label={t("profile.citationOf", { name: p.text, refs: referenceList([a], office.constitutionalBasisText) })}
+                              onClick={(ev) => openCitation({
+                                articles: p.articles, text: office.constitutionalBasisText,
+                                label: t("profile.powerCitation", { office: office.title, power: p.text }), from: "office", opener: ev.currentTarget,
+                              })}
+                              className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center rounded-chip ${focusRing}`}
+                            >
+                              <Chip className="text-accent">{t("profile.article", { a })}</Chip>
+                            </button>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className={`block ${muted}`}>{basisLabel(p.basis)} · {t("profile.powerSource", { source: p.source ?? "" })}</span>
+                      )}
+                    </li>
                   ))}
-                </div>
-              )}
+                </ul>
+              ) : <p className={muted}>{t("profile.noPowers")}</p>}
               {office.appointedBy && <p className="text-sm text-ink"><span className={muted}>{t("profile.appointedBy")}:</span> {office.appointedBy}</p>}
               {office.removableBy && <p className="text-sm text-ink"><span className={muted}>{t("profile.removableBy")}:</span> {office.removableBy}</p>}
             </div>
-          ))}
+            );
+          })}
         </div>
       );
     },

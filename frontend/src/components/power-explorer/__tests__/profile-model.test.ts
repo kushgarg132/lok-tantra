@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { careerDate, careerNote, headerFrom, keepProfile, mechanismLabel, nodeFor, profileProvenance, profileTarget, sectionsFor } from "@/components/power-explorer/profile-model";
+import { basisLabel, careerDate, careerNote, primaryBasis, headerFrom, keepProfile, mechanismLabel, nodeFor, profileProvenance, profileTarget, sectionsFor } from "@/components/power-explorer/profile-model";
 import type { GraphNodeData } from "@/types/power-explorer";
 
 const node = (over: Partial<GraphNodeData>): GraphNodeData => ({
@@ -97,5 +97,18 @@ describe("career path (Story 2.2)", () => {
     expect(careerNote(one("2026-12-16", null), "2026-12-15")).toBe("Only recorded position.");
     expect(careerNote([], "2026-12-15")).toBeNull();
     expect(careerNote([...one("2020-01-01", "2021-01-01"), ...one("2022-01-01", null)], "2026-12-15")).toBeNull();
+  });
+
+  const power = (basis: "constitution" | "statute" | "convention") =>
+    ({ text: "x", articles: basis === "constitution" ? ["75"] : [], basis, source: basis === "constitution" ? null : "y" });
+  it("basisLabel: none for constitutional, explicit label otherwise", () => {
+    expect(basisLabel("constitution")).toBeNull();
+    expect(basisLabel("statute")).toBe("Statutory, not in the Constitution");
+    expect(basisLabel("convention")).toBe("Convention, not codified");
+  });
+  it("primaryBasis: first Article with its sub-clause, else the powers' basis, else null", () => {
+    expect(primaryBasis({ constitutionalArticles: ["75", "74"], constitutionalBasisText: "Art. 75(1)", powers: [] })).toBe("Article 75(1)");
+    expect(primaryBasis({ constitutionalArticles: [], constitutionalBasisText: null, powers: [power("statute")] })).toBe("Statutory, not in the Constitution");
+    expect(primaryBasis({ constitutionalArticles: [], constitutionalBasisText: null, powers: [] })).toBeNull();
   });
 });

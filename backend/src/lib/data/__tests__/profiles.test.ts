@@ -9,13 +9,15 @@ import { getOfficeProfile, getPersonProfile } from "../profiles";
 import type { OfficeProfile } from "@/types/power-explorer";
 
 const d = (s: string) => new Date(s);
+const heads = { text: "Heads the Council", articles: ["74"], basis: "constitution", source: null };
+const review = { text: "Judicial review", articles: ["13", "32"], basis: "constitution", source: null };
 const inst = { name: "Union Executive", establishedOn: d("1950-01-26"), abolishedOn: null };
 const holderTenure = (personId: string, name: string, start: string, end: string | null) => ({
   startDate: d(start), endDate: end ? d(end) : null, startDateApproximate: false,
   person: { id: personId, name, photoUrl: null, party: { abbreviation: "X" } },
 });
 const position = (tenures: ReturnType<typeof holderTenure>[]) => ({
-  id: "pos-pm", title: "Prime Minister", constitutionalBasis: "Art. 75(1)", powers: ["Heads the Council"],
+  id: "pos-pm", title: "Prime Minister", constitutionalBasis: "Art. 75(1)", powerStatements: [heads],
   appointedBy: "President", removableBy: null, institution: inst, tenures,
 });
 
@@ -26,7 +28,7 @@ describe("getOfficeProfile", () => {
     prisma.position.findUnique.mockResolvedValue(position([holderTenure("p1", "A", "2014-05-26", null)]));
     expect(await getOfficeProfile("pos-pm", "2020-01-01")).toEqual({
       id: "pos-pm", kind: "office", title: "Prime Minister", institutionName: "Union Executive",
-      constitutionalBasisText: "Art. 75(1)", constitutionalArticles: ["75"], powers: ["Heads the Council"],
+      constitutionalBasisText: "Art. 75(1)", constitutionalArticles: ["75"], powers: [heads],
       appointedBy: "President", removableBy: null,
       holder: { personId: "p1", name: "A", photoUrl: null, partyAbbreviation: "X", tenureStartDate: "2014-05-26", startDateApproximate: false },
       source: "Constitution of India; LokTantra records",
@@ -62,22 +64,24 @@ describe("getOfficeProfile", () => {
   it("falls back to an Institution with holder null", async () => {
     prisma.position.findUnique.mockResolvedValue(null);
     prisma.institution.findUnique.mockResolvedValue({
-      id: "inst-sc", name: "Supreme Court", constitutionalBasis: "Articles 124 to 147", powers: ["Judicial review"],
+      id: "inst-sc", name: "Supreme Court", constitutionalBasis: "Articles 124 to 147", powerStatements: [review],
       appointedBy: null, removableBy: null, establishedOn: null, abolishedOn: null,
     });
     const p = await getOfficeProfile("inst-sc", "2020-01-01");
-    expect(p).toMatchObject({ id: "inst-sc", kind: "institution", title: "Supreme Court", institutionName: null, holder: null, powers: ["Judicial review"] });
+    expect(p).toMatchObject({ id: "inst-sc", kind: "institution", title: "Supreme Court", institutionName: null, holder: null, powers: [review] });
     expect((p as OfficeProfile).constitutionalArticles[0]).toBe("124");
   });
 
   it("gives the absence reason for an Institution outside its existence window on the date", async () => {
     prisma.position.findUnique.mockResolvedValue(null);
-    const inst = { id: "inst-p", name: "Planning Commission", constitutionalBasis: null, powers: [], appointedBy: null, removableBy: null,
+    const inst = { id: "inst-p", name: "Planning Commission", constitutionalBasis: null, powerStatements: [], appointedBy: null, removableBy: null,
       establishedOn: new Date("1950-03-15"), abolishedOn: new Date("2015-01-01") };
     prisma.institution.findUnique.mockResolvedValue(inst);
     expect(await getOfficeProfile("inst-p", "1949-01-01")).toBe("not-established");
     expect(await getOfficeProfile("inst-p", "2016-01-01")).toBe("discontinued");
     expect(await getOfficeProfile("inst-p", "2015-01-01")).toMatchObject({ id: "inst-p" }); // abolition day still shown
+    // No constitutional article: the provenance doesn't claim the Constitution.
+    expect(await getOfficeProfile("inst-p", "2015-01-01")).toMatchObject({ source: "LokTantra records" });
   });
 
   it("returns null when neither exists", async () => {

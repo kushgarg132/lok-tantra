@@ -14,7 +14,7 @@ const get = (url: string) => app.inject({ method: "GET", url });
 
 const office: OfficeProfile = {
   id: "pos-pm", kind: "office", title: "Prime Minister", institutionName: "Union Executive",
-  constitutionalBasisText: "Art. 75(1)", constitutionalArticles: ["75"], powers: ["Heads the Council of Ministers"],
+  constitutionalBasisText: "Art. 75(1)", constitutionalArticles: ["75"], powers: [{ text: "Heads the Council of Ministers", articles: ["74"], basis: "constitution", source: null }],
   appointedBy: "President", removableBy: null,
   holder: { personId: "p1", name: "A", photoUrl: null, partyAbbreviation: "X", tenureStartDate: "2014-05-26", startDateApproximate: false },
   source: "Constitution of India; LokTantra records",

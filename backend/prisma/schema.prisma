@@ -290,6 +290,7 @@ model Institution {
   constitutionalBasis String?
   description         String
   powers              String[]
+  powerStatements     Json          @default("[]") // PowerStatement[] (Story 2.3); powers = their texts
   website             String?
   logoUrl             String?
   mediaUpdatedAt      DateTime?
@@ -319,6 +320,7 @@ model Position {
   removableBy          String?
   tenure               String?
   powers               String[]
+  powerStatements      Json         @default("[]") // PowerStatement[] (Story 2.3)
   tenures              Tenure[]
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt

@@ -1,6 +1,7 @@
 // Pure helpers of the profile sheet (Story 2.1). Layout is chosen by entity kind only: nothing here reads the party.
 import { t, type MessageKey } from "@/lib/i18n";
-import type { GraphNodeData } from "@/types/power-explorer";
+import type { GraphNodeData, OfficeProfile, PowerStatement } from "@/types/power-explorer";
+import { articleReference } from "./citation-model";
 
 /** The open profile: an Office/Institution (by Position or Institution id) or a Person. */
 export interface ProfileRef {
@@ -87,4 +88,16 @@ export function careerNote(tenures: { startDate: string; endDate: string | null 
   const [x] = tenures;
   const active = x.startDate <= date && (x.endDate === null || x.endDate >= date);
   return t(active ? "profile.career.onlyCurrent" : "profile.career.only");
+}
+
+/** Label of a power that no Article grants (Story 2.3 AC 4); null for a constitutional one. */
+export const basisLabel = (basis: PowerStatement["basis"]): string | null =>
+  basis === "constitution" ? null : t(basis === "statute" ? "profile.basis.statute" : "profile.basis.convention");
+
+/** Subheader under "Powers & Responsibilities" (AC 7): the first Article, else the basis of its powers. */
+export function primaryBasis(office: Pick<OfficeProfile, "constitutionalArticles" | "constitutionalBasisText" | "powers">): string | null {
+  const [first] = office.constitutionalArticles;
+  if (first) return articleReference(first, office.constitutionalBasisText);
+  const other = office.powers.find((p) => p.basis !== "constitution");
+  return other ? basisLabel(other.basis) : null;
 }
