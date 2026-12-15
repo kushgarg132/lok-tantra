@@ -6,9 +6,12 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { focusRing, labelCaps, motionColors } from "@/components/ui/focus";
 import { HUBS, isActive } from "./hubs";
+import { useTheme } from "@/components/providers/ThemeProvider";
+import UserMenu from "@/components/auth/UserMenu";
 
 export function TopNav({ onSearch }: { onSearch: () => void }) {
   const pathname = usePathname();
+  const { resolvedTheme, setTheme } = useTheme();
   return (
     <header className="hidden border-b-[3px] border-double border-line bg-bg md:block">
       <div className="mx-auto flex max-w-[1440px] items-center gap-6 px-6">
@@ -28,6 +31,10 @@ export function TopNav({ onSearch }: { onSearch: () => void }) {
         <button type="button" onClick={onSearch} className={`min-h-11 cursor-pointer rounded-card border border-line px-3 text-ink hover:bg-chip ${labelCaps} ${motionColors} ${focusRing}`}>
           {t("shell.search")} <kbd className="ml-2 font-body text-ink-muted">Ctrl K</kbd>
         </button>
+        <button type="button" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")} className={`min-h-11 cursor-pointer rounded-card border border-line px-3 text-ink hover:bg-chip ${labelCaps} ${motionColors} ${focusRing}`}>
+          {t(resolvedTheme === "dark" ? "shell.themeLight" : "shell.themeDark")}
+        </button>
+        <UserMenu />
       </div>
     </header>
   );
