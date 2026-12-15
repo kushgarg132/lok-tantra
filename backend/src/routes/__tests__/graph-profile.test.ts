@@ -20,8 +20,8 @@ const office: OfficeProfile = {
   source: "Constitution of India; LokTantra records",
 };
 const person: PersonProfile = {
-  id: "p1", name: "A", photoUrl: null, partyAbbreviation: "X", tenures: [], currentOffice: office,
-  accountability: { assets: null, criminalCases: null, elections: [], source: "ADR/MyNeta", updatedAt: null },
+  id: "p1", name: "A", photoUrl: null, partyAbbreviation: "X", tenures: [], currentOffices: [office],
+  accountability: { assets: null, criminalCases: null, elections: [], source: "ADR/MyNeta", electionsSource: "Election Commission of India", updatedAt: null },
   source: "LokTantra records",
 };
 

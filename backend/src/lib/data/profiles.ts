@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/db";
-import { resolveOfficeState, resolvePersonActiveTenure } from "@/lib/data/tenure-rules";
+import { isActiveOn, resolveOfficeState } from "@/lib/data/tenure-rules";
 import { articlesOf } from "@/lib/services/temporal-graph";
 import type { OfficeProfile, PersonProfile } from "@/types/power-explorer";
 
 const OFFICE_SOURCE = "Constitution of India; LokTantra records";
 const PERSON_SOURCE = "LokTantra records";
 const ACCOUNTABILITY_SOURCE = "ADR/MyNeta";
+const ELECTIONS_SOURCE = "Election Commission of India";
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 // Same basis fields as the graph node (temporal-graph.ts buildTemporalGraph).
@@ -20,6 +21,8 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
       id: true, title: true, constitutionalBasis: true, powers: true, appointedBy: true, removableBy: true,
       institution: { select: { name: true, establishedOn: true, abolishedOn: true } },
       tenures: {
+        // Only tenures overlapping the date (both ends inclusive, as tenure-rules); resolveOfficeState picks one.
+        where: { startDate: { lte: at }, OR: [{ endDate: null }, { endDate: { gte: at } }] },
         select: {
           startDate: true, endDate: true, startDateApproximate: true,
           person: { select: { id: true, name: true, photoUrl: true, party: { select: { abbreviation: true } } } },
@@ -60,12 +63,12 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
   };
 }
 
-/** A Person with every Tenure (earliest first), accountability data and the Office held on `date`. */
+/** A Person with every Tenure (earliest first), accountability data and every Office held on `date`. */
 export async function getPersonProfile(id: string, date: string): Promise<PersonProfile | null> {
   const person = await prisma.person.findUnique({
     where: { id },
     select: {
-      id: true, name: true, photoUrl: true, assets: true, criminalCases: true, updatedAt: true,
+      id: true, name: true, photoUrl: true, assets: true, criminalCases: true,
       party: { select: { abbreviation: true } },
       tenures: {
         orderBy: { startDate: "asc" },
@@ -75,13 +78,20 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
         },
       },
       elections: {
+        orderBy: { election: { year: "desc" } },
         select: { isWinner: true, constituency: { select: { name: true } }, election: { select: { year: true } } },
       },
     },
   });
   if (!person) return null;
 
-  const active = resolvePersonActiveTenure(person.tenures, new Date(date));
+  const at = new Date(date);
+  // Built per Office so holder and Institution window match the Office route; drop where they disagree.
+  const offices = await Promise.all(
+    person.tenures
+      .filter((t, i, all) => isActiveOn(t, at) && all.findIndex((u) => u.positionId === t.positionId && isActiveOn(u, at)) === i)
+      .map((t) => getOfficeProfile(t.positionId, date)),
+  );
   return {
     id: person.id, name: person.name, photoUrl: person.photoUrl,
     partyAbbreviation: person.party?.abbreviation ?? null,
@@ -90,13 +100,15 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
       startDate: ymd(t.startDate), endDate: t.endDate ? ymd(t.endDate) : null,
       startDateApproximate: t.startDateApproximate, mechanism: t.mechanism,
     })),
-    currentOffice: active ? await getOfficeProfile(active.positionId, date) : null,
+    currentOffices: offices.filter((o): o is OfficeProfile => o?.holder?.personId === person.id),
     accountability: {
       assets: person.assets ?? null, criminalCases: person.criminalCases ?? null,
       elections: person.elections.map((e) => ({
         constituency: e.constituency.name, year: e.election.year, result: e.isWinner ? "won" : "lost",
       })),
-      source: ACCOUNTABILITY_SOURCE, updatedAt: ymd(person.updatedAt),
+      source: ACCOUNTABILITY_SOURCE, electionsSource: ELECTIONS_SOURCE,
+      // shortcut: no ADR import timestamp exists, so always null; upgrade when the ADR ingest stores its own fetched-at date.
+      updatedAt: null,
     },
     source: PERSON_SOURCE,
   };
