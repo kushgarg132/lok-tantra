@@ -28,7 +28,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [everOpened, setEverOpened] = useState(false);
   useEffect(() => { if (open) setEverOpened(true); }, [open]);
   const { state, ask, retry } = useAsk();
-  const showAskBar = usePathname() !== "/";
+  const pathname = usePathname();
+  // Home has its own box and stays mounted on /a/<slug> after replaceState.
+  const showAskBar = pathname !== "/" && !pathname.startsWith("/a/");
 
   // The URL's `on` date (spec 5.2), read at submit time so no Suspense boundary is needed.
   const askOn = useCallback((question: string) => {

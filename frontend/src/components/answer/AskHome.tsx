@@ -54,12 +54,14 @@ export function AskHome() {
         </div>
         <Button type="submit" className="self-end">{t("ask.submit")}</Button>
       </form>
+      {state.phase === "idle" && (<>
       <p className={`m-0 mt-6 text-ink-muted ${labelCaps}`}>{t("ask.suggestedHeading")}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {SUGGESTED_QUESTIONS.map((s) => (
           <button key={s} type="button" onClick={() => run(s)} className={`min-h-11 cursor-pointer rounded-chip border border-line bg-surface px-3 text-left text-sm text-ink hover:bg-chip ${motionColors} ${focusRing}`}>{s}</button>
         ))}
       </div>
+      </>)}
       <div className="mt-8">
         {state.phase === "loading" && <AnswerCardSkeleton question={state.question} />}
         {state.phase === "error" && (
