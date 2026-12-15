@@ -29,7 +29,7 @@ const asText = (v: unknown) => (typeof v === "string" || typeof v === "number" ?
 
 function Glyph({ header }: { header: ProfileHeader }) {
   if (header.glyph === "person") {
-    return <EntityAvatar name={header.title} photoUrl={header.photoUrl} color="var(--color-ink-muted)" size="lg" className="rounded-card!" />;
+    return <EntityAvatar name={header.title} photoUrl={header.photoUrl} color="var(--color-accent)" size="lg" className="rounded-card!" />;
   }
   return (
     <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-card border border-line text-ink">
