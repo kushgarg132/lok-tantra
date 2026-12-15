@@ -5,11 +5,16 @@
 
 type Dated = { startDate: Date; endDate: Date | null };
 
+/** Rules 1 and 2: a tenure is active at `date` when both ends (inclusive) contain it; open end = ongoing. */
+export function isActiveOn(t: Dated, date: Date): boolean {
+  return t.startDate <= date && (t.endDate === null || t.endDate >= date);
+}
+
 /** Rules 1, 2 and 5: tenures active at `date` (both ends inclusive), latest startDate first. */
 function latestActive<T extends Dated>(tenures: T[], date: Date): T | null {
   let best: T | null = null;
   for (const t of tenures) {
-    if (t.startDate <= date && (t.endDate === null || t.endDate >= date) && (!best || t.startDate > best.startDate)) best = t;
+    if (isActiveOn(t, date) && (!best || t.startDate > best.startDate)) best = t;
   }
   return best;
 }
