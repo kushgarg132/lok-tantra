@@ -13,6 +13,27 @@ const FRAME = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="${PHOTO + 4}" height="${PHOTO + 4}"><rect x="1" y="1" width="${PHOTO + 2}" height="${PHOTO + 2}" rx="6" fill="none" stroke="#f97316" stroke-width="2"/></svg>`,
 )}`;
 
+const svg = (body: string) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${PHOTO}" height="${PHOTO}" viewBox="0 0 36 36">${body}</svg>`)}`;
+// state-badge glyphs for an Office with no occupant (AC 7): a silhouette for vacant, a dashed outline for a seat that doesn't exist yet.
+const GLYPH: Record<Theme, { vacant: string; ghost: string }> = {
+  light: {
+    vacant: svg('<rect x="1" y="1" width="34" height="34" rx="6" fill="none" stroke="#6b7280" stroke-width="2"/><circle cx="18" cy="14" r="5" fill="none" stroke="#6b7280" stroke-width="2"/><path d="M8 30c1-6 5-9 10-9s9 3 10 9" fill="none" stroke="#6b7280" stroke-width="2"/>'),
+    ghost: svg('<rect x="1" y="1" width="34" height="34" rx="6" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="4 3"/>'),
+  },
+  dark: {
+    vacant: svg('<rect x="1" y="1" width="34" height="34" rx="6" fill="none" stroke="#9ca3af" stroke-width="2"/><circle cx="18" cy="14" r="5" fill="none" stroke="#9ca3af" stroke-width="2"/><path d="M8 30c1-6 5-9 10-9s9 3 10 9" fill="none" stroke="#9ca3af" stroke-width="2"/>'),
+    ghost: svg('<rect x="1" y="1" width="34" height="34" rx="6" fill="none" stroke="#9ca3af" stroke-width="2" stroke-dasharray="4 3"/>'),
+  },
+};
+
+/** The inset image for a card: the occupant's photo, a state glyph for an Office without one, else nothing. */
+export function insetFor(data: Pick<Card, "type" | "state" | "photoUrl">, theme: Theme): string | null {
+  if (data.state === "occupied") return data.photoUrl;
+  if (data.type !== "office") return null;
+  return data.state === "vacant" ? GLYPH[theme].vacant : GLYPH[theme].ghost;
+}
+
 const card = (el: cytoscape.NodeSingular) => el.data() as Card;
 const hasPhoto = (el: cytoscape.NodeSingular) => card(el).state === "occupied" && !!card(el).photoUrl;
 
@@ -23,6 +44,7 @@ const SURFACE: Record<Theme, { fill: string; ink: string }> = {
 
 /** Base card: fixed size, multi-line label, and three image slots (frame, photo, party chip) kept aligned. */
 export function cardStyle(theme: Theme, shape: "round-rectangle" | "ellipse"): cytoscape.Css.Node {
+  const inset = (el: cytoscape.NodeSingular) => insetFor(card(el), theme);
   return {
     shape,
     width: NODE_W,
@@ -37,18 +59,19 @@ export function cardStyle(theme: Theme, shape: "round-rectangle" | "ellipse"): c
     "text-wrap": "wrap",
     "text-valign": "center",
     "text-halign": "center",
-    "text-max-width": (el: cytoscape.NodeSingular) => `${hasPhoto(el) ? NODE_W - 70 : NODE_W - 24}px`,
-    "text-margin-x": (el: cytoscape.NodeSingular) => (hasPhoto(el) ? 22 : 0),
+    "text-max-width": (el: cytoscape.NodeSingular) => `${inset(el) ? NODE_W - 70 : NODE_W - 24}px`,
+    "text-margin-x": (el: cytoscape.NodeSingular) => (inset(el) ? 22 : 0),
     "background-image": (el: cytoscape.NodeSingular) => [
       hasPhoto(el) ? FRAME : BLANK,
-      hasPhoto(el) ? card(el).photoUrl! : BLANK,
+      inset(el) ?? BLANK,
       card(el).chip ?? BLANK,
     ],
+    // Per layer: a single value applies to layer 0 only (Cytoscape falls back to the default for the rest).
     // Photos come from hosts without CORS headers; "null" sets no crossorigin so they still draw.
-    "background-image-crossorigin": "null" as unknown as "anonymous",
+    "background-image-crossorigin": ["null", "null", "null"] as unknown as Array<"anonymous">,
     "background-fit": ["none", "none", "none"],
-    "background-clip": "none",
-    "background-image-containment": "over",
+    "background-clip": ["none", "none", "none"],
+    "background-image-containment": ["over", "over", "over"],
     "background-width": [PHOTO + 4, PHOTO, "auto"],
     "background-height": [PHOTO + 4, PHOTO, "auto"],
     "background-position-x": [8, 10, "94%"],

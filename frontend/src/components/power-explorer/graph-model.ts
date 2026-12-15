@@ -15,6 +15,9 @@ export const MIN_TAP_PX = 44;
 /** Card size in model units (zoom 1 = these many pixels). */
 export const NODE_W = 240;
 export const NODE_H = 120;
+/** Connected nodes render slightly smaller (depth-of-field); the smallest tappable size sets the tap threshold. */
+export const CONNECTED_W = 228;
+export const CONNECTED_H = 114;
 
 /** DESIGN.md party-tag-1..6; index 0 is the overflow neutral gray. */
 export const PARTY_TAG_COLORS = ["#6b7280", "#62569F", "#76569F", "#89569F", "#9D569F", "#9F568E", "#9F567A"];
@@ -46,7 +49,7 @@ export function depthLayers(focusedId: string | null, nodeIds: string[], edges: 
 }
 
 /** Below this zoom a card's smaller side is under 44px, so nodes stop taking taps. */
-export const tapThresholdZoom = (w = NODE_W, h = NODE_H) => MIN_TAP_PX / Math.min(w, h);
+export const tapThresholdZoom = (w = CONNECTED_W, h = CONNECTED_H) => MIN_TAP_PX / Math.min(w, h);
 
 /** Card text: title, then the occupant or a text state (never colour alone), then the provenance line. */
 export function cardLabel(node: GraphNodeData, date: string): string {

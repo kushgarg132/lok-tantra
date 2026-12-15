@@ -122,3 +122,10 @@ describe("canvasTheme", () => {
     expect(canvasTheme("light")).toBe("light");
   });
 });
+
+describe("tap threshold covers the smaller connected size", () => {
+  it("defaults to the 228×114 connected card", () => {
+    expect(tapThresholdZoom()).toBeCloseTo(44 / 114);
+    expect(tapThresholdZoom()).toBeGreaterThan(tapThresholdZoom(240, 120));
+  });
+});

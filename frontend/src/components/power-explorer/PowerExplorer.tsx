@@ -48,10 +48,10 @@ export function PowerExplorer() {
         {error && <div className="absolute inset-x-0 top-4 flex justify-center px-4"><LoadNotice onRetry={retry} busy={isLoading} /></div>}
       </>
     );
-  } else if (isLoading || !requested) {
-    body = <GraphSkeleton />;
   } else if (error) {
     body = <div className="flex h-full min-h-[480px] items-center justify-center p-4" style={bg}><LoadNotice onRetry={retry} busy={isLoading} /></div>;
+  } else if (isLoading || !requested) {
+    body = <GraphSkeleton />;
   } else {
     body = <p className="flex h-full min-h-[480px] items-center justify-center p-4 text-slate-400" style={bg}>No graph data yet.</p>;
   }

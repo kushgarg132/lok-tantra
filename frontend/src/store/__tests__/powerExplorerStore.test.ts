@@ -70,4 +70,27 @@ describe("usePowerExplorerStore", () => {
     await usePowerExplorerStore.getState().loadGraph();
     expect(usePowerExplorerStore.getState()).toMatchObject({ nodes: graph.nodes, error: null });
   });
+
+  it("keeps the error while a retry is in flight", async () => {
+    apiFetch.mockRejectedValueOnce(new Error("offline"));
+    await usePowerExplorerStore.getState().loadGraph();
+    let resolve!: (v: unknown) => void;
+    apiFetch.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    const p = usePowerExplorerStore.getState().loadGraph();
+    expect(usePowerExplorerStore.getState()).toMatchObject({ isLoading: true, error: "Could not load the latest graph." });
+    resolve({ data: graph });
+    await p;
+    expect(usePowerExplorerStore.getState()).toMatchObject({ isLoading: false, error: null });
+  });
+
+  it("drops a slower older response", async () => {
+    const newer = { ...graph, rootId: null, nodes: [] };
+    let resolveOld!: (v: unknown) => void;
+    apiFetch.mockReturnValueOnce(new Promise((r) => { resolveOld = r; })).mockResolvedValueOnce({ data: newer });
+    const first = usePowerExplorerStore.getState().loadGraph();
+    await usePowerExplorerStore.getState().loadGraph();
+    resolveOld({ data: graph });
+    await first;
+    expect(usePowerExplorerStore.getState()).toMatchObject({ nodes: [], rootId: null, isLoading: false });
+  });
 });
