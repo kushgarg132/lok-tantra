@@ -9,6 +9,7 @@ import { officeNodeStyles } from "./nodes/OfficeNode";
 import { personNodeStyles } from "./nodes/PersonNode";
 import { stateStyles } from "./nodes/card";
 import { CollapseButtons } from "./CollapseButtons";
+import { CitationTargets } from "./CitationTargets";
 
 const EDGE: Record<Theme, string> = { light: "#64748b", dark: "#94a3b8" };
 const MIN_READABLE_ZOOM = 0.85;
@@ -193,10 +194,13 @@ export function PowerExplorerGraph() {
       <div
         ref={containerRef}
         role="img"
+        data-sheet-return
+        tabIndex={-1}
         aria-label="Power graph of India's national government, centred on the Prime Minister"
         className="h-full min-h-[480px] w-full touch-none"
         style={{ backgroundColor: CANVAS[theme] }}
       />
+      {cyReady && <CitationTargets cy={cyReady} />}
       {cyReady && (
         <CollapseButtons
           cy={cyReady}

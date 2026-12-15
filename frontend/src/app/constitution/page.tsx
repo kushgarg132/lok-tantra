@@ -11,7 +11,11 @@ export const metadata: Metadata = {
     "Interactive constitutional intelligence: explore every article, amendment, fundamental right, DPSP, constitutional doctrine, and landmark judgment.",
 };
 
-export default async function ConstitutionPage() {
+const ARTICLE_PARAM = /^\d{1,3}[A-Z]{0,2}$/;
+
+export default async function ConstitutionPage({ searchParams }: { searchParams: { article?: string | string[] } }) {
+  // ?article=75 (citation panel link): only shapes client UI state; the fetched view is the same.
+  const article = typeof searchParams.article === "string" && ARTICLE_PARAM.test(searchParams.article) ? searchParams.article : undefined;
   const { articles, amendments, cases } = await apiGetOr<ConstitutionView>(
     "/api/views/constitution",
     { articles: [], amendments: [], cases: [] },
@@ -38,6 +42,7 @@ export default async function ConstitutionPage() {
       </section>
 
       <ConstitutionExplorer
+        initialArticle={article}
         articles={articles}
         amendments={amendments}
         cases={cases}

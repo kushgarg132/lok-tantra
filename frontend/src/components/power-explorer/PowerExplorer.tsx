@@ -7,6 +7,10 @@ import { useTheme } from "@/components/providers/ThemeProvider";
 import { GraphSkeleton } from "./GraphSkeleton";
 import { CANVAS_BG, canvasTheme } from "./graph-model";
 
+// The citation panel (and framer-motion with it) loads on the first citation tap, not with the page.
+const CitationPanel = dynamic(() => import("./CitationPanel").then((m) => m.CitationPanel), { ssr: false });
+const SheetStack = dynamic(() => import("@/components/ui/Sheet").then((m) => m.SheetStack), { ssr: false });
+
 // Cytoscape needs the DOM: client-only, in its own chunk (Architecture Decision 6).
 const PowerExplorerGraph = dynamic(() => import("./PowerExplorerGraph").then((m) => m.PowerExplorerGraph), {
   ssr: false,
@@ -31,7 +35,7 @@ function LoadNotice({ onRetry, busy, message = "Could not load the latest graph.
 
 /** Power Explorer: loads the graph on mount and switches between skeleton, graph and the load-failure notice. */
 export function PowerExplorer() {
-  const { nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeIds, expandError, expandNode } = usePowerExplorerStore();
+  const { nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeIds, expandError, expandNode, citation } = usePowerExplorerStore();
   const [requested, setRequested] = useState(false);
   const bg = { backgroundColor: CANVAS_BG[canvasTheme(useTheme().theme)] };
 
@@ -67,5 +71,10 @@ export function PowerExplorer() {
     body = <p className="flex h-full min-h-[480px] items-center justify-center p-4 text-slate-400" style={bg}>No graph data yet.</p>;
   }
 
-  return <div className="relative h-[calc(100vh-12rem)] min-h-[480px] w-full">{body}</div>;
+  return (
+    <div className="relative h-[calc(100vh-12rem)] min-h-[480px] w-full">
+      {body}
+      {citation && <SheetStack><CitationPanel /></SheetStack>}
+    </div>
+  );
 }

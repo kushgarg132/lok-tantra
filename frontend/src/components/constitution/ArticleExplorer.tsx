@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { ARTICLES_DATA, ArticleData } from "@/data/constitution/articles-data";
 import FlagContent from "@/components/moderation/FlagContent";
 
@@ -57,7 +57,7 @@ function ArticleCard({ article, isExpanded, onToggle }: ArticleCardProps) {
   const catLabel = CATEGORY_LABELS[article.category] || article.category;
 
   return (
-    <div className={`card transition-all ${isExpanded ? "border-saffron-300 dark:border-saffron-700" : ""}`}>
+    <div id={`article-${article.number}`} className={`card scroll-mt-24 transition-all ${isExpanded ? "border-saffron-300 dark:border-saffron-700" : ""}`}>
       <button
         className="w-full text-left p-4"
         onClick={onToggle}
@@ -150,13 +150,22 @@ function ArticleCard({ article, isExpanded, onToggle }: ArticleCardProps) {
 }
 
 interface Props {
+  /** Open on this article, expanded and scrolled into view (`/constitution?article=75`, Story 1.6). */
+  initialArticle?: string;
   dbArticles?: Array<{ number: string; title: string; text: string; category: string; partNum: number; explanation?: string }>;
 }
 
-export function ArticleExplorer({ dbArticles }: Props) {
+export function ArticleExplorer({ dbArticles, initialArticle }: Props) {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set(initialArticle ? [initialArticle] : []));
+
+  useEffect(() => {
+    if (!initialArticle) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Unknown article: no element, the explorer just opens normally.
+    document.getElementById(`article-${initialArticle}`)?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+  }, [initialArticle]);
 
   // Merge DB articles with static, static fills gaps
   const allArticles = useMemo(() => {

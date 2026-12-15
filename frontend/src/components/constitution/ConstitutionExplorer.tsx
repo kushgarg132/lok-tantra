@@ -45,13 +45,15 @@ const TABS: { id: Tab; label: string; shortLabel?: string }[] = [
 ];
 
 interface Props {
+  /** Deep link from the citation panel: open the articles tab on this article. */
+  initialArticle?: string;
   articles: ArticleDTO[];
   amendments: AmendmentDTO[];
   cases: CaseDTO[];
 }
 
-export function ConstitutionExplorer({ articles, amendments, cases }: Props) {
-  const [activeTab, setActiveTab] = useState<Tab>("search");
+export function ConstitutionExplorer({ articles, amendments, cases, initialArticle }: Props) {
+  const [activeTab, setActiveTab] = useState<Tab>(initialArticle ? "articles" : "search");
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8">
@@ -81,6 +83,7 @@ export function ConstitutionExplorer({ articles, amendments, cases }: Props) {
         {activeTab === "preamble" && <PreambleView />}
         {activeTab === "articles" && (
           <ArticleExplorer
+            initialArticle={initialArticle}
             dbArticles={articles.map((a) => ({
               number: a.number,
               title: a.title,

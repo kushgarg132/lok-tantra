@@ -6,6 +6,15 @@ import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from 
 /** Today's date in India, YYYY-MM-DD (the backend defaults to the same). */
 export const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
+/** An open citation (Story 1.6): the articles it cites and the basis as written. */
+export interface Citation {
+  articles: string[];
+  text: string | null;
+  /** What it grounds, e.g. "Prime Minister" or "appoints". */
+  label: string;
+  from: "edge" | "office";
+}
+
 interface PowerExplorerState {
   nodes: GraphNodeData[];
   edges: GraphEdgeData[];
@@ -30,6 +39,10 @@ interface PowerExplorerState {
   expandNode: (id: string) => Promise<void>;
   /** Remove what a node's expansion added (never base nodes, other expansions' nodes or the focus). */
   collapse: (id: string) => void;
+  citation: Citation | null;
+  /** Open the citation panel; never changes focus, expansions or the camera. */
+  openCitation: (c: Citation) => void;
+  closeCitation: () => void;
 }
 
 // Each load gets a number; only the latest one may write (a slower older response is dropped).
@@ -53,6 +66,10 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   expansions: {},
   expandingNodeIds: [],
   expandError: null,
+  citation: null,
+
+  openCitation: (citation) => set({ citation }),
+  closeCitation: () => set({ citation: null }),
 
   loadGraph: async () => {
     const seq = ++loadSeq;
