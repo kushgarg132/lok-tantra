@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { SNAP_HEIGHT, snapAfterDrag, type Snap } from "./sheet-model";
 import { useSheetStack } from "./sheet-stack";
+import { focusRing, motionColors } from "./focus";
 
 export { SheetStack } from "./sheet-stack";
 
@@ -109,7 +110,7 @@ export function Sheet({ open, onClose, label, initialSnap = "half", accent, foot
       role="dialog"
       aria-modal="false"
       aria-label={label}
-      className="fixed inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-xl dark:border-navy-700 dark:bg-navy-900 md:absolute md:inset-y-0 md:left-auto md:right-0 md:w-[400px] md:rounded-none md:border-y-0 md:border-r-0"
+      className="fixed inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-card border border-line bg-surface text-ink md:absolute md:inset-y-0 md:left-auto md:right-0 md:w-[400px] md:rounded-none md:border-y-0 md:border-r-0"
       style={{ zIndex: 40 + Math.max(depth, 0) }}
       initial={md ? { x: reduce ? 0 : 40, opacity: reduce ? 1 : 0 } : { height: 0 }}
       animate={md ? { x: 0, opacity: 1, height: "100%" } : { height: SNAP_HEIGHT[snap] }}
@@ -122,19 +123,19 @@ export function Sheet({ open, onClose, label, initialSnap = "half", accent, foot
         onPointerUp={md ? undefined : onPointerUp}
         onPointerCancel={() => { dragRef.current = null; }}
       >
-        <span aria-hidden className="mx-auto h-1.5 w-10 rounded-full bg-slate-300 dark:bg-navy-600 md:hidden" />
+        <span aria-hidden className="mx-auto h-1 w-10 rounded-card bg-line md:hidden" />
         <button
           ref={closeRef}
           type="button"
           onClick={onClose}
           aria-label={`Close ${label.toLowerCase()}`}
-          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full text-xl text-slate-500 hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-saffron-500 dark:text-slate-300 dark:hover:bg-navy-800"
+          className={`absolute right-2 top-2 flex h-11 w-11 cursor-pointer items-center justify-center rounded-card text-xl text-ink hover:bg-chip ${motionColors} ${focusRing}`}
         >
           ×
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>
-      {footer && <div className="shrink-0 border-t border-slate-200 px-4 py-2 dark:border-navy-700">{footer}</div>}
+      {footer && <div className="shrink-0 border-t border-line px-4 py-2">{footer}</div>}
     </motion.div>
   );
 }
