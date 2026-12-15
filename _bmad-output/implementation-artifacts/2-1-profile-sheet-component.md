@@ -1,10 +1,10 @@
 ---
-baseline_commit: 489f8c1
+baseline_commit: ce594f5
 ---
 
 # Story 2.1: Profile Sheet Component
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 2 (Story 2.1, with 2.2–2.4 for scope boundaries), UX-DR10, UX-DR21, DESIGN.md profile-sheet, EXPERIENCE.md Component Patterns and States, architecture.md Decision 2, the Gazette redesign (docs/superpowers/specs/2026-12-15-ui-redesign-design.md, plan "Chosen direction"), and the Story 1.5/1.6/1.7 code, reviews and deferred work. -->
 

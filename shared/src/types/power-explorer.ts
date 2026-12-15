@@ -73,3 +73,71 @@ export interface Neo4jSyncEvent {
   timestamp: string;
   data?: Record<string, unknown>;
 }
+
+// ── Profile sheet (Story 2.1) ────────────────────────────────
+// GET /api/graph/office/:id and /api/graph/person/:id. Every key is always present; values that don't apply are
+// null or []. Dates are YYYY-MM-DD strings.
+
+export interface ProfileHolder {
+  personId: string;
+  name: string;
+  photoUrl: string | null;
+  partyAbbreviation: string | null;
+  tenureStartDate: string;
+  startDateApproximate: boolean;
+}
+
+export interface OfficeProfile {
+  /** The Position id (kind "office") or the Institution id (kind "institution"). */
+  id: string;
+  kind: "office" | "institution";
+  title: string;
+  /** The Institution an Office belongs to; null for an Institution. */
+  institutionName: string | null;
+  /** The basis as written, e.g. "Art. 75(1)", or "convention, not codified"; null when not recorded. */
+  constitutionalBasisText: string | null;
+  constitutionalArticles: string[];
+  powers: string[];
+  appointedBy: string | null;
+  removableBy: string | null;
+  /** Who holds the Office on the requested date; always null for an Institution. */
+  holder: ProfileHolder | null;
+  source: string;
+}
+
+export interface ProfileTenure {
+  positionId: string;
+  positionTitle: string;
+  institutionName: string;
+  startDate: string;
+  endDate: string | null;
+  startDateApproximate: boolean;
+  mechanism: string | null;
+}
+
+export interface ProfileElection {
+  constituency: string;
+  year: number;
+  result: "won" | "lost";
+}
+
+export interface PersonProfile {
+  id: string;
+  name: string;
+  photoUrl: string | null;
+  partyAbbreviation: string | null;
+  /** All Tenures, earliest start first. */
+  tenures: ProfileTenure[];
+  /** The Office held on the requested date; null when none. */
+  currentOffice: OfficeProfile | null;
+  accountability: {
+    /** Declared assets as stored (ADR/MyNeta JSON); null when not recorded. */
+    assets: unknown | null;
+    criminalCases: unknown | null;
+    elections: ProfileElection[];
+    source: string;
+    /** When the Person's record was last updated (YYYY-MM-DD); null when unknown. */
+    updatedAt: string | null;
+  };
+  source: string;
+}
