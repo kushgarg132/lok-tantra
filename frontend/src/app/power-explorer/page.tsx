@@ -15,7 +15,7 @@ export default function PowerExplorerPage() {
         <div className="mx-auto max-w-[1440px]">
           <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">Power Explorer</h1>
           <p className="mt-2 max-w-3xl text-slate-600 dark:text-slate-400">
-            India&apos;s national power structure at today&apos;s date. Pinch or scroll to zoom, drag to pan.
+            India&apos;s national power structure on the date shown below. Pinch or scroll to zoom, drag to pan.
           </p>
         </div>
       </section>

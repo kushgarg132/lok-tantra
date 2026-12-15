@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { focusRing, labelCaps } from "@/components/ui/focus";
 import { EntityAvatar } from "@/components/media/EntityAvatar";
 import { articleReference } from "./citation-model";
-import { headerFrom, nodeFor, profileProvenance, sectionsFor, type ProfileHeader, type SectionId } from "./profile-model";
+import { careerNote, headerFrom, mechanismLabel, nodeFor, profileProvenance, sectionsFor, type ProfileHeader, type SectionId } from "./profile-model";
 
 type Load = { status: "loading" } | { status: "error"; notFound: boolean } | { status: "ok"; data: OfficeProfile | PersonProfile };
 
@@ -62,25 +62,30 @@ function Section({ id, load, onRetry, children }: { id: SectionId; load: Load; o
 
 /** Profile sheet (Story 2.1): header from the route once loaded (the graph node until then), sections from the route. Plain bodies; 2.2–2.4 enrich them. */
 export function ProfileSheet() {
-  const { profile, closeProfile, openProfile, openCitation, nodes, activeDate } = usePowerExplorerStore();
+  const { profile, closeProfile, openProfile, openCitation, focusOffice, nodes, activeDate, loadedDate } = usePowerExplorerStore();
+  // The date the canvas is drawn for (Decision 3): a load in flight or failed never moves the sheet off it.
+  const date = loadedDate ?? activeDate;
   // Tagged with the profile it belongs to, so a switched profile never shows the previous one's data.
   const [loaded, setLoaded] = useState<{ key: string; load: Load } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const profileKey = profile ? `${profile.kind}:${profile.id}` : "";
+  const [taps, setTaps] = useState(0); // career taps: each one remounts the sheet at peek, even when already there
+  const profileKey = profile ? `${profile.kind}:${profile.id}:${date}` : "";
 
+  // Keyed on kind and id, not the ref object: a career tap re-opens the same profile and must not refetch it.
+  const kind0 = profile?.kind, id0 = profile?.id;
   useEffect(() => {
-    if (!profile) return;
+    if (!kind0 || !id0) return;
     let live = true; // a newer profile, date or retry drops this answer
-    const key = `${profile.kind}:${profile.id}`;
+    const key = `${kind0}:${id0}:${date}`;
     setLoaded({ key, load: { status: "loading" } });
-    apiFetch<{ data: OfficeProfile | PersonProfile }>(`/api/graph/${profile.kind}/${encodeURIComponent(profile.id)}?date=${activeDate}`)
+    apiFetch<{ data: OfficeProfile | PersonProfile }>(`/api/graph/${kind0}/${encodeURIComponent(id0)}?date=${date}`)
       .then(({ data }) => { if (live) setLoaded({ key, load: { status: "ok", data } }); })
       .catch((err) => {
         console.error("[profile-sheet]", err);
         if (live) setLoaded({ key, load: { status: "error", notFound: err instanceof ApiError && err.status === 404 } });
       });
     return () => { live = false; };
-  }, [profile, activeDate, attempt]);
+  }, [kind0, id0, date, attempt]);
 
   if (!profile) return null;
   const load: Load = loaded?.key === profileKey ? loaded.load : { status: "loading" };
@@ -93,24 +98,56 @@ export function ProfileSheet() {
     : fromNode ?? { title: "", glyph: profile.kind, photoUrl: null, holder: null };
   const header: ProfileHeader = { ...base, title: base.title || fromNode?.title || t("profile.untitled") };
   const kind = profile.kind === "person" ? "person" : (data && "kind" in data ? data.kind : (node?.type ?? "office"));
-  const provenance = profileProvenance(data?.source ?? null, activeDate);
+  const provenance = profileProvenance(data?.source ?? null, date);
   const retry = () => setAttempt((n) => n + 1);
+  // Career tap (AC 4): minimize to peek, reload at the Tenure's start, focus the Office, then land on the graph.
+  const showOffice = async (start: string, positionId: string, title: string) => {
+    const surface = () => document.querySelector<HTMLElement>("[data-sheet-return]");
+    setTaps((n) => n + 1);
+    openProfile({ kind: profile.kind, id: profile.id, snap: "peek", opener: surface() });
+    await focusOffice(start, positionId, title);
+    surface()?.focus({ preventScroll: true });
+  };
   const person = data && "tenures" in data ? data : null;
   const offices = person ? person.currentOffices : data ? [data as OfficeProfile] : [];
 
   const bodies: Record<SectionId, () => ReactNode> = {
-    career: () => (person && person.tenures.length > 0 ? (
-      <ul>
-        {person.tenures.map((x) => (
-          <li key={`${x.positionId}-${x.startDate}`} className={row}>
-            <span className="font-semibold">{x.positionTitle}</span>, {x.startDate}{x.startDateApproximate ? ` (${t("profile.approx")})` : ""} – {x.endDate ?? t("profile.present")}
-            <span className={`block ${muted}`}>{x.institutionName}</span>
-          </li>
-        ))}
-      </ul>
-    ) : <p className={muted}>{t("profile.noTenures")}</p>),
+    career: () => {
+      if (!person || person.tenures.length === 0) return <p className={muted}>{t("profile.noTenures")}</p>;
+      const note = careerNote(person.tenures, date);
+      // Plain list, equal weight per step: no arrows, connectors or ladder (AC 5).
+      return (
+        <div>
+          <ol>
+            {person.tenures.map((x) => (
+              <li key={`${x.positionId}-${x.startDate}`} className={row}>
+                <button
+                  type="button"
+                  aria-label={t("profile.career.focus", { office: x.positionTitle, date: x.startDate })}
+                  onClick={() => void showOffice(x.startDate, x.positionId, x.positionTitle)}
+                  className={`-mx-1 inline-flex min-h-11 cursor-pointer items-center rounded-card px-1 text-left font-semibold text-accent underline underline-offset-2 ${focusRing}`}
+                >
+                  {x.positionTitle}
+                </button>
+                <span className="block">
+                  {x.startDateApproximate && (
+                    <span title={t("profile.career.approx")}>
+                      <span aria-hidden>≈ </span><span className="sr-only">{t("profile.career.approx")} </span>
+                    </span>
+                  )}
+                  {x.startDate} – {x.endDate ?? t("profile.present")} · {mechanismLabel(x.mechanism)}
+                </span>
+                <span className={`block ${muted}`}>{x.institutionName}</span>
+                <span className="block text-xs text-ink-muted">{t("profile.career.source")}</span>
+              </li>
+            ))}
+          </ol>
+          {note && <p className={`pt-2 ${muted}`}>{note}</p>}
+        </div>
+      );
+    },
     powers: () => {
-      if (offices.length === 0) return <p className={muted}>{t("profile.noOffice", { date: activeDate })}</p>;
+      if (offices.length === 0) return <p className={muted}>{t("profile.noOffice", { date })}</p>;
       return (
         <div className="space-y-5">
           {offices.map((office, i) => (
@@ -170,12 +207,12 @@ export function ProfileSheet() {
 
   return (
     <Sheet
-      key={profileKey} // each profile opens fresh: half snap, top of the body, focus on ×
+      key={`${profile.kind}:${profile.id}:${profile.snap ? `${profile.snap}:${taps}` : ""}`} // each profile opens fresh (top of the body, focus on ×); a career tap remounts it at peek
       open
       returnFocus={profile.opener}
       onClose={closeProfile}
       label={t("profile.label", { name: header.title })}
-      initialSnap="half"
+      initialSnap={profile.snap ?? "half"}
       footer={
         <div className="space-y-1">
           {/* Time-travel scrubber placeholder (AC 10); the working one is Epic 3. */}
@@ -184,7 +221,7 @@ export function ProfileSheet() {
             <span className="relative h-px flex-1 bg-line">
               <span className="absolute right-0 top-1/2 size-2 -translate-y-1/2 rounded-card bg-accent" />
             </span>
-            <span className={`font-body text-ink ${labelCaps}`}>{activeDate}</span>
+            <span className={`font-body text-ink ${labelCaps}`}>{date}</span>
           </div>
           <p className="font-body text-xs text-ink-muted">{provenance}</p>
         </div>

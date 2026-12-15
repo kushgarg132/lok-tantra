@@ -44,7 +44,6 @@
   "profile.section.accountability": "Accountability Data",
   "profile.loadError": "Could not load {section}.",
   "profile.present": "present",
-  "profile.approx": "approx.",
   "profile.noTenures": "No tenures recorded.",
   "profile.noPowers": "No powers recorded.",
   "profile.noOffice": "Holds no office on {date}.",
@@ -64,5 +63,18 @@
   "profile.loading": "loading",
   "profile.article": "Art. {a}",
   "profile.notFound": "Not in LokTantra's records yet.",
-  "profile.untitled": "Profile"
+  "profile.untitled": "Profile",
+  "profile.career.approx": "Date is approximate — only the year is recorded.",
+  "profile.career.focus": "Show {office} on the graph at {date}",
+  "profile.career.source": "Source: Official records",
+  "profile.career.onlyCurrent": "Current and only recorded position.",
+  "profile.career.only": "Only recorded position.",
+  "profile.mechanism.elected": "Elected",
+  "profile.mechanism.appointed": "Appointed",
+  "profile.mechanism.succeeded": "Succeeded",
+  "profile.mechanism.reshuffled": "Reshuffled",
+  "profile.mechanism.none": "Mechanism not recorded",
+  "explorer.notInView": "{office} is not in the national view for {date}.",
+  "explorer.dateLine": "Graph for {date}",
+  "explorer.returnToday": "Return to today"
 }

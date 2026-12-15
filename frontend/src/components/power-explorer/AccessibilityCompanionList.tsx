@@ -12,7 +12,7 @@ import { t } from "@/lib/i18n";
  * the focus stays visible); activating an item focuses that node, which moves the camera and expands it.
  */
 export function AccessibilityCompanionList() {
-  const { nodes, edges, focusedNodeId, expandingNodeIds, baseNodeIds, focusNode, openProfile } = usePowerExplorerStore();
+  const { nodes, edges, focusedNodeId, expandingNodeIds, baseNodeIds, focusNode, openProfile, notice } = usePowerExplorerStore();
   const focused = nodes.find((n) => n.id === focusedNodeId) ?? null;
   const items = useMemo(() => connectionsOf(focusedNodeId, nodes, edges), [focusedNodeId, nodes, edges]);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -39,6 +39,9 @@ export function AccessibilityCompanionList() {
     }
     lastCount.current = items.length;
   }, [focused, items.length, baseNodeIds, loading]);
+
+  // A store notice (Story 2.2: an Office not in the national view) goes out through the same live region.
+  useEffect(() => { if (notice) setAnnouncement(notice); }, [notice]);
 
   // The activated button is gone once the list shows the new node's connections: keep focus on the heading.
   // Layout effect: before paint, so focus-within never drops and the panel does not flicker.
