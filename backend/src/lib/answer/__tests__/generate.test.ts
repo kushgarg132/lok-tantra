@@ -65,4 +65,8 @@ describe("generateAnswerCard", () => {
     reply(card(), "refusal");
     expect(await generateAnswerCard("q", "2026-12-15", chunks)).toBeNull();
   });
+  it("propagates an SDK error instead of swallowing it", async () => {
+    create.mockRejectedValue(new Error("boom"));
+    await expect(generateAnswerCard("q", "2026-12-15", chunks)).rejects.toThrow("boom");
+  });
 });

@@ -83,6 +83,7 @@ function offlineCard(question: string, asOf: string, c: KnowledgeChunk) {
   }, [citeChunk(c, art)]);
 }
 
+/** Null = no sourced answer. SDK, network and timeout errors propagate so the route answers 500 and the UI offers Retry. */
 export async function generateAnswerCard(
   question: string, asOf: string, chunks: KnowledgeChunk[],
 ): Promise<Omit<AnswerCard, "slug"> | null> {
@@ -92,7 +93,6 @@ export async function generateAnswerCard(
   const sources = chunks
     .map((c) => `[id: ${c.id}] ${c.title}\narticleRefs: ${c.articleRefs.join(", ") || "none"}\n${c.content}`)
     .join("\n\n---\n\n");
-  try {
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 20_000 });
     const res = await client.messages.create({
       model: ANSWER_MODEL,
@@ -104,7 +104,9 @@ export async function generateAnswerCard(
     if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") return null;
     const textBlock = res.content.find((b) => b.type === "text");
     if (!textBlock || textBlock.type !== "text") return null;
-    const parsed = ModelCardSchema.safeParse(JSON.parse(textBlock.text));
+    let json: unknown;
+    try { json = JSON.parse(textBlock.text); } catch { return null; } // unparseable output fails the schema
+    const parsed = ModelCardSchema.safeParse(json);
     if (!parsed.success) return null;
 
     const citations: AnswerCitation[] = [];
@@ -116,8 +118,5 @@ export async function generateAnswerCard(
       const cite = citeChunk(hit, byArticle && num(ref) ? ref : undefined);
       if (!citations.some((x) => x.ref === cite.ref)) citations.push(cite);
     }
-    return build(question, asOf, parsed.data, citations);
-  } catch {
-    return null; // bad JSON, timeout or API error: no sourced answer
-  }
+  return build(question, asOf, parsed.data, citations);
 }
