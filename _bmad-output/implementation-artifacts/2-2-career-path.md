@@ -4,7 +4,7 @@ baseline_commit: 1ec2fd2
 
 # Story 2.2: Career Path
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 2 (Story 2.2), FR-3, UX-DR7 (stub), EXPERIENCE.md Voice & Tone + Interaction (career-path tap), review-neutrality.md finding 5, and the Story 2.1 code, review and deferred work. -->
 
@@ -51,6 +51,26 @@ so that I can understand their political trajectory and how they reached their c
 - [x] **Task 6: Verify**
   - [x] 6.1 `npm run typecheck -w backend && (cd backend && npx vitest run)`, `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend && npm run check:boundaries -w frontend`.
   - [x] 6.2 Browser against a backend with Tenure data: production has none (Story 5.4), so run a local backend on a throwaway Postgres (`docker run … postgres:16-alpine` on a free loopback port, `prisma db push`, `seed.ts` + `seed-political.ts`, insert 2 Positions and 3 Tenures for one Person incl. one `startDateApproximate`) and the Neo4j it needs, or mock the person route in Playwright (`page.route('**/api/graph/person/**', …)`) against the live backend. Check: steps in order, ≈ glyph, tap → date line changes, sheet at peek, focused office or notice; Return to today. Clean up containers and servers by PID.
+
+### Review Findings
+
+- [x] [Review][Decision] Approximate start dates land the graph on a placeholder day (e.g. 1977-01-01), possibly before the person held the Office, so the previous holder shows. Resolved (Kush, 2026-12-15): load 31 December of that year, or the end date if earlier (`careerDate` in profile-model.ts); the aria-label says so.
+- [x] [Review][Decision] "Reshuffled" mechanism label sits against the Voice & Tone rule ("no rise/fall/reshuffle framing"). Resolved (Kush, 2026-12-15): neutral label "Portfolio change".
+- [x] [Review][Patch] Failed date load leaves `activeDate` ahead of `loadedDate`: expands fetch the wrong date, citations stamp it, "Return to today" shows on a today graph — restore `activeDate` when the load fails [frontend/src/store/powerExplorerStore.ts]
+- [x] [Review][Patch] "Return to today" compares against `todayInIndia()` at render: SSR/CSR hydration mismatch — compute today on the client after mount and compare with `loadedDate` [frontend/src/components/power-explorer/PowerExplorer.tsx]
+- [x] [Review][Patch] Career tap for the already-loaded date reloads anyway (drops expansions, closes the citation) — skip the reload when `loadedDate === date` and no error [powerExplorerStore.ts]
+- [x] [Review][Patch] "Not in the national view" notice reaches screen readers only — also show it in the date bar [PowerExplorer.tsx]
+- [x] [Review][Patch] Same notice twice is not re-announced — clear the live region before setting the same text [AccessibilityCompanionList.tsx]
+- [x] [Review][Patch] Focus moved to the canvas after a slow load even if the user moved on — only when this tap is still the latest and the sheet still shows that profile [frontend/src/components/power-explorer/ProfileSheet.tsx]
+- [x] [Review][Patch] At md+ every career tap remounts the side panel (slide-in replays, scroll resets, focus to ×) — key the career-tap remount below md only (Decision 4) [ProfileSheet.tsx]
+- [x] [Review][Patch] AC 3: on touch the approximate text is invisible (sr-only + `title`) — render it visibly under the dates [ProfileSheet.tsx]
+- [x] [Review][Patch] Office/Institution outside its existence window: Institution answers 404 "Not in LokTantra's records yet", a Position under it still answers 200 — both answer 404 with `reason: "not-established" | "discontinued"`, the sheet shows "This Office didn't exist yet on the selected date." / "This Office was discontinued by the selected date." [backend/src/lib/data/profiles.ts, routes/graph.ts, ProfileSheet.tsx]
+- [x] [Review][Patch] Unknown mechanism values shown raw ("By_election", untrimmed) — trim, lower-case lookup, underscores to spaces [frontend/src/components/power-explorer/profile-model.ts]
+- [x] [Review][Patch] Career rows keyed `positionId-startDate` can collide — key with the index [ProfileSheet.tsx]
+- [x] [Review][Patch] Source line not in the data role; page subtitle a raw literal with slate classes — `labelCaps`/`font-body` on the source line, subtitle through `t()` with Gazette tokens [ProfileSheet.tsx, frontend/src/app/power-explorer/page.tsx]
+- [x] [Review][Defer] "Source: Official records" on every Tenure without a per-row source (AC 8 fallback) — deferred to Story 5.4's feed provenance
+- [x] [Review][Defer] `≈` glyph has no `time-marker-approximate` colour token — deferred to Epic 3 (UX-DR7 full)
+- [x] [Review][Defer] No component tests for the career list, peek remount, Return to today — deferred, frontend vitest has no jsdom; covered by the manual Playwright run
 
 ## Dev Notes
 

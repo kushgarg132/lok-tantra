@@ -97,3 +97,9 @@
 - Accountability JSON (`assets`, `criminalCases`) rendered raw (`[]`, braces, DB keys). Story 2.4 accountability-block.
 - Sheet z-index `50 + depth` sits over `NotificationToast` (z-50) at md+ when a citation stacks on a profile. Define a shell layer scale.
 - Focused-node tap keeps retrying a failing expansion (1.5 re-expand exception) instead of opening the profile; the companion-list button still opens it.
+
+## Deferred from: code review of 2-2-career-path (2026-12-15)
+
+- Career steps all say "Source: Official records" (AC 8 fallback); Tenure has no per-row source. Story 5.4 feed provenance.
+- `≈` approximate glyph has no `time-marker-approximate` colour token. Epic 3 (UX-DR7 full).
+- No component tests for the career list, peek remount and Return to today (no jsdom in frontend vitest); manual Playwright only.
