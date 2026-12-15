@@ -23,6 +23,7 @@ import { citizenActionRoutes } from "@/routes/citizen-action";
 import { sourcesRoutes } from "@/routes/sources";
 import { searchRoutes } from "@/routes/search";
 import { assistantRoutes } from "@/routes/assistant";
+import { askRoutes } from "@/routes/ask";
 import { mediaRoutes } from "@/routes/media";
 import { moderationRoutes } from "@/routes/moderation";
 import { adminRoutes } from "@/routes/admin";
@@ -142,6 +143,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   await app.register(sourcesRoutes, { prefix: "/api" });
   await app.register(searchRoutes, { prefix: "/api" });
   await app.register(assistantRoutes, { prefix: "/api" });
+  await app.register(askRoutes, { prefix: "/api" });
   await app.register(mediaRoutes, { prefix: "/api" });
   await app.register(moderationRoutes, { prefix: "/api" });
   await app.register(adminRoutes, { prefix: "/api/admin" });
