@@ -935,3 +935,15 @@ model AlertEvent {
   @@index([rule, createdAt])
   @@index([severity, resolvedAt])
 }
+
+model AnswerCard {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  slug      String   @unique
+  question  String
+  asOf      String
+  card      Json
+  createdAt DateTime @default(now())
+
+  @@map("answer_cards")
+}
