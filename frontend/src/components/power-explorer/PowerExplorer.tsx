@@ -19,7 +19,7 @@ const PowerExplorerGraph = dynamic(() => import("./PowerExplorerGraph").then((m)
 
 function LoadNotice({ onRetry, busy, message = "Could not load the latest graph." }: { onRetry: () => void; busy: boolean; message?: string }) {
   return (
-    <div role="alert" className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-2 text-sm shadow-sm dark:border-navy-700 dark:bg-navy-800/95">
+    <div role="alert" className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-2 text-sm shadow-xs dark:border-navy-700 dark:bg-navy-800/95">
       <span>{message}</span>
       <button
         type="button"

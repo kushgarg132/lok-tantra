@@ -15,7 +15,7 @@ const STATS = [
 
 export default function SearchPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900">
+    <main className="min-h-screen bg-linear-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10">
         {/* Hero */}
         <div className="mb-8 text-center">
@@ -78,23 +78,23 @@ export default function SearchPage() {
           </p>
           <p>
             <strong>Embeddings:</strong> 1024-dimensional Voyage AI{" "}
-            <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded">voyage-3</code> model.
+            <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded-sm">voyage-3</code> model.
             Falls back to lexical-only if{" "}
-            <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded">VOYAGE_API_KEY</code>{" "}
+            <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded-sm">VOYAGE_API_KEY</code>{" "}
             is not set.
           </p>
           <p>
             <strong>RAG generation:</strong> Top-8 retrieved chunks used as context for Claude{" "}
-            <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded">haiku-4-5</code> with
+            <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded-sm">haiku-4-5</code> with
             strict citation and neutrality constraints.
           </p>
           <p>
             <strong>Index:</strong> Trigger re-indexing via{" "}
-            <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded">
+            <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded-sm">
               POST /api/search/index
             </code>
             . Check status at{" "}
-            <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded">
+            <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded-sm">
               GET /api/search/index
             </code>
             .

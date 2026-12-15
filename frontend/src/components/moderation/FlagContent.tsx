@@ -80,7 +80,7 @@ export default function FlagContent({ contentType, contentId, contentSnippet, cl
             <h3 className="font-semibold text-slate-200 text-sm mb-3">Report inaccuracy</h3>
 
             {status === "unauthenticated" && (
-              <p className="text-xs text-slate-500 mb-3 rounded bg-slate-800 p-2">
+              <p className="text-xs text-slate-500 mb-3 rounded-sm bg-slate-800 p-2">
                 You&apos;re reporting as a guest. <a href="/auth/signin" className="text-orange-400 hover:underline">Sign in</a> to track your reports.
               </p>
             )}
@@ -91,7 +91,7 @@ export default function FlagContent({ contentType, contentId, contentSnippet, cl
                 <select
                   value={reason}
                   onChange={(e) => setReason(e.target.value as FlagReason)}
-                  className="w-full bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1.5"
+                  className="w-full bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5"
                 >
                   {REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
@@ -105,7 +105,7 @@ export default function FlagContent({ contentType, contentId, contentSnippet, cl
                   rows={3}
                   maxLength={500}
                   placeholder="What's wrong? Please be specific…"
-                  className="w-full bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1.5 resize-none"
+                  className="w-full bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5 resize-none"
                 />
               </div>
 
@@ -115,14 +115,14 @@ export default function FlagContent({ contentType, contentId, contentSnippet, cl
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="flex-1 py-1.5 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-400 transition-colors"
+                  className="flex-1 py-1.5 text-xs rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-400 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex-1 py-1.5 text-xs rounded bg-orange-700 hover:bg-orange-600 disabled:opacity-50 text-white font-medium transition-colors"
+                  className="flex-1 py-1.5 text-xs rounded-sm bg-orange-700 hover:bg-orange-600 disabled:opacity-50 text-white font-medium transition-colors"
                 >
                   {loading ? "Sending…" : "Submit"}
                 </button>

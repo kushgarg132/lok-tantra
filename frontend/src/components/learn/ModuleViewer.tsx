@@ -102,7 +102,7 @@ export function ModuleViewer({ topic, module, onBack, onLevelChange }: ModuleVie
         {module.articles && module.articles.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-1.5">
             {module.articles.map((a) => (
-              <span key={a} className="px-2 py-0.5 text-[10px] font-mono rounded bg-slate-100 dark:bg-slate-800 text-slate-500">{a}</span>
+              <span key={a} className="px-2 py-0.5 text-[10px] font-mono rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-500">{a}</span>
             ))}
           </div>
         )}
@@ -117,7 +117,7 @@ export function ModuleViewer({ topic, module, onBack, onLevelChange }: ModuleVie
               <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 mb-1">{concept.term}</div>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{concept.definition}</p>
               {concept.example && (
-                <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-500 italic bg-slate-50 dark:bg-slate-800/60 rounded px-2 py-1">
+                <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-500 italic bg-slate-50 dark:bg-slate-800/60 rounded-sm px-2 py-1">
                   Example: {concept.example}
                 </div>
               )}
@@ -149,7 +149,7 @@ export function ModuleViewer({ topic, module, onBack, onLevelChange }: ModuleVie
           <div className="grid sm:grid-cols-2 gap-2.5">
             {module.hasQuiz && (
               <button onClick={() => setView("quiz")}
-                className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:shadow-sm transition-all text-left bg-white dark:bg-slate-900">
+                className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:shadow-xs transition-all text-left bg-white dark:bg-slate-900">
                 <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/30 text-amber-600 flex items-center justify-center text-lg shrink-0">🧪</div>
                 <div>
                   <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">Take Quiz</div>
@@ -161,7 +161,7 @@ export function ModuleViewer({ topic, module, onBack, onLevelChange }: ModuleVie
             )}
             {module.hasTimeline && TIMELINE_MAP[topic.id] && (
               <button onClick={() => setView("timeline")}
-                className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:shadow-sm transition-all text-left bg-white dark:bg-slate-900">
+                className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:shadow-xs transition-all text-left bg-white dark:bg-slate-900">
                 <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 flex items-center justify-center text-lg shrink-0">📅</div>
                 <div>
                   <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">Timeline</div>
@@ -171,7 +171,7 @@ export function ModuleViewer({ topic, module, onBack, onLevelChange }: ModuleVie
             )}
             {module.hasExplainer && (
               <button onClick={() => setView("explainer")}
-                className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:shadow-sm transition-all text-left bg-white dark:bg-slate-900">
+                className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:shadow-xs transition-all text-left bg-white dark:bg-slate-900">
                 <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-lg shrink-0">🔬</div>
                 <div>
                   <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">Visual Explainer</div>
@@ -181,7 +181,7 @@ export function ModuleViewer({ topic, module, onBack, onLevelChange }: ModuleVie
             )}
             {module.hasSimulation && SIM_MAP[topic.id] && (
               <button onClick={() => setView("simulation")}
-                className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:shadow-sm transition-all text-left bg-white dark:bg-slate-900">
+                className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:shadow-xs transition-all text-left bg-white dark:bg-slate-900">
                 <div className="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/30 text-teal-600 flex items-center justify-center text-lg shrink-0">🎮</div>
                 <div>
                   <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">Simulation</div>

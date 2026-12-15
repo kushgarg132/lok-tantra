@@ -63,7 +63,7 @@ export default function AdminPage() {
               rel={c.external ? "noreferrer" : undefined}
               className={`rounded-xl border bg-slate-900/60 p-5 flex gap-4 items-start transition-colors group ${c.color}`}
             >
-              <span className="text-2xl mt-0.5 flex-shrink-0">{c.icon}</span>
+              <span className="text-2xl mt-0.5 shrink-0">{c.icon}</span>
               <div>
                 <div className="font-semibold text-slate-200 group-hover:text-white transition-colors flex items-center gap-1">
                   {c.title}

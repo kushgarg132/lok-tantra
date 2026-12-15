@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function AtlasPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900">
+    <main className="min-h-screen bg-linear-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10">
         {/* Hero */}
         <div className="mb-8">

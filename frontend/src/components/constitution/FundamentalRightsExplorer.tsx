@@ -179,7 +179,7 @@ export function FundamentalRightsExplorer({ articles }: Props) {
               </h3>
               <div className="flex flex-wrap gap-1 mb-2">
                 {group.articles.map((a) => (
-                  <span key={a} className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${colors.num}`}>
+                  <span key={a} className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm ${colors.num}`}>
                     {a}
                   </span>
                 ))}
@@ -237,7 +237,7 @@ export function FundamentalRightsExplorer({ articles }: Props) {
                     {article.relatedArticles.length > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {article.relatedArticles.map((a) => (
-                          <span key={a} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                          <span key={a} className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-500">
                             Art. {a}
                           </span>
                         ))}

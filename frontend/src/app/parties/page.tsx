@@ -17,7 +17,7 @@ export default async function PartiesPage() {
 
   return (
     <div className="min-h-screen">
-      <section className="bg-gradient-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <section className="bg-linear-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10">
           <h1 className="text-3xl md:text-4xl font-display font-extrabold tracking-tight">
             Political Parties of India
@@ -39,7 +39,7 @@ export default async function PartiesPage() {
                   <div className="text-xs font-semibold text-slate-500 uppercase">{pos.position}</div>
                   <div className="flex flex-wrap justify-center gap-1 mt-2">
                     {pos.parties.map((p) => (
-                      <span key={p} className="text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">{p}</span>
+                      <span key={p} className="text-xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">{p}</span>
                     ))}
                   </div>
                   <div className="text-[10px] text-slate-400 mt-1">{pos.description}</div>
@@ -59,7 +59,7 @@ export default async function PartiesPage() {
               return (
                 <div key={party.id} className="card p-6" style={{ borderLeft: `4px solid ${party.color}` }}>
                   <div className="flex items-start gap-4">
-                    <div className="w-14 h-14 rounded-xl flex items-center justify-center text-white font-bold text-lg flex-shrink-0" style={{ backgroundColor: party.color }}>
+                    <div className="w-14 h-14 rounded-xl flex items-center justify-center text-white font-bold text-lg shrink-0" style={{ backgroundColor: party.color }}>
                       {party.abbreviation}
                     </div>
                     <div className="flex-1">

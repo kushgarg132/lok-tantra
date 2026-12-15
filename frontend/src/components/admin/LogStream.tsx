@@ -88,7 +88,7 @@ export default function LogStream() {
         <select
           value={level}
           onChange={(e) => setLevel(e.target.value as LogLevel | "")}
-          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1.5"
+          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5"
         >
           <option value="">All levels</option>
           {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
@@ -98,13 +98,13 @@ export default function LogStream() {
           value={source}
           onChange={(e) => setSource(e.target.value)}
           placeholder="Filter by source…"
-          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1.5 w-40"
+          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5 w-40"
         />
 
         <button
           onClick={fetchLogs}
           disabled={loading}
-          className="px-3 py-1.5 text-xs rounded bg-slate-700 hover:bg-slate-600 text-slate-300 disabled:opacity-50 transition-colors"
+          className="px-3 py-1.5 text-xs rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-300 disabled:opacity-50 transition-colors"
         >
           {loading ? "Loading…" : "Refresh"}
         </button>
@@ -128,17 +128,17 @@ export default function LogStream() {
         ) : (
           <div className="p-3 space-y-0.5">
             {entries.map((e, i) => (
-              <div key={i} className="flex gap-2 leading-5 hover:bg-slate-800/50 px-1 rounded">
-                <span className="text-slate-600 flex-shrink-0">
+              <div key={i} className="flex gap-2 leading-5 hover:bg-slate-800/50 px-1 rounded-sm">
+                <span className="text-slate-600 shrink-0">
                   {new Date(e.ts).toISOString().slice(11, 23)}
                 </span>
-                <span className={`flex-shrink-0 w-10 font-bold uppercase ${LEVEL_COLOR[e.level]}`}>
+                <span className={`shrink-0 w-10 font-bold uppercase ${LEVEL_COLOR[e.level]}`}>
                   {e.level}
                 </span>
-                <span className="text-slate-500 flex-shrink-0 truncate max-w-[120px]">{e.source}</span>
+                <span className="text-slate-500 shrink-0 truncate max-w-[120px]">{e.source}</span>
                 <span className="text-slate-300 flex-1 truncate">{e.msg}</span>
                 {e.durationMs != null && (
-                  <span className="text-slate-600 flex-shrink-0">{e.durationMs}ms</span>
+                  <span className="text-slate-600 shrink-0">{e.durationMs}ms</span>
                 )}
               </div>
             ))}

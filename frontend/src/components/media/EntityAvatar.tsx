@@ -42,7 +42,7 @@ export function EntityAvatar({
 
   return (
     <span
-      className={`${containerClass} rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 relative select-none ${className}`}
+      className={`${containerClass} rounded-full flex items-center justify-center overflow-hidden shrink-0 relative select-none ${className}`}
       style={showPhoto ? {} : { backgroundColor: color }}
       title={name}
       aria-label={name}

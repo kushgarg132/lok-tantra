@@ -129,7 +129,7 @@ export default function ModerationQueue() {
                       {f.user ? (f.user.name ?? f.user.email) : "Anonymous"}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`px-1.5 py-0.5 rounded border text-xs ${STATUS_COLORS[f.status]}`}>
+                      <span className={`px-1.5 py-0.5 rounded-sm border text-xs ${STATUS_COLORS[f.status]}`}>
                         {f.status}
                       </span>
                     </td>
@@ -156,11 +156,11 @@ export default function ModerationQueue() {
                             value={note}
                             onChange={(e) => setNote(e.target.value)}
                             placeholder="Review note (optional)…"
-                            className="flex-1 min-w-[200px] bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1.5"
+                            className="flex-1 min-w-[200px] bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5"
                           />
-                          <button onClick={() => resolve(f.id, "RESOLVED_VALID")}   disabled={working} className="px-3 py-1.5 text-xs rounded bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">Valid</button>
-                          <button onClick={() => resolve(f.id, "RESOLVED_INVALID")} disabled={working} className="px-3 py-1.5 text-xs rounded bg-slate-700 hover:bg-slate-600 text-slate-300 disabled:opacity-50">Invalid</button>
-                          <button onClick={() => resolve(f.id, "ESCALATED")}        disabled={working} className="px-3 py-1.5 text-xs rounded bg-red-900 hover:bg-red-800 text-red-300 disabled:opacity-50">Escalate</button>
+                          <button onClick={() => resolve(f.id, "RESOLVED_VALID")}   disabled={working} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">Valid</button>
+                          <button onClick={() => resolve(f.id, "RESOLVED_INVALID")} disabled={working} className="px-3 py-1.5 text-xs rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-300 disabled:opacity-50">Invalid</button>
+                          <button onClick={() => resolve(f.id, "ESCALATED")}        disabled={working} className="px-3 py-1.5 text-xs rounded-sm bg-red-900 hover:bg-red-800 text-red-300 disabled:opacity-50">Escalate</button>
                         </div>
                       </td>
                     </tr>

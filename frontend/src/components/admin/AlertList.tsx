@@ -75,7 +75,7 @@ export default function AlertList({ active, history }: Props) {
                     <tr key={h.id} className={`border-t border-slate-700/50 ${i % 2 === 0 ? "bg-slate-800/20" : ""}`}>
                       <td className="px-3 py-2 text-slate-300 font-mono">{h.rule}</td>
                       <td className="px-3 py-2">
-                        <span className={`text-xs ${SEV_STYLES[sev as keyof typeof SEV_STYLES] ?? ""} px-1.5 py-0.5 rounded border`}>
+                        <span className={`text-xs ${SEV_STYLES[sev as keyof typeof SEV_STYLES] ?? ""} px-1.5 py-0.5 rounded-sm border`}>
                           {SEV_ICON[sev] ?? ""} {h.severity}
                         </span>
                       </td>

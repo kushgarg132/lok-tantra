@@ -107,7 +107,7 @@ export function GovernanceAtlas() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search state…"
-          className="ml-auto px-3 py-1.5 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 w-36 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="ml-auto px-3 py-1.5 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 w-36 focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
           aria-label="Search states"
         />
       </div>
@@ -212,7 +212,7 @@ export function GovernanceAtlas() {
           )}
 
           {/* Bubble size legend */}
-          <div className="absolute top-3 right-3 text-[10px] text-slate-400 bg-white/80 dark:bg-slate-900/80 rounded-lg px-2 py-1 backdrop-blur-sm">
+          <div className="absolute top-3 right-3 text-[10px] text-slate-400 bg-white/80 dark:bg-slate-900/80 rounded-lg px-2 py-1 backdrop-blur-xs">
             Bubble size = LS seats
           </div>
         </div>

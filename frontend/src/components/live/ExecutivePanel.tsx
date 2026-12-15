@@ -169,10 +169,10 @@ export function ExecutivePanel() {
             return (
               <div key={o.id} className="card p-4">
                 <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${sm.color}`}>
+                  <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-bold ${sm.color}`}>
                     {sm.label}
                   </span>
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${ORD_CONTROVERSY_COLOR[o.controversy]}`}>
+                  <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-semibold ${ORD_CONTROVERSY_COLOR[o.controversy]}`}>
                     {o.controversy} controversy
                   </span>
                   <span className="text-[10px] text-slate-400 ml-auto">{o.promulgatedDate}</span>

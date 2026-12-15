@@ -176,7 +176,7 @@ export function ElectionHeatmap() {
             </div>
           )}
 
-          <div className="absolute top-3 right-3 text-[10px] text-slate-400 bg-white/80 dark:bg-slate-900/80 rounded-lg px-2 py-1 backdrop-blur-sm">
+          <div className="absolute top-3 right-3 text-[10px] text-slate-400 bg-white/80 dark:bg-slate-900/80 rounded-lg px-2 py-1 backdrop-blur-xs">
             Bubble size = LS seats
           </div>
         </div>

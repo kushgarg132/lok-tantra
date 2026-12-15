@@ -163,7 +163,7 @@ export function CoalitionNegotiationSim() {
   if (ns.phase === "briefing") {
     return (
       <div className="space-y-5">
-        <div className="card p-6 bg-gradient-to-br from-amber-50 to-white dark:from-amber-950/20 dark:to-slate-900">
+        <div className="card p-6 bg-linear-to-br from-amber-50 to-white dark:from-amber-950/20 dark:to-slate-900">
           <div className="text-3xl mb-3">🤝</div>
           <h3 className="font-display font-bold text-xl text-slate-900 dark:text-slate-100 mb-2">Coalition Negotiation</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
@@ -405,8 +405,8 @@ export function CoalitionNegotiationSim() {
                 return (
                   <div key={demand.id} className={`p-4 rounded-xl border-2 transition-all ${demand.isRedline ? "border-red-300 dark:border-red-700" : "border-slate-200 dark:border-slate-700"} ${accepted ? "bg-emerald-50 dark:bg-emerald-900/20" : rejected ? "bg-red-50/30 dark:bg-red-900/10 opacity-60" : "bg-white dark:bg-slate-900"}`}>
                     <div className="flex items-start gap-2 mb-1">
-                      {demand.isRedline && <span className="px-1.5 py-0.5 text-[9px] rounded bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 font-bold shrink-0">REDLINE</span>}
-                      <span className={`px-1.5 py-0.5 text-[9px] rounded font-medium shrink-0 ${demand.type === "portfolio" ? "bg-violet-100 text-violet-600" : demand.type === "policy" ? "bg-blue-100 text-blue-600" : "bg-amber-100 text-amber-600"}`}>
+                      {demand.isRedline && <span className="px-1.5 py-0.5 text-[9px] rounded-sm bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 font-bold shrink-0">REDLINE</span>}
+                      <span className={`px-1.5 py-0.5 text-[9px] rounded-sm font-medium shrink-0 ${demand.type === "portfolio" ? "bg-violet-100 text-violet-600" : demand.type === "policy" ? "bg-blue-100 text-blue-600" : "bg-amber-100 text-amber-600"}`}>
                         {demand.type}
                       </span>
                     </div>

@@ -138,7 +138,7 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
               <select
                 value={selectedState}
                 onChange={(e) => setSelectedState(e.target.value)}
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:border-saffron-400"
+                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400"
               >
                 <option value="">Select a State</option>
                 {states.map((s) => (
@@ -156,7 +156,7 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
                     ? "Enter your PIN code (e.g., 110001)"
                     : "Enter constituency name"
                 }
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:border-saffron-400"
+                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400"
               />
             )}
             <button 

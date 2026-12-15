@@ -34,7 +34,7 @@ function NodeCard({ node, isSelected, onSelect }: { node: OrgNode; isSelected: b
   return (
     <button
       onClick={onSelect}
-      className={`text-left w-full rounded-xl border-l-4 p-3 transition-all ${color} ${isSelected ? "ring-2 ring-saffron-400 shadow-md" : "hover:shadow-sm"}`}
+      className={`text-left w-full rounded-xl border-l-4 p-3 transition-all ${color} ${isSelected ? "ring-2 ring-saffron-400 shadow-md" : "hover:shadow-xs"}`}
     >
       <div className="font-semibold text-xs leading-snug">{node.title}</div>
       <div className="text-[10px] opacity-70 mt-0.5">{node.subtitle}</div>

@@ -371,7 +371,7 @@ export function BillPipelineSim() {
           <div className="space-y-3">
             {BILL_SCENARIOS.map((s) => (
               <button key={s.id} onClick={() => startSim(s)}
-                className="w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 hover:shadow-sm transition-all bg-white dark:bg-slate-900 group">
+                className="w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 hover:shadow-xs transition-all bg-white dark:bg-slate-900 group">
                 <div className="flex items-start gap-3">
                   <div className={`px-2 py-0.5 text-[10px] rounded-full font-semibold shrink-0 mt-0.5 ${s.controversy === "high" ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300" : s.controversy === "medium" ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"}`}>
                     {s.controversy === "high" ? "Controversial" : s.controversy === "medium" ? "Moderate" : "Routine"} · {s.type}
@@ -540,7 +540,7 @@ export function BillPipelineSim() {
             <h3 className="font-display font-bold text-slate-900 dark:text-slate-100 mb-2">{currentQ.question}</h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-3">{currentQ.context}</p>
             {currentQ.article && (
-              <div className="font-mono text-[10px] bg-slate-50 dark:bg-slate-800/60 rounded px-3 py-2 text-slate-500">{currentQ.article}</div>
+              <div className="font-mono text-[10px] bg-slate-50 dark:bg-slate-800/60 rounded-sm px-3 py-2 text-slate-500">{currentQ.article}</div>
             )}
           </div>
           <div className="space-y-2.5">
@@ -550,7 +550,7 @@ export function BillPipelineSim() {
               return true;
             }).map((choice) => (
               <button key={choice.id} onClick={() => handleChoice(choice, currentQ)}
-                className="w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 hover:shadow-sm transition-all">
+                className="w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 hover:shadow-xs transition-all">
                 <div className="text-sm text-slate-800 dark:text-slate-200">{choice.label}</div>
               </button>
             ))}
@@ -563,7 +563,7 @@ export function BillPipelineSim() {
         <div className="text-[10px] font-semibold text-slate-400 uppercase mb-2">Constitutional Basis</div>
         <div className="space-y-1">
           {scenario.constitutionalBasis.map((b) => (
-            <div key={b} className="text-[10px] font-mono text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded px-2 py-1">{b}</div>
+            <div key={b} className="text-[10px] font-mono text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded-sm px-2 py-1">{b}</div>
           ))}
         </div>
       </div>

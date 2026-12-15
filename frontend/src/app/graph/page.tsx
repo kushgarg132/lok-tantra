@@ -33,7 +33,7 @@ export default function GraphPage() {
   const [tab, setTab] = useState<Tab>("political");
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900">
+    <main className="min-h-screen bg-linear-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10">
         {/* Hero */}
         <div className="mb-8">
@@ -59,7 +59,7 @@ export default function GraphPage() {
               onClick={() => setTab(t.id)}
               className={`relative px-4 py-2.5 rounded-lg text-sm font-medium transition-all ${
                 tab === t.id
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs"
                   : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               }`}
             >

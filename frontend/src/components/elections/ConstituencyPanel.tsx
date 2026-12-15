@@ -94,14 +94,14 @@ export function ConstituencyPanel() {
           placeholder="Search constituency, MP, party..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="col-span-2 sm:col-span-1 px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-none focus:border-saffron-400"
+          className="col-span-2 sm:col-span-1 px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-hidden focus:border-saffron-400"
         />
         <select value={filterState} onChange={(e) => setFilterState(e.target.value)}
-          className="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-none focus:border-saffron-400">
+          className="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-hidden focus:border-saffron-400">
           {states.map(s => <option key={s} value={s}>{s === "all" ? "All States" : s}</option>)}
         </select>
         <select value={filterParty} onChange={(e) => setFilterParty(e.target.value)}
-          className="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-none focus:border-saffron-400">
+          className="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-hidden focus:border-saffron-400">
           {parties.map(p => <option key={p} value={p}>{p === "all" ? "All Parties" : p}</option>)}
         </select>
         <div className="flex gap-1">
@@ -160,7 +160,7 @@ export function ConstituencyPanel() {
                   <td className="py-3 px-3 text-right text-xs text-slate-500">{c.turnout}%</td>
                   <td className="py-3 px-4 text-right text-xs hidden md:table-cell">
                     {c.reserved ? (
-                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${c.reserved === "SC" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"}`}>
+                      <span className={`px-1.5 py-0.5 rounded-sm text-[10px] font-semibold ${c.reserved === "SC" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"}`}>
                         {c.reserved}
                       </span>
                     ) : (

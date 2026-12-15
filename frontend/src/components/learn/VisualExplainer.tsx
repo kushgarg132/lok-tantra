@@ -72,7 +72,7 @@ function FederalExplainer() {
       <div className="grid sm:grid-cols-3 gap-3">
         {lists.map((list, i) => (
           <button key={list.name} onClick={() => setActive(active === i ? null : i)}
-            className={`text-left p-4 rounded-xl border-2 transition-all ${active === i ? "scale-105 shadow-md" : "hover:shadow-sm"}`}
+            className={`text-left p-4 rounded-xl border-2 transition-all ${active === i ? "scale-105 shadow-md" : "hover:shadow-xs"}`}
             style={{ borderColor: list.color, backgroundColor: list.color + "15" }}>
             <div className="font-bold text-sm mb-1" style={{ color: list.color }}>{list.name}</div>
             <div className="text-[10px] opacity-70 mb-2">{list.art}</div>
@@ -158,7 +158,7 @@ function CourtHierarchyExplainer() {
       {courts.map((c, i) => (
         <div key={c.name} className="flex justify-center">
           <button onClick={() => setActive(active === i ? null : i)}
-            className={`rounded-xl border-l-4 px-4 py-2.5 text-left transition-all hover:shadow-sm ${active === i ? "shadow-md scale-[1.02]" : ""}`}
+            className={`rounded-xl border-l-4 px-4 py-2.5 text-left transition-all hover:shadow-xs ${active === i ? "shadow-md scale-[1.02]" : ""}`}
             style={{ width: c.w, minWidth: 200, borderColor: c.color, backgroundColor: c.color + "15" }}>
             <div className="flex justify-between items-center">
               <div className="font-bold text-xs" style={{ color: c.color }}>{c.name}</div>

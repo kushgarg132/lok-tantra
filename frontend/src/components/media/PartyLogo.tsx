@@ -39,7 +39,7 @@ export function PartyLogo({
 
   return (
     <span
-      className={`${containerClass} ${roundClass} flex items-center justify-center overflow-hidden flex-shrink-0 relative select-none ${className}`}
+      className={`${containerClass} ${roundClass} flex items-center justify-center overflow-hidden shrink-0 relative select-none ${className}`}
       style={showLogo ? { background: "transparent" } : { backgroundColor: `${color}20`, border: `1px solid ${color}40` }}
       title={abbreviation}
       aria-label={`${abbreviation} party logo`}

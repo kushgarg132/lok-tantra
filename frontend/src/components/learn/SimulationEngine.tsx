@@ -172,7 +172,7 @@ export function SimulationEngine({ simId, topicId, onClose }: SimulationEnginePr
             <button
               key={choice.id}
               onClick={() => handleChoose(choice.id, choice.nextStepId, choice.isCorrect ?? false)}
-              className="w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 hover:shadow-sm transition-all group"
+              className="w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 hover:shadow-xs transition-all group"
             >
               <div className="flex items-start gap-3">
                 <div className="w-6 h-6 rounded-full border-2 border-slate-300 dark:border-slate-600 group-hover:border-indigo-400 shrink-0 mt-0.5 transition-colors" />

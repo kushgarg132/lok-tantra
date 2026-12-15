@@ -24,7 +24,7 @@ function CourtCard({ court, expanded, onToggle }: { court: CourtDB; expanded: bo
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-display font-bold text-slate-900 dark:text-slate-100">{court.name}</h3>
               {court.basis && (
-                <span className="text-[10px] font-mono text-slate-400 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                <span className="text-[10px] font-mono text-slate-400 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800">
                   {court.basis}
                 </span>
               )}

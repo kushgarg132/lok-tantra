@@ -11,7 +11,7 @@ export default function HomePage() {
     <div className="relative">
       {/* Hero Section */}
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-saffron-50 via-white to-emerald-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900" />
+        <div className="absolute inset-0 bg-linear-to-br from-saffron-50 via-white to-emerald-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900" />
         <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-5" />
 
         <div className="relative max-w-[1440px] mx-auto px-4 sm:px-6 pt-16 pb-20 md:pt-24 md:pb-28">
@@ -25,7 +25,7 @@ export default function HomePage() {
             {/* Title */}
             <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-display font-extrabold tracking-tight animate-slide-up">
               Understand Indian{" "}
-              <span className="bg-gradient-to-r from-saffron-500 via-saffron-600 to-chakra-500 bg-clip-text text-transparent">
+              <span className="bg-linear-to-r from-saffron-500 via-saffron-600 to-chakra-500 bg-clip-text text-transparent">
                 Democracy
               </span>
             </h1>

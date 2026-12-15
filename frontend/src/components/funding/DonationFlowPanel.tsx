@@ -288,7 +288,7 @@ export function DonationFlowPanel() {
                       return (
                         <td key={p} className="text-center px-1 py-1.5">
                           {amt > 0 ? (
-                            <div className="mx-auto rounded text-white font-mono px-1.5 py-0.5 text-center"
+                            <div className="mx-auto rounded-sm text-white font-mono px-1.5 py-0.5 text-center"
                               style={{ backgroundColor: PARTY_COLORS[p], opacity: 0.3 + intensity * 0.7 }}>
                               <span style={{ color: intensity > 0.5 ? "white" : "#1e293b" }}>{amt.toLocaleString("en-IN")}</span>
                             </div>

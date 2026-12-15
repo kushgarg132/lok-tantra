@@ -66,7 +66,7 @@ export function Header() {
                         className="flex items-start gap-3 p-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors group"
                         onClick={() => setActiveDropdown(null)}
                       >
-                        <div className="w-9 h-9 rounded-lg bg-saffron-100 dark:bg-saffron-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-saffron-200 dark:group-hover:bg-saffron-900/50 transition-colors">
+                        <div className="w-9 h-9 rounded-lg bg-saffron-100 dark:bg-saffron-900/30 flex items-center justify-center shrink-0 group-hover:bg-saffron-200 dark:group-hover:bg-saffron-900/50 transition-colors">
                           <span className="text-saffron-600 dark:text-saffron-400 text-sm">
                             {item.icon.slice(0, 2)}
                           </span>

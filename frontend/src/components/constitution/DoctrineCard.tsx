@@ -75,7 +75,7 @@ export function DoctrineExplorer() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search doctrines..."
-          className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:border-saffron-400"
+          className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400"
         />
         <div className="flex flex-wrap gap-2">
           {["all", ...Object.keys(CATEGORY_CONFIG)].map((cat) => (

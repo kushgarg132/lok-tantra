@@ -50,7 +50,7 @@ export function AccessibilityCompanionList() {
           aria-label="Graph connections"
           className="sr-only focus-within:not-sr-only focus-within:absolute focus-within:bottom-4 focus-within:left-4 focus-within:z-30 focus-within:max-h-[40vh] focus-within:w-[min(22rem,calc(100%-2rem))] focus-within:overflow-y-auto focus-within:rounded-xl focus-within:border focus-within:border-slate-200 focus-within:bg-white focus-within:p-3 focus-within:shadow-lg dark:focus-within:border-navy-700 dark:focus-within:bg-navy-900"
         >
-          <h2 ref={headingRef} tabIndex={-1} className="mb-2 text-sm font-semibold outline-none">
+          <h2 ref={headingRef} tabIndex={-1} className="mb-2 text-sm font-semibold outline-hidden">
             Connections of {focused.label}{loading ? " (loading)" : ""}
           </h2>
           {items.length === 0 ? (
@@ -62,7 +62,7 @@ export function AccessibilityCompanionList() {
                   <button
                     type="button"
                     onClick={() => { fromList.current = true; void focusNode(c.nodeId); }}
-                    className="min-h-11 w-full rounded-lg px-2 text-left text-sm hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-saffron-500 dark:hover:bg-navy-800"
+                    className="min-h-11 w-full rounded-lg px-2 text-left text-sm hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-saffron-500 dark:hover:bg-navy-800"
                   >
                     {connectionText(c)}
                   </button>

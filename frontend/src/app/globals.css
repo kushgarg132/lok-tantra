@@ -1,8 +1,158 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap");
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap')
+layer(base);
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-saffron-50: #fff7ed;
+  --color-saffron-100: #ffedd5;
+  --color-saffron-200: #fed7aa;
+  --color-saffron-300: #fdba74;
+  --color-saffron-400: #fb923c;
+  --color-saffron-500: #f97316;
+  --color-saffron-600: #ea580c;
+  --color-saffron-700: #c2410c;
+  --color-saffron-800: #9a3412;
+  --color-saffron-900: #7c2d12;
+
+  --color-navy-50: #eff6ff;
+  --color-navy-100: #dbeafe;
+  --color-navy-200: #bfdbfe;
+  --color-navy-300: #93c5fd;
+  --color-navy-400: #60a5fa;
+  --color-navy-500: #000080;
+  --color-navy-600: #00006b;
+  --color-navy-700: #000056;
+  --color-navy-800: #000042;
+  --color-navy-900: #00002e;
+
+  --color-chakra-50: #ecfdf5;
+  --color-chakra-100: #d1fae5;
+  --color-chakra-200: #a7f3d0;
+  --color-chakra-300: #6ee7b7;
+  --color-chakra-400: #34d399;
+  --color-chakra-500: #046a38;
+  --color-chakra-600: #03572d;
+  --color-chakra-700: #024422;
+  --color-chakra-800: #013117;
+  --color-chakra-900: #001e0c;
+
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: Plus Jakarta Sans, Inter, system-ui, sans-serif;
+  --font-mono: JetBrains Mono, monospace;
+
+  --animate-fade-in: fadeIn 0.5s ease-out;
+  --animate-slide-up: slideUp 0.5s ease-out;
+  --animate-slide-in-right: slideInRight 0.3s ease-out;
+  --animate-pulse-slow: pulse 3s ease-in-out infinite;
+
+  @keyframes fadeIn {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes slideUp {
+    0% {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes slideInRight {
+    0% {
+      opacity: 0;
+      transform: translateX(20px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@utility glass {
+  @apply bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl border border-slate-200/50 dark:border-slate-700/50;
+}
+
+@utility glass-strong {
+  @apply bg-white/95 dark:bg-slate-800/95 backdrop-blur-2xl border border-slate-200 dark:border-slate-700;
+}
+
+@utility gradient-saffron {
+  @apply bg-linear-to-r from-saffron-500 to-saffron-600;
+}
+
+@utility gradient-tricolor {
+  background: linear-gradient(
+    135deg,
+    #ff9933 0%,
+    #ffffff 40%,
+    #ffffff 60%,
+    #138808 100%
+  );
+}
+
+@utility gradient-hero {
+  @apply bg-linear-to-br from-saffron-500 via-white to-chakra-500 dark:from-saffron-600 dark:via-slate-900 dark:to-chakra-600;
+}
+
+@utility card {
+  @apply rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xs hover:shadow-md transition-shadow;
+}
+
+@utility card-interactive {
+  @apply card cursor-pointer hover:border-saffron-300 dark:hover:border-saffron-500 hover:shadow-lg transition-all duration-200;
+}
+
+@utility badge {
+  @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium;
+}
+
+@utility badge-saffron {
+  @apply badge bg-saffron-100 text-saffron-700 dark:bg-saffron-900/30 dark:text-saffron-400;
+}
+
+@utility badge-navy {
+  @apply badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400;
+}
+
+@utility badge-chakra {
+  @apply badge bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400;
+}
+
+@utility section-heading {
+  @apply text-2xl md:text-3xl font-display font-bold tracking-tight;
+}
+
+@utility section-subheading {
+  @apply text-base md:text-lg text-slate-600 dark:text-slate-400 max-w-2xl;
+}
 
 @layer base {
   :root {
@@ -38,59 +188,5 @@
 
   body {
     @apply bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-50 antialiased;
-  }
-}
-
-@layer components {
-  .glass {
-    @apply bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl border border-slate-200/50 dark:border-slate-700/50;
-  }
-
-  .glass-strong {
-    @apply bg-white/95 dark:bg-slate-800/95 backdrop-blur-2xl border border-slate-200 dark:border-slate-700;
-  }
-
-  .gradient-saffron {
-    @apply bg-gradient-to-r from-saffron-500 to-saffron-600;
-  }
-
-  .gradient-tricolor {
-    background: linear-gradient(135deg, #ff9933 0%, #ffffff 40%, #ffffff 60%, #138808 100%);
-  }
-
-  .gradient-hero {
-    @apply bg-gradient-to-br from-saffron-500 via-white to-chakra-500 dark:from-saffron-600 dark:via-slate-900 dark:to-chakra-600;
-  }
-
-  .card {
-    @apply rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm hover:shadow-md transition-shadow;
-  }
-
-  .card-interactive {
-    @apply card cursor-pointer hover:border-saffron-300 dark:hover:border-saffron-500 hover:shadow-lg transition-all duration-200;
-  }
-
-  .badge {
-    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium;
-  }
-
-  .badge-saffron {
-    @apply badge bg-saffron-100 text-saffron-700 dark:bg-saffron-900/30 dark:text-saffron-400;
-  }
-
-  .badge-navy {
-    @apply badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400;
-  }
-
-  .badge-chakra {
-    @apply badge bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400;
-  }
-
-  .section-heading {
-    @apply text-2xl md:text-3xl font-display font-bold tracking-tight;
-  }
-
-  .section-subheading {
-    @apply text-base md:text-lg text-slate-600 dark:text-slate-400 max-w-2xl;
   }
 }

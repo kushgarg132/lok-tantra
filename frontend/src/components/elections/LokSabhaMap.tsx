@@ -106,7 +106,7 @@ function StateResultsGrid({ stateResults }: { stateResults: StateResult[] }) {
           const indiaPct = (s.indiaSeats / s.seats) * 100;
           return (
             <div key={s.code} className="flex items-center gap-3">
-              <div className="w-32 text-xs text-slate-700 dark:text-slate-300 truncate flex-shrink-0">{s.state}</div>
+              <div className="w-32 text-xs text-slate-700 dark:text-slate-300 truncate shrink-0">{s.state}</div>
               <div className="flex-1 h-6 rounded-lg overflow-hidden flex bg-slate-100 dark:bg-slate-800">
                 {s.ndaSeats > 0 && <div style={{ width: `${ndaPct}%`, backgroundColor: "#FF9933" }} className="h-full flex items-center justify-center">
                   {s.ndaSeats >= 4 && <span className="text-[9px] font-bold text-white">{s.ndaSeats}</span>}
@@ -116,16 +116,16 @@ function StateResultsGrid({ stateResults }: { stateResults: StateResult[] }) {
                 </div>}
                 {s.otherSeats > 0 && <div style={{ width: `${(s.otherSeats / s.seats) * 100}%`, backgroundColor: "#64748B" }} className="h-full" />}
               </div>
-              <div className="w-6 text-xs font-bold text-slate-700 dark:text-slate-300 text-right flex-shrink-0">{s.seats}</div>
-              <div className="w-10 text-[10px] text-slate-400 text-right flex-shrink-0">{s.turnout}%</div>
+              <div className="w-6 text-xs font-bold text-slate-700 dark:text-slate-300 text-right shrink-0">{s.seats}</div>
+              <div className="w-10 text-[10px] text-slate-400 text-right shrink-0">{s.turnout}%</div>
             </div>
           );
         })}
       </div>
       <div className="flex items-center gap-4 text-xs text-slate-400 pt-1">
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[#FF9933]" /> NDA</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[#1565C0]" /> INDIA</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[#64748B]" /> Others</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-[#FF9933]" /> NDA</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-[#1565C0]" /> INDIA</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-[#64748B]" /> Others</span>
         <span className="ml-auto">Seats | Turnout</span>
       </div>
     </div>

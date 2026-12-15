@@ -128,7 +128,7 @@ export function Sheet({ open, onClose, label, initialSnap = "half", accent, foot
           type="button"
           onClick={onClose}
           aria-label={`Close ${label.toLowerCase()}`}
-          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full text-xl text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-saffron-500 dark:text-slate-300 dark:hover:bg-navy-800"
+          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full text-xl text-slate-500 hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-saffron-500 dark:text-slate-300 dark:hover:bg-navy-800"
         >
           ×
         </button>

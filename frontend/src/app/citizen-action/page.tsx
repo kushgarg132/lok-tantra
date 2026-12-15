@@ -15,7 +15,7 @@ export default async function CitizenActionPage() {
 
   return (
     <div className="min-h-screen">
-      <section className="bg-gradient-to-b from-amber-50 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <section className="bg-linear-to-b from-amber-50 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10">
           <div className="flex items-center gap-2 mb-4">
             <span className="badge-saffron">Participate</span>
@@ -37,7 +37,7 @@ export default async function CitizenActionPage() {
             <div key={action.id} id={action.slug} className="card overflow-hidden scroll-mt-20">
               <div className="p-6 md:p-8">
                 <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-saffron-100 dark:bg-saffron-900/30 flex items-center justify-center text-xl flex-shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-saffron-100 dark:bg-saffron-900/30 flex items-center justify-center text-xl shrink-0">
                     {action.icon === "clipboard" ? "📋" : action.icon === "scale" ? "⚖️" : action.icon === "file-text" ? "📝" : action.icon === "vote" ? "🗳️" : action.icon === "trophy" ? "🏆" : "📢"}
                   </div>
                   <div className="flex-1">
@@ -66,7 +66,7 @@ export default async function CitizenActionPage() {
                       <ol className="space-y-2">
                         {action.steps.map((step, i) => (
                           <li key={i} className="flex items-start gap-3">
-                            <span className="w-6 h-6 rounded-full bg-saffron-100 dark:bg-saffron-900/30 text-saffron-600 dark:text-saffron-400 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
+                            <span className="w-6 h-6 rounded-full bg-saffron-100 dark:bg-saffron-900/30 text-saffron-600 dark:text-saffron-400 flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
                               {i + 1}
                             </span>
                             <span className="text-sm text-slate-700 dark:text-slate-300">{step}</span>

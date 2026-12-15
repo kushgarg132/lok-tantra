@@ -97,9 +97,9 @@ export function CitationPanel() {
               {!known ? (
                 !failed && (
                   <div aria-hidden className="space-y-2">
-                    <div className="h-4 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-navy-700" />
-                    <div className="h-3 w-full animate-pulse rounded bg-slate-200 dark:bg-navy-700" />
-                    <div className="h-3 w-5/6 animate-pulse rounded bg-slate-200 dark:bg-navy-700" />
+                    <div className="h-4 w-2/3 animate-pulse rounded-sm bg-slate-200 dark:bg-navy-700" />
+                    <div className="h-3 w-full animate-pulse rounded-sm bg-slate-200 dark:bg-navy-700" />
+                    <div className="h-3 w-5/6 animate-pulse rounded-sm bg-slate-200 dark:bg-navy-700" />
                   </div>
                 )
               ) : art ? (

@@ -133,7 +133,7 @@ export function RajyaSabhaPanel() {
             <div className="flex gap-0.5 flex-wrap">
               {(["all", "NDA", "INDIA", "Regional"] as const).map((f) => (
                 <button key={f} onClick={() => setFilter(f)}
-                  className={`px-2 py-0.5 text-[10px] rounded font-medium ${filter === f ? "bg-saffron-100 text-saffron-700 dark:bg-saffron-900/30 dark:text-saffron-400" : "text-slate-400 hover:text-slate-600"}`}>
+                  className={`px-2 py-0.5 text-[10px] rounded-sm font-medium ${filter === f ? "bg-saffron-100 text-saffron-700 dark:bg-saffron-900/30 dark:text-saffron-400" : "text-slate-400 hover:text-slate-600"}`}>
                   {f}
                 </button>
               ))}
@@ -143,12 +143,12 @@ export function RajyaSabhaPanel() {
           <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
             {visible.map((p) => (
               <div key={p.party} className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
                 <span className="flex-1 text-xs text-slate-700 dark:text-slate-300 truncate">{p.party}</span>
-                <div className="w-24 h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex-shrink-0">
+                <div className="w-24 h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden shrink-0">
                   <div className="h-full rounded-full" style={{ width: `${(p.seats / 95) * 100}%`, backgroundColor: p.color }} />
                 </div>
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 w-8 text-right flex-shrink-0">{p.seats}</span>
+                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 w-8 text-right shrink-0">{p.seats}</span>
               </div>
             ))}
           </div>
@@ -170,11 +170,11 @@ export function RajyaSabhaPanel() {
             <div key={row.label} className="space-y-1">
               <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">{row.label}</div>
               <div className="flex gap-2 text-xs">
-                <div className="w-1 rounded bg-[#7C3AED] flex-shrink-0" />
+                <div className="w-1 rounded-sm bg-[#7C3AED] shrink-0" />
                 <div><span className="font-semibold text-slate-700 dark:text-slate-300">RS: </span>{row.rs}</div>
               </div>
               <div className="flex gap-2 text-xs">
-                <div className="w-1 rounded bg-saffron-400 flex-shrink-0" />
+                <div className="w-1 rounded-sm bg-saffron-400 shrink-0" />
                 <div><span className="font-semibold text-slate-700 dark:text-slate-300">LS: </span>{row.ls}</div>
               </div>
             </div>

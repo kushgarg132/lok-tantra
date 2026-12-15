@@ -72,7 +72,7 @@ export function ElectionDashboard({ currentResults, electionHistory, partyHistor
               onClick={() => setActiveTab(tab.id)}
               className={`px-3 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
                 activeTab === tab.id
-                  ? "bg-white dark:bg-slate-700 text-saffron-600 shadow-sm"
+                  ? "bg-white dark:bg-slate-700 text-saffron-600 shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
               }`}
             >

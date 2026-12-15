@@ -28,10 +28,10 @@ export function CollapseButtons({ cy, items, onCollapse }: {
             type="button"
             aria-label={`Collapse connections of ${label}`}
             onClick={() => onCollapse(id)}
-            className="absolute flex items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron-500"
+            className="absolute flex items-center justify-center rounded-full focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron-500"
             style={{ left: bb.x2 - HIT / 2, top: bb.y1 - HIT / 2, width: HIT, height: HIT }}
           >
-            <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-full bg-navy-700 text-sm leading-none text-white shadow ring-1 ring-white/40 dark:bg-navy-200 dark:text-navy-900">
+            <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-full bg-navy-700 text-sm leading-none text-white shadow-sm ring-1 ring-white/40 dark:bg-navy-200 dark:text-navy-900">
               ×
             </span>
           </button>

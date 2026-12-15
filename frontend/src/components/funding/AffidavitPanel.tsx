@@ -91,7 +91,7 @@ export function AffidavitPanel() {
             Sort by:
             {([["totalAssetsCr", "Total Assets"], ["netAssetsCr", "Net Assets"], ["liabilitiesCr", "Liabilities"]] as [SortKey, string][]).map(([k, l]) => (
               <button key={k} onClick={() => setSortKey(k)}
-                className={`px-2 py-0.5 rounded ${sortKey === k ? "bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400" : "hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
+                className={`px-2 py-0.5 rounded-sm ${sortKey === k ? "bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400" : "hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
                 {l}
               </button>
             ))}

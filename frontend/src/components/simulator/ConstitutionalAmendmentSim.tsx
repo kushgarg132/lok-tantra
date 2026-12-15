@@ -210,7 +210,7 @@ export function ConstitutionalAmendmentSim() {
   if (!state) {
     return (
       <div className="space-y-5">
-        <div className="card p-5 bg-gradient-to-br from-violet-50 to-white dark:from-violet-950/20 dark:to-slate-900">
+        <div className="card p-5 bg-linear-to-br from-violet-50 to-white dark:from-violet-950/20 dark:to-slate-900">
           <div className="text-3xl mb-3">📜</div>
           <h3 className="font-display font-bold text-xl text-slate-900 dark:text-slate-100 mb-2">Constitutional Amendment Simulator</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
@@ -236,7 +236,7 @@ export function ConstitutionalAmendmentSim() {
           <div className="space-y-3">
             {AMENDMENT_SCENARIOS.map((s) => (
               <button key={s.id} onClick={() => startScenario(s)}
-                className="w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-violet-400 hover:shadow-sm transition-all bg-white dark:bg-slate-900">
+                className="w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-violet-400 hover:shadow-xs transition-all bg-white dark:bg-slate-900">
                 <div className="flex gap-2 mb-1 flex-wrap">
                   <span className={`px-2 py-0.5 text-[9px] rounded-full font-semibold ${s.amendmentType === "special-plus-states" ? "bg-red-100 text-red-700" : "bg-violet-100 text-violet-700"}`}>
                     {s.amendmentType === "special" ? "Special majority" : s.amendmentType === "special-plus-states" ? "Special + State ratification" : "Simple majority"}
@@ -331,7 +331,7 @@ export function ConstitutionalAmendmentSim() {
         </div>
         <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-2">{stageInfo.description}</p>
         {stageInfo.article && (
-          <div className="font-mono text-[10px] bg-slate-50 dark:bg-slate-800/60 rounded px-3 py-2 text-slate-500">{stageInfo.article}</div>
+          <div className="font-mono text-[10px] bg-slate-50 dark:bg-slate-800/60 rounded-sm px-3 py-2 text-slate-500">{stageInfo.article}</div>
         )}
       </div>
 
@@ -346,7 +346,7 @@ export function ConstitutionalAmendmentSim() {
               <div className="flex justify-between"><span className="text-slate-600 dark:text-slate-400">Opposition</span><strong className="text-red-500">{scenario.totalLS - scenario.govSeatsLS}</strong></div>
               <div className="border-t border-slate-200 dark:border-slate-700 pt-3">
                 <div className="text-xs text-slate-500 mb-2">Special majority threshold (2/3 of present + absolute majority):</div>
-                <div className="font-mono text-sm bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300 rounded px-3 py-2">
+                <div className="font-mono text-sm bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300 rounded-sm px-3 py-2">
                   ≈ {Math.max(Math.ceil((Math.round(scenario.totalLS * 0.85) * 2) / 3), Math.ceil(scenario.totalLS / 2))} votes required (assuming 85% attendance)
                 </div>
               </div>
@@ -405,7 +405,7 @@ export function ConstitutionalAmendmentSim() {
                           return next;
                         });
                       }}
-                      className="rounded" />
+                      className="rounded-sm" />
                     <span className={checked ? "text-emerald-700 dark:text-emerald-300" : "text-slate-600 dark:text-slate-400"}>{st}</span>
                     {bjpRuled && <span className="ml-auto text-[9px] text-orange-500 font-bold shrink-0">NDA</span>}
                   </label>
@@ -468,7 +468,7 @@ export function ConstitutionalAmendmentSim() {
                 { id: "dpsp", label: "Invoke Directive Principles — Art. 39(b)/(c) allow property redistribution, overriding Art. 300A for public welfare", desc: "Moderate. The 44th Amendment removed property from Art. 19, but DPSP vs fundamental rights remains contested.", correct: false },
               ].map((opt) => (
                 <button key={opt.id} onClick={() => handleBasicStructure(opt.id)}
-                  className="w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-violet-400 hover:shadow-sm transition-all">
+                  className="w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-violet-400 hover:shadow-xs transition-all">
                   <div className="text-sm font-medium text-slate-800 dark:text-slate-200 mb-1">{opt.label}</div>
                   <div className="text-xs text-slate-500 leading-relaxed">{opt.desc}</div>
                 </button>

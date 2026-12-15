@@ -219,7 +219,7 @@ export function ConfidenceMotionSim() {
   if (state.phase === "briefing") {
     return (
       <div className="space-y-5">
-        <div className="card p-6 bg-gradient-to-br from-red-50 to-white dark:from-red-950/20 dark:to-slate-900">
+        <div className="card p-6 bg-linear-to-br from-red-50 to-white dark:from-red-950/20 dark:to-slate-900">
           <div className="text-3xl mb-3">🚨</div>
           <h3 className="font-display font-bold text-xl text-slate-900 dark:text-slate-100 mb-2">No-Confidence Motion</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
@@ -253,7 +253,7 @@ export function ConfidenceMotionSim() {
                 <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
                 <span className="font-medium text-slate-800 dark:text-slate-200">{p.name}</span>
                 <span className="text-slate-400">({p.seats} seats)</span>
-                <span className={`ml-auto px-1.5 py-0.5 text-[9px] rounded font-medium ${p.currentSupport === "supporting" ? "bg-emerald-100 text-emerald-700" : p.currentSupport === "abstaining" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500"}`}>
+                <span className={`ml-auto px-1.5 py-0.5 text-[9px] rounded-sm font-medium ${p.currentSupport === "supporting" ? "bg-emerald-100 text-emerald-700" : p.currentSupport === "abstaining" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500"}`}>
                   {p.currentSupport}
                 </span>
               </div>
@@ -448,11 +448,11 @@ export function ConfidenceMotionSim() {
                           key={action.id}
                           disabled={alreadyUsed || noActionsLeft}
                           onClick={() => { applyAction(partner, action); }}
-                          className={`p-3 rounded-xl border text-left transition-all ${alreadyUsed ? "opacity-40 cursor-not-allowed border-slate-200 dark:border-slate-700" : noActionsLeft ? "opacity-40 cursor-not-allowed border-slate-200 dark:border-slate-700" : susceptible ? "border-emerald-300 dark:border-emerald-700 hover:border-emerald-400 hover:shadow-sm bg-emerald-50/30 dark:bg-emerald-900/10" : "border-slate-200 dark:border-slate-700 hover:border-indigo-300 hover:shadow-sm"}`}>
+                          className={`p-3 rounded-xl border text-left transition-all ${alreadyUsed ? "opacity-40 cursor-not-allowed border-slate-200 dark:border-slate-700" : noActionsLeft ? "opacity-40 cursor-not-allowed border-slate-200 dark:border-slate-700" : susceptible ? "border-emerald-300 dark:border-emerald-700 hover:border-emerald-400 hover:shadow-xs bg-emerald-50/30 dark:bg-emerald-900/10" : "border-slate-200 dark:border-slate-700 hover:border-indigo-300 hover:shadow-xs"}`}>
                           <div className="flex items-center gap-2 mb-1">
                             <span className="text-base">{action.icon}</span>
                             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{action.label}</span>
-                            {susceptible && <span className="ml-auto text-[9px] px-1.5 rounded bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400 font-bold shrink-0">Effective</span>}
+                            {susceptible && <span className="ml-auto text-[9px] px-1.5 rounded-sm bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400 font-bold shrink-0">Effective</span>}
                           </div>
                           <div className="text-[10px] text-slate-500 leading-snug">{action.description}</div>
                           {alreadyUsed && <div className="text-[9px] text-slate-400 mt-1">Already used</div>}

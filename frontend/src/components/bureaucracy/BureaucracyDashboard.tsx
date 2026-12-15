@@ -47,7 +47,7 @@ export function BureaucracyDashboard({ levels, services, ministryCount }: Props)
             onClick={() => setActiveTab(tab.id)}
             className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors shrink-0 ${
               activeTab === tab.id
-                ? "bg-saffron-500 text-white shadow-sm"
+                ? "bg-saffron-500 text-white shadow-xs"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
