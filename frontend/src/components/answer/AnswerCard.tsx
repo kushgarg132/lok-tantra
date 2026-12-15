@@ -67,7 +67,7 @@ export function AnswerCard({ card, onFollowUp, onShare }: { card: Card; onFollow
         <span className="text-ink-muted">{t("card.answer")}</span>
         <span className="text-accent">{card.citations[0]?.label}</span>
       </div>
-      <h2 className="m-0 mt-2 font-display text-2xl leading-tight">{card.shortAnswer}</h2>
+      <h2 className="m-0 mt-2 font-display text-[26px] font-semibold leading-[1.15] md:text-[32px]">{card.shortAnswer}</h2>
       <div className="mt-4"><Block block={card.block} /></div>
       <details className="mt-4">
         <summary className={`cursor-pointer ${labelCaps} ${focusRing}`}>{t("card.why")}</summary>
