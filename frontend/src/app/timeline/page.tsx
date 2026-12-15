@@ -24,7 +24,7 @@ export default async function TimelinePage() {
 
   return (
     <div className="min-h-screen">
-      <section className="bg-gradient-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <section className="bg-linear-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10">
           <h1 className="text-3xl md:text-4xl font-display font-extrabold tracking-tight">
             Political History of India
@@ -48,7 +48,7 @@ export default async function TimelinePage() {
               const colors = categoryColors[event.category] ?? categoryColors.political;
               return (
                 <div key={event.id} className="relative flex items-start gap-6">
-                  <div className={`w-12 h-12 rounded-full ${colors.bg} flex items-center justify-center flex-shrink-0 z-10 border-4 border-white dark:border-slate-900`}>
+                  <div className={`w-12 h-12 rounded-full ${colors.bg} flex items-center justify-center shrink-0 z-10 border-4 border-white dark:border-slate-900`}>
                     <div className={`w-3 h-3 rounded-full ${colors.dot}`} />
                   </div>
                   <div className={`card p-5 flex-1 border-l-4 ${event.significance === "landmark" ? "border-l-saffron-500" : "border-l-slate-200 dark:border-l-slate-700"}`}>

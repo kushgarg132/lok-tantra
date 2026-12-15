@@ -38,12 +38,12 @@ export function LandmarkJudgmentsPanel({ cases }: Props) {
           placeholder="Search cases, citations, summaries..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-none focus:border-saffron-400"
+          className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-hidden focus:border-saffron-400"
         />
         <div className="flex gap-1 flex-wrap">
           {([["all", "All Years"], ["pre1990", "Pre-1990"], ["1990s", "1990s"], ["2000s", "2000s"], ["2010s", "2010s"]] as [YearRange, string][]).map(([v, l]) => (
             <button key={v} onClick={() => setYearRange(v)}
-              className={`px-2 py-1 text-xs rounded font-medium ${yearRange === v ? "bg-saffron-500 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-500"}`}>
+              className={`px-2 py-1 text-xs rounded-sm font-medium ${yearRange === v ? "bg-saffron-500 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-500"}`}>
               {l}
             </button>
           ))}
@@ -80,7 +80,7 @@ export function LandmarkJudgmentsPanel({ cases }: Props) {
               {c.articlesInterpreted.length > 0 && (
                 <div className="flex gap-1 mt-2 flex-wrap">
                   {c.articlesInterpreted.map((a) => (
-                    <span key={a.id} className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-navy-50 dark:bg-slate-800 text-navy-700 dark:text-slate-300 border border-navy-200 dark:border-slate-700">
+                    <span key={a.id} className="font-mono text-[9px] px-1.5 py-0.5 rounded-sm bg-navy-50 dark:bg-slate-800 text-navy-700 dark:text-slate-300 border border-navy-200 dark:border-slate-700">
                       Art. {a.number}
                     </span>
                   ))}

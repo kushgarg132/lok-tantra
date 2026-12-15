@@ -55,7 +55,7 @@ export function ParliamentPanel() {
             <div className="flex items-center gap-2 mb-1">
               <span className={`w-2 h-2 rounded-full ${sessionMeta.dot}`} />
               <span className={`text-xs font-semibold ${sessionMeta.color}`}>{sessionMeta.label}</span>
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${SESSION_TYPE_COLOR[recent.type]}`}>
+              <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold ${SESSION_TYPE_COLOR[recent.type]}`}>
                 {recent.type} Session
               </span>
             </div>
@@ -114,14 +114,14 @@ export function ParliamentPanel() {
                 <div className="flex items-start gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${sm.color}`}>
+                      <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-bold ${sm.color}`}>
                         {sm.label}
                       </span>
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${TYPE_BADGE[bill.type]}`}>
+                      <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-medium ${TYPE_BADGE[bill.type]}`}>
                         {bill.type}
                       </span>
                       {bill.controversy !== "low" && (
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${CONTROVERSY_COLOR[bill.controversy]}`}>
+                        <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-medium ${CONTROVERSY_COLOR[bill.controversy]}`}>
                           {bill.controversy} controversy
                         </span>
                       )}

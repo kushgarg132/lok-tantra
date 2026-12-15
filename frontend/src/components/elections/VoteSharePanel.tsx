@@ -58,25 +58,25 @@ export function VoteSharePanel({ currentResults, partyHistory, latestYear }: Pro
             const bonus = p.seatShare - p.voteShare;
             return (
               <div key={p.party} className="flex items-center gap-3">
-                <div className="w-16 flex items-center gap-1.5 flex-shrink-0">
-                  <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />
+                <div className="w-16 flex items-center gap-1.5 shrink-0">
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{p.party}</span>
                 </div>
                 <div className="flex-1 space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-[9px] text-slate-400 w-16 text-right flex-shrink-0">Votes {p.voteShare.toFixed(1)}%</span>
+                    <span className="text-[9px] text-slate-400 w-16 text-right shrink-0">Votes {p.voteShare.toFixed(1)}%</span>
                     <div className="flex-1 h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div className="h-full rounded-full" style={{ width: `${(p.voteShare / 45) * 100}%`, backgroundColor: p.color, opacity: 0.6 }} />
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[9px] text-slate-400 w-16 text-right flex-shrink-0">Seats {p.seatShare.toFixed(1)}%</span>
+                    <span className="text-[9px] text-slate-400 w-16 text-right shrink-0">Seats {p.seatShare.toFixed(1)}%</span>
                     <div className="flex-1 h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div className="h-full rounded-full" style={{ width: `${(p.seatShare / 45) * 100}%`, backgroundColor: p.color }} />
                     </div>
                   </div>
                 </div>
-                <div className={`text-xs font-bold flex-shrink-0 w-12 text-right ${bonus > 0 ? "text-emerald-600 dark:text-emerald-400" : bonus < 0 ? "text-red-500" : "text-slate-400"}`}>
+                <div className={`text-xs font-bold shrink-0 w-12 text-right ${bonus > 0 ? "text-emerald-600 dark:text-emerald-400" : bonus < 0 ? "text-red-500" : "text-slate-400"}`}>
                   {bonus > 0 ? "+" : ""}{bonus.toFixed(1)}%
                 </div>
               </div>

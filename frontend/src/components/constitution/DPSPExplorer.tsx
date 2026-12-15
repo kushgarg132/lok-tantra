@@ -135,7 +135,7 @@ export function DPSPExplorer({ articles }: Props) {
               </h3>
               <div className="flex flex-wrap gap-1 mb-2">
                 {category.articles.map((a) => (
-                  <span key={a} className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${colors.num}`}>
+                  <span key={a} className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm ${colors.num}`}>
                     {a}
                   </span>
                 ))}

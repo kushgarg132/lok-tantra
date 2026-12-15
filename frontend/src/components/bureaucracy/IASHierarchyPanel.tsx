@@ -116,7 +116,7 @@ export function IASHierarchyPanel({ levels }: Props) {
                   return (
                     <tr key={level.id} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40">
                       <td className="py-3 px-4">
-                        <span className={`text-xs font-bold px-2 py-0.5 rounded ${colors.bg} ${colors.text}`}>L{level.level}</span>
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded-sm ${colors.bg} ${colors.text}`}>L{level.level}</span>
                       </td>
                       <td className="py-3 px-3">
                         <div className="font-medium text-xs text-slate-900 dark:text-slate-100">{level.title}</div>

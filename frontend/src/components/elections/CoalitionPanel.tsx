@@ -92,7 +92,7 @@ export function CoalitionPanel() {
               className="h-full flex items-center justify-center"
               style={{ width: `${(c.totalSeats / TOTAL) * 100}%`, backgroundColor: c.color }}
             >
-              <span className="text-xs font-bold text-white drop-shadow-sm">{c.shortName} {c.totalSeats}</span>
+              <span className="text-xs font-bold text-white drop-shadow-xs">{c.shortName} {c.totalSeats}</span>
             </div>
           ))}
         </div>
@@ -121,7 +121,7 @@ export function CoalitionPanel() {
               className="w-full flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <div className="w-3 h-8 rounded" style={{ backgroundColor: coalition.color }} />
+                <div className="w-3 h-8 rounded-sm" style={{ backgroundColor: coalition.color }} />
                 <div className="text-left">
                   <div className="font-bold text-slate-900 dark:text-slate-100">{coalition.name}</div>
                   <div className="text-xs text-slate-500">{coalition.parties.length} parties · {coalition.totalSeats} seats</div>
@@ -138,7 +138,7 @@ export function CoalitionPanel() {
                 {/* Party bars */}
                 {coalition.parties.map((p) => (
                   <div key={p.abbr} className="flex items-center gap-3">
-                    <span className="w-14 text-xs font-semibold text-slate-700 dark:text-slate-300 text-right flex-shrink-0">{p.abbr}</span>
+                    <span className="w-14 text-xs font-semibold text-slate-700 dark:text-slate-300 text-right shrink-0">{p.abbr}</span>
                     <div className="flex-1 h-5 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden">
                       <div
                         className="h-full rounded-lg flex items-center px-2 transition-all"
@@ -147,7 +147,7 @@ export function CoalitionPanel() {
                         <span className="text-[9px] font-bold text-white">{p.seats}</span>
                       </div>
                     </div>
-                    <span className="text-xs text-slate-400 w-6 text-right flex-shrink-0">{p.seats}</span>
+                    <span className="text-xs text-slate-400 w-6 text-right shrink-0">{p.seats}</span>
                   </div>
                 ))}
               </div>

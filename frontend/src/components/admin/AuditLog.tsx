@@ -83,12 +83,12 @@ export default function AuditLogViewer() {
           value={filter.action}
           onChange={(e) => setFilter((f) => ({ ...f, action: e.target.value }))}
           placeholder="Filter action…"
-          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1.5 w-40"
+          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5 w-40"
         />
         <select
           value={filter.result}
           onChange={(e) => setFilter((f) => ({ ...f, result: e.target.value }))}
-          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1.5"
+          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5"
         >
           <option value="">All results</option>
           <option value="success">Success</option>
@@ -99,9 +99,9 @@ export default function AuditLogViewer() {
           value={filter.resource}
           onChange={(e) => setFilter((f) => ({ ...f, resource: e.target.value }))}
           placeholder="Filter resource…"
-          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1.5 w-36"
+          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5 w-36"
         />
-        <button onClick={fetchLogs} className="px-3 py-1.5 text-xs rounded bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors">
+        <button onClick={fetchLogs} className="px-3 py-1.5 text-xs rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors">
           Refresh
         </button>
         <span className="ml-auto text-xs text-slate-600 self-center">{total.toLocaleString()} events</span>
@@ -133,7 +133,7 @@ export default function AuditLogViewer() {
                     {l.resource ? `${l.resource}${l.resourceId ? `:${l.resourceId.slice(0, 8)}` : ""}` : "—"}
                   </td>
                   <td className="px-4 py-2.5">
-                    <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${RESULT_BADGE[l.result] ?? ""}`}>
+                    <span className={`px-1.5 py-0.5 rounded-sm border text-[10px] font-semibold ${RESULT_BADGE[l.result] ?? ""}`}>
                       {l.result}
                     </span>
                   </td>

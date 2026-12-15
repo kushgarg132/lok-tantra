@@ -125,7 +125,7 @@ export function CabinetSecretariatPanel() {
             return (
               <div key={cc.name} className={`rounded-xl border-l-4 p-4 ${colorClass}`}>
                 <div className="flex items-start gap-3">
-                  <div className={`px-2 py-0.5 rounded text-xs font-bold font-mono shrink-0 border ${colorClass}`}>{cc.name}</div>
+                  <div className={`px-2 py-0.5 rounded-sm text-xs font-bold font-mono shrink-0 border ${colorClass}`}>{cc.name}</div>
                   <div>
                     <div className="font-semibold text-sm">{cc.full}</div>
                     <div className="text-xs mt-1.5 opacity-80 leading-relaxed">{cc.desc}</div>
@@ -145,7 +145,7 @@ export function CabinetSecretariatPanel() {
               <div className={`inline-block px-3 py-1 rounded-full text-xs font-semibold mb-3 ${cluster.color}`}>{cluster.cluster}</div>
               <div className="flex flex-wrap gap-1.5">
                 {cluster.ministries.map((m) => (
-                  <span key={m} className="px-2 py-0.5 text-xs rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800">
+                  <span key={m} className="px-2 py-0.5 text-xs rounded-sm border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800">
                     {m}
                   </span>
                 ))}

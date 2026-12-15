@@ -47,7 +47,7 @@ export function SearchBar() {
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
-            className="text-slate-400 flex-shrink-0"
+            className="text-slate-400 shrink-0"
           >
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.3-4.3" />
@@ -59,7 +59,7 @@ export function SearchBar() {
             onFocus={() => setFocused(true)}
             onBlur={() => setTimeout(() => setFocused(false), 200)}
             placeholder="Ask anything about Indian democracy..."
-            className="flex-1 bg-transparent text-base outline-none placeholder:text-slate-400"
+            className="flex-1 bg-transparent text-base outline-hidden placeholder:text-slate-400"
           />
           <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-xs text-slate-500 font-mono">
             Ctrl+K
@@ -88,7 +88,7 @@ export function SearchBar() {
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
-                className="text-saffron-500 flex-shrink-0"
+                className="text-saffron-500 shrink-0"
               >
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.3-4.3" />

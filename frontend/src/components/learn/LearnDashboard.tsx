@@ -179,7 +179,7 @@ export function LearnDashboard({ paths }: Props) {
 
   return (
     <div className="space-y-8">
-      <div className="card p-6 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-800">
+      <div className="card p-6 bg-linear-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-800">
         <div className="flex items-start gap-5 flex-wrap">
           <div className="flex-1 min-w-0">
             <h2 className="font-display font-bold text-2xl text-slate-900 dark:text-slate-100 mb-1">Learn Indian Democracy</h2>
@@ -191,7 +191,7 @@ export function LearnDashboard({ paths }: Props) {
           </div>
         </div>
         <div className="mt-4 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-          <div className="h-full bg-gradient-to-r from-saffron-400 to-saffron-600 rounded-full transition-all"
+          <div className="h-full bg-linear-to-r from-saffron-400 to-saffron-600 rounded-full transition-all"
             style={{ width: `${overallPct}%` }} />
         </div>
       </div>
@@ -204,7 +204,7 @@ export function LearnDashboard({ paths }: Props) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search learning paths…"
-          className="w-full pl-9 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-saffron-400"
+          className="w-full pl-9 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 focus:outline-hidden focus:ring-2 focus:ring-saffron-400"
         />
       </div>
 

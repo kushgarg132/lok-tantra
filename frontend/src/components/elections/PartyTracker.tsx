@@ -54,7 +54,7 @@ export function PartyTracker({ partyHistory, electionHistory }: Props) {
         <div className="flex gap-1 rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-800">
           {(["seats", "voteShare"] as Metric[]).map((m) => (
             <button key={m} onClick={() => setMetric(m)}
-              className={`px-3 py-1 text-xs rounded-md font-medium transition-colors ${metric === m ? "bg-white dark:bg-slate-700 text-saffron-600 shadow-sm" : "text-slate-500"}`}>
+              className={`px-3 py-1 text-xs rounded-md font-medium transition-colors ${metric === m ? "bg-white dark:bg-slate-700 text-saffron-600 shadow-xs" : "text-slate-500"}`}>
               {m === "seats" ? "Seats Won" : "Vote Share %"}
             </button>
           ))}

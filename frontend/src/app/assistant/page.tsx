@@ -11,10 +11,10 @@ export default function AssistantPage() {
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-slate-950">
       {/* Hero */}
-      <section className="bg-gradient-to-br from-navy-900 via-navy-800 to-navy-900 text-white py-10 px-4">
+      <section className="bg-linear-to-br from-navy-900 via-navy-800 to-navy-900 text-white py-10 px-4">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-saffron-400 to-saffron-600 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-linear-to-br from-saffron-400 to-saffron-600 flex items-center justify-center shrink-0">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
                 <path d="M12 2L2 7l10 5 10-5-10-5z" />
                 <path d="M2 17l10 5 10-5" />

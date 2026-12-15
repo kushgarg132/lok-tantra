@@ -66,7 +66,7 @@ export function ConstitutionExplorer({ articles, amendments, cases, initialArtic
               onClick={() => setActiveTab(tab.id)}
               className={`px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${
                 activeTab === tab.id
-                  ? "bg-white dark:bg-slate-700 text-saffron-600 dark:text-saffron-400 shadow-sm"
+                  ? "bg-white dark:bg-slate-700 text-saffron-600 dark:text-saffron-400 shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
@@ -109,7 +109,7 @@ export function ConstitutionExplorer({ articles, amendments, cases, initialArtic
 function PreambleView() {
   return (
     <div className="max-w-3xl mx-auto">
-      <div className="card p-8 md:p-12 border-2 border-amber-200 dark:border-amber-800 bg-gradient-to-b from-amber-50/50 to-white dark:from-amber-900/10 dark:to-slate-800">
+      <div className="card p-8 md:p-12 border-2 border-amber-200 dark:border-amber-800 bg-linear-to-b from-amber-50/50 to-white dark:from-amber-900/10 dark:to-slate-800">
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 mb-4">
             <div className="w-8 h-1 rounded-full bg-saffron-500" />
@@ -237,7 +237,7 @@ function CasesView({ cases }: { cases: CaseDTO[] }) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search landmark cases..."
-          className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:border-saffron-400"
+          className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400"
         />
       </div>
 
@@ -254,7 +254,7 @@ function CasesView({ cases }: { cases: CaseDTO[] }) {
                   <div className="flex items-center gap-2 flex-wrap mb-1">
                     <span className="text-xs text-slate-400 font-medium">{c.year}</span>
                     {c.citation && (
-                      <span className="text-[10px] text-slate-400 font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                      <span className="text-[10px] text-slate-400 font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-sm">
                         {c.citation}
                       </span>
                     )}

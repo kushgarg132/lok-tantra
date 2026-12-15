@@ -18,7 +18,7 @@ export default async function BureaucracyPage() {
 
   return (
     <div className="min-h-screen">
-      <section className="bg-gradient-to-b from-slate-100 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <section className="bg-linear-to-b from-slate-100 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10 md:py-14">
           <div className="flex flex-wrap gap-2 mb-4">
             {["IAS", "IPS", "IFoS", "PMO", "Cabinet Secretariat", "District Administration"].map((tag) => (

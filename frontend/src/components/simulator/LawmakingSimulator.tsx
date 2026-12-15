@@ -80,7 +80,7 @@ export function LawmakingSimulator() {
           <button
             key={tab.id}
             onClick={() => { setActiveTab(tab.id); setShowContext(false); }}
-            className={`p-4 rounded-2xl border-2 text-left transition-all ${activeTab === tab.id ? "border-indigo-400 shadow-sm bg-indigo-50 dark:bg-indigo-900/20" : "border-transparent bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-800"}`}
+            className={`p-4 rounded-2xl border-2 text-left transition-all ${activeTab === tab.id ? "border-indigo-400 shadow-xs bg-indigo-50 dark:bg-indigo-900/20" : "border-transparent bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-800"}`}
           >
             <div className="text-2xl mb-2">{tab.icon}</div>
             <div className="font-display font-bold text-sm text-slate-900 dark:text-slate-100 mb-1">{tab.label}</div>
@@ -112,7 +112,7 @@ export function LawmakingSimulator() {
             <div className="text-[10px] font-semibold text-slate-400 uppercase mb-2">Relevant Articles</div>
             <div className="space-y-1">
               {ctx.articles.map((a) => (
-                <div key={a} className="font-mono text-[10px] px-2 py-1.5 bg-slate-50 dark:bg-slate-800/60 rounded text-slate-500">{a}</div>
+                <div key={a} className="font-mono text-[10px] px-2 py-1.5 bg-slate-50 dark:bg-slate-800/60 rounded-sm text-slate-500">{a}</div>
               ))}
             </div>
           </div>

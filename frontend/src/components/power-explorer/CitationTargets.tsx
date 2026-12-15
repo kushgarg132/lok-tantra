@@ -47,7 +47,7 @@ export function CitationTargets({ cy }: { cy: cytoscape.Core }) {
           type="button"
           aria-label={`Constitutional basis: ${referenceList(e.citationArticles, e.citationText)}, ${label}`}
           onClick={(ev) => openCitation({ articles: e.citationArticles, text: e.citationText, from: "edge", label, opener: ev.currentTarget })}
-          className="group absolute flex items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-saffron-500"
+          className="group absolute flex items-center justify-center rounded-full focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-saffron-500"
           style={{ left: m.x - HIT / 2, top: m.y - HIT / 2, width: HIT, height: HIT }}
         >
           <span aria-hidden className="h-3 w-3 rounded-full bg-chakra-400 ring-2 ring-chakra-400/30 transition-transform group-hover:scale-125" />
@@ -62,11 +62,11 @@ export function CitationTargets({ cy }: { cy: cytoscape.Core }) {
             articles: focused.constitutionalArticles, text: focused.constitutionalBasisText, label: focused.label, from: "office",
             opener: ev.currentTarget,
           })}
-          className="absolute flex items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-saffron-500"
+          className="absolute flex items-center rounded-full focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-saffron-500"
           // Straddles the card's bottom border at the left, clear of the card text, the × and the party chip.
           style={{ left: bb.x1 + 10, top: bb.y2 - HIT / 2, height: HIT, minWidth: HIT }}
         >
-          <span className="rounded-full border border-chakra-400 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-chakra-700 shadow-sm dark:bg-navy-900 dark:text-chakra-300">
+          <span className="rounded-full border border-chakra-400 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-chakra-700 shadow-xs dark:bg-navy-900 dark:text-chakra-300">
             {chipText(focused.constitutionalArticles)}
           </span>
         </button>

@@ -108,7 +108,7 @@ export function PILWorkflowPanel() {
         <h3 className="font-display font-bold text-slate-900 dark:text-slate-100 mb-4">PIL Process — Step by Step</h3>
         <div className="relative">
           {/* Vertical line */}
-          <div className="absolute left-5 top-6 bottom-6 w-0.5 bg-gradient-to-b from-blue-400 via-purple-400 to-teal-400 opacity-30" />
+          <div className="absolute left-5 top-6 bottom-6 w-0.5 bg-linear-to-b from-blue-400 via-purple-400 to-teal-400 opacity-30" />
 
           <div className="space-y-2">
             {PIL_STEPS.map((step, i) => {
@@ -126,7 +126,7 @@ export function PILWorkflowPanel() {
                   }`}
                 >
                   {/* Step number circle */}
-                  <div className={`shrink-0 w-9 h-9 rounded-full ${bgColor} flex items-center justify-center text-white font-bold text-sm shadow-sm z-10`}>
+                  <div className={`shrink-0 w-9 h-9 rounded-full ${bgColor} flex items-center justify-center text-white font-bold text-sm shadow-xs z-10`}>
                     {step.icon}
                   </div>
 

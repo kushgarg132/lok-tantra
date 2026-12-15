@@ -81,14 +81,14 @@ export function ElectionPanel() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${sm.color}`}>
+                        <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-bold ${sm.color}`}>
                           {sm.label}
                         </span>
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${TYPE_COLOR[e.electionType] ?? ""}`}>
+                        <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-medium ${TYPE_COLOR[e.electionType] ?? ""}`}>
                           {e.electionType}
                         </span>
                         {e.mccActive && (
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                          <span className="px-1.5 py-0.5 rounded-sm text-[9px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
                             MCC Active
                           </span>
                         )}
@@ -125,7 +125,7 @@ export function ElectionPanel() {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${TYPE_COLOR[e.electionType] ?? ""}`}>
+                    <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-medium ${TYPE_COLOR[e.electionType] ?? ""}`}>
                       {e.electionType}
                     </span>
                     <span className="text-[10px] text-slate-400">{e.dates}</span>

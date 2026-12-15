@@ -59,13 +59,13 @@ export function CourtPanel() {
             return (
               <div key={c.id} className="card p-4">
                 <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${sm.color}`}>
+                  <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-bold ${sm.color}`}>
                     {sm.label}
                   </span>
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${CASE_TYPE_COLOR[c.caseType]}`}>
+                  <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-bold ${CASE_TYPE_COLOR[c.caseType]}`}>
                     {c.caseType}
                   </span>
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${sig.color}`}>
+                  <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-semibold ${sig.color}`}>
                     {sig.label}
                   </span>
                 </div>
@@ -80,7 +80,7 @@ export function CourtPanel() {
 
                 <div className="flex flex-wrap gap-1 mb-2">
                   {c.articlesChallenged.map((a) => (
-                    <span key={a} className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 text-[9px] font-mono">
+                    <span key={a} className="px-1.5 py-0.5 rounded-sm bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 text-[9px] font-mono">
                       {a}
                     </span>
                   ))}
@@ -111,7 +111,7 @@ export function CourtPanel() {
                   <span className="text-xl shrink-0">✅</span>
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${sig.color}`}>
+                      <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-semibold ${sig.color}`}>
                         {sig.label}
                       </span>
                       <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold">

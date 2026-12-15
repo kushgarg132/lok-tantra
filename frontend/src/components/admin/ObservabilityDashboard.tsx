@@ -146,7 +146,7 @@ export default function ObservabilityDashboard() {
           </span>
           <button
             onClick={fetchData}
-            className="px-3 py-1.5 text-xs rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition-colors"
+            className="px-3 py-1.5 text-xs rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition-colors"
           >
             Refresh
           </button>
@@ -154,7 +154,7 @@ export default function ObservabilityDashboard() {
             href="/api/admin/queues"
             target="_blank"
             rel="noreferrer"
-            className="px-3 py-1.5 text-xs rounded bg-blue-800/60 hover:bg-blue-700/60 border border-blue-700 text-blue-300 transition-colors"
+            className="px-3 py-1.5 text-xs rounded-sm bg-blue-800/60 hover:bg-blue-700/60 border border-blue-700 text-blue-300 transition-colors"
           >
             Bull Board ↗
           </a>
@@ -224,7 +224,7 @@ export default function ObservabilityDashboard() {
                 <button
                   onClick={() => recoveryAction("requeue-all")}
                   disabled={actLoading}
-                  className="px-4 py-2 text-sm rounded bg-blue-700 hover:bg-blue-600 disabled:opacity-50 text-white font-medium transition-colors"
+                  className="px-4 py-2 text-sm rounded-sm bg-blue-700 hover:bg-blue-600 disabled:opacity-50 text-white font-medium transition-colors"
                 >
                   {actLoading ? "Working…" : "Requeue all failed"}
                 </button>
@@ -262,7 +262,7 @@ export default function ObservabilityDashboard() {
           <button
             onClick={runDiagnostics}
             disabled={diagStatus === "running"}
-            className="px-3 py-1.5 text-xs rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 disabled:opacity-50 transition-colors"
+            className="px-3 py-1.5 text-xs rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 disabled:opacity-50 transition-colors"
           >
             {diagStatus === "running" ? "Running…" : "Run checks"}
           </button>
@@ -282,10 +282,10 @@ export default function ObservabilityDashboard() {
             </div>
             {diagResult.checks?.map((c: any) => (
               <div key={c.name} className="flex items-center gap-3 text-sm">
-                <span className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                <span className={`w-2 h-2 rounded-full shrink-0 ${
                   c.status === "ok" ? "bg-emerald-400" : c.status === "warn" ? "bg-amber-400" : "bg-red-400"
                 }`} />
-                <span className="text-slate-300 w-32 flex-shrink-0">{c.name}</span>
+                <span className="text-slate-300 w-32 shrink-0">{c.name}</span>
                 <span className="text-slate-400 text-xs flex-1">{c.message}</span>
                 {c.latencyMs != null && (
                   <span className="text-slate-600 text-xs font-mono">{c.latencyMs}ms</span>

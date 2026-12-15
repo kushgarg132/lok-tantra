@@ -45,7 +45,7 @@ export function InstitutionBadge({
 
   return (
     <span
-      className={`${containerClass} rounded-xl flex items-center justify-center overflow-hidden flex-shrink-0 relative select-none ${className}`}
+      className={`${containerClass} rounded-xl flex items-center justify-center overflow-hidden shrink-0 relative select-none ${className}`}
       style={showLogo ? {} : { backgroundColor: `${color}15`, border: `1px solid ${color}30` }}
       title={name}
       aria-label={`${name} logo`}

@@ -41,7 +41,7 @@ export default function UserMenu() {
     <div className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 focus:outline-none"
+        className="flex items-center gap-2 focus:outline-hidden"
         aria-label="User menu"
       >
         <div className="w-8 h-8 rounded-full bg-orange-700 text-white flex items-center justify-center text-sm font-bold select-none">
@@ -56,7 +56,7 @@ export default function UserMenu() {
             <div className="px-3 py-2 border-b border-slate-700 mb-1">
               <div className="text-sm font-semibold text-slate-200 truncate">{user.name ?? "User"}</div>
               <div className="text-xs text-slate-500 truncate">{user.email}</div>
-              <span className={`inline-block mt-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold ${ROLE_BADGE[role] ?? ROLE_BADGE.USER}`}>
+              <span className={`inline-block mt-1 px-1.5 py-0.5 rounded-sm border text-[10px] font-semibold ${ROLE_BADGE[role] ?? ROLE_BADGE.USER}`}>
                 {role}
               </span>
             </div>

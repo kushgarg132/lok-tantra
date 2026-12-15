@@ -190,7 +190,7 @@ export function AmendmentTimeline({ amendments = [] }: Props) {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search amendments..."
-          className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:border-saffron-400"
+          className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400"
         />
         <div className="flex gap-2">
           {(["key", "all"] as const).map((f) => (
@@ -222,7 +222,7 @@ export function AmendmentTimeline({ amendments = [] }: Props) {
               <div key={amendment.id || amendment.number} className="relative">
                 {/* Year bubble */}
                 <div
-                  className={`absolute -left-14 top-4 w-11 h-11 rounded-full flex items-center justify-center text-xs font-bold border-2 border-white dark:border-slate-900 shadow-sm ${
+                  className={`absolute -left-14 top-4 w-11 h-11 rounded-full flex items-center justify-center text-xs font-bold border-2 border-white dark:border-slate-900 shadow-xs ${
                     isKey
                       ? "bg-saffron-500 text-white"
                       : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400"

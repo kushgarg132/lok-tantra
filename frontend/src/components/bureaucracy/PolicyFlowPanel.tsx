@@ -186,7 +186,7 @@ export function PolicyFlowPanel() {
                 return (
                   <div
                     key={s.level}
-                    className="flex-1 rounded-sm transition-opacity cursor-pointer"
+                    className="flex-1 rounded-xs transition-opacity cursor-pointer"
                     style={{
                       height: heights[i],
                       backgroundColor: LEVEL_COLORS[i],

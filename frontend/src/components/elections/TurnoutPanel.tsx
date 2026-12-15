@@ -72,7 +72,7 @@ export function TurnoutPanel({ stateResults, electionHistory }: Props) {
           <div className="flex gap-1">
             {(["high", "low", "name"] as const).map((s) => (
               <button key={s} onClick={() => setSort(s)}
-                className={`px-2 py-0.5 text-[10px] rounded font-medium ${sort === s ? "bg-saffron-100 text-saffron-700 dark:bg-saffron-900/30 dark:text-saffron-400" : "text-slate-400 hover:text-slate-600"}`}>
+                className={`px-2 py-0.5 text-[10px] rounded-sm font-medium ${sort === s ? "bg-saffron-100 text-saffron-700 dark:bg-saffron-900/30 dark:text-saffron-400" : "text-slate-400 hover:text-slate-600"}`}>
                 {s === "name" ? "A–Z" : s === "high" ? "↑ High" : "↓ Low"}
               </button>
             ))}
@@ -87,8 +87,8 @@ export function TurnoutPanel({ stateResults, electionHistory }: Props) {
               style={{ backgroundColor: turnoutColor(s.turnout) }}
               title={`${s.state}: ${s.turnout}%`}
             >
-              <div className="text-[10px] font-bold text-white drop-shadow-sm">{s.code}</div>
-              <div className="text-[11px] font-extrabold text-white drop-shadow-sm">{s.turnout}%</div>
+              <div className="text-[10px] font-bold text-white drop-shadow-xs">{s.code}</div>
+              <div className="text-[11px] font-extrabold text-white drop-shadow-xs">{s.turnout}%</div>
               <div className="text-[8px] text-white/80">{s.seats}s</div>
             </div>
           ))}
@@ -103,7 +103,7 @@ export function TurnoutPanel({ stateResults, electionHistory }: Props) {
             { label: ">80%", color: "#059669" },
           ].map((l) => (
             <span key={l.label} className="flex items-center gap-0.5 text-[10px]">
-              <span className="w-3 h-3 rounded" style={{ backgroundColor: l.color }} />
+              <span className="w-3 h-3 rounded-sm" style={{ backgroundColor: l.color }} />
               {l.label}
             </span>
           ))}

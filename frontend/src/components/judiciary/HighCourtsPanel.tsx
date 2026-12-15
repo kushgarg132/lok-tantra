@@ -75,7 +75,7 @@ export function HighCourtsPanel({ highCourts }: Props) {
           placeholder="Search courts, cities, states..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 min-w-[200px] px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-none focus:border-saffron-400"
+          className="flex-1 min-w-[200px] px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-hidden focus:border-saffron-400"
         />
         <div className="flex gap-1 flex-wrap">
           {REGIONS.map((r) => (

@@ -64,10 +64,10 @@ export function FundingDashboard() {
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {TABS.map((tab) => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-            className={`p-4 rounded-2xl border-2 text-left transition-all ${activeTab === tab.id ? "border-indigo-400 shadow-sm bg-indigo-50 dark:bg-indigo-900/20" : "border-transparent bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-800"}`}>
+            className={`p-4 rounded-2xl border-2 text-left transition-all ${activeTab === tab.id ? "border-indigo-400 shadow-xs bg-indigo-50 dark:bg-indigo-900/20" : "border-transparent bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-800"}`}>
             <div className="text-2xl mb-2">{tab.icon}</div>
             <div className="font-display font-bold text-sm text-slate-900 dark:text-slate-100 mb-1">{tab.label}</div>
-            <span className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${tab.badgeColor}`}>{tab.badge}</span>
+            <span className={`text-[9px] px-1.5 py-0.5 rounded-sm font-medium ${tab.badgeColor}`}>{tab.badge}</span>
             <p className="text-[10px] text-slate-500 leading-snug mt-1.5 line-clamp-2">{tab.description}</p>
           </button>
         ))}

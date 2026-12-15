@@ -57,7 +57,7 @@ export default function FreshnessTable({ entries }: Props) {
                 <div className="text-xs text-slate-500 truncate max-w-[200px]" title={e.url}>{e.url}</div>
               </td>
               <td className="px-4 py-3">
-                <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${STATUS_BADGE[e.status]}`}>
+                <span className={`inline-block px-2 py-0.5 rounded-sm text-xs font-medium ${STATUS_BADGE[e.status]}`}>
                   {e.status}
                 </span>
               </td>

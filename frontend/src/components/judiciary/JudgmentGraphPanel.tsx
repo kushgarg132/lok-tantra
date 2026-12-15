@@ -221,7 +221,7 @@ export function JudgmentGraphPanel({ cases }: Props) {
                 {dbCase?.citation && <span className="text-xs font-mono text-slate-400">{dbCase.citation}</span>}
               </div>
             </div>
-            <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800">
+            <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs px-2 py-1 rounded-sm hover:bg-slate-100 dark:hover:bg-slate-800">
               Close ×
             </button>
           </div>

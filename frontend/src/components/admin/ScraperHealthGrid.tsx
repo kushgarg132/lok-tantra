@@ -82,7 +82,7 @@ export default function ScraperHealthGrid({ health, onRefresh }: Props) {
             className={`rounded-xl border p-4 flex flex-col gap-2 ${STATUS_STYLES[h.status]}`}
           >
             <div className="flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${STATUS_DOT[h.status]}`} />
+              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${STATUS_DOT[h.status]}`} />
               <span className="font-semibold text-sm text-slate-200 truncate">
                 {SOURCE_LABELS[h.source] ?? h.source}
               </span>

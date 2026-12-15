@@ -27,7 +27,7 @@ export default function QueueHealthCard({ name, counts, onRequeue, onDrain, load
     "border-slate-700 bg-slate-800/40";
 
   const badge = (label: string, value: number, color: string) => (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono font-semibold ${color}`}>
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-mono font-semibold ${color}`}>
       {label} <span className="font-bold">{value}</span>
     </span>
   );
@@ -53,14 +53,14 @@ export default function QueueHealthCard({ name, counts, onRequeue, onDrain, load
         <button
           onClick={onRequeue}
           disabled={loading || failed === 0}
-          className="flex-1 px-2 py-1.5 text-xs rounded bg-blue-700 hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium transition-colors"
+          className="flex-1 px-2 py-1.5 text-xs rounded-sm bg-blue-700 hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium transition-colors"
         >
           Requeue failed
         </button>
         <button
           onClick={onDrain}
           disabled={loading || waiting === 0}
-          className="flex-1 px-2 py-1.5 text-xs rounded bg-slate-600 hover:bg-slate-500 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 font-medium transition-colors"
+          className="flex-1 px-2 py-1.5 text-xs rounded-sm bg-slate-600 hover:bg-slate-500 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 font-medium transition-colors"
         >
           Drain waiting
         </button>

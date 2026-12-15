@@ -222,7 +222,7 @@ function BenchCard({ bench, selected, onSelect }: {
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="font-display font-bold text-slate-900 dark:text-slate-100 text-sm">{bench.name}</h3>
             {bench.overruled && (
-              <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 uppercase">Overruled</span>
+              <span className="px-1.5 py-0.5 text-[9px] font-bold rounded-sm bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 uppercase">Overruled</span>
             )}
           </div>
           <div className="flex items-center gap-3 mt-0.5">
@@ -244,7 +244,7 @@ function BenchCard({ bench, selected, onSelect }: {
       {/* Articles */}
       <div className="flex gap-1 mt-2 flex-wrap">
         {bench.articles.map((a) => (
-          <span key={a} className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+          <span key={a} className="font-mono text-[9px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
             Art. {a}
           </span>
         ))}

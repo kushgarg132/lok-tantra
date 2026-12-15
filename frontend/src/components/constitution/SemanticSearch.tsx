@@ -117,7 +117,7 @@ export function SemanticSearch() {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSubmit(query)}
               placeholder="Ask anything about the Indian Constitution..."
-              className="w-full px-4 py-3 pl-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:border-saffron-400 dark:focus:border-saffron-500 focus:ring-2 focus:ring-saffron-200 dark:focus:ring-saffron-900 transition-all"
+              className="w-full px-4 py-3 pl-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400 dark:focus:border-saffron-500 focus:ring-2 focus:ring-saffron-200 dark:focus:ring-saffron-900 transition-all"
             />
             <svg
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
@@ -167,7 +167,7 @@ export function SemanticSearch() {
       {(isExplaining || explanation) && (
         <div className="card p-6">
           <div className="flex items-center gap-2 mb-4">
-            <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-saffron-400 to-navy-600 flex items-center justify-center">
+            <div className="w-6 h-6 rounded-lg bg-linear-to-br from-saffron-400 to-navy-600 flex items-center justify-center">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
                 <path d="M12 2L2 7l10 5 10-5-10-5z" />
                 <path d="M2 17l10 5 10-5" />
@@ -213,9 +213,9 @@ export function SemanticSearch() {
             <div className="grid gap-3">
               {[...Array(4)].map((_, i) => (
                 <div key={i} className="card p-4 animate-pulse">
-                  <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-3/4 mb-2" />
-                  <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-full mb-1" />
-                  <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-2/3" />
+                  <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded-sm w-3/4 mb-2" />
+                  <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded-sm w-full mb-1" />
+                  <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded-sm w-2/3" />
                 </div>
               ))}
             </div>
@@ -285,7 +285,7 @@ function SearchResultCard({
               {result.relatedArticles.slice(0, 5).map((a) => (
                 <span
                   key={a}
-                  className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500"
+                  className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-500"
                 >
                   Art. {a}
                 </span>

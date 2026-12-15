@@ -273,7 +273,7 @@ export function GovernanceSimulator({ simulations: simulationsFromDB }: { simula
       {/* Progress bar */}
       <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 mb-8 overflow-hidden">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-saffron-400 to-saffron-600 transition-all duration-500"
+          className="h-full rounded-full bg-linear-to-r from-saffron-400 to-saffron-600 transition-all duration-500"
           style={{ width: `${progress}%` }}
         />
       </div>
@@ -293,7 +293,7 @@ export function GovernanceSimulator({ simulations: simulationsFromDB }: { simula
                   : "text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
               }`}
             >
-              <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
                 i === currentStep
                   ? "bg-saffron-500 text-white"
                   : i < currentStep
@@ -336,7 +336,7 @@ export function GovernanceSimulator({ simulations: simulationsFromDB }: { simula
             {step.fact && (
               <div className="mt-4 p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
                 <div className="flex items-start gap-2">
-                  <span className="text-blue-500 flex-shrink-0 mt-0.5">i</span>
+                  <span className="text-blue-500 shrink-0 mt-0.5">i</span>
                   <p className="text-sm text-blue-700 dark:text-blue-400">{step.fact}</p>
                 </div>
               </div>

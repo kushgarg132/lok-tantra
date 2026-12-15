@@ -109,13 +109,13 @@ function parseInline(text: string): ReactNode {
       return <em key={i} className="italic">{part.slice(1, -1)}</em>;
     }
     if (part.startsWith("`") && part.endsWith("`")) {
-      return <code key={i} className="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs font-mono">{part.slice(1, -1)}</code>;
+      return <code key={i} className="px-1 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-xs font-mono">{part.slice(1, -1)}</code>;
     }
     // Citation-like brackets — render as citation chip
     if (part.startsWith("[") && part.endsWith("]")) {
       const inner = part.slice(1, -1);
       return (
-        <span key={i} className="inline-flex items-center mx-0.5 px-1.5 py-0.5 rounded bg-saffron-50 dark:bg-saffron-900/20 border border-saffron-200 dark:border-saffron-800 text-saffron-700 dark:text-saffron-300 text-[10px] font-semibold">
+        <span key={i} className="inline-flex items-center mx-0.5 px-1.5 py-0.5 rounded-sm bg-saffron-50 dark:bg-saffron-900/20 border border-saffron-200 dark:border-saffron-800 text-saffron-700 dark:text-saffron-300 text-[10px] font-semibold">
           {inner}
         </span>
       );
@@ -141,7 +141,7 @@ function ChatBubble({ msg, msgIndex, onFollowUp }: { msg: AssistantMessage; msgI
 
   return (
     <div className="flex gap-3">
-      <div className="shrink-0 w-8 h-8 rounded-xl bg-gradient-to-br from-saffron-400 to-navy-600 flex items-center justify-center mt-0.5">
+      <div className="shrink-0 w-8 h-8 rounded-xl bg-linear-to-br from-saffron-400 to-navy-600 flex items-center justify-center mt-0.5">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
           <path d="M12 2L2 7l10 5 10-5-10-5z" />
           <path d="M2 17l10 5 10-5" />
@@ -231,7 +231,7 @@ function ChatBubble({ msg, msgIndex, onFollowUp }: { msg: AssistantMessage; msgI
 function TypingIndicator() {
   return (
     <div className="flex gap-3">
-      <div className="shrink-0 w-8 h-8 rounded-xl bg-gradient-to-br from-saffron-400 to-navy-600 flex items-center justify-center">
+      <div className="shrink-0 w-8 h-8 rounded-xl bg-linear-to-br from-saffron-400 to-navy-600 flex items-center justify-center">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
           <path d="M12 2L2 7l10 5 10-5-10-5z" />
           <path d="M2 17l10 5 10-5" />
@@ -390,7 +390,7 @@ export function GovernanceAssistant() {
               onKeyDown={handleKeyDown}
               placeholder="Ask about Indian governance, Constitution, institutions..."
               rows={1}
-              className="w-full resize-none px-4 py-3 pr-12 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:border-saffron-400 dark:focus:border-saffron-500 focus:ring-2 focus:ring-saffron-100 dark:focus:ring-saffron-900 transition-all leading-relaxed"
+              className="w-full resize-none px-4 py-3 pr-12 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400 dark:focus:border-saffron-500 focus:ring-2 focus:ring-saffron-100 dark:focus:ring-saffron-900 transition-all leading-relaxed"
               style={{ minHeight: "48px", maxHeight: "140px" }}
               onInput={(e) => {
                 const target = e.currentTarget;
@@ -421,7 +421,7 @@ export function GovernanceAssistant() {
 function WelcomeScreen({ onQuery }: { onQuery: (q: string) => void }) {
   return (
     <div className="flex flex-col items-center justify-center h-full text-center px-4 py-8">
-      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-saffron-400 to-navy-700 flex items-center justify-center mb-6 shadow-lg">
+      <div className="w-16 h-16 rounded-2xl bg-linear-to-br from-saffron-400 to-navy-700 flex items-center justify-center mb-6 shadow-lg">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
           <path d="M12 2L2 7l10 5 10-5-10-5z" />
           <path d="M2 17l10 5 10-5" />

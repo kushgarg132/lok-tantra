@@ -21,7 +21,7 @@ export default async function JudiciaryPage() {
   return (
     <div className="min-h-screen">
       {/* Hero */}
-      <section className="bg-gradient-to-b from-emerald-50 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <section className="bg-linear-to-b from-emerald-50 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10">
           <div className="flex items-center gap-2 mb-4">
             <span className="badge-chakra">Judiciary</span>

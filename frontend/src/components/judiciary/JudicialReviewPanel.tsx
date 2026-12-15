@@ -107,7 +107,7 @@ export function JudicialReviewPanel({ writs }: Props) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                         {power.article}
                       </span>
                       <h4 className="font-display font-bold text-slate-900 dark:text-slate-100 text-sm">{power.title}</h4>

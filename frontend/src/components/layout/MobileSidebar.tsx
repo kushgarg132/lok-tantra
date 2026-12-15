@@ -20,8 +20,8 @@ export function MobileSidebar() {
   if (!sidebarOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] lg:hidden">
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={toggleSidebar} />
+    <div className="fixed inset-0 z-60 lg:hidden">
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-xs" onClick={toggleSidebar} />
       <div className="absolute right-0 top-0 bottom-0 w-80 max-w-[85vw] bg-white dark:bg-slate-900 shadow-2xl animate-slide-in-right overflow-y-auto">
         <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
           <span className="font-display font-bold text-lg">

@@ -34,13 +34,13 @@ function UnitCard({ unit, isSelected, onSelect }: { unit: DistrictUnit; isSelect
     <div style={{ paddingLeft: DEPTH_INDENT[unit.depth] }}>
       <button
         onClick={onSelect}
-        className={`w-full text-left p-3 rounded-xl border transition-all ${isSelected ? "border-saffron-400 ring-1 ring-saffron-400 shadow-sm" : "border-slate-200 dark:border-slate-700 hover:border-slate-300"} bg-white dark:bg-slate-900`}
+        className={`w-full text-left p-3 rounded-xl border transition-all ${isSelected ? "border-saffron-400 ring-1 ring-saffron-400 shadow-xs" : "border-slate-200 dark:border-slate-700 hover:border-slate-300"} bg-white dark:bg-slate-900`}
       >
         <div className="flex items-center gap-2">
           {unit.depth > 0 && (
             <div className="shrink-0 w-3 h-px bg-slate-300 dark:bg-slate-600" />
           )}
-          <span className={`px-2 py-0.5 text-[10px] rounded font-semibold shrink-0 ${track.color}`}>{unit.abbr}</span>
+          <span className={`px-2 py-0.5 text-[10px] rounded-sm font-semibold shrink-0 ${track.color}`}>{unit.abbr}</span>
           <span className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">{unit.title}</span>
           <span className="ml-auto text-[10px] text-slate-400 shrink-0 hidden sm:block">{unit.count}</span>
         </div>
@@ -102,7 +102,7 @@ export function DistrictAdminPanel() {
         {selectedUnit && (
           <div className="card p-6 space-y-4 self-start">
             <div>
-              <div className={`inline-block px-2.5 py-0.5 rounded text-xs font-semibold mb-2 ${TRACK_CONFIG[selectedUnit.track].color}`}>
+              <div className={`inline-block px-2.5 py-0.5 rounded-sm text-xs font-semibold mb-2 ${TRACK_CONFIG[selectedUnit.track].color}`}>
                 {TRACK_CONFIG[selectedUnit.track].label}
               </div>
               <h3 className="font-display font-bold text-slate-900 dark:text-slate-100 text-sm leading-snug">{selectedUnit.title}</h3>
