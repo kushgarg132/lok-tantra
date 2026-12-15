@@ -1,0 +1,39 @@
+# Production on the Oracle VM (Story 5.5, first cut): the Fastify API plus a private Redis.
+# Postgres is the host's shared-postgres (database `loktantra`), reached over the external
+# `shared-db` network; the frontend is on Vercel. Neo4j and the worker are not deployed yet,
+# so graph routes degrade. Secrets live in backend/.env in the deploy clone (gitignored).
+#   export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml up -d --build backend
+name: loktantra
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: loktantra-backend
+    restart: unless-stopped
+    depends_on:
+      redis: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:8087:4000"
+    env_file:
+      - backend/.env
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+      GIT_SHA: ${GIT_SHA:-dev}
+    networks: [default, shared-db]
+
+networks:
+  shared-db:
+    external: true
