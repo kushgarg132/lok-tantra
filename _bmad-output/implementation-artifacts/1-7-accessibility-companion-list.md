@@ -1,6 +1,10 @@
+---
+baseline_commit: 674a9b6
+---
+
 # Story 1.7: Accessibility Companion List
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 1 (Story 1.7), UX-DR18, NFR-4, EXPERIENCE.md Accessibility Floor, and the Story 1.4/1.5/1.6 code, reviews and deferred work. -->
 
@@ -30,45 +34,45 @@ so that I can traverse the power graph using my assistive technology.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Pure connections model (AC 2, 3)
-  - [ ] 1.1 In `frontend/src/components/power-explorer/connections.ts` (pure, no React/Cytoscape): `connectionsOf(focusedId, nodes, edges)` → `Connection[]` = `{ nodeId, rank: "superior" | "peer" | "subordinate", relation, name, typeText, stateText }`, one per connected node (if two edges join the same pair, keep one item and join the relations: "appoints; supervises").
-  - [ ] 1.2 Rank from edge type and direction, relative to the Focused node F:
+- [x] Task 1: Pure connections model (AC 2, 3)
+  - [x] 1.1 In `frontend/src/components/power-explorer/connections.ts` (pure, no React/Cytoscape): `connectionsOf(focusedId, nodes, edges)` → `Connection[]` = `{ nodeId, rank: "superior" | "peer" | "subordinate", relation, name, typeText, stateText }`, one per connected node (if two edges join the same pair, keep one item and join the relations: "appoints; supervises").
+  - [x] 1.2 Rank from edge type and direction, relative to the Focused node F:
     - `appoints`, `supervises`: source is superior. F = source → the other node is a **subordinate**; F = target → **superior**.
     - `reports_to`: target is superior. F = source → other is **superior**; F = target → **subordinate**.
     - `part_of`: the whole (target) ranks above its part (source). F = source → other is **superior**; F = target → **subordinate**.
     - `elected_from` (in the contract, not emitted yet) and any unknown type → **peer**.
     - A pair with conflicting ranks (e.g. both appoints and reports_to the other way) → the rank of the first edge in the store's order; it is the data's job to be consistent, never guess by salience.
-  - [ ] 1.3 Relation phrase from F's side (Decision 3): `appoints` → "appoints" / "appointed by"; `supervises` → "supervises" / "supervised by"; `reports_to` → "reports to" / "receives reports from"; `part_of` → "part of" / "includes"; `elected_from` → "elected from" / "elects".
-  - [ ] 1.4 Text: `typeText` "Person" | "Office" | "Institution". `stateText`: Office occupied → "held by <occupantName>" (or "occupied" when the name is missing); vacant → "vacant"; not-established → "not yet established"; discontinued → "discontinued"; Institution occupied → "in existence" (an Institution has no holder; Story 1.3 maps existence to occupied). Text labels only, never colour words (EXPERIENCE.md).
-  - [ ] 1.5 Order: rank (superior, peer, subordinate), then name with `localeCompare` (neutral and stable: no party, popularity or salience, Architecture §5.5).
-  - [ ] 1.6 `focusAnnouncement(node, connectionCount)` → "Prime Minister, Office, held by Fixture Person A. 6 connections." (label, type, state, count).
-  - [ ] 1.7 Tests in `__tests__/connections.test.ts`: each edge type both directions (rank and phrase); duplicate pair joined; ordering; every state text; Institution "in existence"; a node with no connections → `[]`; edges not touching F ignored; edges to a node missing from `nodes` skipped.
-- [ ] Task 2: `AccessibilityCompanionList` (AC 1, 3, 4, 5, 6)
-  - [ ] 2.1 `frontend/src/components/power-explorer/AccessibilityCompanionList.tsx` (client). Reads `nodes`, `edges`, `focusedNodeId`, `focusNode` from `usePowerExplorerStore`. Renders, inside a `<nav aria-label="Graph connections">`:
+  - [x] 1.3 Relation phrase from F's side (Decision 3): `appoints` → "appoints" / "appointed by"; `supervises` → "supervises" / "supervised by"; `reports_to` → "reports to" / "receives reports from"; `part_of` → "part of" / "includes"; `elected_from` → "elected from" / "elects".
+  - [x] 1.4 Text: `typeText` "Person" | "Office" | "Institution". `stateText`: Office occupied → "held by <occupantName>" (or "occupied" when the name is missing); vacant → "vacant"; not-established → "not yet established"; discontinued → "discontinued"; Institution occupied → "in existence" (an Institution has no holder; Story 1.3 maps existence to occupied). Text labels only, never colour words (EXPERIENCE.md).
+  - [x] 1.5 Order: rank (superior, peer, subordinate), then name with `localeCompare` (neutral and stable: no party, popularity or salience, Architecture §5.5).
+  - [x] 1.6 `focusAnnouncement(node, connectionCount)` → "Prime Minister, Office, held by Fixture Person A. 6 connections." (label, type, state, count).
+  - [x] 1.7 Tests in `__tests__/connections.test.ts`: each edge type both directions (rank and phrase); duplicate pair joined; ordering; every state text; Institution "in existence"; a node with no connections → `[]`; edges not touching F ignored; edges to a node missing from `nodes` skipped.
+- [x] Task 2: `AccessibilityCompanionList` (AC 1, 3, 4, 5, 6)
+  - [x] 2.1 `frontend/src/components/power-explorer/AccessibilityCompanionList.tsx` (client). Reads `nodes`, `edges`, `focusedNodeId`, `focusNode` from `usePowerExplorerStore`. Renders, inside a `<nav aria-label="Graph connections">`:
     - a heading `<h2 tabIndex={-1}>` "Connections of <Focused label>" (the focus target after a traverse, 2.4);
     - a `<ul>` with one `<li>` per connection, each containing a `<button type="button">` whose text is the full announcement: "<Rank>: <relation> <name>, <type>, <state>" e.g. "Superior: appointed by President of India, Institution, in existence". Group by rank in text (the rank word) rather than nested lists, so next/previous gestures read a flat list.
     - an empty state `<p>` "No connections loaded for <label>." when the list is empty.
-  - [ ] 2.2 Visually hidden until focus (Decision 1): wrapper `sr-only focus-within:not-sr-only` plus focus-within styling (absolute bottom-left panel over the canvas, max-height ~40vh with scroll, white/navy card, 44px min-height buttons, visible focus ring). Never `display:none`/`hidden`/`aria-hidden`.
-  - [ ] 2.3 Activation (AC 4): `onClick` → `focusNode(nodeId)` (the store expands it as in Story 1.5; the camera moves by Task 3). Tap-disabled nodes (zoomed out) are reachable here too: the list ignores zoom.
-  - [ ] 2.4 Focus after activation: the activated button unmounts (the list now shows the new node's connections), so move focus to the heading (`headingRef.current.focus()` after the store update, e.g. in an effect keyed on `focusedNodeId` that only runs when the change came from the list — track with a ref set in `onClick`). Never leave focus on `<body>`.
-  - [ ] 2.5 Live region (AC 5): a separate always-mounted `<p aria-live="polite" aria-atomic="true" className="sr-only">` whose text is `focusAnnouncement(...)` for the Focused node. Update it only when `focusedNodeId` changes (not on the first load, not when the connection count changes after an expand finishes — then announce "N connections loaded." once). Keep it outside the list so it announces even when focus is elsewhere.
-  - [ ] 2.6 DOM order (AC 6): render it in `PowerExplorerGraph` right after the canvas container `div` (before CollapseButtons/CitationTargets, which are also buttons after the canvas). Tab order: canvas container (`tabIndex=-1`, not in tab order) → companion list → collapse/citation overlays.
-  - [ ] 2.7 Respect the loading/error states: while `expandingNodeIds` contains the Focused node, the heading reads "Connections of <label> (loading)"; when `expandError` is set for it, the list shows the existing items plus nothing else (the Story 1.5 banner with Retry already announces via `role="alert"`).
-- [ ] Task 3: Camera follows focus (AC 4, Decision 2; closes the Story 1.5 deferral)
-  - [ ] 3.1 In `PowerExplorerGraph.tsx`, add an effect on `focusedNodeId`: if the node exists in `cy` and the change did not come with a full layout in the same commit (track with a ref set by the full-layout branch), call `traverse(cy, node)`.
-  - [ ] 3.2 Remove the direct `traverse(...)` call from the canvas tap handler (it now just calls `focusNode`), so a tap animates once. Keep the tap rule (Focused tap → re-expand after collapse / later profile sheet).
-  - [ ] 3.3 Reduced motion unchanged (instant centre). `cy.stop(true)` before each traverse unchanged.
-  - [ ] 3.4 Update `deferred-work.md`: mark the Story 1.5 item "graph-traverse only runs from a canvas tap" as resolved by 1.7.
-- [ ] Task 4: Verify
-  - [ ] 4.1 `npm test -w frontend`, `npm test -w backend` (unchanged), `npm run typecheck`, `npm run check:boundaries -w frontend`, `npm run build -w frontend`.
-  - [ ] 4.2 Browser check (fixture Neo4j as in 1.5/1.6, headless Chromium):
+  - [x] 2.2 Visually hidden until focus (Decision 1): wrapper `sr-only focus-within:not-sr-only` plus focus-within styling (absolute bottom-left panel over the canvas, max-height ~40vh with scroll, white/navy card, 44px min-height buttons, visible focus ring). Never `display:none`/`hidden`/`aria-hidden`.
+  - [x] 2.3 Activation (AC 4): `onClick` → `focusNode(nodeId)` (the store expands it as in Story 1.5; the camera moves by Task 3). Tap-disabled nodes (zoomed out) are reachable here too: the list ignores zoom.
+  - [x] 2.4 Focus after activation: the activated button unmounts (the list now shows the new node's connections), so move focus to the heading (`headingRef.current.focus()` after the store update, e.g. in an effect keyed on `focusedNodeId` that only runs when the change came from the list — track with a ref set in `onClick`). Never leave focus on `<body>`.
+  - [x] 2.5 Live region (AC 5): a separate always-mounted `<p aria-live="polite" aria-atomic="true" className="sr-only">` whose text is `focusAnnouncement(...)` for the Focused node. Update it only when `focusedNodeId` changes (not on the first load, not when the connection count changes after an expand finishes — then announce "N connections loaded." once). Keep it outside the list so it announces even when focus is elsewhere.
+  - [x] 2.6 DOM order (AC 6): render it in `PowerExplorerGraph` right after the canvas container `div` (before CollapseButtons/CitationTargets, which are also buttons after the canvas). Tab order: canvas container (`tabIndex=-1`, not in tab order) → companion list → collapse/citation overlays.
+  - [x] 2.7 Respect the loading/error states: while `expandingNodeIds` contains the Focused node, the heading reads "Connections of <label> (loading)"; when `expandError` is set for it, the list shows the existing items plus nothing else (the Story 1.5 banner with Retry already announces via `role="alert"`).
+- [x] Task 3: Camera follows focus (AC 4, Decision 2; closes the Story 1.5 deferral)
+  - [x] 3.1 In `PowerExplorerGraph.tsx`, add an effect on `focusedNodeId`: if the node exists in `cy` and the change did not come with a full layout in the same commit (track with a ref set by the full-layout branch), call `traverse(cy, node)`.
+  - [x] 3.2 Remove the direct `traverse(...)` call from the canvas tap handler (it now just calls `focusNode`), so a tap animates once. Keep the tap rule (Focused tap → re-expand after collapse / later profile sheet).
+  - [x] 3.3 Reduced motion unchanged (instant centre). `cy.stop(true)` before each traverse unchanged.
+  - [x] 3.4 Update `deferred-work.md`: mark the Story 1.5 item "graph-traverse only runs from a canvas tap" as resolved by 1.7.
+- [x] Task 4: Verify
+  - [x] 4.1 `npm test -w frontend`, `npm test -w backend` (unchanged), `npm run typecheck`, `npm run check:boundaries -w frontend`, `npm run build -w frontend`.
+  - [x] 4.2 Browser check (fixture Neo4j as in 1.5/1.6, headless Chromium):
     - Tab from the page into the graph area: the first Tab stop after the canvas is the list's first button; the panel becomes visible; focus ring visible (screenshot).
     - Items for the PM: ranks and phrases as in Task 1 (superior President "appointed by", subordinates "appoints"/"supervises"/"includes"), ordered superior → peer → subordinate, then by name.
     - Enter on a subordinate: the camera animates to it, it becomes Focused (`.focused` class), its expand request fires, focus lands on the heading "Connections of …", the list shows its connections; the live region text changed once.
     - Reduced motion: instant centre.
     - Accessibility snapshot (`page.locator('nav[aria-label="Graph connections"]').ariaSnapshot()`) lists the buttons with their full names; the live region holds the announcement.
     - Canvas tap still animates exactly once (sample the pan mid-animation as in 1.5).
-  - [ ] 4.3 AC 7 (real screen reader): this VM has no NVDA/VoiceOver. Record the accessibility-tree check from 4.2 as the automated proxy, and leave AC 7 for Kush to confirm by hand (VoiceOver on a Mac/iPhone, or NVDA on Windows) against the deployed preview; list the exact steps in the Completion Notes.
+  - [x] 4.3 AC 7 (real screen reader): this VM has no NVDA/VoiceOver. Record the accessibility-tree check from 4.2 as the automated proxy, and leave AC 7 for Kush to confirm by hand (VoiceOver on a Mac/iPhone, or NVDA on Windows) against the deployed preview; list the exact steps in the Completion Notes.
 
 ## Dev Notes
 
@@ -121,14 +125,29 @@ so that I can traverse the power graph using my assistive technology.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- `connections.ts` (pure): rank from edge type and direction (appoints/supervises: source above; reports_to/part_of: target above; elected_from and unknown: peer), phrase from the Focused node's side, one item per connected node (relations joined, first edge's rank), ordered rank then name. State as words (Institution occupied = "in existence"). 6 tests.
+- `AccessibilityCompanionList`: `nav` "Graph connections" with an `h2` and a `ul` of buttons; `sr-only` until focus enters it, then a bottom-left panel with a visible focus ring. Activation calls `focusNode`; focus moves to the heading. One polite atomic live region outside the list: the new Focused node on change (not on first load), "N connections loaded." when an expand adds items.
+- Camera follows focus (Decision 2): one effect on `focusedNodeId` runs `traverse` unless a full layout just centred it (`centredRef`); the tap handler only calls `focusNode`. Closes the Story 1.5 deferral.
+- Browser check (fixture Neo4j, headless Chromium 1280px): the list is a 1x1 box before focus, not display:none; the first Tab after the canvas lands on its first button and the panel shows (352x290); aria snapshot lists PM's five connections in rank order with full names; Enter on "appoints Council of Ministers" animates the camera (moving at 120 ms; instant under reduced motion), focuses that node, moves focus to "Connections of Council of Ministers", live region reads "Council of Ministers, Institution, in existence. 2 connections."; a canvas tap still animates once and centres the node; no page errors.
+- Backend 508 passed / 7 skipped, frontend 79, typecheck, check:boundaries and build ok (`/power-explorer` 93.9 kB first load).
+- **AC 7 for Kush (real screen reader, not available on the VM):** on the deployed preview, open /power-explorer. VoiceOver (Mac): Cmd+F5, Tab past the header into the graph area; the next Tab should read "Superior: appointed by President of India, Institution, in existence, button", and VO+Right Arrow should step through the list. Press Enter on a subordinate: VoiceOver should read the new node ("<name>, <type>, <state>. N connections.") and land on "Connections of <name>, heading level 2". NVDA (Windows): same steps with Tab, Down Arrow, Enter.
 
 ### File List
+
+- frontend/src/components/power-explorer/connections.ts (new)
+- frontend/src/components/power-explorer/__tests__/connections.test.ts (new)
+- frontend/src/components/power-explorer/AccessibilityCompanionList.tsx (new)
+- frontend/src/components/power-explorer/PowerExplorerGraph.tsx (modified)
+- _bmad-output/implementation-artifacts/deferred-work.md (modified)
 
 ## Change Log
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-15: Implemented (bmad-dev-story): connections model, companion list, camera follows focus. Status → review; AC 7 awaits Kush's screen-reader check.

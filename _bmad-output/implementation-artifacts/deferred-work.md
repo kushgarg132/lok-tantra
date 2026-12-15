@@ -77,7 +77,7 @@
 ## Deferred from: code review of 1-5-node-expansion-graph-traversal.md (2026-12-15)
 
 - New neighbours of an expanded node can land outside the viewport (rings 2+ or a small phone screen); the camera stays on the expanded node. Needs a mobile check and a decision on zoom vs readable size.
-- graph-traverse (camera move) only runs from a canvas tap. Story 1.7's connections list and Search need it exposed, e.g. a store camera target the graph follows.
+- ~~graph-traverse (camera move) only runs from a canvas tap.~~ Resolved in Story 1.7: the camera follows `focusedNodeId`, whatever set it.
 - No component tests for the tap rule, traverse/reduced motion, canvas placement or CollapseButtons: the frontend has no DOM test setup (vitest node environment). Covered only by the Story 1.5 browser check.
 
 ## Deferred from: code review of 1-6-citation-panel.md (2026-12-15)
