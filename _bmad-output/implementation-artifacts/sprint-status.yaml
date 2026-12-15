@@ -63,8 +63,8 @@ development_status:
   1-7-accessibility-companion-list: in-progress  # review patches applied 2026-12-15; AC 7 screen-reader check (Kush) open
   epic-1-retrospective: optional
 
-  epic-2: backlog
-  2-1-profile-sheet-component: backlog
+  epic-2: in-progress
+  2-1-profile-sheet-component: ready-for-dev
   2-2-career-path: backlog
   2-3-office-powers-constitutional-grounding: backlog
   2-4-accountability-data: backlog
