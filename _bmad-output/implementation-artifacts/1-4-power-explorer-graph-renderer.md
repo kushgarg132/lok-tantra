@@ -1,6 +1,10 @@
+---
+baseline_commit: 5f3f278
+---
+
 # Story 1.4: Power Explorer Graph Renderer
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 1 (Story 1.4), architecture Decisions 4 and 6, §5.2–§5.6, DESIGN.md and EXPERIENCE.md. Runs after Epic 6 (frontend on the API only). -->
 
@@ -32,31 +36,31 @@ so that I can visually understand who holds power and how offices relate.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Root id in the temporal response (AC 13)
-  - [ ] 1.1 Add `rootId: string | null` to `TemporalGraph` in `shared/src/types/power-explorer.ts`: the id of the start node (the `pm` Institution) for `/graph/temporal`, null when the graph is empty.
-  - [ ] 1.2 Set it in `GraphService.getTemporalSubgraph` / `buildTemporalGraph` (`backend/src/lib/services/temporal-graph.ts`, `graph.service.ts`). `subgraphNodesCypher` already pins `start`; return `start.id` with the rows, or look it up from the first query. `expandNode` keeps returning `{ nodes, edges }` only (the route strips the rest).
-  - [ ] 1.3 Update `backend/src/routes/__tests__/` and `backend/src/lib/services/__tests__/` cases that build `TemporalGraph` objects; add one asserting `rootId`.
-- [ ] Task 2: Frontend test harness + pure graph logic (AC 3, 6–9, 11, 13)
-  - [ ] 2.1 `frontend/vitest.config.ts` mirroring `backend/vitest.config.ts` (aliases: `@/types/`, `@/data/` → `../shared/src/...`, `@/` → `./src`; `environment: "node"`). Closes the 6.1 deferral "frontend has no vitest config".
-  - [ ] 2.2 `frontend/src/components/power-explorer/graph-model.ts` (pure, no Cytoscape/React import): `assignPartySlots(nodes)` (alphabetical by `partyAbbreviation`, slots 1–6, 0 = overflow, once per load), `depthLayers(focusedId, edges)` → `Map<id, "focused" | "connected" | "field">`, `toElements(graph, slots)` → Cytoscape element definitions (data = the `GraphNodeData`/`GraphEdgeData` object unchanged, plus `partyTagSlot`), `tapThresholdZoom(nodeW, nodeH)` = `44 / min(w, h)`.
-  - [ ] 2.3 Tests in `frontend/src/components/power-explorer/__tests__/graph-model.test.ts`: slot order is alphabetical and independent of input order; 7th party → 0; depth layers for root, neighbour, rest; edges mapped 1:1; nodes with identical shape whatever the party.
-- [ ] Task 3: Store (AC 3, 4, 15)
-  - [ ] 3.1 `frontend/src/store/powerExplorerStore.ts`: `usePowerExplorerStore` with `nodes`, `edges`, `rootId`, `focusedNodeId`, `activeDate` (today in Asia/Kolkata, `YYYY-MM-DD`), `tenureCache` (`TenureSummary[]`), `isLoading`, `error: string | null`, and `loadGraph()`.
-  - [ ] 3.2 `loadGraph()` calls `apiFetch<{ data: TemporalGraph }>(\`/api/graph/temporal?date=${activeDate}&depth=2\`)` (`frontend/src/lib/api/client.ts`, the first real caller). On success: replace nodes/edges/tenureCache, `focusedNodeId = rootId`. On failure: keep the previous nodes/edges, set `error`.
-  - [ ] 3.3 Store tests (node env, `apiFetch` mocked with `vi.mock`): success populates and focuses the root; failure after a success keeps the old graph and sets `error`; failure with no graph leaves it empty with `error`.
-- [ ] Task 4: Renderer components (AC 2, 5–12)
-  - [ ] 4.1 `GraphSkeleton.tsx`: shimmer placeholder nodes (Tailwind `animate-pulse`, navy.900 canvas), also used as the `next/dynamic` `loading` fallback.
-  - [ ] 4.2 `nodes/OfficeNode.ts` and `nodes/PersonNode.ts`: Cytoscape style config per type (see Dev Notes, Node rendering). Institution nodes use the office shape in the chakra register.
-  - [ ] 4.3 `PowerExplorerGraph.tsx` (`"use client"`, named export): creates Cytoscape once (dynamic `import("cytoscape")` as in `PoliticalRelationshipMap.tsx`, destroyed on unmount), `breadthfirst` layout rooted at `rootId`, `cy.center(root)` / fit around it, `userZoomingEnabled`/`userPanningEnabled` on, `minZoom`/`maxZoom` set. Applies depth classes from `depthLayers`. Re-styles on `useTheme().resolvedTheme` change. On `zoom`, toggles a `tap-disabled` class (`events: "no"`) when `cy.zoom() < tapThresholdZoom`.
-  - [ ] 4.4 `PowerExplorer.tsx` (client wrapper): calls `loadGraph()` on mount, shows `GraphSkeleton` while loading with no graph, the AC 15 notice + retry button (44px, `role="alert"`), and the graph otherwise. Wraps the dynamic import with `ssr: false`.
-- [ ] Task 5: Route, redirect, removal (AC 1, 2, 14)
-  - [ ] 5.1 `frontend/src/app/power-explorer/page.tsx`: server component with `metadata`, page heading, and `<PowerExplorer />`. No data fetch on the server (the graph is client-fetched), so no `dynamic`/`revalidate` export is needed.
-  - [ ] 5.2 `next.config.mjs` `redirects()`: `{ source: "/power-structure", destination: "/power-explorer", permanent: true }` (Next answers 308). Add `power-explorer` to the civic-page Cache-Control source regex (line 74) and drop `power-structure` from it.
-  - [ ] 5.3 Update every link to `/power-structure`: `app/page.tsx:47`, `components/home/FeatureGrid.tsx:7`, `components/home/PowerPreview.tsx:131`, `components/layout/Footer.tsx:7`, `lib/constants.ts:12` (label "Power Explorer").
-  - [ ] 5.4 Delete `frontend/src/app/power-structure/`, `frontend/src/components/power-structure/PowerHierarchyExplorer.tsx`, and the now-unused view: `backend/src/routes/views/power-structure.ts` (+ its registration in `views/index.ts`), `shared/src/types/views/power-structure.ts`, `backend/src/routes/__tests__/views-power-structure.test.ts`. Grep for leftovers.
-- [ ] Task 6: Verify
-  - [ ] 6.1 `npm test -w backend`, `npm test -w frontend`, `npm run typecheck` (both), `npm run check:boundaries -w frontend`, `npm run build -w frontend` (no DB/Redis env).
-  - [ ] 6.2 Run backend + frontend locally against a seeded Neo4j (Dev Notes, Data reality) and open `/power-explorer` at a 375px mobile viewport and a desktop one, in dark and light: graph renders centered on the PM, pan/pinch/wheel work, stop the backend and retry shows the notice, `/power-structure` answers 308.
+- [x] Task 1: Root id in the temporal response (AC 13)
+  - [x] 1.1 Add `rootId: string | null` to `TemporalGraph` in `shared/src/types/power-explorer.ts`: the id of the start node (the `pm` Institution) for `/graph/temporal`, null when the graph is empty.
+  - [x] 1.2 Set it in `GraphService.getTemporalSubgraph` / `buildTemporalGraph` (`backend/src/lib/services/temporal-graph.ts`, `graph.service.ts`). `subgraphNodesCypher` already pins `start`; return `start.id` with the rows, or look it up from the first query. `expandNode` keeps returning `{ nodes, edges }` only (the route strips the rest).
+  - [x] 1.3 Update `backend/src/routes/__tests__/` and `backend/src/lib/services/__tests__/` cases that build `TemporalGraph` objects; add one asserting `rootId`.
+- [x] Task 2: Frontend test harness + pure graph logic (AC 3, 6–9, 11, 13)
+  - [x] 2.1 `frontend/vitest.config.ts` mirroring `backend/vitest.config.ts` (aliases: `@/types/`, `@/data/` → `../shared/src/...`, `@/` → `./src`; `environment: "node"`). Closes the 6.1 deferral "frontend has no vitest config".
+  - [x] 2.2 `frontend/src/components/power-explorer/graph-model.ts` (pure, no Cytoscape/React import): `assignPartySlots(nodes)` (alphabetical by `partyAbbreviation`, slots 1–6, 0 = overflow, once per load), `depthLayers(focusedId, edges)` → `Map<id, "focused" | "connected" | "field">`, `toElements(graph, slots)` → Cytoscape element definitions (data = the `GraphNodeData`/`GraphEdgeData` object unchanged, plus `partyTagSlot`), `tapThresholdZoom(nodeW, nodeH)` = `44 / min(w, h)`.
+  - [x] 2.3 Tests in `frontend/src/components/power-explorer/__tests__/graph-model.test.ts`: slot order is alphabetical and independent of input order; 7th party → 0; depth layers for root, neighbour, rest; edges mapped 1:1; nodes with identical shape whatever the party.
+- [x] Task 3: Store (AC 3, 4, 15)
+  - [x] 3.1 `frontend/src/store/powerExplorerStore.ts`: `usePowerExplorerStore` with `nodes`, `edges`, `rootId`, `focusedNodeId`, `activeDate` (today in Asia/Kolkata, `YYYY-MM-DD`), `tenureCache` (`TenureSummary[]`), `isLoading`, `error: string | null`, and `loadGraph()`.
+  - [x] 3.2 `loadGraph()` calls `apiFetch<{ data: TemporalGraph }>(\`/api/graph/temporal?date=${activeDate}&depth=2\`)` (`frontend/src/lib/api/client.ts`, the first real caller). On success: replace nodes/edges/tenureCache, `focusedNodeId = rootId`. On failure: keep the previous nodes/edges, set `error`.
+  - [x] 3.3 Store tests (node env, `apiFetch` mocked with `vi.mock`): success populates and focuses the root; failure after a success keeps the old graph and sets `error`; failure with no graph leaves it empty with `error`.
+- [x] Task 4: Renderer components (AC 2, 5–12)
+  - [x] 4.1 `GraphSkeleton.tsx`: shimmer placeholder nodes (Tailwind `animate-pulse`, navy.900 canvas), also used as the `next/dynamic` `loading` fallback.
+  - [x] 4.2 `nodes/OfficeNode.ts` and `nodes/PersonNode.ts`: Cytoscape style config per type (see Dev Notes, Node rendering). Institution nodes use the office shape in the chakra register.
+  - [x] 4.3 `PowerExplorerGraph.tsx` (`"use client"`, named export): creates Cytoscape once (dynamic `import("cytoscape")` as in `PoliticalRelationshipMap.tsx`, destroyed on unmount), `breadthfirst` layout rooted at `rootId`, `cy.center(root)` / fit around it, `userZoomingEnabled`/`userPanningEnabled` on, `minZoom`/`maxZoom` set. Applies depth classes from `depthLayers`. Re-styles on `useTheme().resolvedTheme` change. On `zoom`, toggles a `tap-disabled` class (`events: "no"`) when `cy.zoom() < tapThresholdZoom`.
+  - [x] 4.4 `PowerExplorer.tsx` (client wrapper): calls `loadGraph()` on mount, shows `GraphSkeleton` while loading with no graph, the AC 15 notice + retry button (44px, `role="alert"`), and the graph otherwise. Wraps the dynamic import with `ssr: false`.
+- [x] Task 5: Route, redirect, removal (AC 1, 2, 14)
+  - [x] 5.1 `frontend/src/app/power-explorer/page.tsx`: server component with `metadata`, page heading, and `<PowerExplorer />`. No data fetch on the server (the graph is client-fetched), so no `dynamic`/`revalidate` export is needed.
+  - [x] 5.2 `next.config.mjs` `redirects()`: `{ source: "/power-structure", destination: "/power-explorer", permanent: true }` (Next answers 308). Add `power-explorer` to the civic-page Cache-Control source regex (line 74) and drop `power-structure` from it.
+  - [x] 5.3 Update every link to `/power-structure`: `app/page.tsx:47`, `components/home/FeatureGrid.tsx:7`, `components/home/PowerPreview.tsx:131`, `components/layout/Footer.tsx:7`, `lib/constants.ts:12` (label "Power Explorer").
+  - [x] 5.4 Delete `frontend/src/app/power-structure/`, `frontend/src/components/power-structure/PowerHierarchyExplorer.tsx`, and the now-unused view: `backend/src/routes/views/power-structure.ts` (+ its registration in `views/index.ts`), `shared/src/types/views/power-structure.ts`, `backend/src/routes/__tests__/views-power-structure.test.ts`. Grep for leftovers.
+- [x] Task 6: Verify
+  - [x] 6.1 `npm test -w backend`, `npm test -w frontend`, `npm run typecheck` (both), `npm run check:boundaries -w frontend`, `npm run build -w frontend` (no DB/Redis env).
+  - [x] 6.2 Run backend + frontend locally against a seeded Neo4j (Dev Notes, Data reality) and open `/power-explorer` at a 375px mobile viewport and a desktop one, in dark and light: graph renders centered on the PM, pan/pinch/wheel work, stop the backend and retry shows the notice, `/power-structure` answers 308.
 
 ## Dev Notes
 
@@ -167,14 +171,61 @@ Local run: `docker run -d -p 127.0.0.1:7688:7687 -e NEO4J_AUTH=neo4j/testpasswor
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- First local render: the photo filled the whole card (`background-fit: cover` ignores the inset size) and the party chip was off-card (absolute x = 228). Fixed with fit `none` for every image slot and percentage chip positions; re-shot and confirmed.
+- One full parallel run aborted backend vitest with a native "non-unwinding panic" (exit 134) while `next dev` and the local backend were also running; the backend suite alone passed (481 passed, 7 skipped). Not caused by this change.
+- In `next dev`, a stored `theme=light` reads back as `system`: `ThemeProvider` writes the current theme in an effect that React strict mode runs twice, overwriting the stored value before the second read. Pre-existing and dev-only; the header toggle sets light correctly. Not fixed here.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- Task 1: `TemporalGraph.rootId` (shared type). `buildTemporalGraph(raw, date, rootId)` keeps it only when the node is in the graph; `loadSubgraph` derives it from the start id, or from the Institution whose `slug` matches (`n.slug` added to the node query). Empty graph → `rootId: null`. Unit test + integration assertion (`neo4j:5`, 3/3 pass).
+- Task 2: `frontend/vitest.config.ts` (mirrors the backend aliases; closes the 6.1 deferral). `graph-model.ts` is pure: party slots (alphabetical, 1–6, overflow 0), depth layers, `tapThresholdZoom` (44 / min side), card label (title, occupant or text state, provenance with `GRAPH_SOURCE`), `chipSvg` (neutral pill, party colour only as the dot, escaped abbreviation), `toElements` (contract data unchanged plus `partyTagSlot`, `cardLabel`, `chip`), `canvasTheme` (dark unless the user picked light). 16 tests.
+- Task 3: `usePowerExplorerStore` with `loadGraph()` through `apiFetch` (its first caller). Failure keeps the last graph and sets `error`. 5 tests with `apiFetch` mocked.
+- Task 4: `nodes/card.ts` holds the shared card style (fixed 240×120, multi-line label, three image slots: saffron frame, square photo inset, party chip SVG; `background-image-crossorigin: "null"` for non-CORS photo hosts) and the state styles (vacant = outline only + "Vacant", not-established/discontinued = 20% + dashed + text). `OfficeNode.ts` (navy office, chakra institution), `PersonNode.ts` (saffron circle; no person nodes are emitted today). `PowerExplorerGraph` creates Cytoscape once, rebuilds on data/date/theme, `breadthfirst` rooted at `rootId`, fits then raises zoom to at least 0.85 and centres on the focus; a separate effect re-applies depth classes on focus change; the `zoom` handler toggles `tap-disabled` (`events: no`). Field = dimmed only (Decision 1). `PowerExplorer` loads on mount and switches between skeleton, graph (+ error banner), the AC 15 notice with Retry (44px), and "No graph data yet." for an empty graph.
+- AC 10: the canvas, skeleton and notice use `canvasTheme(theme)`, so dark is the default even when the site theme is "system"; the existing header toggle switches it to light. No second toggle.
+- Task 5: `/power-explorer` page (static shell, no server fetch, builds as a 3.4 kB static route). `redirects()` 308 `/power-structure` → `/power-explorer`; cache regex updated; five links updated (labels "Power Explorer"). Removed the old page, `PowerHierarchyExplorer`, and the power-structure view route, type and test. Project `CLAUDE.md` structure lines updated.
+- Task 6: backend 481 passed / 7 skipped, frontend 35 passed, both typechecks, `check:boundaries` ok, `next build` with no DB/Redis/backend env ok. Local run against `neo4j:5` with fixture data in the container only (4 Institutions, 3 Offices, 2 holders, one photo): API returns `rootId: inst-pm`; page 200, `/power-structure` 308, proxied `/api/graph/temporal` 200. Headless Chromium at 375×812 (system theme → dark canvas) and 1280×900 (light after toggle): graph centred on the PM, photo inset, XYZ chip, vacant DPM, cited-edge dots, wheel zoom. A forced 500 shows "Could not load the latest graph." + Retry, and Retry renders the graph. Container removed afterwards.
+- Not verified in a browser: the `tap-disabled` toggle at zoom below 0.367 (the handler is one line over the tested threshold), touch pinch on a real device, and screen-reader output (Story 1.7).
 
 ### File List
+
+- CLAUDE.md
+- shared/src/types/power-explorer.ts
+- shared/src/types/views/power-structure.ts (deleted)
+- backend/src/lib/services/temporal-graph.ts
+- backend/src/lib/services/graph.service.ts
+- backend/src/lib/services/__tests__/temporal-graph.test.ts
+- backend/src/lib/services/__tests__/temporal-graph.integration.test.ts
+- backend/src/routes/__tests__/graph.test.ts
+- backend/src/routes/views/index.ts
+- backend/src/routes/views/power-structure.ts (deleted)
+- backend/src/routes/__tests__/views-power-structure.test.ts (deleted)
+- frontend/vitest.config.ts (new)
+- frontend/next.config.mjs
+- frontend/src/app/power-explorer/page.tsx (new)
+- frontend/src/app/power-structure/page.tsx (deleted)
+- frontend/src/app/page.tsx
+- frontend/src/components/power-explorer/PowerExplorer.tsx (new)
+- frontend/src/components/power-explorer/PowerExplorerGraph.tsx (new)
+- frontend/src/components/power-explorer/GraphSkeleton.tsx (new)
+- frontend/src/components/power-explorer/graph-model.ts (new)
+- frontend/src/components/power-explorer/nodes/card.ts (new)
+- frontend/src/components/power-explorer/nodes/OfficeNode.ts (new)
+- frontend/src/components/power-explorer/nodes/PersonNode.ts (new)
+- frontend/src/components/power-explorer/__tests__/graph-model.test.ts (new)
+- frontend/src/components/power-structure/PowerHierarchyExplorer.tsx (deleted)
+- frontend/src/components/home/FeatureGrid.tsx
+- frontend/src/components/home/PowerPreview.tsx
+- frontend/src/components/layout/Footer.tsx
+- frontend/src/lib/constants.ts
+- frontend/src/store/powerExplorerStore.ts (new)
+- frontend/src/store/__tests__/powerExplorerStore.test.ts (new)
 
 ## Change Log
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-15: Implemented (dev-story): rootId in the temporal response, frontend vitest, graph-model, store, Cytoscape renderer, /power-explorer with 308 from /power-structure, old page and view removed. Status → review.
