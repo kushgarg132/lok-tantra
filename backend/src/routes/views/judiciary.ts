@@ -1,10 +1,11 @@
+import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "@/lib/db";
 import type { JudiciaryView } from "@/types/views/judiciary";
 
 /** GET /views/judiciary: the props of frontend/src/app/judiciary/page.tsx. */
 export const judiciaryView: FastifyPluginAsyncZod = async (app) => {
-  app.get("/views/judiciary", async () => {
+  app.get("/views/judiciary", { schema: { querystring: z.object({}).strict() } }, async () => {
     const [courts, cases, writs] = await Promise.all([
       prisma.court.findMany({
         select: {

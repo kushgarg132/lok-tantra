@@ -104,7 +104,7 @@ export async function getScraperHealth(): Promise<ScraperHealth[]> {
             r.get(`obs:scraper:last_error:${source}`),
             r.get(`obs:scraper:consecutive_failures:${source}`),
           ]);
-          if (ls) lastSuccess = new Date(parseInt(ls, 10));
+          if (ls) { const d = new Date(parseInt(ls, 10)); if (!isNaN(d.getTime())) lastSuccess = d; } // a corrupt key must not throw in toISOString()
           if (le) lastError   = JSON.parse(le) as { ts: number; message?: string };
           if (cf) consecutiveFailures = parseInt(cf, 10);
         } catch {}

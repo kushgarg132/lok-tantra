@@ -8,10 +8,12 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FORBIDDEN_PACKAGES = ["@prisma/client", "prisma", "ioredis", "bullmq", "neo4j-driver", "@elastic/elasticsearch"];
-const SCAN = ["src", "next.config.mjs"];
+// ../shared/src is compiled into the frontend (externalDir), so it is held to the same rule.
+const SCAN = ["src", "next.config.mjs", "../shared/src"];
 const EXT = /\.(c|m)?(t|j)sx?$/;
 
-const IMPORT_RE = /(?:import|export)\s[^'"`]*?from\s*["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)|require\s*\(\s*["']([^"']+)["']\s*\)|^\s*import\s*["']([^"']+)["']/gm;
+// static from, import()/require()/require.resolve() with a literal (template too), side-effect import
+const IMPORT_RE = /(?:import|export)\s[^'"`]*?from\s*["']([^"']+)["']|\bimport\s*\(\s*["'`]([^"'`$]+)["'`]\s*\)|\brequire(?:\.resolve)?\s*\(\s*["'`]([^"'`$]+)["'`]\s*\)|\bimport\s*["'`]([^"'`]+)["'`]/gm;
 
 function files(path) {
   const abs = join(root, path);
@@ -42,7 +44,7 @@ for (const file of SCAN.flatMap(files).filter((f) => EXT.test(f))) {
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 for (const field of ["dependencies", "devDependencies", "optionalDependencies"]) {
   for (const name of Object.keys(pkg[field] ?? {})) {
-    if (FORBIDDEN_PACKAGES.includes(name)) problems.push(`package.json  ${field} has server package "${name}"`);
+    if (FORBIDDEN_PACKAGES.includes(name) || /(^|\/)backend$/.test(name)) problems.push(`package.json  ${field} has server package "${name}"`);
   }
 }
 

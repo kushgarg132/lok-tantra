@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "@/lib/db";
 import type { ConstitutionView } from "@/types/views/constitution";
@@ -13,7 +14,7 @@ function ordinal(n: number): string {
  * Article `text` is sent because the explorers render it; amendment `fullText` is not.
  */
 export const constitutionView: FastifyPluginAsyncZod = async (app) => {
-  app.get("/views/constitution", async () => {
+  app.get("/views/constitution", { schema: { querystring: z.object({}).strict() } }, async () => {
     const [articles, amendments, cases] = await Promise.all([
       prisma.constitutionArticle.findMany({
         select: {

@@ -29,7 +29,9 @@ async function fetchJson<T>(path: string): Promise<T> {
  * `next build` never calls the backend. Failures are not cached; they throw.
  */
 export function apiGet<T>(path: string, { revalidate }: { revalidate: number }): Promise<T> {
-  return unstable_cache(() => fetchJson<T>(path), ["api", path], { revalidate, tags: [`api:${path}`] })();
+  // The deploy commit is in the key: Vercel's data cache outlives deploys, and a view's shape can change.
+  const build = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GIT_SHA ?? "";
+  return unstable_cache(() => fetchJson<T>(path), ["api", build, path], { revalidate, tags: [`api:${path}`] })();
 }
 
 /** apiGet that answers `fallback` (and logs) when the backend is unreachable or answers an error. */

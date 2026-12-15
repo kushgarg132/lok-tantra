@@ -1,10 +1,11 @@
+import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "@/lib/db";
 import type { PowerStructureView } from "@/types/views/power-structure";
 
 /** GET /views/power-structure — the props of frontend/src/app/power-structure/page.tsx. */
 export const powerStructureView: FastifyPluginAsyncZod = async (app) => {
-  app.get("/views/power-structure", async () => {
+  app.get("/views/power-structure", { schema: { querystring: z.object({}).strict() } }, async () => {
     const institutions = await prisma.institution.findMany({
       select: {
         slug: true, name: true, type: true, level: true, branch: true, powers: true,

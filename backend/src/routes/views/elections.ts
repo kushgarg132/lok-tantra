@@ -1,10 +1,11 @@
+import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "@/lib/db";
 import type { ElectionsView, PartyYearRow, StateResult } from "@/types/views/elections";
 
 /** GET /views/elections: the props of frontend/src/app/elections/page.tsx. */
 export const electionsView: FastifyPluginAsyncZod = async (app) => {
-  app.get("/views/elections", async () => {
+  app.get("/views/elections", { schema: { querystring: z.object({}).strict() } }, async () => {
     const [partyResults, history, stateResults, assemblyElections] = await Promise.all([
       prisma.partyElectionResult.findMany({
         where: { type: "lok_sabha" },

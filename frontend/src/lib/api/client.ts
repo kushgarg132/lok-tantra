@@ -1,6 +1,6 @@
 /**
  * Browser-side access to the backend API: same-origin relative /api paths, which next.config
- * (development) and vercel.ts (production) rewrite to the backend, so the session cookie flows
+ * (development) and vercel.json (production) rewrite to the backend, so the session cookie flows
  * without CORS.
  */
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {

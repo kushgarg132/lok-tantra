@@ -39,11 +39,16 @@ const nextConfig = {
 // ── API routes served by the Fastify backend ─────────────────────────────────
 // Every /api/* request goes to the backend (Next serves no API routes). In development Next
 // rewrites it to BACKEND_URL; in production Vercel does (frontend/vercel.json, to the VM).
-// Set BACKEND_URL to rewrite in production too (e.g. `next start` behind your own proxy).
-const BACKEND_URL = process.env.BACKEND_URL?.replace(/\/+$/, "");
+// Self-hosted `next start`: set BACKEND_URL (or API_BASE_URL) at build time to rewrite in
+// production too. Not on Vercel, where vercel.json already proxies.
+const BACKEND_URL = (process.env.BACKEND_URL ?? process.env.API_BASE_URL)?.replace(/\/+$/, "");
 const DEV = process.env.NODE_ENV !== "production";
+// Without a backend URL, server pages on Vercel would call localhost and render empty.
+if (process.env.VERCEL && !BACKEND_URL) {
+  throw new Error("Set API_BASE_URL (the backend URL) in the Vercel project env");
+}
 nextConfig.rewrites = async () =>
-  DEV || BACKEND_URL
+  DEV || (BACKEND_URL && !process.env.VERCEL)
     ? [{ source: "/api/:path*", destination: `${BACKEND_URL ?? "http://localhost:4000"}/api/:path*` }]
     : [];
 
