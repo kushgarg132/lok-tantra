@@ -230,3 +230,30 @@ describe("expansion (Story 1.5)", () => {
     expect(st().expandingNodeIds).toEqual([]);
   });
 });
+
+describe("citation (Story 1.6)", () => {
+  const st = () => usePowerExplorerStore.getState();
+  const c = { articles: ["75"], text: "Art. 75(1)", label: "Prime Minister", from: "office" as const, opener: null };
+
+  it("opening records the graph date and a new seq, and never touches focus or expansions", async () => {
+    apiFetch.mockResolvedValueOnce({ data: graph });
+    await st().loadGraph();
+    const before = { focusedNodeId: st().focusedNodeId, expansions: st().expansions, nodes: st().nodes };
+    st().openCitation(c);
+    const first = st().citation!;
+    expect(first).toMatchObject({ ...c, date: st().activeDate });
+    st().openCitation({ ...c, articles: ["74"] });
+    expect(st().citation!.seq).toBe(first.seq + 1);
+    expect({ focusedNodeId: st().focusedNodeId, expansions: st().expansions, nodes: st().nodes }).toEqual(before);
+    st().closeCitation();
+    expect(st().citation).toBeNull();
+  });
+
+  it("a new graph closes an open citation and records the loaded date", async () => {
+    st().openCitation(c);
+    apiFetch.mockResolvedValueOnce({ data: graph });
+    await st().loadGraph();
+    expect(st()).toMatchObject({ citation: null, loadedDate: st().activeDate });
+  });
+});
+

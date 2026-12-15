@@ -5,11 +5,11 @@ import dynamic from "next/dynamic";
 import { usePowerExplorerStore } from "@/store/powerExplorerStore";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { GraphSkeleton } from "./GraphSkeleton";
+import { SheetStack } from "@/components/ui/sheet-stack";
 import { CANVAS_BG, canvasTheme } from "./graph-model";
 
 // The citation panel (and framer-motion with it) loads on the first citation tap, not with the page.
 const CitationPanel = dynamic(() => import("./CitationPanel").then((m) => m.CitationPanel), { ssr: false });
-const SheetStack = dynamic(() => import("@/components/ui/Sheet").then((m) => m.SheetStack), { ssr: false });
 
 // Cytoscape needs the DOM: client-only, in its own chunk (Architecture Decision 6).
 const PowerExplorerGraph = dynamic(() => import("./PowerExplorerGraph").then((m) => m.PowerExplorerGraph), {
@@ -40,7 +40,12 @@ export function PowerExplorer() {
   const bg = { backgroundColor: CANVAS_BG[canvasTheme(useTheme().theme)] };
 
   useEffect(() => {
-    loadGraph().finally(() => setRequested(true));
+    // Back from /constitution: the graph for this date is still in the store, keep it (focus, expansions).
+    const s = usePowerExplorerStore.getState();
+    if (s.nodes.length > 0 && s.loadedDate === s.activeDate) setRequested(true);
+    else loadGraph().finally(() => setRequested(true));
+    // Leaving the page closes the citation, so Back never reopens a stale panel.
+    return () => usePowerExplorerStore.getState().closeCitation();
   }, [loadGraph]);
 
   const retry = () => void loadGraph();
@@ -72,9 +77,11 @@ export function PowerExplorer() {
   }
 
   return (
-    <div className="relative h-[calc(100vh-12rem)] min-h-[480px] w-full">
-      {body}
-      {citation && <SheetStack><CitationPanel /></SheetStack>}
-    </div>
+    <SheetStack>
+      <div className="relative h-[calc(100vh-12rem)] min-h-[480px] w-full">
+        {body}
+        {citation && <CitationPanel />}
+      </div>
+    </SheetStack>
   );
 }

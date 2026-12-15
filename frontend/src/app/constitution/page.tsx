@@ -42,6 +42,7 @@ export default async function ConstitutionPage({ searchParams }: { searchParams:
       </section>
 
       <ConstitutionExplorer
+        key={article ?? ""} // a new ?article= (soft navigation) re-opens the explorer on it
         initialArticle={article}
         articles={articles}
         amendments={amendments}

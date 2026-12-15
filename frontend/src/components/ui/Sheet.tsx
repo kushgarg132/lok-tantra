@@ -1,39 +1,15 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { SNAP_HEIGHT, popSheet, pushSheet, snapAfterDrag, type Snap } from "./sheet-model";
+import { SNAP_HEIGHT, snapAfterDrag, type Snap } from "./sheet-model";
+import { useSheetStack } from "./sheet-stack";
 
-// ── Stack: one level of stacking max (EXPERIENCE.md); a lower sheet stays mounted, so it keeps its snap and scroll ──
-
-interface StackApi {
-  stack: string[];
-  open: (id: string, close: () => void) => void;
-  close: (id: string) => void;
-}
-const StackContext = createContext<StackApi | null>(null);
-
-/** Wrap the surface whose sheets may stack (a profile sheet with a citation on top, Story 1.6 AC 9). */
-export function SheetStack({ children }: { children: ReactNode }) {
-  const [stack, setStack] = useState<string[]>([]);
-  const closers = useRef(new Map<string, () => void>());
-  const open = useCallback((id: string, close: () => void) => {
-    closers.current.set(id, close);
-    setStack((s) => {
-      const r = pushSheet(s, id);
-      if (r.replaced) queueMicrotask(() => closers.current.get(r.replaced!)?.());
-      return r.stack;
-    });
-  }, []);
-  const close = useCallback((id: string) => {
-    closers.current.delete(id);
-    setStack((s) => popSheet(s, id));
-  }, []);
-  return <StackContext.Provider value={{ stack, open, close }}>{children}</StackContext.Provider>;
-}
+export { SheetStack } from "./sheet-stack";
 
 function useMdUp() {
-  const [md, setMd] = useState(false);
+  // Read at once (the sheet is client-only), so a desktop open never starts on the mobile path.
+  const [md, setMd] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches);
   useEffect(() => {
     const q = window.matchMedia("(min-width: 768px)");
     const on = () => setMd(q.matches);
@@ -54,6 +30,8 @@ interface SheetProps {
   accent?: ReactNode;
   /** Pinned below the scrolling body at every snap point, e.g. provenance that must stay visible. */
   footer?: ReactNode;
+  /** Where focus goes on close (the button that opened it); else the focused element at open, else `[data-sheet-return]`. */
+  returnFocus?: HTMLElement | null;
   children: ReactNode;
 }
 
@@ -62,9 +40,9 @@ interface SheetProps {
  * side panel from `md`. Non-modal: no backdrop, scroll lock or focus trap, so the graph behind stays usable.
  * Escape and × close the top sheet; focus returns to whatever opened it.
  */
-export function Sheet({ open, onClose, label, initialSnap = "half", accent, footer, children }: SheetProps) {
+export function Sheet({ open, onClose, label, initialSnap = "half", accent, footer, returnFocus, children }: SheetProps) {
   const id = useId();
-  const stackApi = useContext(StackContext);
+  const stackApi = useSheetStack();
   const md = useMdUp();
   const reduce = useReducedMotion();
   const [snap, setSnap] = useState<Snap>(initialSnap);
@@ -79,7 +57,9 @@ export function Sheet({ open, onClose, label, initialSnap = "half", accent, foot
 
   useEffect(() => {
     if (!open) return;
-    openerRef.current = document.activeElement;
+    // Some browsers don't focus a clicked button: prefer the explicit opener, never <body>.
+    const active = document.activeElement;
+    openerRef.current = returnFocus ?? (active && active !== document.body ? active : null);
     setSnap(initialSnap);
     stackApi?.open(id, () => onCloseRef.current());
     closeRef.current?.focus({ preventScroll: true });
@@ -137,7 +117,7 @@ export function Sheet({ open, onClose, label, initialSnap = "half", accent, foot
     >
       {accent}
       <div
-        className="flex shrink-0 touch-none items-center justify-between gap-2 px-4 pb-1 pt-2"
+        className="relative flex min-h-11 shrink-0 touch-none items-center justify-between gap-2 px-4"
         onPointerDown={md ? undefined : onPointerDown}
         onPointerUp={md ? undefined : onPointerUp}
         onPointerCancel={() => { dragRef.current = null; }}

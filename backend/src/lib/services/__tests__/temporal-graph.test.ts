@@ -110,6 +110,11 @@ describe("articlesOf (every article a basis cites, Story 1.6)", () => {
     ["Art. 74 read with Art. 75(1)(a)", ["74", "75"]],
     ["Arts. 1 to 40", ["1", "40"]], // wider than 10: both ends only
     ["Art. 75, 75(2)", ["75"]],
+    ["Art. 52-62", ["52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62"]], // seeded; 11 articles
+    ["Art. 102 and 10th Schedule", ["102"]],
+    ["Art. 75, 1950", ["75"]],
+    ["ARTICLE 75", ["75"]],
+    ["article 21", ["21"]],
     ["convention", []],
     ["Part 12 of the CBR Act 1963", []],
     [null, []],

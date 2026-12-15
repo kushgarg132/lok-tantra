@@ -30,9 +30,11 @@ export type RawSubgraph = { nodes: RawNode[]; edges: RawEdge[]; tenures: RawTenu
 
 export const CONVENTION = "convention, not codified";
 // One "Art./Article/Arts." group with its list or range, e.g. "Arts. 74, 75 and 78", "Art. 74-75", "Art. 75(1)(a)".
-// Word boundary so "Part 12" is not read as Article 12. Case-sensitive numbers so "and" is never a suffix.
-const NUM = String.raw`\d+[A-Z]{0,2}(?:\([^)]*\))*`;
-const ARTICLE_GROUP = new RegExp(String.raw`\b[Aa]rt(?:icles?|s)?\.?\s*(${NUM}(?:\s*(?:,|and|&|-|–|to)\s*${NUM})*)`, "g");
+// Word boundary so "Part 12" is not read as Article 12. Article numbers have at most 3 digits and an upper-case
+// suffix, and end there: "10th Schedule" and the year in "Art. 75, 1950" are never read as articles.
+const NUM = String.raw`\d{1,3}[A-Z]{0,2}(?![\da-z])(?:\([^)]*\))*`;
+const PREFIX = String.raw`\b[Aa][Rr][Tt](?:[Ii][Cc][Ll][Ee][Ss]?|[Ss])?\.?`; // "Art.", "Arts.", "Article(s)", any case
+const ARTICLE_GROUP = new RegExp(String.raw`${PREFIX}\s*(${NUM}(?:\s*(?:,|and|&|-|–|to)\s*${NUM})*)`, "g");
 const RANGE_MAX = 10; // "Art. 74-75" lists both; a wider range names only its ends
 
 const EDGE_TYPES: Record<string, { type: GraphEdgeData["type"]; label: string }> = {

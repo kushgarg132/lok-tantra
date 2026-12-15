@@ -7,7 +7,10 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * a sub-clause, else "Article 75".
  */
 export function articleReference(article: string, basisText: string | null): string {
-  const sub = basisText?.match(new RegExp(String.raw`(?:^|[^\dA-Z])${esc(article)}((?:\([^)]*\))+)`))?.[1];
+  const at = String.raw`(?:^|[^\dA-Z])${esc(article)}`;
+  // Cited bare anywhere ("Art. 75, 75(2)") means the whole article: don't narrow it to a sub-clause.
+  if (basisText && new RegExp(`${at}(?![\\dA-Z(])`).test(basisText)) return `Article ${article}`;
+  const sub = basisText?.match(new RegExp(String.raw`${at}((?:\([^)]*\))+)`))?.[1];
   return `Article ${article}${sub ?? ""}`;
 }
 
@@ -23,3 +26,7 @@ export function referenceList(articles: string[], basisText: string | null): str
 }
 
 export const citationProvenance = (date: string) => `Power Graph · ${date} · Source: Constitution of India`;
+
+/** Split into batches of at most `size` (the articles route takes 10 numbers per request). */
+export const chunks = <T,>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));

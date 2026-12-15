@@ -10,9 +10,14 @@ export const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "
 export interface Citation {
   articles: string[];
   text: string | null;
-  /** What it grounds, e.g. "Prime Minister" or "appoints". */
+  /** What it grounds, e.g. "Prime Minister" or "Prime Minister appoints Council of Ministers". */
   label: string;
   from: "edge" | "office";
+  /** The button that opened it: focus returns there on close. */
+  opener: HTMLElement | null;
+  /** Graph date when it opened (the provenance line), and a per-open id that remounts the sheet. */
+  date: string;
+  seq: number;
 }
 
 interface PowerExplorerState {
@@ -41,7 +46,9 @@ interface PowerExplorerState {
   collapse: (id: string) => void;
   citation: Citation | null;
   /** Open the citation panel; never changes focus, expansions or the camera. */
-  openCitation: (c: Citation) => void;
+  openCitation: (c: Omit<Citation, "date" | "seq">) => void;
+  /** Date of the graph currently loaded (null before the first load): Back to the page keeps it (Kush, 2026-12-15). */
+  loadedDate: string | null;
   closeCitation: () => void;
 }
 
@@ -67,8 +74,9 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   expandingNodeIds: [],
   expandError: null,
   citation: null,
+  loadedDate: null,
 
-  openCitation: (citation) => set({ citation }),
+  openCitation: (c) => set((s) => ({ citation: { ...c, date: s.activeDate, seq: (s.citation?.seq ?? 0) + 1 } })),
   closeCitation: () => set({ citation: null }),
 
   loadGraph: async () => {
@@ -83,6 +91,7 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
         nodes: data.nodes, edges: data.edges, tenureCache: data.tenures,
         rootId: data.rootId, focusedNodeId: data.rootId, isLoading: false, error: null,
         baseNodeIds: data.nodes.map((n) => n.id), expansions: {}, expandingNodeIds: [], expandError: null,
+        loadedDate: get().activeDate, citation: null, // a new graph: an open citation belongs to the old one
       });
     } catch (err) {
       if (seq !== loadSeq) return;
