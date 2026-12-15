@@ -257,3 +257,39 @@ describe("citation (Story 1.6)", () => {
   });
 });
 
+
+describe("date setter (Story 2.2)", () => {
+  const st = () => usePowerExplorerStore.getState();
+  const office = { ...graph.nodes[0], id: "pos-hm", type: "office" as const, label: "Home Minister", positionId: "pos-hm" };
+  const withOffice: TemporalGraph = { ...graph, nodes: [graph.nodes[0], office] };
+
+  it("setActiveDate sets the date and loads the graph at it", async () => {
+    apiFetch.mockResolvedValueOnce({ data: graph });
+    await st().setActiveDate("2019-05-30");
+    expect(apiFetch).toHaveBeenCalledWith("/api/graph/temporal?date=2019-05-30&depth=2");
+    expect(st()).toMatchObject({ activeDate: "2019-05-30", loadedDate: "2019-05-30" });
+  });
+
+  it("focusOffice focuses the office when it is in the graph at that date", async () => {
+    apiFetch.mockResolvedValueOnce({ data: withOffice }).mockResolvedValueOnce({ data: { nodes: [office], edges: [] } });
+    await st().focusOffice("2019-05-30", "pos-hm", "Home Minister");
+    expect(st()).toMatchObject({ focusedNodeId: "pos-hm", notice: null, activeDate: "2019-05-30" });
+  });
+
+  it("focusOffice keeps the root and sets a notice when the office is not in the view", async () => {
+    apiFetch.mockResolvedValueOnce({ data: graph });
+    await st().focusOffice("2019-05-30", "pos-unknown", "Minister of X");
+    expect(st()).toMatchObject({ focusedNodeId: "pm", notice: "Minister of X is not in the national view for 2019-05-30." });
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed load keeps loadedDate and does not focus", async () => {
+    apiFetch.mockResolvedValueOnce({ data: withOffice });
+    await st().loadGraph();
+    const before = st().loadedDate;
+    apiFetch.mockRejectedValueOnce(new Error("offline"));
+    await st().focusOffice("2019-05-30", "pos-hm", "Home Minister");
+    expect(st()).toMatchObject({ loadedDate: before, activeDate: "2019-05-30", focusedNodeId: "pm", notice: null });
+    expect(st().error).toBeTruthy();
+  });
+});

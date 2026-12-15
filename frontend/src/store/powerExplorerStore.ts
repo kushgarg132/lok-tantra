@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { apiFetch } from "@/lib/api/client";
+import { t } from "@/lib/i18n";
 import { collapseNeighborhood, mergeNeighborhood, type Expansions } from "@/components/power-explorer/graph-model";
 import { keepProfile, type ProfileRef } from "@/components/power-explorer/profile-model";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from "@/types/power-explorer";
@@ -56,6 +57,12 @@ interface PowerExplorerState {
   /** Open a profile, replacing any open one (no stacking, AC 7). */
   openProfile: (p: ProfileRef & { opener?: HTMLElement | null }) => void;
   closeProfile: () => void;
+  /** Set the Time Travel date and load the graph at it (Story 2.2; the Epic 3 scrubber calls this too). */
+  setActiveDate: (date: string) => Promise<void>;
+  /** Load the graph at `date`, then focus the Office node, or keep the root and set `notice` when it is not in the view. */
+  focusOffice: (date: string, positionId: string, title: string) => Promise<void>;
+  /** Message for the live region (e.g. an Office not in the national view); cleared by the next load. */
+  notice: string | null;
 }
 
 // Each load gets a number; only the latest one may write (a slower older response is dropped).
@@ -82,17 +89,32 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   citation: null,
   loadedDate: null,
   profile: null,
+  notice: null,
 
   openCitation: (c) => set((s) => ({ citation: { ...c, date: s.activeDate, seq: (s.citation?.seq ?? 0) + 1 } })),
   closeCitation: () => set({ citation: null }),
   openProfile: (p) => set({ profile: p }),
   closeProfile: () => set({ profile: null }),
 
+  setActiveDate: async (date) => {
+    set({ activeDate: date });
+    await get().loadGraph();
+  },
+
+  focusOffice: async (date, positionId, title) => {
+    await get().setActiveDate(date);
+    const s = get();
+    if (s.loadedDate !== date || s.activeDate !== date) return; // load failed or superseded: the error notice shows
+    const node = s.nodes.find((n) => n.type !== "person" && (n.positionId ?? n.id) === positionId);
+    if (node) await s.focusNode(node.id);
+    else set({ notice: t("explorer.notInView", { office: title, date }) });
+  },
+
   loadGraph: async () => {
     const seq = ++loadSeq;
     inFlight.clear(); // expansions in flight belong to the old graph; their results are dropped
     // The error stays until a load succeeds, so the notice can show "Retrying…". Expands in flight are now stale.
-    set({ isLoading: true, expandingNodeIds: [] });
+    set({ isLoading: true, expandingNodeIds: [], notice: null });
     try {
       const { data } = await apiFetch<{ data: TemporalGraph }>(`/api/graph/temporal?date=${get().activeDate}&depth=2`);
       if (seq !== loadSeq) return;

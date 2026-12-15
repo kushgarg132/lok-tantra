@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { headerFrom, keepProfile, nodeFor, profileProvenance, profileTarget, sectionsFor } from "@/components/power-explorer/profile-model";
+import { careerNote, headerFrom, keepProfile, mechanismLabel, nodeFor, profileProvenance, profileTarget, sectionsFor } from "@/components/power-explorer/profile-model";
 import type { GraphNodeData } from "@/types/power-explorer";
 
 const node = (over: Partial<GraphNodeData>): GraphNodeData => ({
@@ -63,5 +63,28 @@ describe("profile model (Story 2.1)", () => {
     expect(keepProfile({ kind: "person", id: "p-1" }, [])).toBe(true);
     expect(keepProfile({ kind: "office", id: "pos-pm" }, [pm])).toBe(true);
     expect(keepProfile({ kind: "office", id: "pos-pm" }, [vacant])).toBe(false);
+  });
+});
+
+describe("career path (Story 2.2)", () => {
+  it("mechanismLabel: known values, unknown capitalised, null not recorded", () => {
+    expect(mechanismLabel("elected")).toBe("Elected");
+    expect(mechanismLabel("appointed")).toBe("Appointed");
+    expect(mechanismLabel("succeeded")).toBe("Succeeded");
+    expect(mechanismLabel("reshuffled")).toBe("Reshuffled");
+    expect(mechanismLabel("nominated")).toBe("Nominated");
+    expect(mechanismLabel(null)).toBe("Mechanism not recorded");
+    expect(mechanismLabel("")).toBe("Mechanism not recorded");
+  });
+
+  const one = (startDate: string, endDate: string | null) => [{ startDate, endDate }];
+  it("careerNote: only for exactly one Tenure, active by inclusive ends", () => {
+    expect(careerNote(one("2024-06-09", null), "2026-12-15")).toBe("Current and only recorded position.");
+    expect(careerNote(one("2024-06-09", "2026-12-15"), "2026-12-15")).toBe("Current and only recorded position.");
+    expect(careerNote(one("2026-12-15", null), "2026-12-15")).toBe("Current and only recorded position.");
+    expect(careerNote(one("2024-06-09", "2026-12-14"), "2026-12-15")).toBe("Only recorded position.");
+    expect(careerNote(one("2026-12-16", null), "2026-12-15")).toBe("Only recorded position.");
+    expect(careerNote([], "2026-12-15")).toBeNull();
+    expect(careerNote([...one("2020-01-01", "2021-01-01"), ...one("2022-01-01", null)], "2026-12-15")).toBeNull();
   });
 });

@@ -1,11 +1,13 @@
 // Pure helpers of the profile sheet (Story 2.1). Layout is chosen by entity kind only: nothing here reads the party.
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 import type { GraphNodeData } from "@/types/power-explorer";
 
 /** The open profile: an Office/Institution (by Position or Institution id) or a Person. */
 export interface ProfileRef {
   kind: "office" | "person";
   id: string;
+  /** Open at this snap instead of half (a career tap minimizes to peek, Story 2.2 Decision 4). */
+  snap?: "peek";
 }
 
 export type SectionId = "career" | "powers" | "accountability";
@@ -49,4 +51,29 @@ export function headerFrom(node: GraphNodeData, kind: ProfileRef["kind"]): Profi
   }
   const holder = node.personId && node.occupantName ? { personId: node.personId, name: node.occupantName } : null;
   return { title: node.label, glyph: node.type, photoUrl: null, holder };
+}
+
+const MECHANISM: Record<string, MessageKey> = {
+  elected: "profile.mechanism.elected",
+  appointed: "profile.mechanism.appointed",
+  succeeded: "profile.mechanism.succeeded",
+  reshuffled: "profile.mechanism.reshuffled",
+};
+
+/** Plain label of a Tenure's transition mechanism (Story 2.2 AC 2). */
+export function mechanismLabel(m: string | null): string {
+  if (!m) return t("profile.mechanism.none");
+  const key = MECHANISM[m.toLowerCase()];
+  return key ? t(key) : m.charAt(0).toUpperCase() + m.slice(1);
+}
+
+/**
+ * Note under a single-Tenure Career Path (AC 7); null otherwise. Active = same inclusive ends as the backend's
+ * `isActiveOn` (backend/src/lib/data/tenure-rules.ts): start <= date and (no end or end >= date). YYYY-MM-DD compare.
+ */
+export function careerNote(tenures: { startDate: string; endDate: string | null }[], date: string): string | null {
+  if (tenures.length !== 1) return null;
+  const [x] = tenures;
+  const active = x.startDate <= date && (x.endDate === null || x.endDate >= date);
+  return t(active ? "profile.career.onlyCurrent" : "profile.career.only");
 }

@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { usePowerExplorerStore } from "@/store/powerExplorerStore";
+import { todayInIndia, usePowerExplorerStore } from "@/store/powerExplorerStore";
+import { t } from "@/lib/i18n";
+import { Button } from "@/components/ui/Button";
+import { labelCaps } from "@/components/ui/focus";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { GraphSkeleton } from "./GraphSkeleton";
 import { SheetStack } from "@/components/ui/sheet-stack";
@@ -36,7 +39,10 @@ function LoadNotice({ onRetry, busy, message = "Could not load the latest graph.
 
 /** Power Explorer: loads the graph on mount and switches between skeleton, graph and the load-failure notice. */
 export function PowerExplorer() {
-  const { nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeIds, expandError, expandNode, citation, profile } = usePowerExplorerStore();
+  const {
+    nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeIds, expandError, expandNode, citation, profile,
+    activeDate, loadedDate, setActiveDate,
+  } = usePowerExplorerStore();
   const [requested, setRequested] = useState(false);
   const bg = { backgroundColor: CANVAS_BG[canvasTheme(useTheme().theme)] };
 
@@ -82,6 +88,13 @@ export function PowerExplorer() {
 
   return (
     <SheetStack>
+      {/* The date the graph is drawn for (AC 9); off today, a way back. */}
+      <div className="flex min-h-12 items-center gap-3 border-b border-line px-4 font-body sm:px-6">
+        {loadedDate && <p className={`text-ink-muted ${labelCaps}`}>{t("explorer.dateLine", { date: loadedDate })}</p>}
+        {activeDate !== todayInIndia() && (
+          <Button variant="secondary" className="ml-auto" onClick={() => void setActiveDate(todayInIndia())}>{t("explorer.returnToday")}</Button>
+        )}
+      </div>
       <div className="relative h-[calc(100vh-12rem)] min-h-[480px] w-full">
         {body}
         {/* Before the citation: a citation opened from the profile stacks on top of it. */}
