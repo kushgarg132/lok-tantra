@@ -13,7 +13,7 @@ vi.mock("@/lib/services/graph.service", () => ({
 import { buildApp } from "@/app";
 
 let app: FastifyInstance;
-const graph = { nodes: [], edges: [], resolvedDate: "2014-05-26", tenures: [] };
+const graph = { nodes: [], edges: [], resolvedDate: "2014-05-26", tenures: [], rootId: null };
 const get = (url: string) => app.inject({ method: "GET", url });
 
 beforeAll(async () => { app = await buildApp({ rateLimit: false }); });

@@ -4,7 +4,7 @@ const features = [
   {
     title: "Interactive Power Structure",
     description: "Visualize how governance flows from the President to your local panchayat. See who reports to whom, who appoints whom, and how checks and balances work.",
-    href: "/power-structure",
+    href: "/power-explorer",
     color: "saffron",
     icon: (
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

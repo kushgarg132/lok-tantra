@@ -9,8 +9,8 @@ export const NAVIGATION = [
     label: "Explore",
     items: [
       {
-        href: "/power-structure",
-        label: "Power Structure",
+        href: "/power-explorer",
+        label: "Power Explorer",
         description: "Interactive governance hierarchy",
         icon: "Network",
       },

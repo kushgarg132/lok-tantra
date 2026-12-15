@@ -44,7 +44,7 @@ export default function HomePage() {
             {/* Quick Actions */}
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3 animate-slide-up">
               <Link
-                href="/power-structure"
+                href="/power-explorer"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-saffron-500 text-white font-medium text-sm hover:bg-saffron-600 transition-colors shadow-lg shadow-saffron-500/25"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

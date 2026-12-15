@@ -1,0 +1,124 @@
+import { describe, it, expect } from "vitest";
+import type { GraphEdgeData, GraphNodeData, TemporalGraph } from "@/types/power-explorer";
+import {
+  GRAPH_SOURCE, assignPartySlots, canvasTheme, cardLabel, chipSvg, depthLayers, tapThresholdZoom, toElements,
+} from "@/components/power-explorer/graph-model";
+
+const base: GraphNodeData = {
+  id: "", type: "office", label: "", state: "vacant",
+  personId: null, occupantName: null, photoUrl: null, partyAbbreviation: null, partyTagSlot: null,
+  positionId: null, constitutionalBasis: null,
+  tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null,
+};
+const office = (id: string, party: string | null, extra: Partial<GraphNodeData> = {}): GraphNodeData => ({
+  ...base, id, label: `Office ${id}`, positionId: id,
+  ...(party ? { state: "occupied", personId: `p-${id}`, occupantName: `Person ${id}`, partyAbbreviation: party } : {}),
+  ...extra,
+});
+const edge = (source: string, target: string, citationArticle: string | null = null): GraphEdgeData => ({
+  id: `reports_to:${source}:${target}`, source, target, type: "reports_to", label: "reports to", citationArticle, citationId: null,
+});
+
+describe("assignPartySlots", () => {
+  it("assigns slots 1-6 alphabetically by abbreviation, whatever the input order", () => {
+    const a = assignPartySlots([office("1", "INC"), office("2", "BJP"), office("3", "AAP"), office("4", "BJP")]);
+    const b = assignPartySlots([office("4", "AAP"), office("3", "INC"), office("2", "BJP")]);
+    expect(Array.from(a)).toEqual([["AAP", 1], ["BJP", 2], ["INC", 3]]);
+    expect(Array.from(b)).toEqual(Array.from(a));
+  });
+  it("puts the 7th party and later on the overflow slot 0", () => {
+    const slots = assignPartySlots(["A", "B", "C", "D", "E", "F", "G", "H"].map((p, i) => office(String(i), p)));
+    expect(slots.get("F")).toBe(6);
+    expect(slots.get("G")).toBe(0);
+    expect(slots.get("H")).toBe(0);
+  });
+  it("ignores nodes with no party", () => {
+    expect(assignPartySlots([office("1", null)]).size).toBe(0);
+  });
+});
+
+describe("depthLayers", () => {
+  const ids = ["root", "a", "b", "far"];
+  const edges = [edge("a", "root"), edge("root", "b"), edge("far", "a")];
+  it("focused, connected (either edge direction), field", () => {
+    const layers = depthLayers("root", ids, edges);
+    expect(Object.fromEntries(layers)).toEqual({ root: "focused", a: "connected", b: "connected", far: "field" });
+  });
+  it("no focus: every node is connected (nothing dimmed)", () => {
+    expect(Array.from(depthLayers(null, ids, edges).values()).every((l) => l === "connected")).toBe(true);
+  });
+});
+
+describe("tapThresholdZoom", () => {
+  it("is the zoom at which the smaller side reaches 44px", () => {
+    expect(tapThresholdZoom(220, 110)).toBeCloseTo(0.4);
+  });
+});
+
+describe("cardLabel", () => {
+  const prov = `Power Graph · 2026-12-15 · Source: ${GRAPH_SOURCE}`;
+  it("occupied office: title, occupant, provenance", () => {
+    expect(cardLabel(office("pm", "BJP"), "2026-12-15")).toBe(`Office pm\nPerson pm\n${prov}`);
+  });
+  it("vacant and not-established offices carry a text state, never colour alone", () => {
+    expect(cardLabel(office("x", null), "2026-12-15")).toBe(`Office x\nVacant\n${prov}`);
+    expect(cardLabel(office("x", null, { state: "not-established" }), "2026-12-15")).toContain("\nNot yet established\n");
+    expect(cardLabel(office("x", null, { state: "discontinued" }), "2026-12-15")).toContain("\nDiscontinued\n");
+  });
+  it("an existing institution has no state line", () => {
+    expect(cardLabel({ ...base, id: "i", type: "institution", label: "Prime Minister", state: "occupied" }, "2026-12-15"))
+      .toBe(`Prime Minister\n${prov}`);
+  });
+});
+
+describe("chipSvg", () => {
+  it("draws the party colour only as the dot; the abbreviation is in normal ink", () => {
+    const svg = decodeURIComponent(chipSvg("BJP", 1, "light").replace("data:image/svg+xml;utf8,", ""));
+    expect(svg).toContain('fill="#62569F"');
+    expect(svg).toMatch(/<text[^>]*fill="#0f172a"[^>]*>BJP<\/text>/);
+  });
+  it("overflow slot is neutral gray and escapes the abbreviation", () => {
+    const svg = decodeURIComponent(chipSvg("A&B<", 0, "dark").replace("data:image/svg+xml;utf8,", ""));
+    expect(svg).toContain('fill="#6b7280"');
+    expect(svg).toContain("A&amp;B&lt;");
+  });
+});
+
+describe("toElements", () => {
+  const graph: TemporalGraph = {
+    nodes: [office("pm", "INC"), office("dpm", "BJP"), office("x", null)],
+    edges: [edge("dpm", "pm", "75"), edge("x", "pm")],
+    resolvedDate: "2026-12-15", tenures: [], rootId: "pm",
+  };
+  const els = toElements(graph, "2026-12-15", "dark");
+  const nodes = els.filter((e) => e.group === "nodes");
+  const edges = els.filter((e) => e.group === "edges");
+
+  it("maps every node and edge 1:1, keeping the contract fields unchanged", () => {
+    expect(nodes.map((n) => n.data.id)).toEqual(["pm", "dpm", "x"]);
+    expect(edges.map((e) => e.data.id)).toEqual(graph.edges.map((e) => e.id));
+    expect(nodes[0].data).toMatchObject({ ...graph.nodes[0], partyTagSlot: 2 });
+    expect(edges[0].data).toEqual(graph.edges[0]);
+  });
+  it("gives every office the same data keys whatever the party or state", () => {
+    const keys = Object.keys(nodes[0].data).sort();
+    for (const n of nodes) expect(Object.keys(n.data).sort()).toEqual(keys);
+  });
+  it("classes: type, state, depth layer; cited edges", () => {
+    expect(nodes[0].classes).toBe("office occupied focused");
+    expect(nodes[2].classes).toBe("office vacant connected");
+    expect(edges.map((e) => e.classes)).toEqual(["cited", ""]);
+  });
+  it("chip only on occupied nodes with a party", () => {
+    expect(nodes[0].data.chip).toMatch(/^data:image\/svg\+xml/);
+    expect(nodes[2].data.chip).toBeNull();
+  });
+});
+
+describe("canvasTheme", () => {
+  it("is dark unless the user picked light", () => {
+    expect(canvasTheme("system")).toBe("dark");
+    expect(canvasTheme("dark")).toBe("dark");
+    expect(canvasTheme("light")).toBe("light");
+  });
+});

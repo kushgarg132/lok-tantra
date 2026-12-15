@@ -4,7 +4,7 @@ const footerLinks = [
   {
     title: "Explore",
     links: [
-      { href: "/power-structure", label: "Power Structure" },
+      { href: "/power-explorer", label: "Power Explorer" },
       { href: "/institutions", label: "Institutions" },
       { href: "/representatives", label: "Find Representatives" },
       { href: "/map", label: "Governance Map" },

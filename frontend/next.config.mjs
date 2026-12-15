@@ -52,6 +52,12 @@ nextConfig.rewrites = async () =>
     ? [{ source: "/api/:path*", destination: `${BACKEND_URL ?? "http://localhost:4000"}/api/:path*` }]
     : [];
 
+// ── Redirects ─────────────────────────────────────────────────────────────────
+// Power Explorer replaced the old Power Structure page (Story 1.4). permanent = 308.
+nextConfig.redirects = async () => [
+  { source: "/power-structure", destination: "/power-explorer", permanent: true },
+];
+
 // ── CDN + Cache-Control headers ───────────────────────────────────────────────
 nextConfig.headers = async () => [
   // Immutable long cache for all hashed Next.js static chunks
@@ -71,7 +77,7 @@ nextConfig.headers = async () => [
   // Constitution / parties / election pages — ISR-friendly
   // CDN caches for 5 min; browser for 60 s; falls back to stale for 1 day
   {
-    source: "/(constitution|parties|elections|judiciary|power-structure)",
+    source: "/(constitution|parties|elections|judiciary|power-explorer)",
     headers: [
       { key: "Cache-Control", value: "public, max-age=60, s-maxage=300, stale-while-revalidate=86400" },
     ],

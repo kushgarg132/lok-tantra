@@ -128,7 +128,7 @@ export function PowerPreview() {
             </div>
 
             <Link
-              href="/power-structure"
+              href="/power-explorer"
               className="inline-flex items-center gap-2 mt-6 px-5 py-2.5 rounded-xl bg-saffron-500 text-white font-medium text-sm hover:bg-saffron-600 transition-colors"
             >
               Explore Full Structure

@@ -1,0 +1,60 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { usePowerExplorerStore } from "@/store/powerExplorerStore";
+import { useTheme } from "@/components/providers/ThemeProvider";
+import { GraphSkeleton } from "./GraphSkeleton";
+import { CANVAS_BG, canvasTheme } from "./graph-model";
+
+// Cytoscape needs the DOM: client-only, in its own chunk (Architecture Decision 6).
+const PowerExplorerGraph = dynamic(() => import("./PowerExplorerGraph").then((m) => m.PowerExplorerGraph), {
+  ssr: false,
+  loading: () => <GraphSkeleton />,
+});
+
+function LoadNotice({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
+  return (
+    <div role="alert" className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-2 text-sm shadow-sm dark:border-navy-700 dark:bg-navy-800/95">
+      <span>Could not load the latest graph.</span>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={busy}
+        className="min-h-11 min-w-11 rounded-lg bg-navy-500 px-4 font-medium text-white disabled:opacity-60 dark:bg-navy-300 dark:text-navy-900"
+      >
+        {busy ? "Retrying…" : "Retry"}
+      </button>
+    </div>
+  );
+}
+
+/** Power Explorer: loads the graph on mount and switches between skeleton, graph and the load-failure notice. */
+export function PowerExplorer() {
+  const { nodes, isLoading, error, loadGraph } = usePowerExplorerStore();
+  const [requested, setRequested] = useState(false);
+  const bg = { backgroundColor: CANVAS_BG[canvasTheme(useTheme().theme)] };
+
+  useEffect(() => {
+    loadGraph().finally(() => setRequested(true));
+  }, [loadGraph]);
+
+  const retry = () => void loadGraph();
+  let body;
+  if (nodes.length > 0) {
+    body = (
+      <>
+        <PowerExplorerGraph />
+        {error && <div className="absolute inset-x-0 top-4 flex justify-center px-4"><LoadNotice onRetry={retry} busy={isLoading} /></div>}
+      </>
+    );
+  } else if (isLoading || !requested) {
+    body = <GraphSkeleton />;
+  } else if (error) {
+    body = <div className="flex h-full min-h-[480px] items-center justify-center p-4" style={bg}><LoadNotice onRetry={retry} busy={isLoading} /></div>;
+  } else {
+    body = <p className="flex h-full min-h-[480px] items-center justify-center p-4 text-slate-400" style={bg}>No graph data yet.</p>;
+  }
+
+  return <div className="relative h-[calc(100vh-12rem)] min-h-[480px] w-full">{body}</div>;
+}

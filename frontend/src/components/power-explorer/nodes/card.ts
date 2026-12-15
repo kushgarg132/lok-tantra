@@ -1,0 +1,66 @@
+import type cytoscape from "cytoscape";
+import { NODE_H, NODE_W, type NodeElement, type Theme } from "../graph-model";
+
+// Shared Cytoscape style pieces for node cards (Office, Institution, Person).
+
+type Card = NodeElement["data"];
+export type NodeRegister = { light: string; dark: string };
+
+const BLANK = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>')}`;
+const PHOTO = 36;
+// Square photo inset with a rounded saffron frame (Kush, 2026-12-15: no circle crop).
+const FRAME = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${PHOTO + 4}" height="${PHOTO + 4}"><rect x="1" y="1" width="${PHOTO + 2}" height="${PHOTO + 2}" rx="6" fill="none" stroke="#f97316" stroke-width="2"/></svg>`,
+)}`;
+
+const card = (el: cytoscape.NodeSingular) => el.data() as Card;
+const hasPhoto = (el: cytoscape.NodeSingular) => card(el).state === "occupied" && !!card(el).photoUrl;
+
+const SURFACE: Record<Theme, { fill: string; ink: string }> = {
+  light: { fill: "#ffffff", ink: "#0f172a" },
+  dark:  { fill: "#0a0f3d", ink: "#e2e8f0" },
+};
+
+/** Base card: fixed size, multi-line label, and three image slots (frame, photo, party chip) kept aligned. */
+export function cardStyle(theme: Theme, shape: "round-rectangle" | "ellipse"): cytoscape.Css.Node {
+  return {
+    shape,
+    width: NODE_W,
+    height: NODE_H,
+    "background-color": SURFACE[theme].fill,
+    "border-width": 2,
+    "border-style": "solid",
+    label: (el: cytoscape.NodeSingular) => card(el).cardLabel,
+    color: SURFACE[theme].ink,
+    "font-family": "Plus Jakarta Sans, Inter, system-ui, sans-serif",
+    "font-size": 12,
+    "text-wrap": "wrap",
+    "text-valign": "center",
+    "text-halign": "center",
+    "text-max-width": (el: cytoscape.NodeSingular) => `${hasPhoto(el) ? NODE_W - 70 : NODE_W - 24}px`,
+    "text-margin-x": (el: cytoscape.NodeSingular) => (hasPhoto(el) ? 22 : 0),
+    "background-image": (el: cytoscape.NodeSingular) => [
+      hasPhoto(el) ? FRAME : BLANK,
+      hasPhoto(el) ? card(el).photoUrl! : BLANK,
+      card(el).chip ?? BLANK,
+    ],
+    // Photos come from hosts without CORS headers; "null" sets no crossorigin so they still draw.
+    "background-image-crossorigin": "null" as unknown as "anonymous",
+    "background-fit": ["none", "none", "none"],
+    "background-clip": "none",
+    "background-image-containment": "over",
+    "background-width": [PHOTO + 4, PHOTO, "auto"],
+    "background-height": [PHOTO + 4, PHOTO, "auto"],
+    "background-position-x": [8, 10, "94%"],
+    "background-position-y": [8, 10, "8%"],
+    "background-offset-x": [0, 0, 0],
+  } as cytoscape.Css.Node;
+}
+
+/** State treatment on top of the register: shape and text carry it, never colour alone (state-badge). */
+export function stateStyles(theme: Theme): cytoscape.StylesheetJson {
+  return [
+    { selector: "node.vacant", style: { "background-opacity": 0, "border-color": theme === "dark" ? "#9ca3af" : "#6b7280" } },
+    { selector: "node.not-established, node.discontinued", style: { opacity: 0.2, "border-style": "dashed" } },
+  ];
+}

@@ -38,7 +38,7 @@ frontend/
   src/
     app/              # Next.js App Router pages
     admin/            # Admin dashboard (moderation, observability)
-    power-structure/  # Governance hierarchy explorer
+    power-explorer/   # Power Explorer graph (Cytoscape, /power-structure redirects here)
     constitution/     # Interactive constitution browser
     representatives/  # Find-your-representative
     elections/        # Election analytics dashboard
@@ -59,7 +59,7 @@ frontend/
     layout/         # Header, Footer, MobileSidebar
     live/           # LiveDashboard, NotificationToast
     media/          # MediaImage, PartyLogo, EntityAvatar
-    power-structure/  # Power hierarchy explorer
+    power-explorer/   # Power Explorer: graph renderer, node styles, graph-model (pure)
     constitution/     # Constitution explorer
     representatives/  # Representative discovery
     search/           # GovernanceSearch
