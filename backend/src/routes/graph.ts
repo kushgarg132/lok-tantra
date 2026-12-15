@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { GraphService, MAX_TEMPORAL_DEPTH } from "@/lib/services/graph.service";
 import { isRealIsoDate, todayInIndia } from "@/lib/services/temporal-graph";
+import { getOfficeProfile, getPersonProfile } from "@/lib/data/profiles";
 
 const isoDate = z.string().refine(isRealIsoDate, "date must be a real YYYY-MM-DD date");
 const nodeId = z.string().max(64).optional();
@@ -34,6 +35,24 @@ export const graphRoutes: FastifyPluginAsyncZod = async (app) => {
     const data = await GraphService.expandNode(nodeId, date);
     if (!data) return reply.code(404).send({ error: "Not found" });
     return { data: { nodes: data.nodes, edges: data.edges } };
+  });
+
+  const profile = {
+    params:      z.object({ id: z.string().min(1).max(64) }),
+    querystring: z.object({ date: isoDate.optional() }),
+  };
+
+  // :id is a Position id or an Institution id.
+  app.get("/graph/office/:id", { schema: profile }, async (req, reply) => {
+    const data = await getOfficeProfile(req.params.id, req.query.date ?? todayInIndia());
+    if (!data) return reply.code(404).send({ error: "Not found" });
+    return { data };
+  });
+
+  app.get("/graph/person/:id", { schema: profile }, async (req, reply) => {
+    const data = await getPersonProfile(req.params.id, req.query.date ?? todayInIndia());
+    if (!data) return reply.code(404).send({ error: "Not found" });
+    return { data };
   });
 
   // The three routes below keep the old Next handlers' own 400 and 500 bodies.

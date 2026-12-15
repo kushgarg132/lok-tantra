@@ -1,0 +1,110 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const prisma = vi.hoisted(() => ({
+  position: { findUnique: vi.fn() }, institution: { findUnique: vi.fn() }, person: { findUnique: vi.fn() },
+}));
+vi.mock("@/lib/db", () => ({ prisma }));
+
+import { getOfficeProfile, getPersonProfile } from "../profiles";
+
+const d = (s: string) => new Date(s);
+const inst = { name: "Union Executive", establishedOn: d("1950-01-26"), abolishedOn: null };
+const holderTenure = (personId: string, name: string, start: string, end: string | null) => ({
+  startDate: d(start), endDate: end ? d(end) : null, startDateApproximate: false,
+  person: { id: personId, name, photoUrl: null, party: { abbreviation: "X" } },
+});
+const position = (tenures: ReturnType<typeof holderTenure>[]) => ({
+  id: "pos-pm", title: "Prime Minister", constitutionalBasis: "Art. 75(1)", powers: ["Heads the Council"],
+  appointedBy: "President", removableBy: null, institution: inst, tenures,
+});
+
+beforeEach(() => { vi.clearAllMocks(); });
+
+describe("getOfficeProfile", () => {
+  it("maps a Position with its holder on the date", async () => {
+    prisma.position.findUnique.mockResolvedValue(position([holderTenure("p1", "A", "2014-05-26", null)]));
+    expect(await getOfficeProfile("pos-pm", "2020-01-01")).toEqual({
+      id: "pos-pm", kind: "office", title: "Prime Minister", institutionName: "Union Executive",
+      constitutionalBasisText: "Art. 75(1)", constitutionalArticles: ["75"], powers: ["Heads the Council"],
+      appointedBy: "President", removableBy: null,
+      holder: { personId: "p1", name: "A", photoUrl: null, partyAbbreviation: "X", tenureStartDate: "2014-05-26", startDateApproximate: false },
+      source: "Constitution of India; LokTantra records",
+    });
+    expect(prisma.institution.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("picks the holder on a boundary date per tenure-rules (both ends inclusive, latest start wins)", async () => {
+    prisma.position.findUnique.mockResolvedValue(position([
+      holderTenure("p0", "Old", "2004-05-22", "2014-05-26"),
+      holderTenure("p1", "New", "2014-05-26", null),
+    ]));
+    expect((await getOfficeProfile("pos-pm", "2014-05-26"))?.holder?.personId).toBe("p1");
+    expect((await getOfficeProfile("pos-pm", "2014-05-25"))?.holder?.personId).toBe("p0");
+    expect((await getOfficeProfile("pos-pm", "2004-05-21"))?.holder).toBeNull();
+  });
+
+  it("falls back to an Institution with holder null", async () => {
+    prisma.position.findUnique.mockResolvedValue(null);
+    prisma.institution.findUnique.mockResolvedValue({
+      id: "inst-sc", name: "Supreme Court", constitutionalBasis: "Articles 124 to 147", powers: ["Judicial review"],
+      appointedBy: null, removableBy: null,
+    });
+    const p = await getOfficeProfile("inst-sc", "2020-01-01");
+    expect(p).toMatchObject({ id: "inst-sc", kind: "institution", title: "Supreme Court", institutionName: null, holder: null, powers: ["Judicial review"] });
+    expect(p?.constitutionalArticles[0]).toBe("124");
+  });
+
+  it("returns null when neither exists", async () => {
+    prisma.position.findUnique.mockResolvedValue(null);
+    prisma.institution.findUnique.mockResolvedValue(null);
+    expect(await getOfficeProfile("nope", "2020-01-01")).toBeNull();
+  });
+});
+
+describe("getPersonProfile", () => {
+  const personRow = (over: Record<string, unknown> = {}) => ({
+    id: "p1", name: "A", photoUrl: "https://x/a.jpg", party: { abbreviation: "X" },
+    assets: { total: 1 }, criminalCases: [], updatedAt: d("2026-11-03T10:00:00Z"),
+    tenures: [
+      { positionId: "pos-mp", startDate: d("2009-05-16"), endDate: d("2014-05-25"), startDateApproximate: true, mechanism: "elected",
+        position: { title: "MP", institution: { name: "Lok Sabha" } } },
+      { positionId: "pos-pm", startDate: d("2014-05-26"), endDate: null, startDateApproximate: false, mechanism: "appointed",
+        position: { title: "Prime Minister", institution: { name: "Union Executive" } } },
+    ],
+    elections: [{ isWinner: true, constituency: { name: "Varanasi" }, election: { year: 2014 } },
+                { isWinner: false, constituency: { name: "Vadodara" }, election: { year: 2009 } }],
+    ...over,
+  });
+
+  it("maps tenures earliest first, elections, accountability and current office", async () => {
+    prisma.person.findUnique.mockResolvedValue(personRow());
+    prisma.position.findUnique.mockResolvedValue(position([holderTenure("p1", "A", "2014-05-26", null)]));
+    const p = await getPersonProfile("p1", "2020-01-01");
+    expect(prisma.person.findUnique.mock.calls[0][0].select.tenures.orderBy).toEqual({ startDate: "asc" });
+    expect(p?.tenures).toEqual([
+      { positionId: "pos-mp", positionTitle: "MP", institutionName: "Lok Sabha", startDate: "2009-05-16", endDate: "2014-05-25", startDateApproximate: true, mechanism: "elected" },
+      { positionId: "pos-pm", positionTitle: "Prime Minister", institutionName: "Union Executive", startDate: "2014-05-26", endDate: null, startDateApproximate: false, mechanism: "appointed" },
+    ]);
+    expect(p?.accountability).toEqual({
+      assets: { total: 1 }, criminalCases: [], source: "ADR/MyNeta", updatedAt: "2026-11-03",
+      elections: [{ constituency: "Varanasi", year: 2014, result: "won" }, { constituency: "Vadodara", year: 2009, result: "lost" }],
+    });
+    expect(p?.currentOffice?.id).toBe("pos-pm");
+    expect(prisma.position.findUnique.mock.calls[0][0].where).toEqual({ id: "pos-pm" });
+    expect(p).toMatchObject({ id: "p1", name: "A", photoUrl: "https://x/a.jpg", partyAbbreviation: "X" });
+  });
+
+  it("missing accountability gives nulls and [] elections; no active tenure gives currentOffice null", async () => {
+    prisma.person.findUnique.mockResolvedValue(personRow({ party: null, assets: null, criminalCases: null, elections: [] }));
+    const p = await getPersonProfile("p1", "2000-01-01");
+    expect(p?.partyAbbreviation).toBeNull();
+    expect(p?.accountability).toMatchObject({ assets: null, criminalCases: null, elections: [] });
+    expect(p?.currentOffice).toBeNull();
+    expect(prisma.position.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("returns null for an unknown person", async () => {
+    prisma.person.findUnique.mockResolvedValue(null);
+    expect(await getPersonProfile("nope", "2020-01-01")).toBeNull();
+  });
+});
