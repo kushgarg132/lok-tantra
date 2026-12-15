@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph } from "@/types/power-explorer";
 import {
-  GRAPH_SOURCE, assignPartySlots, canvasTheme, cardLabel, chipSvg, depthLayers, tapThresholdZoom, toElements,
+  GRAPH_SOURCE, assignPartySlots, canvasTheme, cardLabel, collapseNeighborhood, mergeNeighborhood, chipSvg, depthLayers, tapThresholdZoom, toElements,
 } from "@/components/power-explorer/graph-model";
 
 const base: GraphNodeData = {
@@ -127,5 +127,53 @@ describe("tap threshold covers the smaller connected size", () => {
   it("defaults to the 228×114 connected card", () => {
     expect(tapThresholdZoom()).toBeCloseTo(44 / 114);
     expect(tapThresholdZoom()).toBeGreaterThan(tapThresholdZoom(240, 120));
+  });
+});
+
+describe("mergeNeighborhood", () => {
+  const current = { nodes: [office("a", null), office("b", null)], edges: [edge("a", "b")] };
+  it("adds only new ids and reports them", () => {
+    const m = mergeNeighborhood(current, { nodes: [office("b", null), office("c", null)], edges: [edge("a", "b"), edge("c", "b")] });
+    expect(m.nodes.map((n) => n.id)).toEqual(["a", "b", "c"]);
+    expect(m.edges.map((e) => e.id)).toEqual(["reports_to:a:b", "reports_to:c:b"]);
+    expect(m.newNodeIds).toEqual(["c"]);
+    expect(m.newEdgeIds).toEqual(["reports_to:c:b"]);
+  });
+  it("keeps the existing object for an id already present", () => {
+    const m = mergeNeighborhood(current, { nodes: [{ ...office("a", null), label: "changed" }], edges: [] });
+    expect(m.nodes[0]).toBe(current.nodes[0]);
+    expect(m.newNodeIds).toEqual([]);
+  });
+});
+
+describe("collapseNeighborhood", () => {
+  // base: root - a ; expansion of a added x, y ; expansion of x added y (shared) and z
+  const nodes = ["root", "a", "x", "y", "z"].map((id) => office(id, null));
+  const edges = [edge("a", "root"), edge("x", "a"), edge("y", "a"), edge("y", "x"), edge("z", "x"), edge("x", "root")];
+  const state = (over: Partial<Parameters<typeof collapseNeighborhood>[0]> = {}) => ({
+    nodes, edges, baseNodeIds: ["root", "a"], focusedNodeId: "a",
+    expansions: { a: { nodeIds: ["x", "y"], edgeIds: ["reports_to:x:a", "reports_to:y:a"] }, x: { nodeIds: ["z"], edgeIds: ["reports_to:z:x"] } },
+    ...over,
+  });
+
+  it("removes what the expansion added and every edge touching a removed node", () => {
+    const r = collapseNeighborhood(state({ expansions: { a: { nodeIds: ["x", "y"], edgeIds: [] } } }), "a");
+    expect(r.removeNodeIds.sort()).toEqual(["x", "y"]);
+    expect(r.removeEdgeIds.sort()).toEqual(["reports_to:x:a", "reports_to:x:root", "reports_to:y:a", "reports_to:y:x", "reports_to:z:x"].sort());
+  });
+  it("spares base nodes, nodes another expansion added, the focused node and the expanded node", () => {
+    const r = collapseNeighborhood(state({
+      focusedNodeId: "y",
+      expansions: { a: { nodeIds: ["root", "a", "x", "y"], edgeIds: [] }, x: { nodeIds: ["x"], edgeIds: [] } },
+    }), "a");
+    expect(r.removeNodeIds).toEqual([]);
+  });
+  it("is empty for a node that has no expansion", () => {
+    expect(collapseNeighborhood(state(), "root")).toEqual({ removeNodeIds: [], removeEdgeIds: [] });
+  });
+  it("keeps a node that has its own active expansion, and what that expansion added", () => {
+    const r = collapseNeighborhood(state(), "a");
+    expect(r.removeNodeIds).toEqual(["y"]);
+    expect(r.removeEdgeIds.sort()).toEqual(["reports_to:y:a", "reports_to:y:x"]);
   });
 });

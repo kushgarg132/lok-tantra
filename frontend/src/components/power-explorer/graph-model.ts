@@ -95,3 +95,45 @@ export function toElements(graph: TemporalGraph, date: string, theme: Theme, foc
   const edges: EdgeElement[] = graph.edges.map((e) => ({ group: "edges", data: e, classes: e.citationArticle ? "cited" : "" }));
   return [...nodes, ...edges];
 }
+
+// ── Expansion (Story 1.5) ──────────────────────────────────────────────────────
+
+type Neighborhood = { nodes: GraphNodeData[]; edges: GraphEdgeData[] };
+export type Expansions = Record<string, { nodeIds: string[]; edgeIds: string[] }>;
+
+/** Merge an expanded neighbourhood in, deduped by id (an id already present keeps its object). */
+export function mergeNeighborhood(current: Neighborhood, added: Neighborhood) {
+  const nodeIds = new Set(current.nodes.map((n) => n.id));
+  const edgeIds = new Set(current.edges.map((e) => e.id));
+  const newNodes = added.nodes.filter((n) => !nodeIds.has(n.id) && nodeIds.add(n.id));
+  const newEdges = added.edges.filter((e) => !edgeIds.has(e.id) && edgeIds.add(e.id));
+  return {
+    nodes: [...current.nodes, ...newNodes],
+    edges: [...current.edges, ...newEdges],
+    newNodeIds: newNodes.map((n) => n.id),
+    newEdgeIds: newEdges.map((e) => e.id),
+  };
+}
+
+/**
+ * What collapsing `nodeId`'s expansion removes: the nodes it added, except base-graph nodes, nodes another
+ * active expansion added or anchors, the focused node and the expanded node itself; and every edge touching a removed node.
+ * Edges between remaining nodes stay: they are still true relations.
+ */
+export function collapseNeighborhood(
+  state: Neighborhood & { baseNodeIds: string[]; expansions: Expansions; focusedNodeId: string | null },
+  nodeId: string,
+) {
+  const own = state.expansions[nodeId];
+  if (!own) return { removeNodeIds: [] as string[], removeEdgeIds: [] as string[] };
+  const keep = new Set([...state.baseNodeIds, nodeId, ...(state.focusedNodeId ? [state.focusedNodeId] : [])]);
+  for (const [id, exp] of Object.entries(state.expansions)) {
+    if (id === nodeId) continue;
+    keep.add(id); // another expanded node anchors its own neighbourhood
+    exp.nodeIds.forEach((n) => keep.add(n));
+  }
+  const removeNodeIds = own.nodeIds.filter((id) => !keep.has(id));
+  const gone = new Set(removeNodeIds);
+  const removeEdgeIds = state.edges.filter((e) => gone.has(e.source) || gone.has(e.target)).map((e) => e.id);
+  return { removeNodeIds, removeEdgeIds };
+}

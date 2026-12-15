@@ -13,10 +13,10 @@ const PowerExplorerGraph = dynamic(() => import("./PowerExplorerGraph").then((m)
   loading: () => <GraphSkeleton />,
 });
 
-function LoadNotice({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
+function LoadNotice({ onRetry, busy, message = "Could not load the latest graph." }: { onRetry: () => void; busy: boolean; message?: string }) {
   return (
     <div role="alert" className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-2 text-sm shadow-sm dark:border-navy-700 dark:bg-navy-800/95">
-      <span>Could not load the latest graph.</span>
+      <span>{message}</span>
       <button
         type="button"
         onClick={onRetry}
@@ -31,7 +31,7 @@ function LoadNotice({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
 
 /** Power Explorer: loads the graph on mount and switches between skeleton, graph and the load-failure notice. */
 export function PowerExplorer() {
-  const { nodes, isLoading, error, loadGraph } = usePowerExplorerStore();
+  const { nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeId, expandError, expandNode } = usePowerExplorerStore();
   const [requested, setRequested] = useState(false);
   const bg = { backgroundColor: CANVAS_BG[canvasTheme(useTheme().theme)] };
 
@@ -45,7 +45,18 @@ export function PowerExplorer() {
     body = (
       <>
         <PowerExplorerGraph />
-        {error && <div className="absolute inset-x-0 top-4 flex justify-center px-4"><LoadNotice onRetry={retry} busy={isLoading} /></div>}
+        {(error || expandError) && (
+          <div className="absolute inset-x-0 top-4 flex flex-col items-center gap-2 px-4">
+            {error && <LoadNotice onRetry={retry} busy={isLoading} />}
+            {expandError && focusedNodeId && (
+              <LoadNotice
+                message={expandError}
+                onRetry={() => void expandNode(focusedNodeId)}
+                busy={expandingNodeId === focusedNodeId}
+              />
+            )}
+          </div>
+        )}
       </>
     );
   } else if (error) {

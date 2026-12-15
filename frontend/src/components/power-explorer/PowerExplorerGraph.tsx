@@ -1,16 +1,70 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type cytoscape from "cytoscape";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { usePowerExplorerStore } from "@/store/powerExplorerStore";
-import { CANVAS_BG as CANVAS, CONNECTED_H, CONNECTED_W, canvasTheme, depthLayers, tapThresholdZoom, toElements, type Theme } from "./graph-model";
+import { CANVAS_BG as CANVAS, CONNECTED_H, CONNECTED_W, NODE_H, NODE_W, canvasTheme, depthLayers, tapThresholdZoom, toElements, type Theme } from "./graph-model";
 import { officeNodeStyles } from "./nodes/OfficeNode";
 import { personNodeStyles } from "./nodes/PersonNode";
 import { stateStyles } from "./nodes/card";
+import { CollapseButtons } from "./CollapseButtons";
 
 const EDGE: Record<Theme, string> = { light: "#64748b", dark: "#94a3b8" };
 const MIN_READABLE_ZOOM = 0.85;
+const TRAVERSE_MS = 400;
+
+/** graph-traverse (UX-DR14): one ~400ms camera move onto the node; an instant cut under reduced motion. */
+function traverse(cy: cytoscape.Core, node: cytoscape.NodeSingular) {
+  cy.stop(true); // a tap mid-animation retargets instead of queueing
+  const zoom = Math.max(cy.zoom(), MIN_READABLE_ZOOM);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    cy.zoom(zoom);
+    cy.center(node);
+    return;
+  }
+  cy.animate({ center: { eles: node }, zoom }, { duration: TRAVERSE_MS, easing: "ease-in-out-cubic" });
+}
+
+/** Depth layers and the expanding indicator, from the store (after any element change or refocus). */
+function applyClasses(cy: cytoscape.Core) {
+  const { nodes, edges, focusedNodeId, expandingNodeId } = usePowerExplorerStore.getState();
+  const layers = depthLayers(focusedNodeId, nodes.map((n) => n.id), edges);
+  cy.batch(() => {
+    cy.nodes().forEach((n) => {
+      n.removeClass("focused connected field").addClass(layers.get(n.id()) ?? "field");
+      n.toggleClass("expanding", n.id() === expandingNodeId);
+    });
+  });
+}
+
+/**
+ * Place nodes an expansion added next to the expanded node: each takes the nearest free slot on rings of growing
+ * radius, below first (hierarchy reads downward). Existing nodes never move.
+ */
+function placeAround(cy: cytoscape.Core, added: cytoscape.NodeCollection) {
+  const { expansions, focusedNodeId } = usePowerExplorerStore.getState();
+  const gap = 24;
+  const taken = cy.nodes().not(added).map((n: cytoscape.NodeSingular) => ({ ...n.position() }));
+  const free = (x: number, y: number) =>
+    taken.every((q) => Math.abs(q.x - x) >= NODE_W + gap || Math.abs(q.y - y) >= NODE_H + gap);
+  added.forEach((n) => {
+    const anchor = Object.keys(expansions).find((id) => expansions[id].nodeIds.includes(n.id())) ?? focusedNodeId;
+    const c = anchor && cy.$id(anchor).nonempty() ? cy.$id(anchor).position() : { x: 0, y: 0 };
+    for (let ring = 1; ring <= 8; ring++) {
+      const r = ring * (NODE_H + gap) * 1.6;
+      const steps = 8 * ring;
+      for (let i = 0; i < steps; i++) {
+        // 0, +1, -1, +2, -2 … steps away from straight down
+        const k = i % 2 ? (i + 1) / 2 : -i / 2;
+        const t = Math.PI / 2 + (2 * Math.PI * k) / steps;
+        const x = c.x + r * Math.cos(t) * 1.6, y = c.y + r * Math.sin(t);
+        if (free(x, y)) { n.position({ x, y }); taken.push({ x, y }); return; }
+      }
+    }
+    n.position({ x: c.x, y: c.y + 8 * (NODE_H + gap) * 1.6 }); // shortcut: crowded beyond 8 rings, stack below
+  });
+}
 
 function stylesheet(theme: Theme): cytoscape.StylesheetJson {
   return [
@@ -21,6 +75,8 @@ function stylesheet(theme: Theme): cytoscape.StylesheetJson {
     { selector: "node.field", style: { opacity: 0.45, "text-opacity": 0.7 } },
     ...stateStyles(theme),
     { selector: "node.tap-disabled", style: { events: "no" } },
+    // Expansion in flight on this node (AC 7): a soft chakra halo, the graph stays interactive.
+    { selector: "node.expanding", style: { "underlay-color": "#34d399", "underlay-opacity": 0.25, "underlay-padding": 6 } },
     {
       selector: "edge",
       style: {
@@ -49,14 +105,17 @@ export function PowerExplorerGraph() {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
   const { theme: themeSetting } = useTheme();
-  const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache } = usePowerExplorerStore();
+  const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, expansions, expandingNodeId, collapse } = usePowerExplorerStore();
+  // root|date of the last full layout; anything else is an incremental update (expand/collapse).
+  const layoutKeyRef = useRef<string | null>(null);
+  const [cyReady, setCyReady] = useState<cytoscape.Core | null>(null);
   const theme = canvasTheme(themeSetting);
   const themeRef = useRef(theme);
   themeRef.current = theme;
   // Whether nodes are currently tap-disabled; null = unknown (forces the next zoom event to apply it).
   const belowRef = useRef<boolean | null>(null);
 
-  // Rebuild the graph when the data or date changes; the layout is rooted at the PM and centred on the focus.
+  // Full layout on a new root/date (rooted at the PM, centred on the focus); otherwise add/remove the difference in place.
   useEffect(() => {
     let cancelled = false;
     import("cytoscape").then(({ default: cytoscape }) => {
@@ -75,9 +134,32 @@ export function PowerExplorerGraph() {
           belowRef.current = below;
           cy!.nodes().toggleClass("tap-disabled", below);
         });
+        // Tap rule (AC 9): a non-Focused node traverses to it; the Focused node will open the profile sheet (Story 2.1).
+        cy.on("tap", "node", (evt) => {
+          const node = evt.target as cytoscape.NodeSingular;
+          const store = usePowerExplorerStore.getState();
+          if (node.id() === store.focusedNodeId) return;
+          void store.focusNode(node.id());
+          traverse(cy!, node);
+        });
         cyRef.current = cy;
+        cy.style(stylesheet(theme));
+        setCyReady(cy);
       }
-      cy.style(stylesheet(theme));
+      const key = `${rootId}|${activeDate}`;
+      if (layoutKeyRef.current === key && cy.nodes().nonempty()) {
+        const want = new Set(elements.map((e) => e.data.id as string));
+        cy.batch(() => {
+          cy!.elements().filter((el) => !want.has(el.id())).remove();
+          const fresh = elements.filter((e) => cy!.$id(e.data.id as string).empty());
+          placeAround(cy!, cy!.add(fresh).nodes());
+        });
+        applyClasses(cy);
+        belowRef.current = null;
+        cy.emit("zoom");
+        return;
+      }
+      layoutKeyRef.current = key;
       cy.elements().remove();
       cy.add(elements);
       const roots = rootId && cy.$id(rootId).nonempty() ? [rootId] : undefined;
@@ -109,27 +191,30 @@ export function PowerExplorerGraph() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme]);
 
-  // Refocus: recompute the depth layers only.
+  // Refocus or expand state change: recompute the depth layers and the loading halo only.
   useEffect(() => {
-    const cy = cyRef.current;
-    if (!cy) return;
-    const layers = depthLayers(focusedNodeId, nodes.map((n) => n.id), edges);
-    cy.batch(() => {
-      cy.nodes().forEach((n) => {
-        n.removeClass("focused connected field").addClass(layers.get(n.id()) ?? "field");
-      });
-    });
-  }, [focusedNodeId, nodes, edges]);
+    if (cyRef.current) applyClasses(cyRef.current);
+  }, [focusedNodeId, nodes, edges, expandingNodeId]);
 
   useEffect(() => () => { cyRef.current?.destroy(); cyRef.current = null; }, []);
 
+  const labels = new Map(nodes.map((n) => [n.id, n.label]));
   return (
-    <div
-      ref={containerRef}
-      role="img"
-      aria-label="Power graph of India's national government, centred on the Prime Minister"
-      className="h-full min-h-[480px] w-full touch-none"
-      style={{ backgroundColor: CANVAS[theme] }}
-    />
+    <div className="relative h-full min-h-[480px] w-full">
+      <div
+        ref={containerRef}
+        role="img"
+        aria-label="Power graph of India's national government, centred on the Prime Minister"
+        className="h-full min-h-[480px] w-full touch-none"
+        style={{ backgroundColor: CANVAS[theme] }}
+      />
+      {cyReady && (
+        <CollapseButtons
+          cy={cyReady}
+          items={Object.entries(expansions).filter(([, e]) => e.nodeIds.length > 0).map(([id]) => ({ id, label: labels.get(id) ?? id }))}
+          onCollapse={collapse}
+        />
+      )}
+    </div>
   );
 }
