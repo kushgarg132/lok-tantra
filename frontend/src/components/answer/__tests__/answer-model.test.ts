@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnswerCard } from "@/types/answer-card";
-import { compareWidths, exploreHref, highlightParts, provenanceLine } from "../answer-model";
+import { articleNumber, compareWidths, exploreHref, highlightParts, provenanceLine } from "../answer-model";
 
 const base = {
   slug: "s", question: "q", shortAnswer: "a", why: "w", citations: [], followUps: [],
@@ -22,9 +22,16 @@ describe("answer-model", () => {
     expect(compareWidths([{ label: "a", value: 200 }, { label: "b", value: 50 }, { label: "c", value: 0 }]).map((x) => x.pct)).toEqual([100, 25, 0]);
     expect(compareWidths([{ label: "a", value: 0 }])[0].pct).toBe(0);
   });
+  it("articleNumber strips the Art. prefix", () => {
+    expect(articleNumber("Art. 75")).toBe("75");
+    expect(articleNumber("Article 21 A")).toBe("21A");
+    expect(articleNumber("74")).toBe("74");
+  });
+
   it("exploreHref per block kind", () => {
-    expect(exploreHref(rel)).toBe("/power?focus=o1&on=2026-12-15");
+    expect(exploreHref(rel)).toBe("/power-explorer?focus=o1&on=2026-12-15");
     expect(exploreHref({ ...base, block: { type: "article", ref: "74", quote: "q", highlight: "q" } })).toBe("/constitution?article=74");
-    expect(exploreHref({ ...base, block: { type: "stat", value: "1", unit: "u", label: "l" } })).toBe("/power?on=2026-12-15");
+    expect(exploreHref({ ...base, block: { type: "article", ref: "Art. 75", quote: "q", highlight: "q" } })).toBe("/constitution?article=75");
+    expect(exploreHref({ ...base, block: { type: "stat", value: "1", unit: "u", label: "l" } })).toBe("/power-explorer?on=2026-12-15");
   });
 });

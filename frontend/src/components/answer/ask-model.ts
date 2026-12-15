@@ -29,6 +29,10 @@ export function askReducer(state: AskState, event: AskEvent): AskState {
   }
 }
 
+export function failMessageKey(reason: FailReason): "error.timeout" | "error.rateLimited" | "error.generic" {
+  return reason === "timeout" ? "error.timeout" : reason === "rate_limited" ? "error.rateLimited" : "error.generic";
+}
+
 export function classifyFailure(status: number | null, timedOut: boolean): FailReason {
   if (timedOut) return "timeout";
   if (status === 429) return "rate_limited";

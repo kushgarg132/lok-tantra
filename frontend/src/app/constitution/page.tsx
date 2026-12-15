@@ -13,9 +13,10 @@ export const metadata: Metadata = {
 
 const ARTICLE_PARAM = /^\d{1,3}[A-Z]{0,2}$/;
 
-export default async function ConstitutionPage({ searchParams }: { searchParams: { article?: string | string[] } }) {
+export default async function ConstitutionPage({ searchParams }: { searchParams: Promise<{ article?: string | string[] }> }) {
   // ?article=75 (citation panel link): only shapes client UI state; the fetched view is the same.
-  const article = typeof searchParams.article === "string" && ARTICLE_PARAM.test(searchParams.article) ? searchParams.article : undefined;
+  const sp = await searchParams;
+  const article = typeof sp.article === "string" && ARTICLE_PARAM.test(sp.article) ? sp.article : undefined;
   const { articles, amendments, cases } = await apiGetOr<ConstitutionView>(
     "/api/views/constitution",
     { articles: [], amendments: [], cases: [] },

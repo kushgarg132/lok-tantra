@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/Button";
 import { AnswerCardSkeleton } from "@/components/answer/AnswerCardSkeleton";
-import type { AskState } from "@/components/answer/ask-model";
+import { failMessageKey, type AskState } from "@/components/answer/ask-model";
 import { explainQuestion } from "./explain-model";
 
 interface Props {
@@ -66,7 +66,7 @@ export function ExplainThis({ state, onAsk, onRetry }: Props) {
         {state.phase === "loading" && <AnswerCardSkeleton question={state.question} />}
         {state.phase === "error" && (
           <div role="alert">
-            <p className="m-0 text-sm">{t(state.reason === "timeout" ? "error.timeout" : "error.generic")}</p>
+            <p className="m-0 text-sm">{t(failMessageKey(state.reason))}</p>
             <Button className="mt-2" onClick={onRetry}>{t("error.retry")}</Button>
           </div>
         )}

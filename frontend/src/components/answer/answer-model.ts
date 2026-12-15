@@ -21,15 +21,20 @@ export function compareWidths(items: { label: string; value: number }[]): { labe
   return items.map((i) => ({ ...i, pct: max > 0 ? (i.value / max) * 100 : 0 }));
 }
 
+/** "Art. 75" / "Article 75A" -> "75" / "75A", the form /constitution accepts. */
+export function articleNumber(ref: string): string {
+  return ref.replace(/^\s*(art(icle)?\.?)?\s*/i, "").replace(/\s+/g, "");
+}
+
 export function exploreHref(card: AnswerCard): string {
   const b: AnswerBlock = card.block;
   const on = card.provenance.asOf;
   if (b.type === "relation") {
     const focus = b.nodes.find((n) => n.kind === "office" || n.kind === "institution");
-    if (focus) return `/power?focus=${encodeURIComponent(focus.id)}&on=${on}`;
+    if (focus) return `/power-explorer?focus=${encodeURIComponent(focus.id)}&on=${on}`;
   }
-  if (b.type === "article") return `/constitution?article=${encodeURIComponent(b.ref)}`;
-  return `/power?on=${on}`;
+  if (b.type === "article") return `/constitution?article=${encodeURIComponent(articleNumber(b.ref))}`;
+  return `/power-explorer?on=${on}`;
 }
 
 export function shareTarget(card: AnswerCard, origin: string): { url: string; title: string; text: string } {

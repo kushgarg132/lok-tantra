@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { focusRing, labelCaps, motionColors } from "@/components/ui/focus";
 import { AnswerCardSkeleton } from "./AnswerCardSkeleton";
+import { failMessageKey } from "./ask-model";
 import { useAsk } from "./useAsk";
 
 // The card and its blocks only matter after an answer arrives; keep them out of the first load (200 KB budget).
@@ -33,7 +34,8 @@ export function AskHome() {
   // Make the address bar the shareable link once answered; replaceState keeps this card mounted.
   useEffect(() => {
     if (state.phase === "done" && state.result.status === "answered") {
-      window.history.replaceState(null, "", `/a/${state.result.card.slug}`);
+      const on = new URLSearchParams(window.location.search).get("on");
+      window.history.replaceState(null, "", `/a/${state.result.card.slug}${on ? `?on=${encodeURIComponent(on)}` : ""}`);
     }
   }, [state]);
 
@@ -62,7 +64,7 @@ export function AskHome() {
         {state.phase === "loading" && <AnswerCardSkeleton question={state.question} />}
         {state.phase === "error" && (
           <div role="alert">
-            <p className="m-0 text-sm">{t(state.reason === "timeout" ? "error.timeout" : "error.generic")}</p>
+            <p className="m-0 text-sm">{t(failMessageKey(state.reason))}</p>
             <Button className="mt-2" onClick={retry}>{t("error.retry")}</Button>
           </div>
         )}

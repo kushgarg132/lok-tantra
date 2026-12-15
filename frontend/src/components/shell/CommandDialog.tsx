@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { focusRing, motionColors } from "@/components/ui/focus";
 import { AnswerCard, AnswerCardSkeleton } from "@/components/answer/AnswerCard";
 import { NoSourcedAnswer } from "@/components/answer/NoSourcedAnswer";
-import type { AskState } from "@/components/answer/ask-model";
+import { failMessageKey, type AskState } from "@/components/answer/ask-model";
 import { matchSuggestions } from "./suggest";
 
 interface Props {
@@ -48,7 +48,7 @@ export function CommandDialog({ open, onOpenChange, state, onAsk, onRetry }: Pro
         {state.phase === "loading" && <AnswerCardSkeleton question={state.question} />}
         {state.phase === "error" && (
           <div role="alert">
-            <p className="m-0 text-sm">{t(state.reason === "timeout" ? "error.timeout" : "error.generic")}</p>
+            <p className="m-0 text-sm">{t(failMessageKey(state.reason))}</p>
             <Button className="mt-2" onClick={onRetry}>{t("error.retry")}</Button>
           </div>
         )}
