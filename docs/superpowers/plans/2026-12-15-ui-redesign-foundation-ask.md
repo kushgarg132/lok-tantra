@@ -18,6 +18,31 @@
 2. **The Zod schema lives in the backend, not `shared/`.** `shared/` has no runtime dependencies (`shared/package.json`). `shared/` holds the `AnswerCard` TypeScript types; `backend/src/lib/answer/schema.ts` holds a Zod schema typed against them.
 3. **Model: `claude-haiku-5-5` at `effort: "low"`, through `@anthropic-ai/sdk`.** The existing assistant uses Haiku 4.5 over raw `fetch`; this keeps the project's model tier at the current generation (the short-answer target is under 2 s) and uses the SDK's structured outputs. Moving to a larger model is the owner's call.
 
+## Chosen direction
+
+**A. Gazette** (owner's pick, 2026-12-15, from the comps at https://claude.ai/artifact/K5DSoM3ECrP7ExgmiGXPRv). Editorial: a constitutional document meets an Indian broadsheet. Big serif type does the showing, hairline and double rules give structure, and there is one vermilion accent. No gradients, glows or soft shadows.
+
+| Token | Light | Dark |
+|---|---|---|
+| `--color-bg` | `#FBFAF6` (paper) | `#121110` |
+| `--color-surface` | `#FFFFFF` | `#1B1A18` |
+| `--color-ink` | `#141414` | `#F1EEE6` |
+| `--color-ink-muted` | `#5C5A55` | `#A8A398` |
+| `--color-line` (rules, card borders) | `#1A1A1A` | `#D9D4C8` |
+| `--color-line-soft` (dividers inside cards) | `#E7E3DA` | `#2E2C28` |
+| `--color-chip` (chip fill) | `#F3F0E8` | `#24221F` |
+| `--color-accent` | `#C8331B` (vermilion) | `#F0603F` |
+| `--color-accent-ink` (text on accent) | `#FFFFFF` | `#121110` |
+| `--color-cite` | same as accent | same as accent |
+
+Measured contrast: ink/bg 17.6, muted/bg 6.6, accent-ink/accent 5.3, accent/bg 5.1 (light); ink/bg 16.3, muted/bg 7.5, accent-ink/accent 5.8, accent/surface 5.3 (dark).
+
+- **Fonts:** display `Fraunces` (optical size 9–144, weights 400 and 600, headlines at 600 with -0.01 to -0.02 em tracking); body `Source Sans 3` (400, 600); mono role (eyebrows, article refs, provenance) uses `Source Sans 3` 600 in small caps-style uppercase with 0.08 em tracking, not a monospace face; Devanagari `Noto Serif Devanagari` for display and `Noto Sans Devanagari` for body (`--font-deva` = the sans).
+- **Radius:** `--radius-card` 2px, `--radius-chip` 2px. Buttons and inputs 2px. Nothing is pill-shaped.
+- **Rules:** cards have a 1px `--color-line` border and no shadow; the page masthead has a 3px double rule under the dateline.
+- **Motion:** `--ease-standard` `cubic-bezier(0.2, 0, 0, 1)`, `--dur-fast` 150ms, `--dur-move` 400ms. Fades and slides only, no bounce.
+- **Graph (later Power plan):** office nodes are white boxes with a 1px ink border; the selected node is filled with the accent; edges are 1px `#8C877C`, edges of the selection 2px accent.
+
 ## Global Constraints
 
 - Short answer: at most 25 words. Why: at most 3 sentences. Follow-ups: exactly 3.
