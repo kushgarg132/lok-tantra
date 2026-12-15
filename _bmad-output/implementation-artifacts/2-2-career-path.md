@@ -4,7 +4,7 @@ baseline_commit: 1ec2fd2
 
 # Story 2.2: Career Path
 
-Status: in-progress
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 2 (Story 2.2), FR-3, UX-DR7 (stub), EXPERIENCE.md Voice & Tone + Interaction (career-path tap), review-neutrality.md finding 5, and the Story 2.1 code, review and deferred work. -->
 
@@ -35,22 +35,22 @@ so that I can understand their political trajectory and how they reached their c
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Store date setter** (AC: 4, 9)
-  - [ ] 1.1 `powerExplorerStore.ts`: `setActiveDate(date: string)` sets `activeDate`, then `await loadGraph()`. `focusOffice(date, positionId)` (or do it in the caller): `await setActiveDate(date)`, then if `nodes` has `positionId` → `focusNode(positionId)`, else set a `notice` string for the live region. Store tests in `frontend/src/store/__tests__/powerExplorerStore.test.ts` (existing file, node env, mocked `apiFetch`): date set + fetch URL has the new date; node present → focused; node absent → root kept + notice; failed load → `loadedDate` unchanged.
-- [ ] **Task 2: Career Path body** (AC: 1–3, 5, 7, 8)
-  - [ ] 2.1 Pure helpers in `profile-model.ts` (tested): `mechanismLabel(m)` (known values `elected`, `appointed`, `succeeded`, `reshuffled` → t() labels; unknown → the value with the first letter upper-cased; null → "Mechanism not recorded"), `careerNote(tenures, date)` (AC 7, uses the same inclusive-ends rule as the backend's `isActiveOn`: start ≤ date and (no end or end ≥ date)).
-  - [ ] 2.2 `ProfileSheet.tsx` career body: list of steps (no arrows/connectors), each: Office title as a text `Button`-style link (44 px target), dates with `≈` + sr-only/title text when approximate, mechanism label, institution name, "Source: Official records" in the data role. All strings via `t()` (new `profile.career.*` keys in `frontend/messages/en.json`).
-  - [ ] 2.3 Tap → `focusOffice(startDate, positionId)` and `openProfile({ ...profile, snap: "peek" })` (Decision 4). Focus goes to the canvas surface `[data-sheet-return]` after the reload so keyboard users land on the graph.
-- [ ] **Task 3: Sheet date and minimize** (AC: 4, Decision 3–4)
-  - [ ] 3.1 `ProfileSheet.tsx`: fetch with `?date=<loadedDate>`; provenance/footer show `loadedDate`; key includes `snap`; `initialSnap={profile.snap ?? "half"}`.
-  - [ ] 3.2 `profile-model.ts` `ProfileRef`: optional `snap`. `keepProfile` unchanged.
-- [ ] **Task 4: Date visible + Return to today** (AC: 9)
-  - [ ] 4.1 `frontend/src/app/power-explorer/page.tsx` subtitle: drop "at today's date" (server component can't read the store). In `PowerExplorer.tsx` (client) render a small date line from `loadedDate` (data role, `t()`), plus a "Return to today" `Button` when `activeDate !== todayInIndia()` that calls `setActiveDate(todayInIndia())`.
-- [ ] **Task 5: Institution date window (deferred from 2.1)** (Decision 3)
-  - [ ] 5.1 `backend/src/lib/data/profiles.ts`: select `establishedOn`/`abolishedOn` on the Institution branch (check field names in `schema.prisma`); when `windowState(...)` is not null return `null` (route answers 404; the sheet shows "Not in LokTantra's records yet."). Test in `profiles.test.ts`.
-- [ ] **Task 6: Verify**
-  - [ ] 6.1 `npm run typecheck -w backend && (cd backend && npx vitest run)`, `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend && npm run check:boundaries -w frontend`.
-  - [ ] 6.2 Browser against a backend with Tenure data: production has none (Story 5.4), so run a local backend on a throwaway Postgres (`docker run … postgres:16-alpine` on a free loopback port, `prisma db push`, `seed.ts` + `seed-political.ts`, insert 2 Positions and 3 Tenures for one Person incl. one `startDateApproximate`) and the Neo4j it needs, or mock the person route in Playwright (`page.route('**/api/graph/person/**', …)`) against the live backend. Check: steps in order, ≈ glyph, tap → date line changes, sheet at peek, focused office or notice; Return to today. Clean up containers and servers by PID.
+- [x] **Task 1: Store date setter** (AC: 4, 9)
+  - [x] 1.1 `powerExplorerStore.ts`: `setActiveDate(date: string)` sets `activeDate`, then `await loadGraph()`. `focusOffice(date, positionId)` (or do it in the caller): `await setActiveDate(date)`, then if `nodes` has `positionId` → `focusNode(positionId)`, else set a `notice` string for the live region. Store tests in `frontend/src/store/__tests__/powerExplorerStore.test.ts` (existing file, node env, mocked `apiFetch`): date set + fetch URL has the new date; node present → focused; node absent → root kept + notice; failed load → `loadedDate` unchanged.
+- [x] **Task 2: Career Path body** (AC: 1–3, 5, 7, 8)
+  - [x] 2.1 Pure helpers in `profile-model.ts` (tested): `mechanismLabel(m)` (known values `elected`, `appointed`, `succeeded`, `reshuffled` → t() labels; unknown → the value with the first letter upper-cased; null → "Mechanism not recorded"), `careerNote(tenures, date)` (AC 7, uses the same inclusive-ends rule as the backend's `isActiveOn`: start ≤ date and (no end or end ≥ date)).
+  - [x] 2.2 `ProfileSheet.tsx` career body: list of steps (no arrows/connectors), each: Office title as a text `Button`-style link (44 px target), dates with `≈` + sr-only/title text when approximate, mechanism label, institution name, "Source: Official records" in the data role. All strings via `t()` (new `profile.career.*` keys in `frontend/messages/en.json`).
+  - [x] 2.3 Tap → `focusOffice(startDate, positionId)` and `openProfile({ ...profile, snap: "peek" })` (Decision 4). Focus goes to the canvas surface `[data-sheet-return]` after the reload so keyboard users land on the graph.
+- [x] **Task 3: Sheet date and minimize** (AC: 4, Decision 3–4)
+  - [x] 3.1 `ProfileSheet.tsx`: fetch with `?date=<loadedDate>`; provenance/footer show `loadedDate`; key includes `snap`; `initialSnap={profile.snap ?? "half"}`.
+  - [x] 3.2 `profile-model.ts` `ProfileRef`: optional `snap`. `keepProfile` unchanged.
+- [x] **Task 4: Date visible + Return to today** (AC: 9)
+  - [x] 4.1 `frontend/src/app/power-explorer/page.tsx` subtitle: drop "at today's date" (server component can't read the store). In `PowerExplorer.tsx` (client) render a small date line from `loadedDate` (data role, `t()`), plus a "Return to today" `Button` when `activeDate !== todayInIndia()` that calls `setActiveDate(todayInIndia())`.
+- [x] **Task 5: Institution date window (deferred from 2.1)** (Decision 3)
+  - [x] 5.1 `backend/src/lib/data/profiles.ts`: select `establishedOn`/`abolishedOn` on the Institution branch (check field names in `schema.prisma`); when `windowState(...)` is not null return `null` (route answers 404; the sheet shows "Not in LokTantra's records yet."). Test in `profiles.test.ts`.
+- [x] **Task 6: Verify**
+  - [x] 6.1 `npm run typecheck -w backend && (cd backend && npx vitest run)`, `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend && npm run check:boundaries -w frontend`.
+  - [x] 6.2 Browser against a backend with Tenure data: production has none (Story 5.4), so run a local backend on a throwaway Postgres (`docker run … postgres:16-alpine` on a free loopback port, `prisma db push`, `seed.ts` + `seed-political.ts`, insert 2 Positions and 3 Tenures for one Person incl. one `startDateApproximate`) and the Neo4j it needs, or mock the person route in Playwright (`page.route('**/api/graph/person/**', …)`) against the live backend. Check: steps in order, ≈ glyph, tap → date line changes, sheet at peek, focused office or notice; Return to today. Clean up containers and servers by PID.
 
 ## Dev Notes
 
@@ -92,12 +92,35 @@ so that I can understand their political trajectory and how they reached their c
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5): frontend subagent in a worktree; backend Task 5 and verification by the lead session.
+
 ### Debug Log References
 
 ### Completion Notes List
 
+- Defaults approved by Kush (2026-12-15): Office not in the depth-2 view → root stays focused + live-region notice; career tap minimizes to peek.
+- Store: `setActiveDate`, `focusOffice(date, positionId, title)` (no-op when the load fails or is superseded), `notice` cleared on the next load; announced by the companion list's live region only.
+- Career Path: plain list, title button (44 px, "Show {office} on the graph at {date}"), ≈ + sr-only/title text, mechanism labels, single-tenure note, "Source: Official records". Profile fetch, provenance and footer use `loadedDate`; load tag includes the date.
+- Deviations: Sheet key adds a career-tap counter (a second tap at peek must re-minimize); fetch effect keyed on kind/id, not the profile object (avoids a refetch at the old date per tap); page subtitle reads "on the date shown below".
+- Backend Task 5: Institution profile null outside its existence window (abolition day still shown); test added.
+- Checks: backend 562 passed / 7 skipped, frontend 117 passed, typechecks, build, boundaries ok. Browser 390×844 with person/office routes intercepted: steps in order, ≈ text verbatim, PM step → date 2014-05-26, sheet 120 px, PM focused, keyboard focus on canvas; unknown office → notice announced; Return to today restores 2026-12-15.
+- Not checked: md+ side panel after a career tap; `title` tooltip doesn't show on mobile long-press (sr-only text still read).
+
 ### File List
+
+- backend/src/lib/data/profiles.ts
+- backend/src/lib/data/__tests__/profiles.test.ts
+- frontend/src/store/powerExplorerStore.ts
+- frontend/src/store/__tests__/powerExplorerStore.test.ts
+- frontend/src/components/power-explorer/profile-model.ts
+- frontend/src/components/power-explorer/__tests__/profile-model.test.ts
+- frontend/src/components/power-explorer/ProfileSheet.tsx
+- frontend/src/components/power-explorer/PowerExplorer.tsx
+- frontend/src/components/power-explorer/AccessibilityCompanionList.tsx
+- frontend/src/app/power-explorer/page.tsx
+- frontend/messages/en.json
 
 ## Change Log
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-15: Implemented (dev-story). Status → review.
