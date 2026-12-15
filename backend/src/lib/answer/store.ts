@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { AnswerCard } from "@/types/answer-card";
 import { answerSlug } from "./key";
@@ -14,10 +15,15 @@ export async function findBySlug(slug: string): Promise<AnswerCard | null> {
 
 /** First writer wins: a concurrent save with the same key returns the stored card. */
 export async function saveCard(key: string, card: AnswerCard): Promise<AnswerCard> {
-  const row = await prisma.answerCard.upsert({
-    where: { key },
-    update: {},
-    create: { key, slug: answerSlug(card.question, key), question: card.question, asOf: card.provenance.asOf, card: card as object },
-  });
-  return row.card as unknown as AnswerCard;
+  try {
+    const row = await prisma.answerCard.create({
+      data: { key, slug: card.slug || answerSlug(card.question, key), question: card.question, asOf: card.provenance.asOf, card: card as object },
+    });
+    return row.card as unknown as AnswerCard;
+  } catch (e) {
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== "P2002") throw e;
+    const row = await prisma.answerCard.findUnique({ where: { key } });
+    if (row) return row.card as unknown as AnswerCard;
+    throw e; // conflict was on slug (48-bit suffix makes that negligible)
+  }
 }

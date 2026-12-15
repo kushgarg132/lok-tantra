@@ -8,7 +8,7 @@ describe("answer key", () => {
     expect(answerKey("who appoints the pm", "2026-12-15")).not.toBe(answerKey("who appoints the pm", "2026-12-16"));
   });
   it("slugs", () => {
-    expect(answerSlug("Who appoints the PM?", "abcdef1234")).toBe("who-appoints-the-pm-abcdef12");
-    expect(answerSlug("प्रधानमंत्री कौन", "abcdef1234")).toMatch(/^q-/);
+    expect(answerSlug("Who appoints the PM?", "abcdef1234567890")).toBe("who-appoints-the-pm-abcdef123456");
+    expect(answerSlug("प्रधानमंत्री कौन", "abcdef1234567890")).toBe("q-abcdef123456");
   });
 });

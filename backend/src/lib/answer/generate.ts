@@ -9,6 +9,15 @@ import { ModelCardSchema } from "./schema";
 
 export const ANSWER_MODEL = "claude-haiku-5-5";
 
+/** No key = offline fallback card; the route stores those under separate keys. */
+export const isOffline = () => !process.env.ANTHROPIC_API_KEY;
+
+// Frontend aborts at 20 s, so fail first and do not retry.
+let client: Anthropic | undefined;
+const getClient = () => (client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 15_000, maxRetries: 0 }));
+const bareRef = (r: string) => r.replace(/^Art(icle)?\.?\s*/i, "").trim();
+const norm = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
+
 const str = { type: "string" } as const;
 const obj = (properties: Record<string, unknown>, required = Object.keys(properties)) =>
   ({ type: "object", properties, required, additionalProperties: false });
@@ -88,13 +97,12 @@ export async function generateAnswerCard(
   question: string, asOf: string, chunks: KnowledgeChunk[],
 ): Promise<Omit<AnswerCard, "slug"> | null> {
   if (chunks.length === 0) return null;
-  if (!process.env.ANTHROPIC_API_KEY) return offlineCard(question, asOf, chunks[0]);
+  if (isOffline()) return offlineCard(question, asOf, chunks[0]);
 
   const sources = chunks
     .map((c) => `[id: ${c.id}] ${c.title}\narticleRefs: ${c.articleRefs.join(", ") || "none"}\n${c.content}`)
     .join("\n\n---\n\n");
-    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 20_000 });
-    const res = await client.messages.create({
+    const res = await getClient().messages.create({
       model: ANSWER_MODEL,
       max_tokens: 2000,
       system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
@@ -111,12 +119,22 @@ export async function generateAnswerCard(
 
     const citations: AnswerCitation[] = [];
     for (const raw of parsed.data.citationRefs) {
-      const ref = raw.replace(/^Art(icle)?\.?\s*/i, "").trim();
+      const ref = bareRef(raw);
       const byArticle = chunks.find((c) => c.articleRefs.includes(ref));
       const hit = byArticle ?? chunks.find((c) => c.id === raw || c.id === ref);
       if (!hit) return null; // cited something it was not given
       const cite = citeChunk(hit, byArticle && num(ref) ? ref : undefined);
       if (!citations.some((x) => x.ref === cite.ref)) citations.push(cite);
+    }
+
+    const block = parsed.data.block;
+    if (block.type === "article") {
+      const src = chunks.find((c) => c.articleRefs.includes(bareRef(block.ref)));
+      if (!src || !norm(src.content).includes(norm(block.quote))) return null; // invented ref or quote
+      if (!norm(block.quote).includes(norm(block.highlight))) block.highlight = "";
+    } else if (block.type === "relation") {
+      const refs = new Set(citations.map((c) => bareRef(c.ref)));
+      for (const e of block.edges) if (e.citationRef && !refs.has(bareRef(e.citationRef))) e.citationRef = undefined;
     }
   return build(question, asOf, parsed.data, citations);
 }

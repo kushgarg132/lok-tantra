@@ -10,10 +10,10 @@ import { autoCheckResponse } from "@/lib/moderation/service";
 import { auditEvent } from "@/lib/audit/service";
 import { AskRequestSchema } from "@/lib/answer/schema";
 import { answerKey, answerSlug } from "@/lib/answer/key";
-import { generateAnswerCard } from "@/lib/answer/generate";
+import { generateAnswerCard, isOffline } from "@/lib/answer/generate";
 import { findByKey, findBySlug, saveCard } from "@/lib/answer/store";
 
-const cardText = (c: Omit<AnswerCard, "slug">) => {
+const cardText = (c: Omit<AnswerCard, "slug">, q: string) => {
   const b = c.block;
   const block =
     b.type === "article" ? `${b.ref} ${b.quote}`
@@ -21,7 +21,7 @@ const cardText = (c: Omit<AnswerCard, "slug">) => {
     : b.type === "timeline" ? b.events.map((e) => `${e.date} ${e.label}`).join(" ")
     : b.type === "stat" ? `${b.value} ${b.unit} ${b.label}`
     : `${b.unit} ${b.items.map((i) => `${i.label} ${i.value}`).join(" ")}`;
-  return `${c.shortAnswer}\n${c.why}\n${block}`;
+  return `${q}\n${c.shortAnswer}\n${c.why}\n${block}\n${c.followUps.join("\n")}`;
 };
 
 export const askRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -37,7 +37,12 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
 
     const question = sanitizeQuery(req.body.question, 500);
     const asOf = req.body.on ?? new Date().toISOString().slice(0, 10);
-    const key = answerKey(question, asOf);
+    if (!question) return reply.code(400).send({ error: "Invalid request" });
+    // Offline fallback cards live under their own key and slug so they never shadow real answers.
+    const hash = answerKey(question, asOf);
+    const offline = isOffline();
+    const key = (offline ? "offline:" : "") + hash;
+    const slug = (offline ? "offline-" : "") + answerSlug(question, hash);
 
     const cached = await findByKey(key);
     if (cached) return { status: "answered", card: cached };
@@ -47,14 +52,14 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       status: "no_sourced_answer", question,
       nearest: chunks.slice(0, 3).map((c): NearestLink => {
         const art = c.articleRefs[0];
-        return { ref: art ? `Art. ${art}` : c.title, label: c.title, href: art ? `/constitution?article=${art}` : "/power" };
+        return { ref: art ? `Art. ${art}` : c.title, label: c.title, href: art && /^\d{1,3}[A-Z]{0,2}$/.test(art) ? `/constitution?article=${art}` : "/power-explorer" };
       }),
     });
 
     const generated = await generateAnswerCard(question, asOf, chunks);
     if (!generated) return none();
 
-    const check = autoCheckResponse(cardText(generated));
+    const check = autoCheckResponse(cardText(generated, question));
     if (!check.safe) {
       await auditEvent({
         action: "ask.neutrality_block", userId: user?.id, ipAddress: ip,
@@ -64,7 +69,7 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       return none();
     }
 
-    const card = await saveCard(key, { ...generated, slug: answerSlug(question, key) });
+    const card = await saveCard(key, { ...generated, slug });
     return { status: "answered", card };
   });
 
