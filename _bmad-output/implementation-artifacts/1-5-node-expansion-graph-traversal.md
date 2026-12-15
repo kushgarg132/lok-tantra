@@ -4,7 +4,7 @@ baseline_commit: 3e2ebf6
 
 # Story 1.5: Node Expansion & Graph Traversal
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 1 (Story 1.5), architecture §5.3, §6.3, §6.5, DESIGN.md Elevation & Depth, EXPERIENCE.md, and the Story 1.4 code and review. -->
 
@@ -26,7 +26,7 @@ so that I can explore the full power structure without losing context.
 6. `graph-traverse` animation respects `prefers-reduced-motion` — collapses to instant cut.
 7. During expansion fetch, a subtle loading indicator shows on the tapped Node (not a full-screen blocker).
 8. Double-tapping does not trigger double expansion — debounced.
-9. Tap rule: tapping a non-Focused Node traverses to it (this story); tapping the already-Focused Node opens its profile sheet (Story 2.1). Traversal never opens the sheet.
+9. Tap rule: tapping a non-Focused Node traverses to it (this story); tapping the already-Focused Node opens its profile sheet (Story 2.1). Traversal never opens the sheet. Exception (Kush, 2026-12-15, code review): a Focused Node whose connections were collapsed re-expands on tap.
 
 ## Tasks / Subtasks
 
@@ -56,6 +56,24 @@ so that I can explore the full power structure without losing context.
 - [x] Task 6: Verify
   - [x] 6.1 `npm test -w backend`, `npm test -w frontend`, `npm run typecheck`, `npm run check:boundaries -w frontend`, `npm run build -w frontend` (no DB/Redis env). No backend changes are expected; if one is needed, it gets its own tests.
   - [x] 6.2 Local run with a fixture Neo4j (Dev Notes, Local check). In headless Chromium: tap a connected node → camera moves and refocuses, `/api/graph/expand` called once, new nodes appear around it, existing nodes don't move; double tap → one request; × removes only the added nodes; reduced motion (`page.emulateMedia({ reducedMotion: "reduce" })`) → instant centre; forced 500 on expand → "Could not load connections." + Retry; tap the Focused node → nothing happens.
+
+### Review Findings
+
+Code review 2026-12-15 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). 1 decision, 9 patches, 3 deferred, 4 dismissed (peer edges read from direction per Dev Notes; collapse keeping other anchors is documented; keyboard/screen-reader traversal is Story 1.7; first layout is not animated, so placement never reads mid-animation positions).
+
+- [x] [Review][Decision] Re-expanding a focused node after collapsing it — resolved (Kush, 2026-12-15): tap on a focused node with no expansion re-expands it; applied as a patch. the Focused-node tap is reserved for the profile sheet (AC 9, Story 2.1), so after × on the focused node its connections can only come back by focusing another node and returning. Options: tap on a focused node with no expansion re-expands (the sheet opens on the next tap once 2.1 lands), or keep the tap rule strict.
+- [x] [Review][Patch] Collapse removes nodes another open expansion also returned: expansions record only newly added ids, so the keep set misses shared neighbours and the other expansion can't refetch them; record every returned id per expansion and keep those [frontend/src/components/power-explorer/graph-model.ts:collapseNeighborhood]
+- [x] [Review][Patch] Halo stuck after a reload that fails during an expand: the stale expand returns early and loadGraph's catch never clears expandingNodeId [frontend/src/store/powerExplorerStore.ts:loadGraph]
+- [x] [Review][Patch] Expand error for a node that is no longer focused: Retry calls expandNode(focused), which no-ops, so the banner sticks; only report the error when the failed node is still focused [frontend/src/store/powerExplorerStore.ts:expandNode]
+- [x] [Review][Patch] Stale request's finally deletes a fresh request's in-flight mark after a reload, breaking the debounce, and a duplicate result overwrites expansions[id] (× disappears); delete only for the current seq, never overwrite an existing expansion [frontend/src/store/powerExplorerStore.ts:expandNode]
+- [x] [Review][Patch] Expand result arriving after its node was collapsed away re-adds it detached with an expansion nobody sees; drop the result when the node is gone [frontend/src/store/powerExplorerStore.ts:expandNode]
+- [x] [Review][Patch] Only the latest of several in-flight expands shows the halo (AC 7); track every expanding node [frontend/src/store/powerExplorerStore.ts:expandingNodeId]
+- [x] [Review][Patch] A reload with the same root and date takes the incremental path: focus jumps to the root but the camera stays, and surviving elements keep stale data; run the full layout after every loadGraph [frontend/src/components/power-explorer/PowerExplorerGraph.tsx:layoutKeyRef]
+- [x] [Review][Patch] Collapse buttons: no rerender on container resize or style/class change, a rerender per node per position event, can spill over the canvas edge, and can read a destroyed core after unmount/remount [frontend/src/components/power-explorer/CollapseButtons.tsx]
+- [x] [Review][Patch] Tests for the store fixes above and for slot placement (extract the free-slot search as a pure function); record in the Dev Agent Record that collapse keeps edges between remaining nodes (Task 1.2 deviation) [frontend/src/store/__tests__/powerExplorerStore.test.ts]
+- [x] [Review][Defer] New neighbours can land outside the viewport (rings 2+ or a small phone screen); the camera stays on the expanded node — deferred, needs a mobile check and a decision on zoom vs readable size
+- [x] [Review][Defer] graph-traverse only runs from a canvas tap; Story 1.7's connections list and Search will need traverse exposed (e.g. a store camera target) — deferred, Story 1.7
+- [x] [Review][Defer] No component tests for the tap rule, traverse/reduced motion, placement in the canvas or CollapseButtons; the frontend has no DOM test setup (vitest node env) — deferred, verified by the browser check only
 
 ## Dev Notes
 
@@ -157,6 +175,8 @@ Claude Opus 5.5 (claude-opus-5-5)
 - Tap handler reads the store with `getState()`, so it is registered once. graph-traverse: `cy.stop(true)` then `animate` 400 ms ease-in-out-cubic, or an instant zoom+centre when `prefers-reduced-motion` matches at tap time.
 - Expand error banner: Retry clears the error at once (expandNode resets it), so the progress shows as the node halo rather than "Retrying…".
 - No backend, shared or route changes.
+- Collapse removes only the nodes an expansion added and the edges touching them; edges that expansion added between nodes that remain are kept (Task 1.2 said to remove them too), because they are still true relations.
+- Review patches: expansions also record every node id their response returned (`seenIds`), which a collapse keeps; several halos at once (`expandingNodeIds`); per-request in-flight tokens; expand errors only for the focused node; results for a node collapsed away are dropped; every loadGraph runs a full layout; slot search extracted as `freeSlot` (tested).
 
 ### File List
 
@@ -172,3 +192,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-15: Implemented (bmad-dev-story). Frontend 56 tests, backend 481 passed / 7 skipped, typecheck, boundaries and build green; browser check passed. Status → review.
+- 2026-12-15: Code review (3 layers): 1 decision (focused tap re-expands after a collapse), 9 patches applied, 3 deferred, 4 dismissed. Frontend 62 tests, backend 481 passed / 7 skipped, browser check rerun. Status done.

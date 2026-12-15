@@ -73,3 +73,9 @@
 - `PersonNode` is a 240×120 ellipse, not a circle, and has no Office label line. Latent: the API emits no person nodes (Story 1.3 node model).
 - DESIGN.md wants the 7th+ party's full name in its overflow chip; `GraphNodeData` has only `partyAbbreviation`. Needs a party-name field (Epic 5).
 - Holder photos drawn with crossorigin "null" taint the Cytoscape canvas, so a future `cy.png()`/share-image export would throw a SecurityError.
+
+## Deferred from: code review of 1-5-node-expansion-graph-traversal.md (2026-12-15)
+
+- New neighbours of an expanded node can land outside the viewport (rings 2+ or a small phone screen); the camera stays on the expanded node. Needs a mobile check and a decision on zoom vs readable size.
+- graph-traverse (camera move) only runs from a canvas tap. Story 1.7's connections list and Search need it exposed, e.g. a store camera target the graph follows.
+- No component tests for the tap rule, traverse/reduced motion, canvas placement or CollapseButtons: the frontend has no DOM test setup (vitest node environment). Covered only by the Story 1.5 browser check.
