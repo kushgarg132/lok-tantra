@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { t, type MessageKey } from "@/lib/i18n";
 import { usePowerExplorerStore } from "@/store/powerExplorerStore";
@@ -12,9 +12,17 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { focusRing, labelCaps } from "@/components/ui/focus";
 import { EntityAvatar } from "@/components/media/EntityAvatar";
 import { articleReference } from "./citation-model";
-import { careerNote, headerFrom, mechanismLabel, nodeFor, profileProvenance, sectionsFor, type ProfileHeader, type SectionId } from "./profile-model";
+import { careerDate, careerNote, headerFrom, mechanismLabel, nodeFor, profileProvenance, sectionsFor, type ProfileHeader, type SectionId } from "./profile-model";
 
-type Load = { status: "loading" } | { status: "error"; notFound: boolean } | { status: "ok"; data: OfficeProfile | PersonProfile };
+type Absence = "not-established" | "discontinued";
+type Load = { status: "loading" } | { status: "error"; notFound: boolean; reason?: Absence } | { status: "ok"; data: OfficeProfile | PersonProfile };
+
+const NOT_FOUND: Record<Absence, MessageKey> = { "not-established": "profile.notEstablished", discontinued: "profile.discontinued" };
+/** The 404 body's reason (an Office that exists, but not on the date). */
+const absenceOf = (body: unknown): Absence | undefined => {
+  const r = (body as { reason?: unknown } | null)?.reason;
+  return r === "not-established" || r === "discontinued" ? r : undefined;
+};
 
 const SECTION_TITLE: Record<SectionId, MessageKey> = {
   career: "profile.section.career",
@@ -48,7 +56,9 @@ function Section({ id, load, onRetry, children }: { id: SectionId; load: Load; o
     <section aria-labelledby={`profile-${id}`} className="space-y-2">
       <h3 id={`profile-${id}`} className={`border-b border-line pb-1 text-ink-muted ${labelCaps}`}>{title}</h3>
       {load.status === "loading" && <Skeleton lines={3} height="0.875rem" />}
-      {load.status === "error" && load.notFound && <p className="text-sm text-ink">{t("profile.notFound")}</p>}
+      {load.status === "error" && load.notFound && (
+        <p className="text-sm text-ink">{t(load.reason ? NOT_FOUND[load.reason] : "profile.notFound")}</p>
+      )}
       {load.status === "error" && !load.notFound && (
         <div className="flex items-center gap-3">
           <p className="text-sm text-ink">{t("profile.loadError", { section: title })}</p>
@@ -68,7 +78,8 @@ export function ProfileSheet() {
   // Tagged with the profile it belongs to, so a switched profile never shows the previous one's data.
   const [loaded, setLoaded] = useState<{ key: string; load: Load } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [taps, setTaps] = useState(0); // career taps: each one remounts the sheet at peek, even when already there
+  const [taps, setTaps] = useState(0); // career taps below md: each one remounts the sheet at peek, even when already there
+  const lastTap = useRef(0); // only the latest career tap may move focus to the canvas
   const profileKey = profile ? `${profile.kind}:${profile.id}:${date}` : "";
 
   // Keyed on kind and id, not the ref object: a career tap re-opens the same profile and must not refetch it.
@@ -82,7 +93,8 @@ export function ProfileSheet() {
       .then(({ data }) => { if (live) setLoaded({ key, load: { status: "ok", data } }); })
       .catch((err) => {
         console.error("[profile-sheet]", err);
-        if (live) setLoaded({ key, load: { status: "error", notFound: err instanceof ApiError && err.status === 404 } });
+        const notFound = err instanceof ApiError && err.status === 404;
+        if (live) setLoaded({ key, load: { status: "error", notFound, reason: notFound ? absenceOf(err.body) : undefined } });
       });
     return () => { live = false; };
   }, [kind0, id0, date, attempt]);
@@ -103,10 +115,15 @@ export function ProfileSheet() {
   // Career tap (AC 4): minimize to peek, reload at the Tenure's start, focus the Office, then land on the graph.
   const showOffice = async (start: string, positionId: string, title: string) => {
     const surface = () => document.querySelector<HTMLElement>("[data-sheet-return]");
-    setTaps((n) => n + 1);
-    openProfile({ kind: profile.kind, id: profile.id, snap: "peek", opener: surface() });
+    const tap = ++lastTap.current;
+    // Peek exists below md only; the md+ side panel stays as is (no remount, Decision 4).
+    const narrow = !window.matchMedia("(min-width: 768px)").matches;
+    if (narrow) setTaps((n) => n + 1);
+    openProfile({ kind: profile.kind, id: profile.id, snap: narrow ? "peek" : profile.snap, opener: surface() });
     await focusOffice(start, positionId, title);
-    surface()?.focus({ preventScroll: true });
+    const open = usePowerExplorerStore.getState().profile;
+    // A slow load: land on the graph only if the user has not moved on (another tap, another or no profile).
+    if (tap === lastTap.current && open?.kind === profile.kind && open.id === profile.id) surface()?.focus({ preventScroll: true });
   };
   const person = data && "tenures" in data ? data : null;
   const offices = person ? person.currentOffices : data ? [data as OfficeProfile] : [];
@@ -119,28 +136,31 @@ export function ProfileSheet() {
       return (
         <div>
           <ol>
-            {person.tenures.map((x) => (
-              <li key={`${x.positionId}-${x.startDate}`} className={row}>
+            {person.tenures.map((x, i) => {
+              const at = careerDate(x);
+              return (
+              <li key={i} className={row}>
                 <button
                   type="button"
-                  aria-label={t("profile.career.focus", { office: x.positionTitle, date: x.startDate })}
-                  onClick={() => void showOffice(x.startDate, x.positionId, x.positionTitle)}
+                  aria-label={x.startDateApproximate
+                    ? t("profile.career.focusApprox", { office: x.positionTitle, date: at, year: x.startDate.slice(0, 4) })
+                    : t("profile.career.focus", { office: x.positionTitle, date: at })}
+                  onClick={() => void showOffice(at, x.positionId, x.positionTitle)}
                   className={`-mx-1 inline-flex min-h-11 cursor-pointer items-center rounded-card px-1 text-left font-semibold text-accent underline underline-offset-2 ${focusRing}`}
                 >
                   {x.positionTitle}
                 </button>
                 <span className="block">
-                  {x.startDateApproximate && (
-                    <span title={t("profile.career.approx")}>
-                      <span aria-hidden>≈ </span><span className="sr-only">{t("profile.career.approx")} </span>
-                    </span>
-                  )}
+                  {x.startDateApproximate && <span aria-hidden>≈ </span>}
                   {x.startDate} – {x.endDate ?? t("profile.present")} · {mechanismLabel(x.mechanism)}
                 </span>
+                {/* Visible, not hover-only: touch has no hover (AC 3). */}
+                {x.startDateApproximate && <span className={`block ${muted}`}>{t("profile.career.approx")}</span>}
                 <span className={`block ${muted}`}>{x.institutionName}</span>
-                <span className="block text-xs text-ink-muted">{t("profile.career.source")}</span>
+                <span className={`block font-body text-ink-muted ${labelCaps}`}>{t("profile.career.source")}</span>
               </li>
-            ))}
+              );
+            })}
           </ol>
           {note && <p className={`pt-2 ${muted}`}>{note}</p>}
         </div>

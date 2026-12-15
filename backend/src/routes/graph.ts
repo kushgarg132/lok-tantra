@@ -46,6 +46,8 @@ export const graphRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/graph/office/:id", { schema: profile }, async (req, reply) => {
     const data = await getOfficeProfile(req.params.id, req.query.date ?? todayInIndia());
     if (!data) return reply.code(404).send({ error: "Not found" });
+    // Exists, but not on this date: the sheet says which.
+    if (typeof data === "string") return reply.code(404).send({ error: "Not found", reason: data });
     return { data };
   });
 

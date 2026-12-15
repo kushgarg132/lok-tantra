@@ -41,7 +41,13 @@ export function AccessibilityCompanionList() {
   }, [focused, items.length, baseNodeIds, loading]);
 
   // A store notice (Story 2.2: an Office not in the national view) goes out through the same live region.
-  useEffect(() => { if (notice) setAnnouncement(notice); }, [notice]);
+  // Cleared first, so the same text twice is still read out (a live region ignores an unchanged text).
+  useEffect(() => {
+    if (!notice) return;
+    setAnnouncement("");
+    const id = setTimeout(() => setAnnouncement(notice.text), 100);
+    return () => clearTimeout(id);
+  }, [notice]);
 
   // The activated button is gone once the list shows the new node's connections: keep focus on the heading.
   // Layout effect: before paint, so focus-within never drops and the panel does not flicker.

@@ -6,6 +6,7 @@ const prisma = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ prisma }));
 
 import { getOfficeProfile, getPersonProfile } from "../profiles";
+import type { OfficeProfile } from "@/types/power-explorer";
 
 const d = (s: string) => new Date(s);
 const inst = { name: "Union Executive", establishedOn: d("1950-01-26"), abolishedOn: null };
@@ -33,14 +34,20 @@ describe("getOfficeProfile", () => {
     expect(prisma.institution.findUnique).not.toHaveBeenCalled();
   });
 
+  it("gives the absence reason for a Position whose Institution is outside its window on the date", async () => {
+    prisma.position.findUnique.mockResolvedValue(position([]));
+    expect(await getOfficeProfile("pos-pm", "1949-01-01")).toBe("not-established");
+  });
+
   it("picks the holder on a boundary date per tenure-rules (both ends inclusive, latest start wins)", async () => {
     prisma.position.findUnique.mockResolvedValue(position([
       holderTenure("p0", "Old", "2004-05-22", "2014-05-26"),
       holderTenure("p1", "New", "2014-05-26", null),
     ]));
-    expect((await getOfficeProfile("pos-pm", "2014-05-26"))?.holder?.personId).toBe("p1");
-    expect((await getOfficeProfile("pos-pm", "2014-05-25"))?.holder?.personId).toBe("p0");
-    expect((await getOfficeProfile("pos-pm", "2004-05-21"))?.holder).toBeNull();
+    const holder = async (date: string) => ((await getOfficeProfile("pos-pm", date)) as OfficeProfile).holder;
+    expect((await holder("2014-05-26"))?.personId).toBe("p1");
+    expect((await holder("2014-05-25"))?.personId).toBe("p0");
+    expect(await holder("2004-05-21")).toBeNull();
   });
 
   it("loads only tenures overlapping the date (both ends inclusive)", async () => {
@@ -60,16 +67,16 @@ describe("getOfficeProfile", () => {
     });
     const p = await getOfficeProfile("inst-sc", "2020-01-01");
     expect(p).toMatchObject({ id: "inst-sc", kind: "institution", title: "Supreme Court", institutionName: null, holder: null, powers: ["Judicial review"] });
-    expect(p?.constitutionalArticles[0]).toBe("124");
+    expect((p as OfficeProfile).constitutionalArticles[0]).toBe("124");
   });
 
-  it("returns null for an Institution outside its existence window on the date", async () => {
+  it("gives the absence reason for an Institution outside its existence window on the date", async () => {
     prisma.position.findUnique.mockResolvedValue(null);
     const inst = { id: "inst-p", name: "Planning Commission", constitutionalBasis: null, powers: [], appointedBy: null, removableBy: null,
       establishedOn: new Date("1950-03-15"), abolishedOn: new Date("2015-01-01") };
     prisma.institution.findUnique.mockResolvedValue(inst);
-    expect(await getOfficeProfile("inst-p", "1949-01-01")).toBeNull();
-    expect(await getOfficeProfile("inst-p", "2016-01-01")).toBeNull();
+    expect(await getOfficeProfile("inst-p", "1949-01-01")).toBe("not-established");
+    expect(await getOfficeProfile("inst-p", "2016-01-01")).toBe("discontinued");
     expect(await getOfficeProfile("inst-p", "2015-01-01")).toMatchObject({ id: "inst-p" }); // abolition day still shown
   });
 

@@ -12,8 +12,13 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 // Same basis fields as the graph node (temporal-graph.ts buildTemporalGraph).
 const basis = (b: string | null) => ({ constitutionalBasisText: b?.trim() || null, constitutionalArticles: articlesOf(b) });
 
-/** An Office (Position id) with its holder on `date`, else an Institution (Institution id); null when neither. */
-export async function getOfficeProfile(id: string, date: string): Promise<OfficeProfile | null> {
+export type OfficeAbsence = "not-established" | "discontinued";
+
+/**
+ * An Office (Position id) with its holder on `date`, else an Institution (Institution id); null when neither exists,
+ * the absence reason when it exists but not on `date` (same window rule as the graph).
+ */
+export async function getOfficeProfile(id: string, date: string): Promise<OfficeProfile | OfficeAbsence | null> {
   const at = new Date(date);
   const position = await prisma.position.findUnique({
     where: { id },
@@ -34,10 +39,11 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
   if (position) {
     const { institution: inst } = position;
     // Same rule as the graph node's occupant: tenure rules plus the Institution's existence window.
-    const { tenure } = resolveOfficeState(
+    const { state, tenure } = resolveOfficeState(
       position.tenures.map((t) => ({ ...t, positionId: position.id })), position.id, at,
       { establishedOn: inst.establishedOn, abolishedOn: inst.abolishedOn },
     );
+    if (state === "not-established" || state === "discontinued") return state;
     return {
       id: position.id, kind: "office", title: position.title, institutionName: inst.name,
       ...basis(position.constitutionalBasis), powers: position.powers,
@@ -59,7 +65,9 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
     },
   });
   // Not established yet or abolished on `date`: no profile for that date, same rule as the graph.
-  if (!inst || windowState(inst, at)) return null;
+  if (!inst) return null;
+  const absent = windowState(inst, at);
+  if (absent) return absent;
   return {
     id: inst.id, kind: "institution", title: inst.name, institutionName: null,
     ...basis(inst.constitutionalBasis), powers: inst.powers,
@@ -104,7 +112,7 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
       startDate: ymd(t.startDate), endDate: t.endDate ? ymd(t.endDate) : null,
       startDateApproximate: t.startDateApproximate, mechanism: t.mechanism,
     })),
-    currentOffices: offices.filter((o): o is OfficeProfile => o?.holder?.personId === person.id),
+    currentOffices: offices.filter((o): o is OfficeProfile => typeof o === "object" && o?.holder?.personId === person.id),
     accountability: {
       assets: person.assets ?? null, criminalCases: person.criminalCases ?? null,
       elections: person.elections.map((e) => ({

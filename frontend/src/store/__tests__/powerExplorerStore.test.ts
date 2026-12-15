@@ -279,8 +279,22 @@ describe("date setter (Story 2.2)", () => {
   it("focusOffice keeps the root and sets a notice when the office is not in the view", async () => {
     apiFetch.mockResolvedValueOnce({ data: graph });
     await st().focusOffice("2019-05-30", "pos-unknown", "Minister of X");
-    expect(st()).toMatchObject({ focusedNodeId: "pm", notice: "Minister of X is not in the national view for 2019-05-30." });
+    expect(st()).toMatchObject({ focusedNodeId: "pm", notice: { text: "Minister of X is not in the national view for 2019-05-30." } });
     expect(apiFetch).toHaveBeenCalledTimes(1);
+    // Same tap again: no reload, and a new seq so the live region says it again.
+    const seq = st().notice!.seq;
+    await st().focusOffice("2019-05-30", "pos-unknown", "Minister of X");
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    expect(st().notice!.seq).toBe(seq + 1);
+  });
+
+  it("setActiveDate for the date already loaded keeps the graph and its expansions", async () => {
+    apiFetch.mockResolvedValueOnce({ data: graph });
+    await st().setActiveDate("2019-05-30");
+    usePowerExplorerStore.setState({ expansions: { pm: { nodeIds: [], edgeIds: [], seenIds: [] } } });
+    await st().setActiveDate("2019-05-30");
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    expect(st().expansions).toHaveProperty("pm");
   });
 
   it("a failed load keeps loadedDate and does not focus", async () => {
@@ -289,7 +303,8 @@ describe("date setter (Story 2.2)", () => {
     const before = st().loadedDate;
     apiFetch.mockRejectedValueOnce(new Error("offline"));
     await st().focusOffice("2019-05-30", "pos-hm", "Home Minister");
-    expect(st()).toMatchObject({ loadedDate: before, activeDate: "2019-05-30", focusedNodeId: "pm", notice: null });
+    // activeDate goes back to the drawn date, so expands and citations never use the failed one.
+    expect(st()).toMatchObject({ loadedDate: before, activeDate: before, focusedNodeId: "pm", notice: null });
     expect(st().error).toBeTruthy();
   });
 });

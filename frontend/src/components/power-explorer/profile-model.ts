@@ -62,9 +62,20 @@ const MECHANISM: Record<string, MessageKey> = {
 
 /** Plain label of a Tenure's transition mechanism (Story 2.2 AC 2). */
 export function mechanismLabel(m: string | null): string {
-  if (!m) return t("profile.mechanism.none");
-  const key = MECHANISM[m.toLowerCase()];
-  return key ? t(key) : m.charAt(0).toUpperCase() + m.slice(1);
+  const s = m?.trim().replace(/_/g, " ") ?? "";
+  if (!s) return t("profile.mechanism.none");
+  const key = MECHANISM[s.toLowerCase()];
+  return key ? t(key) : s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/**
+ * The date a career tap loads (AC 4). A year-only start is stored as a placeholder day (e.g. 1977-01-01) that can
+ * fall before the Tenure began, so load 31 December of that year, or the end date when that comes first.
+ */
+export function careerDate(x: { startDate: string; endDate: string | null; startDateApproximate: boolean }): string {
+  if (!x.startDateApproximate) return x.startDate;
+  const yearEnd = `${x.startDate.slice(0, 4)}-12-31`;
+  return x.endDate !== null && x.endDate < yearEnd ? x.endDate : yearEnd;
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PowerExplorer } from "@/components/power-explorer/PowerExplorer";
+import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = {
   title: "Power Explorer",
@@ -14,9 +15,7 @@ export default function PowerExplorerPage() {
       <section className="border-b border-slate-200 px-4 py-6 sm:px-6 dark:border-slate-800">
         <div className="mx-auto max-w-[1440px]">
           <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">Power Explorer</h1>
-          <p className="mt-2 max-w-3xl text-slate-600 dark:text-slate-400">
-            India&apos;s national power structure on the date shown below. Pinch or scroll to zoom, drag to pan.
-          </p>
+          <p className="mt-2 max-w-3xl font-body text-ink-muted">{t("explorer.subtitle")}</p>
         </div>
       </section>
       <PowerExplorer />

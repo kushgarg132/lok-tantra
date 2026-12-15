@@ -41,9 +41,12 @@ function LoadNotice({ onRetry, busy, message = "Could not load the latest graph.
 export function PowerExplorer() {
   const {
     nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeIds, expandError, expandNode, citation, profile,
-    activeDate, loadedDate, setActiveDate,
+    loadedDate, setActiveDate, notice,
   } = usePowerExplorerStore();
   const [requested, setRequested] = useState(false);
+  // Read after mount: the server render has no "today" in the browser's sense, so no hydration mismatch.
+  const [today, setToday] = useState<string | null>(null);
+  useEffect(() => setToday(todayInIndia()), []);
   const bg = { backgroundColor: CANVAS_BG[canvasTheme(useTheme().theme)] };
 
   useEffect(() => {
@@ -89,10 +92,12 @@ export function PowerExplorer() {
   return (
     <SheetStack>
       {/* The date the graph is drawn for (AC 9); off today, a way back. */}
-      <div className="flex min-h-12 items-center gap-3 border-b border-line px-4 font-body sm:px-6">
+      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-1 font-body sm:px-6">
         {loadedDate && <p className={`text-ink-muted ${labelCaps}`}>{t("explorer.dateLine", { date: loadedDate })}</p>}
-        {activeDate !== todayInIndia() && (
-          <Button variant="secondary" className="ml-auto" onClick={() => void setActiveDate(todayInIndia())}>{t("explorer.returnToday")}</Button>
+        {/* Also read out by the companion list's live region; shown here for sighted users. */}
+        {notice && <p className="text-sm text-ink">{notice.text}</p>}
+        {today && loadedDate && loadedDate !== today && (
+          <Button variant="secondary" className="ml-auto shrink-0 whitespace-nowrap" onClick={() => void setActiveDate(todayInIndia())}>{t("explorer.returnToday")}</Button>
         )}
       </div>
       <div className="relative h-[calc(100vh-12rem)] min-h-[480px] w-full">

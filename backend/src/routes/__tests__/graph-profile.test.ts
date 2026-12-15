@@ -48,6 +48,12 @@ describe("GET /api/graph/office/:id", () => {
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual({ error: "Not found" });
   });
+  it("404s with the reason when the Office does not exist on the date", async () => {
+    getOfficeProfile.mockResolvedValue("discontinued");
+    const res = await get("/api/graph/office/inst-p?date=2016-01-01");
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ error: "Not found", reason: "discontinued" });
+  });
   it("400s a 65-char id and a bad date", async () => {
     expect((await get(`/api/graph/office/${"a".repeat(65)}`)).statusCode).toBe(400);
     expect((await get("/api/graph/office/x?date=2024-02-30")).statusCode).toBe(400);

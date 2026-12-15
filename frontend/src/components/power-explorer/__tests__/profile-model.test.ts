@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { careerNote, headerFrom, keepProfile, mechanismLabel, nodeFor, profileProvenance, profileTarget, sectionsFor } from "@/components/power-explorer/profile-model";
+import { careerDate, careerNote, headerFrom, keepProfile, mechanismLabel, nodeFor, profileProvenance, profileTarget, sectionsFor } from "@/components/power-explorer/profile-model";
 import type { GraphNodeData } from "@/types/power-explorer";
 
 const node = (over: Partial<GraphNodeData>): GraphNodeData => ({
@@ -71,10 +71,21 @@ describe("career path (Story 2.2)", () => {
     expect(mechanismLabel("elected")).toBe("Elected");
     expect(mechanismLabel("appointed")).toBe("Appointed");
     expect(mechanismLabel("succeeded")).toBe("Succeeded");
-    expect(mechanismLabel("reshuffled")).toBe("Reshuffled");
+    expect(mechanismLabel("reshuffled")).toBe("Portfolio change");
+    expect(mechanismLabel(" Elected ")).toBe("Elected");
+    expect(mechanismLabel("By_election")).toBe("By election");
+    expect(mechanismLabel("  ")).toBe("Mechanism not recorded");
     expect(mechanismLabel("nominated")).toBe("Nominated");
     expect(mechanismLabel(null)).toBe("Mechanism not recorded");
     expect(mechanismLabel("")).toBe("Mechanism not recorded");
+  });
+
+  it("careerDate: exact start as is; year-only start at 31 Dec, or the end date when earlier", () => {
+    const x = (startDate: string, endDate: string | null, startDateApproximate: boolean) => ({ startDate, endDate, startDateApproximate });
+    expect(careerDate(x("1977-03-24", null, false))).toBe("1977-03-24");
+    expect(careerDate(x("1977-01-01", null, true))).toBe("1977-12-31");
+    expect(careerDate(x("1977-01-01", "1979-07-28", true))).toBe("1977-12-31");
+    expect(careerDate(x("1977-01-01", "1977-06-30", true))).toBe("1977-06-30");
   });
 
   const one = (startDate: string, endDate: string | null) => [{ startDate, endDate }];

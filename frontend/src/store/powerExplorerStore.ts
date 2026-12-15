@@ -61,8 +61,8 @@ interface PowerExplorerState {
   setActiveDate: (date: string) => Promise<void>;
   /** Load the graph at `date`, then focus the Office node, or keep the root and set `notice` when it is not in the view. */
   focusOffice: (date: string, positionId: string, title: string) => Promise<void>;
-  /** Message for the live region (e.g. an Office not in the national view); cleared by the next load. */
-  notice: string | null;
+  /** Message for the live region and date bar (e.g. an Office not in the national view); cleared by the next load. `seq` re-announces the same text. */
+  notice: { text: string; seq: number } | null;
 }
 
 // Each load gets a number; only the latest one may write (a slower older response is dropped).
@@ -71,6 +71,8 @@ let loadSeq = 0;
 // The token lets a stale request's cleanup leave a newer request for the same node alone.
 const inFlight = new Map<string, number>();
 let requestSeq = 0;
+// Every notice gets a new number, so the same text twice is still announced twice.
+let noticeSeq = 0;
 
 /** Graph state, Tenure cache, active date and focused Node for Power Explorer (Architecture §5.6). */
 export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
@@ -97,6 +99,12 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   closeProfile: () => set({ profile: null }),
 
   setActiveDate: async (date) => {
+    const s = get();
+    // Already drawn for this date: keep the graph (expansions, open citation) instead of reloading it.
+    if (s.loadedDate === date && !s.error && !s.isLoading) {
+      set({ activeDate: date, notice: null });
+      return;
+    }
     set({ activeDate: date });
     await get().loadGraph();
   },
@@ -107,7 +115,7 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
     if (s.loadedDate !== date || s.activeDate !== date) return; // load failed or superseded: the error notice shows
     const node = s.nodes.find((n) => n.type !== "person" && (n.positionId ?? n.id) === positionId);
     if (node) await s.focusNode(node.id);
-    else set({ notice: t("explorer.notInView", { office: title, date }) });
+    else set({ notice: { text: t("explorer.notInView", { office: title, date }), seq: ++noticeSeq } });
   },
 
   loadGraph: async () => {
@@ -130,7 +138,8 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[power-explorer]", err);
-      set({ isLoading: false, error: "Could not load the latest graph." });
+      // Back to the date the canvas shows, so expands, citations and "Return to today" never use the failed one.
+      set((s) => ({ isLoading: false, error: "Could not load the latest graph.", activeDate: s.loadedDate ?? s.activeDate }));
     }
   },
 
