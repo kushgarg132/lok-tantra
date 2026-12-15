@@ -4,7 +4,7 @@ baseline_commit: ce594f5
 
 # Story 2.1: Profile Sheet Component
 
-Status: in-progress
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 2 (Story 2.1, with 2.2–2.4 for scope boundaries), UX-DR10, UX-DR21, DESIGN.md profile-sheet, EXPERIENCE.md Component Patterns and States, architecture.md Decision 2, the Gazette redesign (docs/superpowers/specs/2026-12-15-ui-redesign-design.md, plan "Chosen direction"), and the Story 1.5/1.6/1.7 code, reviews and deferred work. -->
 
@@ -37,30 +37,30 @@ so that I can view all details about that entity, and the person who holds it, w
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Shared types** (AC: 9)
-  - [ ] 1.1 In `shared/src/types/power-explorer.ts` add `PersonProfile` and `OfficeProfile`. Every key always present, `null`/`[]` when not applicable (Architecture §5.5, same rule as `GraphNodeData`):
+- [x] **Task 1: Shared types** (AC: 9)
+  - [x] 1.1 In `shared/src/types/power-explorer.ts` add `PersonProfile` and `OfficeProfile`. Every key always present, `null`/`[]` when not applicable (Architecture §5.5, same rule as `GraphNodeData`):
     - `OfficeProfile`: `{ id, kind: "office" | "institution", title, institutionName: string | null, constitutionalBasisText: string | null, constitutionalArticles: string[], powers: string[], appointedBy: string | null, removableBy: string | null, holder: { personId, name, photoUrl, partyAbbreviation, tenureStartDate, startDateApproximate } | null, source: string }`
     - `PersonProfile`: `{ id, name, photoUrl, partyAbbreviation, tenures: { positionId, positionTitle, institutionName, startDate, endDate, startDateApproximate, mechanism }[], currentOffice: OfficeProfile | null, accountability: { assets: unknown | null, criminalCases: unknown | null, elections: { constituency, year, result }[], source: string, updatedAt: string | null }, source: string }`
     - Dates as `YYYY-MM-DD` strings. Reuse `articlesOf(basis)` and `basisLabel(basis)` from `backend/src/lib/services/temporal-graph.ts` for `constitutionalArticles` and `constitutionalBasisText` (same values the graph nodes carry); don't write a second parser.
-- [ ] **Task 2: Backend routes** (AC: 5, 9)
-  - [ ] 2.1 `backend/src/lib/data/profiles.ts`: `getOfficeProfile(id, date)` and `getPersonProfile(id, date)` with Prisma `select` (selected fields only, CLAUDE.md rule 4). Office: try `Position` by id (include institution name and the holder: `resolveActiveTenure` over the Position's tenures on `date`), else `Institution` by id (`kind: "institution"`, `powers`, `constitutionalBasis`, `holder: null`); `null` when neither exists. Person: `Person` by id with `tenures` ordered by `startDate asc` (position title + institution name), `party.abbreviation`, `assets`, `criminalCases`, `updatedAt`, election history from `ElectionCandidate` (`constituency.name`, the `election`'s year, result from `isWinner`: check the `Election` and `Constituency` field names in `schema.prisma`), and `currentOffice` = the Office of `resolvePersonActiveTenure(tenures, date)`, via `getOfficeProfile`.
-  - [ ] 2.2 `backend/src/routes/graph.ts`: `GET /graph/person/:id` and `GET /graph/office/:id`, params `z.object({ id: z.string().min(1).max(64) })`, querystring `date` (same `isoDate` as `/graph/temporal`, default `todayInIndia()`). Return `{ data }`; `reply.code(404).send({ error: "Not found" })` when null. No ad-hoc try/catch: `setErrorHandler` in `app.ts` gives the 500 envelope (CLAUDE.md API rule 1).
-  - [ ] 2.3 Tests in `backend/src/routes/__tests__/graph-profile.test.ts` through `buildApp({ rateLimit: false })` + `app.inject`, mocking `@/lib/data/profiles` (pattern: `routes/__tests__/ask.test.ts`): 200 shapes, 404 unknown id, 400 over-long id and bad date. Unit tests for `profiles.ts` with a mocked Prisma (pattern: `lib/answer/__tests__/store.test.ts`): Position vs Institution fallback, active-tenure choice on a boundary date (start inclusive, end exclusive or whatever `tenure-rules.ts` says), tenures ordering, missing accountability fields → `null`.
-- [ ] **Task 3: Store** (AC: 1, 7)
-  - [ ] 3.1 `frontend/src/store/powerExplorerStore.ts`: `profile: { kind: "office" | "person"; id: string } | null`, `openProfile(p)` (replaces any open profile: AC 7) and `closeProfile()`. `loadGraph` (date change, Retry) closes it only if the profile's node is no longer in the graph; otherwise keep it open and let it refetch for the new date.
-- [ ] **Task 4: Tap rule** (AC: 1)
-  - [ ] 4.1 `PowerExplorerGraph.tsx` tap handler on the Focused node: keep the 1.5 exception (non-root with no expansion → `expandNode`); otherwise `openProfile`. For an `office`/`institution` node use `{ kind: "office", id: positionId ?? node id }`; for a `person` node `{ kind: "person", id }`. Check what id the office node carries (`GraphNodeData.id` vs `positionId`) against `temporal-graph.ts` before choosing. Traversal (tap on a non-Focused node) never opens the sheet.
-- [ ] **Task 5: Profile sheet** (AC: 1–10)
-  - [ ] 5.1 `frontend/src/components/power-explorer/profile-model.ts` (pure, tested): `sectionsFor(kind)` → ordered section ids (`["powers"]` for office/institution; `["career", "powers", "accountability"]` for person); `profileProvenance(source, date)`; `headerFrom(node)` (title, glyph kind, holder line) from a `GraphNodeData`. No party- or salience-based branching anywhere (AC 6).
-  - [ ] 5.2 `frontend/src/components/power-explorer/ProfileSheet.tsx` (client): wraps the shared `Sheet` (`label` = "Profile of <name>", `initialSnap="half"`, `footer` = scrubber stub + provenance). Header from the Focused node, sections from the route (`apiFetch` from `@/lib/api/client`, `?date=<activeDate>`), one fetch per open/date, each section with its own skeleton (`Skeleton` from `components/ui`), "Could not load <section>." and a Retry `Button`. Plain factual bodies only (Decision 3): Career Path = list of `title, start – end|present`; Office Powers = powers list + basis line whose article numbers are `Chip` buttons calling `openCitation` (same payload `CitationTargets` uses, so the citation stacks on the sheet); Accountability = the three groups or "Data not available from <source>".
-  - [ ] 5.3 "Held by <name>" row (AC 5): a button that calls `openProfile({ kind: "person", id: holder.personId })`, replacing the sheet content.
-  - [ ] 5.4 Mount it in `PowerExplorer.tsx` inside the existing `SheetStack`, before `CitationPanel` (the citation must stack on top), loaded with `next/dynamic` like `CitationPanel` so it stays out of the first-load JS.
-  - [ ] 5.5 Footer scrubber stub (AC 10): a static track with the active date in the data role (Source Sans 600, uppercase tracking), `aria-hidden`, no handlers.
-- [ ] **Task 6: Keyboard route** (AC: 11)
-  - [ ] 6.1 `AccessibilityCompanionList.tsx`: first item "Open profile of <label>" calling the same `openProfile` as the tap. Keep the Story 1.7 review behaviour (heading focus, announcements) unchanged.
-- [ ] **Task 7: Verify**
-  - [ ] 7.1 `npm run typecheck -w backend && npm test -w backend` (run vitest inside `backend/`), `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend && npm run check:boundaries -w frontend`.
-  - [ ] 7.2 Browser (Playwright chromium in `~/.cache/ms-playwright`; `next start` with `BACKEND_URL`/`API_BASE_URL` pointing at a backend that has the new routes, e.g. a local backend on the seeded production DB copy or a throwaway one): at 390×844 tap the Focused node twice → sheet at half; swipe down to peek then dismiss; graph pans at half; Escape closes; open a citation chip from the sheet → it stacks, closing it returns to the sheet; at 1280×800 the side panel. Screenshot and look.
+- [x] **Task 2: Backend routes** (AC: 5, 9)
+  - [x] 2.1 `backend/src/lib/data/profiles.ts`: `getOfficeProfile(id, date)` and `getPersonProfile(id, date)` with Prisma `select` (selected fields only, CLAUDE.md rule 4). Office: try `Position` by id (include institution name and the holder: `resolveActiveTenure` over the Position's tenures on `date`), else `Institution` by id (`kind: "institution"`, `powers`, `constitutionalBasis`, `holder: null`); `null` when neither exists. Person: `Person` by id with `tenures` ordered by `startDate asc` (position title + institution name), `party.abbreviation`, `assets`, `criminalCases`, `updatedAt`, election history from `ElectionCandidate` (`constituency.name`, the `election`'s year, result from `isWinner`: check the `Election` and `Constituency` field names in `schema.prisma`), and `currentOffice` = the Office of `resolvePersonActiveTenure(tenures, date)`, via `getOfficeProfile`.
+  - [x] 2.2 `backend/src/routes/graph.ts`: `GET /graph/person/:id` and `GET /graph/office/:id`, params `z.object({ id: z.string().min(1).max(64) })`, querystring `date` (same `isoDate` as `/graph/temporal`, default `todayInIndia()`). Return `{ data }`; `reply.code(404).send({ error: "Not found" })` when null. No ad-hoc try/catch: `setErrorHandler` in `app.ts` gives the 500 envelope (CLAUDE.md API rule 1).
+  - [x] 2.3 Tests in `backend/src/routes/__tests__/graph-profile.test.ts` through `buildApp({ rateLimit: false })` + `app.inject`, mocking `@/lib/data/profiles` (pattern: `routes/__tests__/ask.test.ts`): 200 shapes, 404 unknown id, 400 over-long id and bad date. Unit tests for `profiles.ts` with a mocked Prisma (pattern: `lib/answer/__tests__/store.test.ts`): Position vs Institution fallback, active-tenure choice on a boundary date (start inclusive, end exclusive or whatever `tenure-rules.ts` says), tenures ordering, missing accountability fields → `null`.
+- [x] **Task 3: Store** (AC: 1, 7)
+  - [x] 3.1 `frontend/src/store/powerExplorerStore.ts`: `profile: { kind: "office" | "person"; id: string } | null`, `openProfile(p)` (replaces any open profile: AC 7) and `closeProfile()`. `loadGraph` (date change, Retry) closes it only if the profile's node is no longer in the graph; otherwise keep it open and let it refetch for the new date.
+- [x] **Task 4: Tap rule** (AC: 1)
+  - [x] 4.1 `PowerExplorerGraph.tsx` tap handler on the Focused node: keep the 1.5 exception (non-root with no expansion → `expandNode`); otherwise `openProfile`. For an `office`/`institution` node use `{ kind: "office", id: positionId ?? node id }`; for a `person` node `{ kind: "person", id }`. Check what id the office node carries (`GraphNodeData.id` vs `positionId`) against `temporal-graph.ts` before choosing. Traversal (tap on a non-Focused node) never opens the sheet.
+- [x] **Task 5: Profile sheet** (AC: 1–10)
+  - [x] 5.1 `frontend/src/components/power-explorer/profile-model.ts` (pure, tested): `sectionsFor(kind)` → ordered section ids (`["powers"]` for office/institution; `["career", "powers", "accountability"]` for person); `profileProvenance(source, date)`; `headerFrom(node)` (title, glyph kind, holder line) from a `GraphNodeData`. No party- or salience-based branching anywhere (AC 6).
+  - [x] 5.2 `frontend/src/components/power-explorer/ProfileSheet.tsx` (client): wraps the shared `Sheet` (`label` = "Profile of <name>", `initialSnap="half"`, `footer` = scrubber stub + provenance). Header from the Focused node, sections from the route (`apiFetch` from `@/lib/api/client`, `?date=<activeDate>`), one fetch per open/date, each section with its own skeleton (`Skeleton` from `components/ui`), "Could not load <section>." and a Retry `Button`. Plain factual bodies only (Decision 3): Career Path = list of `title, start – end|present`; Office Powers = powers list + basis line whose article numbers are `Chip` buttons calling `openCitation` (same payload `CitationTargets` uses, so the citation stacks on the sheet); Accountability = the three groups or "Data not available from <source>".
+  - [x] 5.3 "Held by <name>" row (AC 5): a button that calls `openProfile({ kind: "person", id: holder.personId })`, replacing the sheet content.
+  - [x] 5.4 Mount it in `PowerExplorer.tsx` inside the existing `SheetStack`, before `CitationPanel` (the citation must stack on top), loaded with `next/dynamic` like `CitationPanel` so it stays out of the first-load JS.
+  - [x] 5.5 Footer scrubber stub (AC 10): a static track with the active date in the data role (Source Sans 600, uppercase tracking), `aria-hidden`, no handlers.
+- [x] **Task 6: Keyboard route** (AC: 11)
+  - [x] 6.1 `AccessibilityCompanionList.tsx`: first item "Open profile of <label>" calling the same `openProfile` as the tap. Keep the Story 1.7 review behaviour (heading focus, announcements) unchanged.
+- [x] **Task 7: Verify**
+  - [x] 7.1 `npm run typecheck -w backend && npm test -w backend` (run vitest inside `backend/`), `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend && npm run check:boundaries -w frontend`.
+  - [x] 7.2 Browser (Playwright chromium in `~/.cache/ms-playwright`; `next start` with `BACKEND_URL`/`API_BASE_URL` pointing at a backend that has the new routes, e.g. a local backend on the seeded production DB copy or a throwaway one): at 390×844 tap the Focused node twice → sheet at half; swipe down to peek then dismiss; graph pans at half; Escape closes; open a citation chip from the sheet → it stacks, closing it returns to the sheet; at 1280×800 the side panel. Screenshot and look.
 
 ## Dev Notes
 
@@ -123,14 +123,41 @@ so that I can view all details about that entity, and the person who holds it, w
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5): backend and frontend subagents in parallel worktrees, merged and verified by the lead session.
+
 ### Debug Log References
+
+- Sheet sat under the mobile Ask bar and bottom nav: its inline `zIndex: 40 + depth` tied with the shell's `z-40` at depth 0. Base raised to 50.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- Defaults 1–3 approved by Kush (2026-12-15): Office/Institution profile on the Focused-node tap, Person via "Held by"; Postgres via Prisma; Institutions only in production until Story 5.4.
+- Backend: `profiles.ts` (Position, else Institution; holder via `resolveOfficeState` so it always matches the graph's occupant, both tenure ends inclusive per tenure-rules), routes with Zod params/date, 15 new tests. `constitutionalBasisText` is the basis as written (same as graph nodes), not `basisLabel`; "Convention, not codified" wording is Story 2.3. `accountability.updatedAt` = `Person.updatedAt` (the only timestamp).
+- Frontend: `profile` store slice, tap rule (1.5 re-expand exception kept, and skipped while that node's expansion is loading), `profile-model.ts` (8 tests), `ProfileSheet.tsx` on the shared `Sheet`, companion-list "Open profile of …" button before the list, `CitationTargets` hidden under the side panel while a profile is open. Provenance in header and footer; each article chip opens a one-article citation.
+- Checks: backend 558 passed / 7 skipped, frontend 110 passed, both typechecks, build, boundaries ok. Backend deployed (direct) and the routes answer live (Institution profile 200, unknown id 404, bad date 400).
+- Browser (next start against the live API, 390×844 and 1280×800): Focused-node tap opens the sheet at half (422 px) with powers, basis chips, appointed/removable, footer stub and provenance visible above the shell bars; Art. 74 chip stacks the citation (2 dialogs), Escape returns to the profile; handle swipe goes half → peek (120 px); Escape closes and focus returns to the canvas; desktop 400 px side panel opened from the companion list, Escape returns focus to the button.
+- Not verified with data: Person profile, "Held by" switch and Career Path/Accountability bodies (production has no Positions or Tenures until Story 5.4; covered by route/unit tests and the throwaway-DB check). Frontend components have no unit tests (no jsdom).
 
 ### File List
+
+- shared/src/types/power-explorer.ts
+- backend/src/lib/data/profiles.ts (new)
+- backend/src/lib/data/__tests__/profiles.test.ts (new)
+- backend/src/routes/graph.ts
+- backend/src/routes/__tests__/graph-profile.test.ts (new)
+- frontend/src/store/powerExplorerStore.ts
+- frontend/src/components/power-explorer/profile-model.ts (new)
+- frontend/src/components/power-explorer/__tests__/profile-model.test.ts (new)
+- frontend/src/components/power-explorer/ProfileSheet.tsx (new)
+- frontend/src/components/power-explorer/PowerExplorer.tsx
+- frontend/src/components/power-explorer/PowerExplorerGraph.tsx
+- frontend/src/components/power-explorer/AccessibilityCompanionList.tsx
+- frontend/src/components/power-explorer/CitationTargets.tsx
+- frontend/src/components/ui/Sheet.tsx
+- frontend/messages/en.json
 
 ## Change Log
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-15: Implemented (dev-story). Backend deployed. Status → review.
