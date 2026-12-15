@@ -7,6 +7,7 @@
   "ask.noSourcedAnswer": "We could not find a sourced answer to that.",
   "ask.noSourcedAnswerHint": "Try rephrasing, or explore the Constitution and Power pages.",
   "card.asOf": "as of {date}",
+  "card.answer": "Answer",
   "card.why": "Why",
   "card.sources": "Sources",
   "card.neutralityChecked": "Neutrality checked",
