@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import * as d3 from "d3";
 import {
   INDIA_STATES, PROJ_W, PROJ_H, PROJ_CENTER, PROJ_SCALE, PROJ_TRANSLATE,

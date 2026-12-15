@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "motion/react";
 import { SNAP_HEIGHT, snapAfterDrag, type Snap } from "./sheet-model";
 import { useSheetStack } from "./sheet-stack";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useTransition } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import type { SearchHit, SearchDomain, SearchMode, SearchAnswer } from "@/types/search";
 
 // ── Types ─────────────────────────────────────────────────────────────────────

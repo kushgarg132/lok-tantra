@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { PoliticalRelationshipMap } from "@/components/graph/PoliticalRelationshipMap";
 import { PowerHierarchyTree } from "@/components/graph/PowerHierarchyTree";
 import { ElectionHeatmap } from "@/components/graph/ElectionHeatmap";
