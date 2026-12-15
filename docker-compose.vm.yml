@@ -11,12 +11,14 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
+    command: redis-server --maxmemory 256mb --maxmemory-policy noeviction --appendonly yes
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 3s
       retries: 5
+    volumes:
+      - redis_data:/data
 
   neo4j:
     image: neo4j:5
@@ -78,6 +80,7 @@ services:
 
 volumes:
   neo4j_data:
+  redis_data:
 
 networks:
   shared-db:
