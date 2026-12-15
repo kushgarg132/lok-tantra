@@ -4,7 +4,7 @@ baseline_commit: ce594f5
 
 # Story 2.1: Profile Sheet Component
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 2 (Story 2.1, with 2.2–2.4 for scope boundaries), UX-DR10, UX-DR21, DESIGN.md profile-sheet, EXPERIENCE.md Component Patterns and States, architecture.md Decision 2, the Gazette redesign (docs/superpowers/specs/2026-12-15-ui-redesign-design.md, plan "Chosen direction"), and the Story 1.5/1.6/1.7 code, reviews and deferred work. -->
 
@@ -61,6 +61,26 @@ so that I can view all details about that entity, and the person who holds it, w
 - [x] **Task 7: Verify**
   - [x] 7.1 `npm run typecheck -w backend && npm test -w backend` (run vitest inside `backend/`), `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend && npm run check:boundaries -w frontend`.
   - [x] 7.2 Browser (Playwright chromium in `~/.cache/ms-playwright`; `next start` with `BACKEND_URL`/`API_BASE_URL` pointing at a backend that has the new routes, e.g. a local backend on the seeded production DB copy or a throwaway one): at 390×844 tap the Focused node twice → sheet at half; swipe down to peek then dismiss; graph pans at half; Escape closes; open a citation chip from the sheet → it stacks, closing it returns to the sheet; at 1280×800 the side panel. Screenshot and look.
+
+### Review Findings
+
+- [x] [Review][Decision] A Person holding two Offices at once shows only one — resolved (Kush, 2026-12-15): (a) `currentOffices`, all shown, oldest first. Detail: — `resolvePersonActiveTenure` keeps the latest-started active tenure, so a sitting PM who is also an MP gets the MP's powers after the MP term renews (2019). The Person's `currentOffice` also ignores the Institution window that the Office route applies, so the two can disagree. Options: (a) `currentOffices: OfficeProfile[]`, each from `getOfficeProfile` so holder and window rules match, all shown in start order; (b) keep one, picked by a fixed precedence.
+- [x] [Review][Decision] Accountability "Last updated" — resolved (Kush, 2026-12-15): (a) null and hidden until the ADR ingest records a date. Detail: "Last updated" is `Person.updatedAt` — any edit to the Person row (photo, name) re-dates years-old ADR data. Person has no ADR import timestamp. Options: (a) return `null` and hide the line until the ADR ingest records one (Story 2.4 / 5.x); (b) keep `Person.updatedAt` and label it "Record updated".
+- [x] [Review][Patch] Provenance line and "Art." chip label are hard-coded English, not `t()` [frontend/src/components/power-explorer/profile-model.ts, ProfileSheet.tsx]
+- [x] [Review][Patch] Raw hex `#5C5A55` for the avatar, `text-[11px]`, `rounded-[1px]` off the Gazette tokens [frontend/src/components/power-explorer/ProfileSheet.tsx]
+- [x] [Review][Patch] "Held by" switch keeps the same Sheet: focus drops to body, snap/scroll carry over, old data flashes under the new header — key the Sheet by `kind:id` like CitationPanel's `key={seq}` [ProfileSheet.tsx]
+- [x] [Review][Patch] Header ignores the route's `holder` and title once loaded (node gone → no "Held by", label "Profile of ") — prefer route data, fall back to the node, never an empty title [ProfileSheet.tsx]
+- [x] [Review][Patch] Closing a profile opened from the companion list loses focus — store the opener like `openCitation` and pass `returnFocus` [powerExplorerStore.ts, AccessibilityCompanionList.tsx, ProfileSheet.tsx]
+- [x] [Review][Patch] Graph reload closes a Person profile whenever the person holds no Office node on the new date — keep Person profiles; only Office profiles depend on their node; add store tests [powerExplorerStore.ts]
+- [x] [Review][Patch] 404 shows "Could not load" with a Retry that can never work — show "Not in LokTantra's records" without Retry [ProfileSheet.tsx]
+- [x] [Review][Patch] Elections have no `orderBy` (random order) and attribute their absence to ADR/MyNeta — order by year desc, own source "Election Commission of India" [backend/src/lib/data/profiles.ts, shared/src/types/power-explorer.ts, ProfileSheet.tsx]
+- [x] [Review][Patch] Duplicate React keys possible for repeated powers and same-year/constituency elections — key by index [ProfileSheet.tsx]
+- [x] [Review][Patch] Office profile loads every Tenure of the Position (plus person/party joins) — filter to tenures overlapping the date [backend/src/lib/data/profiles.ts]
+- [x] [Review][Defer] Institution profile ignores the date (no `windowState`) — deferred, no date setter until Epic 3 time travel
+- [x] [Review][Defer] Sheet and canvas can show different dates if a date-change reload fails — deferred, no date setter until Epic 3
+- [x] [Review][Defer] Accountability JSON shown raw (`[]`, braces, DB keys) — deferred to Story 2.4 accountability-block
+- [x] [Review][Defer] Sheet z-index 50+depth sits over `NotificationToast` (z-50) at md+ when stacked — deferred, low; revisit with the shell's layer scale
+- [x] [Review][Defer] Focused-node tap retries a failing expansion instead of opening the profile — deferred, by design of the 1.5 exception; companion-list button still opens it
 
 ## Dev Notes
 
@@ -161,3 +181,4 @@ Claude Opus 5.5 (claude-opus-5-5): backend and frontend subagents in parallel wo
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-15: Implemented (dev-story). Backend deployed. Status → review.
+- 2026-12-15: Code review: 2 decisions resolved, 10 patches applied (plus avatar on the accent token for dark-mode contrast), 5 deferred. Backend 561 passed / 7 skipped, frontend 111 passed; backend redeployed; browser flow re-run. Status → done.

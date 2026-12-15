@@ -89,3 +89,11 @@
 
 - Keyboard focus drops to `<body>` when the Focused node changes from outside the companion list while a list button has focus (`AccessibilityCompanionList.tsx`). Only reachable once Search (FR-8) drives focus; handle in Story 4.2.
 - No tests for `AccessibilityCompanionList` (announcement state, heading focus, sr-only reveal) or the camera-follow effect in `PowerExplorerGraph.tsx`: frontend vitest runs in node without jsdom. Cover with Playwright when the Power hub is rebuilt.
+
+## Deferred from: code review of 2-1-profile-sheet-component (2026-12-15)
+
+- Institution profile route ignores the date: no `windowState` check, so a date outside the Institution's existence still returns today's powers. Fix with Epic 3 (first date setter).
+- If a date-change `loadGraph` fails, the profile sheet has already refetched for the new date and disagrees with the canvas. Epic 3.
+- Accountability JSON (`assets`, `criminalCases`) rendered raw (`[]`, braces, DB keys). Story 2.4 accountability-block.
+- Sheet z-index `50 + depth` sits over `NotificationToast` (z-50) at md+ when a citation stacks on a profile. Define a shell layer scale.
+- Focused-node tap keeps retrying a failing expansion (1.5 re-expand exception) instead of opening the profile; the companion-list button still opens it.
