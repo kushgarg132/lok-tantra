@@ -1,6 +1,10 @@
+---
+baseline_commit: 3e2ebf6
+---
+
 # Story 1.5: Node Expansion & Graph Traversal
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 1 (Story 1.5), architecture §5.3, §6.3, §6.5, DESIGN.md Elevation & Depth, EXPERIENCE.md, and the Story 1.4 code and review. -->
 
@@ -26,32 +30,32 @@ so that I can explore the full power structure without losing context.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Pure merge/collapse logic (AC 3, 5)
-  - [ ] 1.1 In `frontend/src/components/power-explorer/graph-model.ts` (pure, no Cytoscape/React): `mergeNeighborhood(current, added)` → `{ nodes, edges, newNodeIds, newEdgeIds }`. Dedupe by `id`; an id already present keeps its current object (same date, same data).
-  - [ ] 1.2 `collapseNeighborhood(state, nodeId)` → the node and edge ids to remove: the nodes that expansion added, minus (a) nodes of the base graph (the last `loadGraph` result), (b) nodes still added by another active expansion, (c) the Focused node. Remove the edges that expansion added, plus any edge whose endpoint is removed. Never remove the expanded node itself.
-  - [ ] 1.3 Tests in `__tests__/graph-model.test.ts`: merge adds only new ids; merge keeps existing objects; collapse spares base nodes, nodes shared with another expansion, and the Focused node; collapse drops dangling edges; collapsing twice is a no-op.
-- [ ] Task 2: Store (AC 2, 3, 5, 7, 8)
-  - [ ] 2.1 Add to `usePowerExplorerStore` (`frontend/src/store/powerExplorerStore.ts`): `baseNodeIds: string[]` (set by `loadGraph`), `expansions: Record<string, { nodeIds: string[]; edgeIds: string[] }>` (what each expansion added), `expandingNodeId: string | null`, `expandError: string | null`.
-  - [ ] 2.2 `focusNode(id)`: sets `focusedNodeId`; then, if `id` has no entry in `expansions` and is not the root of the base graph, calls `expandNode(id)`.
-  - [ ] 2.3 `expandNode(id)`: no-op if `expandingNodeId === id` or `expansions[id]` exists (AC 8). Sets `expandingNodeId`, calls `apiFetch<{ data: { nodes; edges } }>(\`/api/graph/expand?nodeId=${encodeURIComponent(id)}&date=${activeDate}\`)`, merges with `mergeNeighborhood`, records `expansions[id]` (even when nothing new arrived, so it isn't fetched again), clears `expandingNodeId`. On failure: clear `expandingNodeId`, set `expandError: "Could not load connections."`, record nothing (a later tap retries). Drop the result if the graph was reloaded meanwhile (reuse the `loadSeq` guard: capture it before the fetch, compare after).
-  - [ ] 2.4 `collapse(id)`: apply `collapseNeighborhood`, delete `expansions[id]`.
-  - [ ] 2.5 `loadGraph()` resets `expansions`, `expandingNodeId`, `expandError` and sets `baseNodeIds` on success.
-  - [ ] 2.6 Store tests (mock `apiFetch` as in Story 1.4): focus + expand merges and records; second tap on the same node does not refetch; tap while expanding does not refetch; 404/500 sets `expandError`, no record, retry works; collapse removes only added nodes; a `loadGraph` during an expand drops the expand result; root focus never fetches.
-- [ ] Task 3: Incremental graph updates (AC 1, 2, 5) — the Story 1.4 rebuild effect relayouts everything; expansion must not.
-  - [ ] 3.1 In `PowerExplorerGraph.tsx`, split the data effect: a **full rebuild** (remove all, add, breadthfirst, fit, centre) only when `rootId`/`activeDate` change or on the first build; otherwise **diff** `cy` against the store: remove elements whose id is gone, add new ones.
-  - [ ] 3.2 Place new nodes around the expanded node without moving existing ones: run a layout on `newNodes.union(expandedNode)` only, e.g. `concentric` with the expanded node in the centre (or `breadthfirst` with `roots: [expandedId]`) and a `boundingBox` around the expanded node's current position. Existing node positions are never changed by an expansion or a collapse.
-  - [ ] 3.3 Re-apply depth classes after every diff (new nodes need them) and reset `belowRef` so new nodes get the tap state.
-- [ ] Task 4: Tap handling and graph-traverse (AC 1, 2, 6, 8, 9)
-  - [ ] 4.1 `cy.on("tap", "node", …)`: if the node is the Focused one → do nothing in this story (Story 2.1 opens the profile sheet here; leave a one-line comment naming it, no stub component). Otherwise `focusNode(id)` and run graph-traverse. Tap-disabled nodes (`events: "no"`, Story 1.4) never fire.
-  - [ ] 4.2 graph-traverse: `cy.animate({ center: { eles: node }, zoom: Math.max(cy.zoom(), MIN_READABLE_ZOOM) }, { duration: 400, easing: "ease-in-out-cubic" })`. Stop a running animation first (`cy.stop()`), so rapid taps don't queue. With `window.matchMedia("(prefers-reduced-motion: reduce)").matches` use `cy.center(node)` (and the zoom) with no animation. Read the media query at tap time, not once at mount.
-  - [ ] 4.3 When new nodes arrive after the camera has moved, don't animate again; the camera stays on the Focused node.
-- [ ] Task 5: Loading indicator and collapse affordance (AC 5, 7)
-  - [ ] 5.1 Loading: the node whose id is `expandingNodeId` gets class `expanding`; style it on canvas, e.g. `underlay-color` chakra-400, `underlay-opacity` ~0.25, `underlay-padding` 6. No full-screen blocker, the graph stays interactive. Remove the class when the fetch ends.
-  - [ ] 5.2 Collapse (×): a DOM `<button>` per entry in `expansions` that added at least one node, absolutely positioned over the canvas at the expanded node's top-right corner (`node.renderedBoundingBox()`), repositioned on Cytoscape `viewport` and `position` events. 44×44px hit area, `aria-label="Collapse connections of <label>"`, visible focus ring. Clicking calls `collapse(id)`. Hide it while the node is off-screen.
-  - [ ] 5.3 `expandError`: reuse the Story 1.4 banner pattern (`role="alert"`, top of the canvas) with the text "Could not load connections." and a Retry (44px) that calls `expandNode` for the focused node; dismiss on the next successful expand or focus change.
-- [ ] Task 6: Verify
-  - [ ] 6.1 `npm test -w backend`, `npm test -w frontend`, `npm run typecheck`, `npm run check:boundaries -w frontend`, `npm run build -w frontend` (no DB/Redis env). No backend changes are expected; if one is needed, it gets its own tests.
-  - [ ] 6.2 Local run with a fixture Neo4j (Dev Notes, Local check). In headless Chromium: tap a connected node → camera moves and refocuses, `/api/graph/expand` called once, new nodes appear around it, existing nodes don't move; double tap → one request; × removes only the added nodes; reduced motion (`page.emulateMedia({ reducedMotion: "reduce" })`) → instant centre; forced 500 on expand → "Could not load connections." + Retry; tap the Focused node → nothing happens.
+- [x] Task 1: Pure merge/collapse logic (AC 3, 5)
+  - [x] 1.1 In `frontend/src/components/power-explorer/graph-model.ts` (pure, no Cytoscape/React): `mergeNeighborhood(current, added)` → `{ nodes, edges, newNodeIds, newEdgeIds }`. Dedupe by `id`; an id already present keeps its current object (same date, same data).
+  - [x] 1.2 `collapseNeighborhood(state, nodeId)` → the node and edge ids to remove: the nodes that expansion added, minus (a) nodes of the base graph (the last `loadGraph` result), (b) nodes still added by another active expansion, (c) the Focused node. Remove the edges that expansion added, plus any edge whose endpoint is removed. Never remove the expanded node itself.
+  - [x] 1.3 Tests in `__tests__/graph-model.test.ts`: merge adds only new ids; merge keeps existing objects; collapse spares base nodes, nodes shared with another expansion, and the Focused node; collapse drops dangling edges; collapsing twice is a no-op.
+- [x] Task 2: Store (AC 2, 3, 5, 7, 8)
+  - [x] 2.1 Add to `usePowerExplorerStore` (`frontend/src/store/powerExplorerStore.ts`): `baseNodeIds: string[]` (set by `loadGraph`), `expansions: Record<string, { nodeIds: string[]; edgeIds: string[] }>` (what each expansion added), `expandingNodeId: string | null`, `expandError: string | null`.
+  - [x] 2.2 `focusNode(id)`: sets `focusedNodeId`; then, if `id` has no entry in `expansions` and is not the root of the base graph, calls `expandNode(id)`.
+  - [x] 2.3 `expandNode(id)`: no-op if `expandingNodeId === id` or `expansions[id]` exists (AC 8). Sets `expandingNodeId`, calls `apiFetch<{ data: { nodes; edges } }>(\`/api/graph/expand?nodeId=${encodeURIComponent(id)}&date=${activeDate}\`)`, merges with `mergeNeighborhood`, records `expansions[id]` (even when nothing new arrived, so it isn't fetched again), clears `expandingNodeId`. On failure: clear `expandingNodeId`, set `expandError: "Could not load connections."`, record nothing (a later tap retries). Drop the result if the graph was reloaded meanwhile (reuse the `loadSeq` guard: capture it before the fetch, compare after).
+  - [x] 2.4 `collapse(id)`: apply `collapseNeighborhood`, delete `expansions[id]`.
+  - [x] 2.5 `loadGraph()` resets `expansions`, `expandingNodeId`, `expandError` and sets `baseNodeIds` on success.
+  - [x] 2.6 Store tests (mock `apiFetch` as in Story 1.4): focus + expand merges and records; second tap on the same node does not refetch; tap while expanding does not refetch; 404/500 sets `expandError`, no record, retry works; collapse removes only added nodes; a `loadGraph` during an expand drops the expand result; root focus never fetches.
+- [x] Task 3: Incremental graph updates (AC 1, 2, 5) — the Story 1.4 rebuild effect relayouts everything; expansion must not.
+  - [x] 3.1 In `PowerExplorerGraph.tsx`, split the data effect: a **full rebuild** (remove all, add, breadthfirst, fit, centre) only when `rootId`/`activeDate` change or on the first build; otherwise **diff** `cy` against the store: remove elements whose id is gone, add new ones.
+  - [x] 3.2 Place new nodes around the expanded node without moving existing ones: run a layout on `newNodes.union(expandedNode)` only, e.g. `concentric` with the expanded node in the centre (or `breadthfirst` with `roots: [expandedId]`) and a `boundingBox` around the expanded node's current position. Existing node positions are never changed by an expansion or a collapse.
+  - [x] 3.3 Re-apply depth classes after every diff (new nodes need them) and reset `belowRef` so new nodes get the tap state.
+- [x] Task 4: Tap handling and graph-traverse (AC 1, 2, 6, 8, 9)
+  - [x] 4.1 `cy.on("tap", "node", …)`: if the node is the Focused one → do nothing in this story (Story 2.1 opens the profile sheet here; leave a one-line comment naming it, no stub component). Otherwise `focusNode(id)` and run graph-traverse. Tap-disabled nodes (`events: "no"`, Story 1.4) never fire.
+  - [x] 4.2 graph-traverse: `cy.animate({ center: { eles: node }, zoom: Math.max(cy.zoom(), MIN_READABLE_ZOOM) }, { duration: 400, easing: "ease-in-out-cubic" })`. Stop a running animation first (`cy.stop()`), so rapid taps don't queue. With `window.matchMedia("(prefers-reduced-motion: reduce)").matches` use `cy.center(node)` (and the zoom) with no animation. Read the media query at tap time, not once at mount.
+  - [x] 4.3 When new nodes arrive after the camera has moved, don't animate again; the camera stays on the Focused node.
+- [x] Task 5: Loading indicator and collapse affordance (AC 5, 7)
+  - [x] 5.1 Loading: the node whose id is `expandingNodeId` gets class `expanding`; style it on canvas, e.g. `underlay-color` chakra-400, `underlay-opacity` ~0.25, `underlay-padding` 6. No full-screen blocker, the graph stays interactive. Remove the class when the fetch ends.
+  - [x] 5.2 Collapse (×): a DOM `<button>` per entry in `expansions` that added at least one node, absolutely positioned over the canvas at the expanded node's top-right corner (`node.renderedBoundingBox()`), repositioned on Cytoscape `viewport` and `position` events. 44×44px hit area, `aria-label="Collapse connections of <label>"`, visible focus ring. Clicking calls `collapse(id)`. Hide it while the node is off-screen.
+  - [x] 5.3 `expandError`: reuse the Story 1.4 banner pattern (`role="alert"`, top of the canvas) with the text "Could not load connections." and a Retry (44px) that calls `expandNode` for the focused node; dismiss on the next successful expand or focus change.
+- [x] Task 6: Verify
+  - [x] 6.1 `npm test -w backend`, `npm test -w frontend`, `npm run typecheck`, `npm run check:boundaries -w frontend`, `npm run build -w frontend` (no DB/Redis env). No backend changes are expected; if one is needed, it gets its own tests.
+  - [x] 6.2 Local run with a fixture Neo4j (Dev Notes, Local check). In headless Chromium: tap a connected node → camera moves and refocuses, `/api/graph/expand` called once, new nodes appear around it, existing nodes don't move; double tap → one request; × removes only the added nodes; reduced motion (`page.emulateMedia({ reducedMotion: "reduce" })`) → instant centre; forced 500 on expand → "Could not load connections." + Retry; tap the Focused node → nothing happens.
 
 ## Dev Notes
 
@@ -137,14 +141,34 @@ The store is the guard: `expandNode` returns early when the node is already expa
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- Browser check (fixture Neo4j with a 3-hop chain Cabinet Secretary → CBDT → two Income Tax zones, data only in the container; headless Chromium 1280×900): tap CBDT → 1 request `nodeId=inst-cbdt&date=2026-12-15` for a double tap, CBDT focused and centred, 2 nodes added, 0 existing nodes moved; tap on the focused node → no request; × removes exactly the 2 added nodes and disappears; animated traverse: offset -503 px → -441 at 120 ms → 0 at 720 ms; reduced motion: 0 at 120 ms; forced 500 on expand → "Could not load connections." banner, focus moved anyway, Retry loads the nodes. No page errors. The Cytoscape instance was read from `container._cyreg` (no test hook in app code).
+- First placement (a plain ring around the expanded node) put a new node on top of an existing card; replaced with nearest-free-slot placement (below first).
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- Merge/collapse are pure functions in `graph-model.ts`. Collapse also keeps any node that has its own active expansion (so collapsing a parent never orphans a child's ×) besides base nodes, nodes another expansion added, the focus and the expanded node.
+- Store: `focusNode`, `expandNode`, `collapse`, `baseNodeIds`, `expansions`, `expandingNodeId`, `expandError`. The debounce is a per-node in-flight set (several nodes can expand at once); `loadGraph` clears it and the `loadSeq` guard drops expand results from before a reload. The halo only clears if it still points at the finished node.
+- Graph: a full breadthfirst layout runs only for a new `rootId|activeDate`; otherwise elements are diffed in place. New nodes take the nearest free slot on growing rings around the expanded node (Task 3.2 named concentric/breadthfirst "e.g."; a layout run on a sub-collection would move the anchor, and the slot search also avoids overlapping existing cards).
+- Tap handler reads the store with `getState()`, so it is registered once. graph-traverse: `cy.stop(true)` then `animate` 400 ms ease-in-out-cubic, or an instant zoom+centre when `prefers-reduced-motion` matches at tap time.
+- Expand error banner: Retry clears the error at once (expandNode resets it), so the progress shows as the node halo rather than "Retrying…".
+- No backend, shared or route changes.
 
 ### File List
+
+- frontend/src/components/power-explorer/graph-model.ts (modified: mergeNeighborhood, collapseNeighborhood, Expansions)
+- frontend/src/components/power-explorer/PowerExplorerGraph.tsx (modified: incremental updates, placement, tap traverse, expanding halo, collapse buttons)
+- frontend/src/components/power-explorer/CollapseButtons.tsx (new)
+- frontend/src/components/power-explorer/PowerExplorer.tsx (modified: expand error banner)
+- frontend/src/store/powerExplorerStore.ts (modified: focusNode, expandNode, collapse)
+- frontend/src/components/power-explorer/__tests__/graph-model.test.ts (modified)
+- frontend/src/store/__tests__/powerExplorerStore.test.ts (modified)
 
 ## Change Log
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-15: Implemented (bmad-dev-story). Frontend 56 tests, backend 481 passed / 7 skipped, typecheck, boundaries and build green; browser check passed. Status → review.
