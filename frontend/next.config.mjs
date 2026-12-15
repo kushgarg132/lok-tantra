@@ -56,6 +56,8 @@ nextConfig.rewrites = async () =>
 // Power Explorer replaced the old Power Structure page (Story 1.4). permanent = 308.
 nextConfig.redirects = async () => [
   { source: "/power-structure", destination: "/power-explorer", permanent: true },
+  { source: "/assistant", destination: "/", permanent: true },
+  { source: "/search", destination: "/", permanent: true },
 ];
 
 // ── CDN + Cache-Control headers ───────────────────────────────────────────────
