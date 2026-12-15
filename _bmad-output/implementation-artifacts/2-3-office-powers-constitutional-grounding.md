@@ -61,7 +61,7 @@ so that I understand the structural authority of the position, not just who hold
 - [x] **Task 4: Verify and deploy data** (AC: all)
   - [x] 4.1 `npm run typecheck -w backend && (cd backend && npx vitest run)`; `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend && npm run check:boundaries -w frontend`.
   - [x] 4.2 Browser (390×844 and 1280×800) against a local Next dev server with `BACKEND_URL` = a local backend on the updated DB, or with `**/api/graph/office/**` intercepted in Playwright with real seed statements: PM Institution profile shows the header, subheader "Article 75", statements with chips; a chip stacks the citation and Escape returns to the sheet; Cabinet Secretary shows a statute label + source, no chip; NITI Aayog likewise.
-  - [ ] 4.3 Prod data (after the code is deployed): in `/home/ubuntu/deploys/lok-tantra`, `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (adds the column, no data loss; check the plan output says only additions), then rerun `prisma/seed-constitution.ts` and `prisma/seed.ts` the same way (all upserts). Seed straight away, no review gate (Kush, 2026-12-15). Check `GET /api/graph/office/<pm institution id>` returns statements.
+  - [x] 4.3 Prod data (after the code is deployed): in `/home/ubuntu/deploys/lok-tantra`, `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (adds the column, no data loss; check the plan output says only additions), then rerun `prisma/seed-constitution.ts` and `prisma/seed.ts` the same way (all upserts). Seed straight away, no review gate (Kush, 2026-12-15). Check `GET /api/graph/office/<pm institution id>` returns statements.
 
 ## Dev Notes
 
@@ -121,6 +121,7 @@ Claude Opus 5.5 (claude-opus-5-5), single session.
 - Sheet: section "Powers & Responsibilities"; subheader = first Article (`articleReference`, e.g. "Article 74" for the PM's "Art. 74-75") or the basis label; per-statement Article chips open the citation with that statement's articles and label "<Office>: <statement>"; non-constitutional statements show "<label> · Source: <source>". The old "Constitutional basis:" chip row is gone (per-statement chips replace it).
 - Checks: backend 571 passed / 7 skipped (incl. 4 seed-data tests, 3 parser tests), frontend 121 passed, both typechecks, build, boundaries ok. Trial seed on a throwaway Postgres 16: `db push` + `seed-constitution.ts` + `seed.ts` ran clean, 125 Articles, statements stored. Browser 390×844 and 1280×800 (dev server, office/articles routes served from the trial DB's real profiles): PM section with 4 chips + convention line, Art. 78 chip stacks the citation (2 dialogs), Escape back to the profile; Cabinet Secretary shows the statute label and sources, no chips.
 - `vitest.config.ts` now also runs `prisma/**/*.test.ts`.
+- Prod (2026-12-15): DB dump `~/backups/loktantra/pre-2.3-20261215-1819.dump`; backend + worker rebuilt at 24a4ea7; `prisma db push` added `powerStatements` to Institution and Position; `seed-constitution.ts` + `seed.ts` rerun: 125 Articles, 23/23 Institutions with statements. Live `/api/graph/office/<cabinet-secretary>` returns statute statements with source "LokTantra records"; `/api/constitution/articles?numbers=243ZA,78,150` returns all three.
 
 ### File List
 
