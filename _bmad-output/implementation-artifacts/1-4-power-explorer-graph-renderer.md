@@ -4,7 +4,7 @@ baseline_commit: 5f3f278
 
 # Story 1.4: Power Explorer Graph Renderer
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 1 (Story 1.4), architecture Decisions 4 and 6, §5.2–§5.6, DESIGN.md and EXPERIENCE.md. Runs after Epic 6 (frontend on the API only). -->
 
@@ -61,6 +61,24 @@ so that I can visually understand who holds power and how offices relate.
 - [x] Task 6: Verify
   - [x] 6.1 `npm test -w backend`, `npm test -w frontend`, `npm run typecheck` (both), `npm run check:boundaries -w frontend`, `npm run build -w frontend` (no DB/Redis env).
   - [x] 6.2 Run backend + frontend locally against a seeded Neo4j (Dev Notes, Data reality) and open `/power-explorer` at a 375px mobile viewport and a desktop one, in dark and light: graph renders centered on the PM, pan/pinch/wheel work, stop the backend and retry shows the notice, `/power-structure` answers 308.
+
+### Review Findings
+
+- [x] [Review][Decision] Canvas theme follows the theme setting, not `resolvedTheme` — resolved 2026-12-15 (Kush): keep dark unless the user picks light (AC 10, UX-DR20); spec text amended [frontend/src/components/power-explorer/graph-model.ts canvasTheme]
+- [x] [Review][Decision] Party chip in the card's top-right corner, not beside the name — resolved 2026-12-15 (Kush): keep the corner chip (same place on every card, never over text); spec text amended [frontend/src/components/power-explorer/nodes/card.ts]
+- [x] [Review][Patch] `background-image-crossorigin: "null"` only applies to image layer 0 (the frame); the photo layer falls back to `anonymous`, so photos from hosts without CORS never load. Same for `background-clip` / `background-image-containment`. Use per-layer arrays [frontend/src/components/power-explorer/nodes/card.ts:51]
+- [x] [Review][Patch] Vacant / not-established Offices have no state glyph in the inset slot (AC 7, DESIGN.md "generic silhouette glyph instead of a photo") [frontend/src/components/power-explorer/nodes/card.ts]
+- [x] [Review][Patch] Tap threshold uses the 240×120 card, but connected nodes are 228×114, so between zoom 0.367 and 0.386 they are under 44px yet tappable (AC 11) [frontend/src/components/power-explorer/graph-model.ts tapThresholdZoom]
+- [x] [Review][Patch] Zoom handler toggles a class on every node on every zoom tick; toggle only when the threshold is crossed [frontend/src/components/power-explorer/PowerExplorerGraph.tsx]
+- [x] [Review][Patch] Raising zoom to 0.85 zooms around the viewport origin; with no focus (rootId null) nothing re-centres, so the graph sits off-screen [frontend/src/components/power-explorer/PowerExplorerGraph.tsx]
+- [x] [Review][Patch] `loadGraph` clears `error` at the start, so the notice unmounts during a retry and "Retrying…" never shows [frontend/src/store/powerExplorerStore.ts]
+- [x] [Review][Patch] `loadGraph` has no stale-response guard: StrictMode already fires two loads, and a slower older response can overwrite a newer one [frontend/src/store/powerExplorerStore.ts]
+- [x] [Review][Patch] A theme toggle removes every element and reruns the layout (pan/zoom lost); restyle and refresh the chip data only [frontend/src/components/power-explorer/PowerExplorerGraph.tsx]
+- [x] [Review][Defer] `activeDate` is fixed when the store module loads; a tab open past midnight IST keeps fetching yesterday [frontend/src/store/powerExplorerStore.ts] — deferred, activeDate becomes user-driven in Epic 3 (Time Travel)
+- [x] [Review][Defer] Every `loadGraph` resets focus to the root and relayouts [frontend/src/store/powerExplorerStore.ts] — deferred, the Focused-anchor rule across reloads is Epic 3 (Story 3.4)
+- [x] [Review][Defer] Person node is an ellipse at 240×120, not a circle, and has no Office label line [frontend/src/components/power-explorer/nodes/PersonNode.ts] — deferred, the API emits no person nodes (Story 1.3 node model)
+- [x] [Review][Defer] Overflow (7th+) party should show its full name (DESIGN.md); the contract has only the abbreviation [shared/src/types/power-explorer.ts] — deferred, needs a party-name field (Epic 5)
+- [x] [Review][Defer] Photos drawn without CORS taint the canvas, so a future `cy.png()` export would throw [frontend/src/components/power-explorer/nodes/card.ts] — deferred, no export feature yet
 
 ## Dev Notes
 
@@ -166,6 +184,8 @@ Local run: `docker run -d -p 127.0.0.1:7688:7687 -e NEO4J_AUTH=neo4j/testpasswor
 1. **Field blur (AC 9):** dim only. Field nodes get lower opacity and fainter text, no real blur and no second canvas layer.
 2. **Occupant photo:** square inset with a rounded saffron border, drawn with standard Cytoscape background-image styles. No overlay node, no pre-cropping.
 3. **Provenance source text:** `Source: Constitution of India; LokTantra records` (one constant in `graph-model.ts`) until Story 5.4 brings per-holder sources.
+4. **Canvas theme (review):** dark unless the user picks light; "system" gives a dark canvas. Supersedes "follow `resolvedTheme`" in Task 4.3 and the Guardrails.
+5. **Party chip (review):** one SVG (dot + abbreviation) in the card's top-right corner. Supersedes "positioned before the abbreviation line" in Node rendering.
 
 ## Dev Agent Record
 
@@ -229,3 +249,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-15: Implemented (dev-story): rootId in the temporal response, frontend vitest, graph-model, store, Cytoscape renderer, /power-explorer with 308 from /power-structure, old page and view removed. Status → review.
+- 2026-12-15: Code review (3 layers): 2 decisions kept as built (dark canvas unless light; corner party chip), 8 patches applied (per-layer crossorigin/clip/containment so non-CORS photos load, vacant/not-established glyphs, tap threshold on the connected size, zoom handler toggles only on crossing, centre with no focus, error kept during retry, stale-response guard, theme flip without relayout), 5 deferred, 7 dismissed. Status done.

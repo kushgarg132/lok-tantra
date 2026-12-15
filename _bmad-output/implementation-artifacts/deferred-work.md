@@ -65,3 +65,11 @@
 - `frontend/vercel.json` rewrites `/api/*` to `https://loktantra.161.118.167.148.nip.io`, which has no Nginx site or container yet: browser `/api` calls fail in production until Story 5.5 deploys the backend.
 - `frontend/src/lib/api/client.ts` `apiFetch` has no callers; about 11 client components (RepresentativeDiscovery, GovernanceSearch, admin, AuthProvider, GovernanceAssistant, SemanticSearch, FlagContent) still call `fetch("/api/...")` untyped. Behaviour is right (relative `/api`).
 - `apiGetOr` turns a backend outage or 500 into a 200 page with empty data and no error UI or non-200 status for monitoring. Same as the old `.catch(() => [])`, but now any Vercel-to-VM network failure triggers it.
+
+## Deferred from: code review of 1-4-power-explorer-graph-renderer.md (2026-12-15)
+
+- `usePowerExplorerStore.activeDate` is set when the module loads; a tab left open past midnight IST keeps fetching yesterday's graph. Fix when Time Travel (Epic 3) makes the date user-driven.
+- `loadGraph` resets focus to the root and the graph relayouts on every load (Retry, date change). Apply the Focused-anchor rule across reloads in Story 3.4.
+- `PersonNode` is a 240×120 ellipse, not a circle, and has no Office label line. Latent: the API emits no person nodes (Story 1.3 node model).
+- DESIGN.md wants the 7th+ party's full name in its overflow chip; `GraphNodeData` has only `partyAbbreviation`. Needs a party-name field (Epic 5).
+- Holder photos drawn with crossorigin "null" taint the Cytoscape canvas, so a future `cy.png()`/share-image export would throw a SecurityError.
