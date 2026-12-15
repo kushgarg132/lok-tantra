@@ -4,7 +4,7 @@ baseline_commit: bf239ce
 
 # Story 2.3: Office Powers & Constitutional Grounding
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 2 (Story 2.3), FR-4, NFR-6, architecture.md FR-4 rows, EXPERIENCE.md Voice and Tone, prd review-neutrality.md (low: "convention, not codified" sourcing), the Story 1.6/2.1/2.2 code, reviews and deferred work, and the live DB (23 Institutions, 0 Positions, 74 ConstitutionArticles). -->
 
@@ -38,29 +38,30 @@ so that I understand the structural authority of the position, not just who hold
    }
    ```
    `OfficeProfile.powers: string[]` becomes `powers: PowerStatement[]`. The read side (`profiles.ts`) parses the column with a Zod schema and drops (and logs) invalid entries, so a bad row never breaks the sheet. Keep the existing `powers String[]` columns: the search indexer (`institutions.indexer.ts`), `lib/data/institutions.ts` search and `seed-neo4j.ts` read them. The seed writes both from one source (`powers = statements.map(s => s.text)`), so they never drift. A linked model is not needed: nothing queries statements on their own, and the Story 5.4 feed writes Positions whole.
-2. **Non-constitutional powers get an honest label.** The epic's "Convention, not codified" is wrong for powers that come from a statute or executive rules (NITI Aayog: Cabinet resolution of 1 January 2015; Cabinet Secretary: Transaction of Business Rules; District Collector: state land revenue codes and the BNSS). So `basis` has three values; `convention` shows "Convention, not codified", `statute` shows "Statutory, not in the Constitution". Both always carry `source` (PRD neutrality review: non-article powers need a citable source, never house interpretation). **Owner to confirm** (Questions 1).
+2. **Non-constitutional powers get an honest label.** The epic's "Convention, not codified" is wrong for powers that come from a statute or executive rules (NITI Aayog: Cabinet resolution of 1 January 2015; Cabinet Secretary: Transaction of Business Rules; District Collector: state land revenue codes and the BNSS). So `basis` has three values; `convention` shows "Convention, not codified", `statute` shows "Statutory, not in the Constitution". Both always carry `source` (PRD neutrality review: non-article powers need a citable source, never house interpretation). Confirmed by Kush (2026-12-15).
 3. **Content rules (AC 6, Voice and Tone).** Every statement: present tense, describes what the Office does or may do, names the Article(s) it comes from. No value words ("guardian", "supreme", "pivot", "first citizen", "most powerful"), no counts used as rank, no description of current or past holders, conventions phrased descriptively ("By convention, the President appoints the leader of the majority…"), never normatively. Equivalent-rank Offices (e.g. President/Governor, PM/CM, Lok Sabha/Rajya Sabha, SC/High Courts) get parallel statements for parallel powers. Rewrite the current seed `powers` to meet this (several fail it: "Guardian of the public purse", "Controls nuclear arsenal", "Head of district administration — the pivot of governance" description is not shown, but `powers` entries like "Supreme law of the land" are).
 4. **Citation payload per statement.** A chip calls `openCitation({ articles: s.articles, text: office.constitutionalBasisText, label: t("profile.powerCitation", { office: office.title, power: s.text }), from: "office", opener })`. Pass the Office's basis text so `articleReference` still finds sub-clauses written there; no per-statement clause field (YAGNI).
-5. **Articles missing from LokTantra's constitution table** (74 rows today) are allowed: the panel already says "A plain-language explainer for Article N is not in LokTantra's records yet." Don't add Article text in this story (verbatim legal text is Story 5.11's feed). The seed check (Task 1.3) prints the cited articles that are missing so the gap is visible.
+5. **Articles missing from LokTantra's constitution table** (74 rows today) are added in this story (Kush, 2026-12-15): every Article a statement cites gets an entry in `shared/src/data/constitution/articles-data.ts` (`ARTICLES_DATA`, seeded by `prisma/seed-constitution.ts`) in the same style as the existing entries: `title` (the Article's marginal heading), `text` (a faithful condensed rendering of the Article, like the existing entries, not invented wording), `explanation` (plain language, Voice and Tone), `category`, `partNum` (a part that exists in `partsData`), `relatedArticles`. Story 5.11 later replaces `text` with the verbatim source.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Data model and seed content** (AC: 2–6)
-  - [ ] 1.1 `schema.prisma`: `powerStatements Json @default("[]")` on `Institution` and `Position`. `npm run db:generate -w backend`.
-  - [ ] 1.2 New `backend/prisma/data/office-powers.ts`: `export const OFFICE_POWERS: Record<string /* Institution slug */, PowerStatement[]>` for all 23 Institution slugs in `seed.ts` `instData` (list in Dev Notes). Author statements to Decision 3; verify each Article number against the Constitution of India (indiacode.nic.in / legislative.gov.in text), not memory. `seed.ts` upsert (both `update` and `create`): `powerStatements: OFFICE_POWERS[i.slug]`, `powers: OFFICE_POWERS[i.slug].map((s) => s.text)`; drop the inline `powers` arrays from `instData` for these 23.
-  - [ ] 1.3 `backend/prisma/data/__tests__/office-powers.test.ts` (pure, no DB): every `instData` slug has ≥ 1 statement; every statement passes the same Zod schema the read side uses; `basis === "constitution"` ⇔ `articles.length > 0`; non-constitution ⇒ `source` non-empty; article numbers match `/^\d{1,3}[A-Z]{0,2}$/`; no banned value words (`guardian|supreme|pivot|first citizen|most powerful|powerful`, case-insensitive). Export the list of cited article numbers so a one-off script/console line can diff it against `ConstitutionArticle` (print it in the Completion Notes).
-- [ ] **Task 2: Backend read side** (AC: 1, 5)
-  - [ ] 2.1 `shared/src/types/power-explorer.ts`: `PowerStatement`; `OfficeProfile.powers: PowerStatement[]` (update the doc comment on `constitutionalBasisText`).
-  - [ ] 2.2 `backend/src/lib/data/profiles.ts`: select `powerStatements` (not `powers`) on both branches; `powers: parseStatements(row.powerStatements)` with a Zod `z.array(statementSchema)` parsed per item (`safeParse` each, keep the valid ones, `console.error("[profiles] invalid power statement", id)` once per Office when any are dropped). Put `statementSchema` in `backend/src/lib/data/power-statements.ts` and import it in the seed test too (single definition).
-  - [ ] 2.3 Tests in `profiles.test.ts`: statements mapped for a Position and an Institution; an invalid entry dropped, valid ones kept; non-array JSON → `[]`. Route test unchanged in shape (`graph-profile.test.ts` fixtures: `powers` becomes statements).
-- [ ] **Task 3: Sheet body** (AC: 1–4, 6–8)
-  - [ ] 3.1 `profile-model.ts` (pure, tested): `basisLabel(basis)` → `t()` label or null for constitution; `primaryBasis(office)` → `articleReference(office.constitutionalArticles[0], office.constitutionalBasisText)` when there is one, else the `basisLabel` of the first non-constitution statement, else null.
-  - [ ] 3.2 `ProfileSheet.tsx` `powers` body: replace the string list and the "Constitutional basis:" chip row with: per Office, (Person only) the Office title, the subheader `primaryBasis` in body font, then `<ul>` of statements; each `<li>`: text, then either Article chip buttons (same 44 px `Chip` button pattern as today, `aria-label` = `profile.citationOf` with `referenceList(s.articles, basisText)`) or the label + "Source: …" line in `muted`. Keep `appointedBy`/`removableBy`. Keys by index. All strings via `t()`.
-  - [ ] 3.3 `frontend/messages/en.json`: `profile.section.powers` → "Powers & Responsibilities"; new `profile.basis.convention` "Convention, not codified", `profile.basis.statute` "Statutory, not in the Constitution", `profile.powerSource` "Source: {source}", `profile.powerCitation` "{office}: {power}". Remove `profile.basis` only if nothing else uses it (grep).
-- [ ] **Task 4: Verify and deploy data** (AC: all)
-  - [ ] 4.1 `npm run typecheck -w backend && (cd backend && npx vitest run)`; `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend && npm run check:boundaries -w frontend`.
-  - [ ] 4.2 Browser (390×844 and 1280×800) against a local Next dev server with `BACKEND_URL` = a local backend on the updated DB, or with `**/api/graph/office/**` intercepted in Playwright with real seed statements: PM Institution profile shows the header, subheader "Article 75", statements with chips; a chip stacks the citation and Escape returns to the sheet; Cabinet Secretary shows a statute label + source, no chip; NITI Aayog likewise.
-  - [ ] 4.3 Prod data (after the code is deployed): in `/home/ubuntu/deploys/lok-tantra`, `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (adds the column, no data loss; check the plan output says only additions), then rerun `prisma/seed.ts` the same way (all upserts). Check `GET /api/graph/office/<pm institution id>` returns statements.
+- [x] **Task 1: Data model and seed content** (AC: 2–6)
+  - [x] 1.1 `schema.prisma`: `powerStatements Json @default("[]")` on `Institution` and `Position`. `npm run db:generate -w backend`.
+  - [x] 1.2 New `backend/prisma/data/office-powers.ts`: `export const OFFICE_POWERS: Record<string /* Institution slug */, PowerStatement[]>` for all 23 Institution slugs in `seed.ts` `instData` (list in Dev Notes). Author statements to Decision 3; verify each Article number against the Constitution of India (indiacode.nic.in / legislative.gov.in text), not memory. `seed.ts` upsert (both `update` and `create`): `powerStatements: OFFICE_POWERS[i.slug]`, `powers: OFFICE_POWERS[i.slug].map((s) => s.text)`; drop the inline `powers` arrays from `instData` for these 23.
+  - [x] 1.4 `ARTICLES_DATA`: add every cited Article not yet present (Decision 5). Test: every cited number exists in `ARTICLES_DATA`, and every entry's `partNum` is in `partsData` (export it or assert against a copied list).
+  - [x] 1.3 `backend/prisma/data/__tests__/office-powers.test.ts` (pure, no DB): every `instData` slug has ≥ 1 statement; every statement passes the same Zod schema the read side uses; `basis === "constitution"` ⇔ `articles.length > 0`; non-constitution ⇒ `source` non-empty; article numbers match `/^\d{1,3}[A-Z]{0,2}$/`; no banned value words (`guardian|supreme|pivot|first citizen|most powerful|powerful`, case-insensitive). Export the list of cited article numbers so a one-off script/console line can diff it against `ConstitutionArticle` (print it in the Completion Notes).
+- [x] **Task 2: Backend read side** (AC: 1, 5)
+  - [x] 2.1 `shared/src/types/power-explorer.ts`: `PowerStatement`; `OfficeProfile.powers: PowerStatement[]` (update the doc comment on `constitutionalBasisText`).
+  - [x] 2.2 `backend/src/lib/data/profiles.ts`: select `powerStatements` (not `powers`) on both branches; `powers: parseStatements(row.powerStatements)` with a Zod `z.array(statementSchema)` parsed per item (`safeParse` each, keep the valid ones, `console.error("[profiles] invalid power statement", id)` once per Office when any are dropped). Put `statementSchema` in `backend/src/lib/data/power-statements.ts` and import it in the seed test too (single definition).
+  - [x] 2.3 Tests in `profiles.test.ts`: statements mapped for a Position and an Institution; an invalid entry dropped, valid ones kept; non-array JSON → `[]`. Route test unchanged in shape (`graph-profile.test.ts` fixtures: `powers` becomes statements).
+- [x] **Task 3: Sheet body** (AC: 1–4, 6–8)
+  - [x] 3.1 `profile-model.ts` (pure, tested): `basisLabel(basis)` → `t()` label or null for constitution; `primaryBasis(office)` → `articleReference(office.constitutionalArticles[0], office.constitutionalBasisText)` when there is one, else the `basisLabel` of the first non-constitution statement, else null.
+  - [x] 3.2 `ProfileSheet.tsx` `powers` body: replace the string list and the "Constitutional basis:" chip row with: per Office, (Person only) the Office title, the subheader `primaryBasis` in body font, then `<ul>` of statements; each `<li>`: text, then either Article chip buttons (same 44 px `Chip` button pattern as today, `aria-label` = `profile.citationOf` with `referenceList(s.articles, basisText)`) or the label + "Source: …" line in `muted`. Keep `appointedBy`/`removableBy`. Keys by index. All strings via `t()`.
+  - [x] 3.3 `frontend/messages/en.json`: `profile.section.powers` → "Powers & Responsibilities"; new `profile.basis.convention` "Convention, not codified", `profile.basis.statute` "Statutory, not in the Constitution", `profile.powerSource` "Source: {source}", `profile.powerCitation` "{office}: {power}". Remove `profile.basis` only if nothing else uses it (grep).
+- [x] **Task 4: Verify and deploy data** (AC: all)
+  - [x] 4.1 `npm run typecheck -w backend && (cd backend && npx vitest run)`; `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend && npm run check:boundaries -w frontend`.
+  - [x] 4.2 Browser (390×844 and 1280×800) against a local Next dev server with `BACKEND_URL` = a local backend on the updated DB, or with `**/api/graph/office/**` intercepted in Playwright with real seed statements: PM Institution profile shows the header, subheader "Article 75", statements with chips; a chip stacks the citation and Escape returns to the sheet; Cabinet Secretary shows a statute label + source, no chip; NITI Aayog likewise.
+  - [ ] 4.3 Prod data (after the code is deployed): in `/home/ubuntu/deploys/lok-tantra`, `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (adds the column, no data loss; check the plan output says only additions), then rerun `prisma/seed-constitution.ts` and `prisma/seed.ts` the same way (all upserts). Seed straight away, no review gate (Kush, 2026-12-15). Check `GET /api/graph/office/<pm institution id>` returns statements.
 
 ## Dev Notes
 
@@ -89,11 +90,11 @@ attorney-general (Art. 76), cabinet-secretary (none: statute), cag (Art. 148-151
 - Frontend vitest is node-only (no jsdom): test pure helpers; cover the sheet with the Playwright run (deferred-work notes).
 - `next dev` writes `frontend/AGENTS.md`: delete it, don't commit it.
 
-### Questions for Kush (defaults taken above)
+### Decisions by Kush (2026-12-15)
 
-1. Decision 2: three bases with a "Statutory, not in the Constitution" label for Cabinet Secretary, District Collector and NITI Aayog, instead of calling them "Convention, not codified" as the epic says.
-2. Decision 5: Articles cited by statements but missing from LokTantra's 74-Article table show the "not in records yet" explainer until the Constitution feed (5.11); not added here.
-3. Statement content is written by the dev agent against the Constitution text. Review the 23 Offices' statements (one file, `backend/prisma/data/office-powers.ts`) before the prod seed in Task 4.3?
+1. Three bases: constitution / statute / convention, with "Statutory, not in the Constitution" for Cabinet Secretary, District Collector and NITI Aayog.
+2. Missing Articles are added to `ARTICLES_DATA` in this story.
+3. Seed production as soon as the checks pass; review on the live site.
 
 ### References
 
@@ -107,12 +108,41 @@ attorney-general (Art. 76), cabinet-secretary (none: statute), cag (Art. 148-151
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5), single session.
+
 ### Debug Log References
 
 ### Completion Notes List
 
+- Decisions by Kush (2026-12-15): three bases (constitution / statute / convention); missing Articles added here; prod seeded without a review gate.
+- Data: `powerStatements Json @default("[]")` on Institution and Position; `powers` kept and written from the statement texts by `seed.ts` (`powersOf(slug)` throws on a slug without statements). Statements for all 23 Institutions in `backend/prisma/data/office-powers.ts`: 111 statements (97 constitutional, 12 statute, 2 convention), 79 cited Articles; statute: Cabinet Secretary (2), NITI Aayog (3), District Collector (4), district courts (2), ECI party registration (1); convention: PM majority (S.R. Bommai), ECI Model Code of Conduct.
+- Articles: the 51 cited Articles missing from the 74-Article table are in `shared/src/data/constitution/articles-powers-data.ts` (appended to `ARTICLES_DATA`): marginal heading, condensed text of the Article as in force ("…" marks shortened clauses), plain explanation. Caught while writing: Art. 150 now reads "the President may, on the advice of the CAG, prescribe" (the CAG statement says "advises the President", not "prescribes").
+- Read side: `parseStatements` (`lib/data/power-statements.ts`, one Zod schema shared with the seed test) drops invalid entries and logs once per Office. Deviation: an Office with no constitutional article now has provenance "LokTantra records" instead of "Constitution of India; LokTantra records" (found in the browser check: Cabinet Secretary claimed the Constitution).
+- Sheet: section "Powers & Responsibilities"; subheader = first Article (`articleReference`, e.g. "Article 74" for the PM's "Art. 74-75") or the basis label; per-statement Article chips open the citation with that statement's articles and label "<Office>: <statement>"; non-constitutional statements show "<label> · Source: <source>". The old "Constitutional basis:" chip row is gone (per-statement chips replace it).
+- Checks: backend 571 passed / 7 skipped (incl. 4 seed-data tests, 3 parser tests), frontend 121 passed, both typechecks, build, boundaries ok. Trial seed on a throwaway Postgres 16: `db push` + `seed-constitution.ts` + `seed.ts` ran clean, 125 Articles, statements stored. Browser 390×844 and 1280×800 (dev server, office/articles routes served from the trial DB's real profiles): PM section with 4 chips + convention line, Art. 78 chip stacks the citation (2 dialogs), Escape back to the profile; Cabinet Secretary shows the statute label and sources, no chips.
+- `vitest.config.ts` now also runs `prisma/**/*.test.ts`.
+
 ### File List
+
+- backend/prisma/schema.prisma
+- backend/prisma/seed.ts
+- backend/prisma/data/office-powers.ts (new)
+- backend/prisma/data/__tests__/office-powers.test.ts (new)
+- backend/src/lib/data/power-statements.ts (new)
+- backend/src/lib/data/__tests__/power-statements.test.ts (new)
+- backend/src/lib/data/profiles.ts
+- backend/src/lib/data/__tests__/profiles.test.ts
+- backend/src/routes/__tests__/graph-profile.test.ts
+- backend/vitest.config.ts
+- shared/src/types/power-explorer.ts
+- shared/src/data/constitution/articles-data.ts
+- shared/src/data/constitution/articles-powers-data.ts (new)
+- frontend/src/components/power-explorer/profile-model.ts
+- frontend/src/components/power-explorer/__tests__/profile-model.test.ts
+- frontend/src/components/power-explorer/ProfileSheet.tsx
+- frontend/messages/en.json
 
 ## Change Log
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-15: Implemented (dev-story). Status → review.
