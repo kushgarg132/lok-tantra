@@ -1,0 +1,140 @@
+# Story 5.1: Updater Core Pipeline & Data Model
+
+Status: ready-for-dev
+
+<!-- Created by bmad-create-story 2026-12-16 from epics.md Epic 5 (Story 5.1, AR-11, AR-12, NFR-7), architecture.md Decision 8, §5.4 (Neo4j sync contract), §6.1 (updater layout), docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md (§3 components, §6 errors, §7 testing), the Story 1.1/1.2 tenure service and sync queue, the Story 2.4 accountability shapes (Story 5.6 writes them through this pipeline), and the live DB (57 Persons, 0 Tenures, pg_trgm available on shared-postgres but not needed). -->
+
+## Story
+
+As a developer,
+I want a staged change pipeline that any source adapter plugs into,
+so that every feed shares one set of checks, one audit trail and one undo path.
+
+## Acceptance Criteria
+
+1. Prisma models `SourceSnapshot` (unique `[source, key]`), `ExternalId` (unique `[system, value]`), `UpdateRun`, `ChangeProposal` are added as in Architecture Decision 8 (field list: design spec §3.2). The schema change applies cleanly with `prisma db push` (this repo has no migrations folder; additive only).
+2. `SourceAdapter` interface in `backend/src/lib/updater/types.ts`: `id`, `scraperSource`, `schedule`, `expectsItems`, `fetch()`, `parse(doc)`, plus `recordCounts()` for the run guard (Decision 3).
+3. `fetch.ts` stores a content hash per document; a document whose hash is unchanged is not parsed.
+4. `match.ts` resolves a person by `ExternalId`, then by exact normalized name (honorifics stripped) plus one agreeing field (DOB, state code, constituency); otherwise the proposal is `NEEDS_REVIEW` with failed check `unmatched` and the 3 closest candidates by trigram similarity. No AI.
+5. Rules are pure functions `(proposal, context) => failedCheckCode | null`; any failed check sets `NEEDS_REVIEW`.
+6. The run guard holds the whole run (`UpdateRun.status = "held"`, all its proposals `NEEDS_REVIEW`) when `close` proposals exceed max(3, 10%) of the source's active records or `update` proposals exceed 25% of its records.
+7. The applier applies all passing proposals in one `prisma.$transaction`; a proposal that throws is marked `FAILED` and the rest still apply. Each applied proposal writes `DataProvenance` and `EntityEvent` (with before/after).
+8. Undo creates and applies a reverse proposal through the same path.
+9. `run.ts` runs one adapter end to end (fetch → parse → match → validate → apply/queue) and is callable directly (no queue yet).
+10. Vitest: hash skip, each match path, guard thresholds, applier partial failure, undo round-trip, using a test adapter.
+
+## Engineering decisions (made in this story)
+
+1. **Proposal shape.** `types.ts`:
+   ```ts
+   type ProposalOp = "create" | "update" | "close" | "delete"; // "delete" only from undo of a create
+   type ProposalStatus = "PENDING" | "AUTO_APPLIED" | "NEEDS_REVIEW" | "APPROVED" | "REJECTED" | "FAILED";
+   interface PersonHint { system: string; value: string; name: string; dateOfBirth?: string; stateCode?: string; constituency?: string }
+   interface Proposal {               // what parse() returns; no DB ids except entityId when the adapter already knows it
+     entityType: string;              // "person" in this story; "tenure" etc. in 5.4+
+     op: ProposalOp;
+     matchKey: string;                // adapter's natural key, e.g. "myneta:12345"
+     entityId?: string;
+     person?: PersonHint;             // set when the target (or a referenced person) must be matched
+     after: Record<string, unknown>;  // JSON-safe field values (dates as YYYY-MM-DD strings)
+     sourceUrl: string;
+   }
+   interface RawDoc { key: string; url: string; body: string; contentType: string }
+   ```
+   Columns stay `String` as in the design spec (no Prisma enums): the TS unions are the contract. `ChangeProposal.op` accepts `"delete"` (design spec lists create/update/close; undo of a create needs the inverse).
+2. **Entity appliers are a registry.** `apply/index.ts` maps `entityType` → `{ load(tx, id) → before | null, apply(tx, proposal) → { entityId, after }, remove?(tx, id) }`. This story ships only the `person` applier (create, update of the whitelisted fields `name`, `dateOfBirth`, `photoUrl`, `stateCode`, `constituency`, `assets`, `criminalCases`; delete refused when the Person has Tenures or ElectionCandidate rows). Tenure/Position appliers arrive with Story 5.4, which must publish `Neo4jSyncEvent` **after commit** (§5.4): the registry entry returns an optional `afterCommit()` the applier calls once the transaction resolves. The person applier needs none (no person sync event exists yet).
+3. **Guard counts come from the adapter.** The guard needs "the source's active records" and "its records", which only the adapter's domain knows (open Tenures on mapped Offices for 5.4, Persons with a `myneta` ExternalId for 5.6). Hence `recordCounts(): Promise<{ active: number; total: number }>` on `SourceAdapter`. The test adapter returns fixed numbers. Limits are constants in `guard.ts`: `close > Math.max(3, 0.1 * active)` or `update > 0.25 * total` → held.
+4. **Trigram similarity in TypeScript, not pg_trgm.** `match.ts` loads `{ id, name, dateOfBirth, stateCode, constituency }` for all Persons once per run (57 rows today; a few thousand once MPs/MLAs land) and ranks candidates with a small pure `trigramSimilarity(a, b)` (pg_trgm's definition: padded 3-grams of the normalized name, |A∩B| / |A∪B|). No extension, no raw SQL, testable without a DB. `shortcut:` comment: full person scan per run; move to `pg_trgm` + a GIN index if Persons pass ~50k.
+5. **Hash bookkeeping only after the run is stored.** `fetch.ts` `changedDocs(source, docs)` returns docs whose SHA-256 differs from `SourceSnapshot`; `saveSnapshots(source, docs)` upserts them, called by `run.ts` only after all proposals of the run are persisted. A crash mid-run therefore re-parses next time instead of losing changes. `fetch.ts` also exports `httpGet(url)` (global `fetch`, 30 s `AbortSignal.timeout`, `User-Agent: LokTantraUpdater/1.0 (+https://loktantra.161.118.167.148.nip.io)`, throws on non-2xx) for adapters.
+6. **Partial failure = retry without the failed one.** Postgres aborts a transaction on the first error, so the applier runs `prisma.$transaction(async (tx) => …)` over the passing proposals; if proposal *k* throws, the transaction rolls back, *k* is marked `FAILED` (`reviewNote` = error message, never shown to users), and the transaction is re-run with the rest. At most n+1 attempts. Proposals that applied get `AUTO_APPLIED` (or `APPROVED` when applied from review/undo) and `appliedAt` inside the same transaction.
+7. **No duplicate review items.** Before creating a proposal, `run.ts` skips it when an open one (`NEEDS_REVIEW` or `PENDING`) exists with the same `source`, `matchKey`, `op` and identical `after`. Changed content for the same key creates a new proposal (5.3 shows both).
+8. **Provenance and event rows.** Per applied proposal, inside the transaction: `DataSource` upserted by `name = source` (url = the adapter's first doc URL or `sourceUrl`); `DataProvenance { entityType, entityId, sourceId, fetchedAt: run.startedAt, confidence: 1.0, verificationStatus: "VERIFIED", rawData: { sourceUrl, proposalId } }`; `EntityEvent { entityType, entityId, eventType: "updater.<op>", payload: { before, after, proposalId, runId }, source }`.
+9. **Undo.** `undo(proposalId, reviewedBy)` on an applied proposal (`AUTO_APPLIED` or `APPROVED`): update/close → new proposal `op: "update"`, `after` = original `before` (only the keys the original changed); create → `op: "delete"` of the created `entityId`. It is stored in a new `UpdateRun` (`source` = original source, status from the apply result) with `status: "APPROVED"`, `reviewedBy`, `reviewNote: "undo of <id>"`, and applied through the same applier (rules and guard skipped: it is a human action). Undoing an undo works the same way.
+
+## Tasks / Subtasks
+
+- [ ] **Task 1: Data model** (AC: 1)
+  - [ ] 1.1 `backend/prisma/schema.prisma`: add the four models from design spec §3.2 verbatim, with `op` comment listing `delete` (Decision 1). Section banner `// ─── DATA UPDATER (Epic 5) ───`.
+  - [ ] 1.2 `npm run db:generate -w backend`; `npx prisma db push` against the local dev DB (`backend/.env`), confirm only four new tables.
+- [ ] **Task 2: Types, fetch, hash** (AC: 2, 3)
+  - [ ] 2.1 `backend/src/lib/updater/types.ts`: `SourceAdapter` (AC 2 + `recordCounts`), `RawDoc`, `Proposal`, `PersonHint`, `ProposalOp`, `ProposalStatus`, `RuleContext`, `Rule`. `scraperSource: ScraperSource` from `@/types/observability`.
+  - [ ] 2.2 `fetch.ts`: `hashDoc(doc)` (sha256 of `body`), `changedDocs`, `saveSnapshots`, `httpGet` (Decision 5).
+- [ ] **Task 3: Matching** (AC: 4)
+  - [ ] 3.1 `match.ts`: `normalizeName` (lowercase, NFKD + strip combining marks, strip honorifics `shri smt sri shrimati kumari km dr dr. prof adv mr mrs ms late` as whole tokens, drop punctuation, collapse spaces), `trigramSimilarity`, `loadPeople(tx|prisma)`, `matchPerson(hint, people, externalIds)` → `{ personId } | { personId, saveExternalId: true } | { failed: "unmatched", candidates: [{ personId, name, score }] x3 }`. Rule 2 needs exactly one person with the same normalized name **and** at least one of DOB (same YYYY-MM-DD), `stateCode` (case-insensitive) or `constituency` (normalized) equal; two or more hits = unmatched.
+  - [ ] 3.2 Saving the `ExternalId` on a rule-2 match happens inside the apply transaction of that proposal (so an unapplied proposal leaves no mapping).
+- [ ] **Task 4: Rules and guard** (AC: 5, 6)
+  - [ ] 4.1 `rules/index.ts`: `rulesFor(entityType): Rule[]` registry and `validate(proposal, ctx) → string[]` (all failed codes, in rule order). `rules/person.ts`: `after.name` non-empty when present; `dateOfBirth` valid YYYY-MM-DD not in the future; `assets`/`criminalCases` pass `assetsSchema`/`casesSchema` from `@/lib/data/accountability` (reuse, don't copy).
+  - [ ] 4.2 `guard.ts`: `MAX_CLOSE_MIN = 3`, `MAX_CLOSE_RATIO = 0.1`, `MAX_UPDATE_RATIO = 0.25`, `guardRun(proposals, counts) → null | heldReason` (reason names the count and limit, e.g. `"close 5 > max(3, 10% of 20)"`).
+- [ ] **Task 5: Applier and undo** (AC: 7, 8)
+  - [ ] 5.1 `apply/person.ts` (Decision 2) and `apply/index.ts` registry; unknown `entityType` throws (→ `FAILED`).
+  - [ ] 5.2 `apply/apply.ts`: `applyProposals(ids, { status: "AUTO_APPLIED" | "APPROVED", reviewedBy? })` with the retry loop (Decision 6), provenance + event (Decision 8), `before` captured from `load()` inside the transaction and stored on the proposal, then each entry's `afterCommit?.()`.
+  - [ ] 5.3 `apply/undo.ts` (Decision 9). Refuse (throw) when the proposal is not applied.
+- [ ] **Task 6: Run** (AC: 9)
+  - [ ] 6.1 `run.ts` `runAdapter(adapter, { now? })`: create `UpdateRun` (`running`) → `adapter.fetch()` → `changedDocs` → `parse` each → for each proposal: dedupe (Decision 7), match persons (rule 1/2/3), `validate`; store all as `ChangeProposal` (`PENDING` when clean, else `NEEDS_REVIEW` with `failedChecks` and `candidates`) → `guardRun` over the clean ones with `adapter.recordCounts()`: held → all `NEEDS_REVIEW`, run `held`, `heldReason`; else `applyProposals(clean, AUTO_APPLIED)`, run `applied` → `saveSnapshots` → `finishedAt`. Any throw before apply: run `failed`, snapshots not saved, error rethrown (5.2 wraps it in `ScraperRun`/retries). Returns `{ runId, status, counts: { docs, skipped, proposals, applied, review, failed } }`.
+  - [ ] 6.2 `backend/src/lib/updater/index.ts` exports `runAdapter`, `undo`, types. Nothing registers adapters or queues yet (Story 5.2).
+- [ ] **Task 7: Tests** (AC: 10)
+  - [ ] 7.1 Pure: `__tests__/match.test.ts` (normalize, trigram ordering, rule 1, rule 2 by each of DOB/state/constituency, ambiguous name → unmatched, top-3 candidates), `guard.test.ts` (3 closes of 20 active ok, 4 held; 10% of 100 = 10 ok, 11 held; update 25% boundary), `rules.test.ts` (person rules, reuse of accountability schemas).
+  - [ ] 7.2 Mocked Prisma (pattern: `vi.mock("@/lib/db")` as in `profiles.test.ts`): `fetch.test.ts` (unchanged hash skipped, changed parsed, snapshots not saved when the run throws), `apply.test.ts` (proposal 2 of 3 throws → it is `FAILED`, 1 and 3 applied in the retry, provenance + event per applied one), `run.test.ts` with `__tests__/test-adapter.ts` (clean run applies, unmatched goes to review with candidates, guard holds the run, duplicate open proposal not recreated).
+  - [ ] 7.3 Real Postgres round trip `__tests__/updater.integration.test.ts`, `describe.skipIf(!process.env.UPDATER_TEST_DATABASE_URL)`: test adapter creates a Person, updates its assets, undo restores the previous assets, undo of the create deletes the Person; asserts `DataProvenance` and `EntityEvent` rows. Run it once locally against a throwaway database (create `loktantra_updater_test` on shared-postgres with the `LOKTANTRA_*` creds if allowed, `prisma db push --skip-generate` to it, drop it afterwards) and record the result in Completion Notes.
+  - [ ] 7.4 `npm test -w backend`, `npm run typecheck -w backend`.
+- [ ] **Task 8: Deploy** (AC: 1)
+  - [ ] 8.1 Prod: DB dump to `~/backups/loktantra/pre-5.1-<stamp>.dump`; in `/home/ubuntu/deploys/lok-tantra` after `git pull --ff-only`: rebuild backend + worker (`export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker`), then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (plan must show only the four new tables). Check `/api/health` and one existing route. Nothing runs an adapter in prod yet.
+
+## Dev Notes
+
+### What already exists (reuse, don't rebuild)
+
+- `DataSource`, `DataProvenance` (needs `sourceId` → `DataSource`), `EntityEvent`, `ScraperRun`, `AlertEvent` models (`schema.prisma` ~185–226, ~894–941). `DataProvenance.verificationStatus` defaults to `PENDING`; set `VERIFIED`.
+- `tenure.service.ts` (`createTenure`/`updateTenure`/`deleteTenure` + `assertTenureDates`) publishes `Neo4jSyncEvent` after the write via `publishTenureSync` (`lib/neo4j/sync-queue.ts`, which opens Redis at import: never import it at the top of anything a route loads). The 5.4 tenure applier must reuse `assertTenureDates` and publish after commit; not this story.
+- `assetsSchema` / `casesSchema` in `backend/src/lib/data/accountability.ts` (Story 2.4) are the shapes 5.6 proposes: person rules reuse them.
+- `createLogger(source)` in `lib/observability/logger.ts` for logs (`"UPDATER"`), not bare `console`.
+- `ScraperSource` union in `shared/src/types/observability.ts`; `startRun`/`finishRun` in `lib/observability/scraper-run.ts` (5.2 uses them, not this story).
+
+### Guardrails
+
+- Adapters never write domain tables and never call AI (Decision 8, NFR-7). Only `apply/` writes, only inside `$transaction`.
+- No network in tests; `httpGet` is not called by the test adapter.
+- `prisma` singleton from `@/lib/db` only; the transaction client `tx` is passed down, never a new client.
+- Don't touch `src/lib/etl/ingestors/*`, the scheduler or `worker/index.ts`: Story 5.2 removes and rewires them.
+- Don't seed or write updater data to prod; prod only gets the four empty tables.
+- JSON values in `before`/`after`: plain JSON (dates as `YYYY-MM-DD`); convert `Date` from `load()` with the same `ymd` rule as `profiles.ts`.
+- Error text from a failed apply goes to `reviewNote` and logs only, never to a public route.
+
+### Interfaces later stories rely on
+
+- 5.2: `runAdapter(adapter)` throws on fetch failure (so BullMQ retries) and returns counts; zero parsed items when `expectsItems` is checked by 5.2 using `counts.proposals` and the previous run. Note: an all-unchanged-hash run parses nothing on purpose; 5.2 must not alert on `counts.skipped === counts.docs`.
+- 5.3: `ChangeProposal` statuses, `candidates` (`[{ personId, name, score }]`), `applyProposals(ids, { status: "APPROVED", reviewedBy })`, `undo(id, reviewedBy)`, held runs via `UpdateRun.status`.
+- 5.4: tenure applier with `afterCommit` publishing; `recordCounts` = open Tenures on mapped Positions.
+- 5.6: person `update` of `assets`/`criminalCases` with `person` hint `{ system: "myneta", … }`.
+
+### Previous story intelligence
+
+- 2.3/2.4: Zod read side + logging pattern; deploy = dump → rebuild → `db push` → live route checks; report plainly what prod cannot show yet.
+- 1.1/1.2: tenure writes only through `tenure.service.ts`; Neo4j integration tests use `describe.skipIf(!env)`; same pattern for 7.3.
+- Review patterns caught before: assertions drifting between tests, regexes that accept impossible dates, `toISOString()` throwing on Invalid Date (guard with `isNaN(d.getTime())`).
+
+### Questions for Kush (defaults applied; the story proceeds with them)
+
+1. Undo of a `create` deletes the created row (default), refused when the Person already has Tenures or elections. Alternative: creates are not undoable, only rejectable before apply.
+2. Trigram matching in TypeScript (default) rather than enabling `pg_trgm` in the `loktantra` DB.
+
+### References
+
+- [Source: _bmad-output/planning-artifacts/epics.md#Story 5.1, AR-11, AR-12, NFR-7]
+- [Source: _bmad-output/planning-artifacts/architecture.md#Decision 8, §5.4, §6.1 Data Updater]
+- [Source: docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md §3, §6, §7]
+- [Source: backend/prisma/schema.prisma, backend/src/lib/services/tenure.service.ts, backend/src/lib/neo4j/sync-queue.ts, backend/src/lib/data/accountability.ts]
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+## Change Log
+
+- 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
