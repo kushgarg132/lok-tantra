@@ -73,7 +73,7 @@ development_status:
   epic-3: in-progress
   3-1-continuous-scrub-performance-spike: done
   3-2-client-side-tenure-resolver: done
-  3-3-time-travel-scrubber-party-tag-palette: review
+  3-3-time-travel-scrubber-party-tag-palette: done
   3-4-time-rewind-motion-focused-anchor-rule: backlog
   3-5-scrub-in-progress-edge-states: backlog
   epic-3-retrospective: optional
@@ -119,8 +119,8 @@ development_status:
   # Exposure: COVERAGE_PUBLIC off until 13-10.
   epic-8: in-progress
   8-1-migrations-baseline-ci-and-pre-migration-backups: review
-  8-2-contact-purge: ready-for-dev
-  8-3-jurisdictions-and-parliament-seats: ready-for-dev
+  8-2-contact-purge: review
+  8-3-jurisdictions-and-parliament-seats: review
   8-4-sources-provenance-aliases-and-freshness: ready-for-dev
   8-5-suppression-in-the-data-layer: backlog
   8-6-admin-hide: backlog
