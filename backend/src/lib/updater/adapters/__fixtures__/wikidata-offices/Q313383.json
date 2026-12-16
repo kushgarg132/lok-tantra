@@ -1,0 +1,141 @@
+{
+ "head": {
+  "vars": [
+   "st",
+   "holder",
+   "label",
+   "birth",
+   "image",
+   "start",
+   "startPrec",
+   "end",
+   "endPrec"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/q9513-3485007C-A20B-4BD6-943F-FC77A24D8A7B"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q9513"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2002-07-25T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "end": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2007-07-25T00:00:00Z"
+    },
+    "endPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "label": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "A. P. J. Abdul Kalam"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1931-10-15T00:00:00Z"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/A.%20P.%20J.%20Abdul%20Kalam.jpg"
+    }
+   },
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/Q16845347-5677c3cd-45d8-6d47-255c-2f77f5444441"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q16845347"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2017-07-25T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "end": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2022-07-25T00:00:00Z"
+    },
+    "endPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "label": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Ram Nath Kovind"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1945-10-01T00:00:00Z"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Ram%20Nath%20Kovind%20official%20portrait.jpg"
+    }
+   },
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/Q19901232-6924241A-7C6E-421C-919E-92DE62663898"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19901232"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2022-07-25T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "label": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Droupadi Murmu"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1958-06-20T00:00:00Z"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/President%20of%20India%20Droupadi%20Murmu%20official%20portrait%20%28cropped%29.jpg"
+    }
+   }
+  ]
+ }
+}

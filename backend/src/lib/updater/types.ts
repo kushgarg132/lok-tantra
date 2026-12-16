@@ -31,7 +31,8 @@ export interface Proposal {
 
 export interface MatchCandidate { personId: string; name: string; score: number }
 
-export interface RuleContext { now: Date }
+/** `extra[entityType]`: data a rule set loaded once for the run (rules/index.ts `prepareRules`). */
+export interface RuleContext { now: Date; extra?: Record<string, unknown> }
 
 /** A pure check: the failed-check code, or null when the proposal passes. */
 export type Rule = (proposal: Proposal, ctx: RuleContext) => string | null;
@@ -46,6 +47,8 @@ export interface SourceAdapter {
   /** HTTP only; no DB writes, no AI. */
   fetch(): Promise<RawDoc[]>;
   parse(doc: RawDoc): Promise<Proposal[]>;
+  /** Source items in a doc, for the zero-items check, when proposals are only emitted for changes (default: valid proposals). */
+  countItems?(doc: RawDoc): number;
   /** Records this source maintains, for the run guard: `active` (e.g. open Tenures) and `total`. */
   recordCounts(): Promise<{ active: number; total: number }>;
 }

@@ -1,0 +1,185 @@
+{
+ "head": {
+  "vars": [
+   "st",
+   "holder",
+   "label",
+   "birth",
+   "image",
+   "start",
+   "startPrec",
+   "end",
+   "endPrec"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/Q1047-341aa77b-40f4-2686-02c0-d8952751d4cb"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1047"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1947-08-15T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "end": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1964-05-27T00:00:00Z"
+    },
+    "endPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "label": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Jawaharlal Nehru"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1889-11-14T00:00:00Z"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Jawaharlal%20Nehru%2C%20circa%201925.jpg"
+    }
+   },
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/Q1058-ddad0908-4e1d-35fb-5013-ab40b9934572"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1058"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2014-05-26T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "label": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Narendra Modi"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1950-09-17T00:00:00Z"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Prime%20Minister%20Of%20Bharat%20Shri%20Narendra%20Damodardas%20Modi.jpg"
+    }
+   },
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/Q233289-9ce14e52-44b2-f140-7e33-c4108e7e70e2"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q233289"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1996-05-16T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "end": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1996-06-01T00:00:00Z"
+    },
+    "endPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "label": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Atal Bihari Vajpayee"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1924-12-25T00:00:00Z"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Atal%20Bihari%20Vajpayee%20%28crop%202%29.jpg"
+    }
+   },
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/q233289-40FA3507-D20F-4520-BB74-865B9E4D0EE1"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q233289"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1998-03-19T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "end": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2004-05-19T00:00:00Z"
+    },
+    "endPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "label": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Atal Bihari Vajpayee"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1924-12-25T00:00:00Z"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Atal%20Bihari%20Vajpayee%20%28crop%202%29.jpg"
+    }
+   }
+  ]
+ }
+}

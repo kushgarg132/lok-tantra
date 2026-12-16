@@ -24,6 +24,7 @@ const SOURCE_LABELS: Record<string, string> = {
   SUPREME_COURT:"Supreme Court",
   INDIA_CODE_API: "India Code API",
   IMAGE_INGEST: "Image Ingest",
+  WIKIDATA:     "Wikidata",
 };
 
 function fmt(ms: number): string {

@@ -1,0 +1,63 @@
+{
+ "head": {
+  "vars": [
+   "st",
+   "holder",
+   "label",
+   "birth",
+   "image",
+   "start",
+   "startPrec",
+   "end",
+   "endPrec"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/Q376255-90AC5823-195D-4705-99F7-43020BC04234"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q376255"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1998-01-01T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "9"
+    },
+    "end": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2002-01-01T00:00:00Z"
+    },
+    "endPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "9"
+    },
+    "label": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "G. M. C. Balayogi"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1951-10-01T00:00:00Z"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/G.M.C.Balayogi.jpg"
+    }
+   }
+  ]
+ }
+}

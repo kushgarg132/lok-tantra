@@ -1,8 +1,9 @@
 import { personApplier } from "./person";
+import { tenureApplier } from "./tenure";
 import type { EntityApplier } from "./types";
 
-// Tenure/Position appliers arrive with Story 5.4 (they must publish Neo4jSyncEvent in afterCommit).
-const APPLIERS: Record<string, EntityApplier> = { person: personApplier };
+// Appliers that touch the graph publish Neo4jSyncEvent in afterCommit (Architecture §5.4).
+const APPLIERS: Record<string, EntityApplier> = { person: personApplier, tenure: tenureApplier };
 
 export function applierFor(entityType: string): EntityApplier {
   const a = APPLIERS[entityType];

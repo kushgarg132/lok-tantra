@@ -87,7 +87,7 @@ export async function finishRun(runId: string | null, source: ScraperSource, opt
 
 export async function getScraperHealth(): Promise<ScraperHealth[]> {
   const sources: ScraperSource[] = [
-    "ADR_MYNETA", "ECI_PORTAL", "PRS_INDIA", "SUPREME_COURT", "INDIA_CODE_API", "IMAGE_INGEST",
+    "ADR_MYNETA", "ECI_PORTAL", "PRS_INDIA", "SUPREME_COURT", "INDIA_CODE_API", "IMAGE_INGEST", "WIKIDATA",
   ];
   const r = getRedis();
 

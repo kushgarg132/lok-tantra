@@ -19,6 +19,7 @@ const SOURCE_PROBE_URLS: Partial<Record<ScraperSource, string>> = {
   PRS_INDIA:     "https://prsindia.org",
   SUPREME_COURT: "https://sci.gov.in",
   INDIA_CODE_API:"https://api.indiacode.nic.in",
+  WIKIDATA:      "https://query.wikidata.org",
 };
 
 // Dead-letter queue for jobs that have exhausted all retries

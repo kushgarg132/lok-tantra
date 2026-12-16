@@ -13,6 +13,8 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:political": "tsx prisma/seed-political.ts",
+    "db:seed:external-ids": "tsx prisma/seed-external-ids.ts",
+    "report:tenures": "tsx scripts/tenure-coverage.ts",
     "db:seed:all": "npm run db:seed && npm run db:seed:political",
     "db:studio": "prisma studio",
     "ingest:es": "tsx scripts/ingest-es.ts",

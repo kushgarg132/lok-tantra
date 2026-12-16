@@ -1,0 +1,131 @@
+{
+ "head": {
+  "vars": [
+   "st",
+   "holder",
+   "label",
+   "birth",
+   "image",
+   "start",
+   "startPrec",
+   "end",
+   "endPrec"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/Q106481418-6F97D6F0-C5DB-4BD0-B3E8-E7210D5DF663"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q106481418"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2021-04-13T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "end": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2022-05-14T00:00:00Z"
+    },
+    "endPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "label": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Sushil Chandra"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Sushil%20Chandra%2C%20Election%20Commissioner%20of%20India%20%28cropped%29.jpg"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1957-05-15T00:00:00Z"
+    }
+   },
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/Q112220939-5d190610-4979-ec1f-3aef-780736ea1a79"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q112220939"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2022-05-15T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "label": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Rajiv Kumar"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Chief%20Election%20Commissioner%20of%20India%20Rajiv%20Kumar.jpg"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1960-02-19T00:00:00Z"
+    }
+   },
+   {
+    "st": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/statement/Q124883782-df9a3af2-4faa-b064-b87d-8449acc63297"
+    },
+    "holder": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q124883782"
+    },
+    "start": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2025-02-19T00:00:00Z"
+    },
+    "startPrec": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "label": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Gyanesh Kumar"
+    },
+    "image": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Election%20Commissioner%20Shri%20Gyanesh%20Kumar.jpg"
+    },
+    "birth": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1964-01-27T00:00:00Z"
+    }
+   }
+  ]
+ }
+}

@@ -7,8 +7,8 @@ import type { Tx } from "./apply/types";
 import { changedDocs, saveSnapshots } from "./fetch";
 import { guardRun } from "./guard";
 import { stableJson } from "./json";
-import { extKey, matchPerson, type PersonRow } from "./match";
-import { validate } from "./rules";
+import { extKey, matchPerson, normalizeName, type PersonRow } from "./match";
+import { prepareRules, validate } from "./rules";
 import type { MatchCandidate, Proposal, RunStatus, SourceAdapter } from "./types";
 
 export { stableJson };
@@ -39,6 +39,11 @@ function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>,
     if (hintsSeen.has(key) || "personId" in m) {
       s.failedChecks.push("exists");
       if ("personId" in m) s.candidates = people.filter((x) => x.id === m.personId).map((x) => ({ personId: x.id, name: x.name, score: 1 }));
+    } else {
+      // Same normalized name, nothing to tell them apart: a human decides whether it is the same person (Story 5.4).
+      const n = normalizeName(p.person.name);
+      const same = n ? people.filter((x) => normalizeName(x.name) === n) : [];
+      if (same.length) { s.failedChecks.push("possible_duplicate"); s.candidates = same.slice(0, 3).map((x) => ({ personId: x.id, name: x.name, score: 1 })); }
     }
     hintsSeen.add(key);
     return;
@@ -78,7 +83,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     for (const d of changed) {
       const ps = await adapter.parse(d);
       parsed.push(...ps);
-      items.set(d.key, ps.filter(isValid).length);
+      items.set(d.key, adapter.countItems ? adapter.countItems(d) : ps.filter(isValid).length);
     }
     const emptied = changed.filter((d) => items.get(d.key) === 0 && (d.prevItems ?? 0) > 0);
     if (adapter.expectsItems && emptied.length) throw new ZeroItemsError(adapter.id, run.id, emptied.map((d) => ({ key: d.key, previousItems: d.prevItems! })));
@@ -108,11 +113,12 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     ]) : [[] as PersonRow[], []];
     const extMap = new Map(ext.map((e) => [extKey(e.system, e.value), e.entityId]));
 
+    const extra = await prepareRules(fresh.filter(isValid));
     const hintsSeen = new Set<string>();
     const staged: Staged[] = [];
     let unchanged = 0;
     for (const p of fresh) {
-      const s: Staged = { p, entityId: p.entityId ?? null, failedChecks: validate(p, { now }), candidates: null };
+      const s: Staged = { p, entityId: p.entityId ?? null, failedChecks: validate(p, { now, extra }), candidates: null };
       if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, hintsSeen);
       if (await isNoOp(s)) { unchanged++; continue; }
       staged.push(s);

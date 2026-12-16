@@ -1,20 +1,12 @@
 import { prisma } from "@/lib/db";
 import { publishTenureSync } from "@/lib/neo4j/sync-queue";
 import type { Prisma } from "@prisma/client";
+import { assertTenureDates, type DateInput } from "./tenure-dates";
 
 // Every Tenure write goes through here so Neo4j stays in sync (Architecture §5.4).
 // Events are published only after the row is committed.
 
-type DateInput = Date | string | null | undefined;
-
-/** Throws before the write if a date is invalid or the tenure ends before it starts. */
-export function assertTenureDates(startDate: DateInput, endDate: DateInput): void {
-  const start = startDate == null ? null : new Date(startDate);
-  const end = endDate == null ? null : new Date(endDate);
-  if (start && Number.isNaN(start.getTime())) throw new Error("Tenure startDate is not a valid date");
-  if (end && Number.isNaN(end.getTime())) throw new Error("Tenure endDate is not a valid date");
-  if (start && end && end < start) throw new Error("Tenure endDate is before startDate");
-}
+export { assertTenureDates };
 
 export async function createTenure(data: Prisma.TenureUncheckedCreateInput) {
   assertTenureDates(data.startDate, data.endDate);
