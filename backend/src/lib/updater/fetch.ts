@@ -62,10 +62,27 @@ function gate(host: string): Promise<void> {
   return turn;
 }
 
-async function rawGet(url: string, accept: string) {
+const MAX_REDIRECTS = 5;
+
+/** One gated request. `follow` only for robots.txt (RFC 9309 asks to follow); data requests redirect by hand through httpGet. */
+async function rawGet(url: string, accept: string, follow = false) {
   await gate(new URL(url).host);
-  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: accept }, signal: AbortSignal.timeout(30_000) });
-  return res;
+  return fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: accept }, redirect: follow ? "follow" : "manual", signal: AbortSignal.timeout(30_000) });
+}
+
+/** Reads at most `max` bytes of the body, then stops the download. */
+async function readCapped(res: Response, max: number): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let n = 0;
+  while (n < max) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); n += value.length;
+  }
+  await reader.cancel().catch(() => {});
+  return Buffer.concat(chunks).subarray(0, max).toString("utf8");
 }
 
 /** Longest-match Allow/Disallow for our token, else `*`; only the directives we honour. */
@@ -85,8 +102,10 @@ export function parseRobots(text: string): Pick<Robots, "rules" | "delayMs"> {
     if (k === "allow" || k === "disallow") { if (v) cur.rules.push({ allow: k === "allow", path: v }); } // empty Disallow = allow all
     else if (k === "crawl-delay") cur.delay = Math.max(0, Number(v) || 0);
   }
-  const g = groups.find((x) => x.agents.some((a) => a !== "*" && UA_TOKEN.includes(a))) ?? groups.find((x) => x.agents.includes("*"));
-  return { rules: g?.rules ?? [], delayMs: Math.min(MAX_GAP_MS, (g?.delay ?? 0) * 1000) };
+  // RFC 9309: our product token exactly (case-insensitive), else `*`; groups naming the same agent are merged.
+  const ours = groups.filter((x) => x.agents.includes(UA_TOKEN));
+  const picked = ours.length ? ours : groups.filter((x) => x.agents.includes("*"));
+  return { rules: picked.flatMap((g) => g.rules), delayMs: Math.min(MAX_GAP_MS, Math.max(0, ...picked.map((g) => g.delay)) * 1000) };
 }
 
 const rulePattern = (path: string) => new RegExp("^" + path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\\$$/, "$"));
@@ -99,25 +118,26 @@ export function robotsAllows(rules: Robots["rules"], pathAndQuery: string): bool
   return best?.allow ?? true;
 }
 
-/** robots.txt once per host, cached 24 h: 404/410 allow all; 401/403 and errors (cached 5 min) disallow all. */
+/** robots.txt once per origin, cached 24 h: 404/410 allow all; 401/403 and errors (cached 5 min) disallow all. */
 function robotsFor(u: URL): Promise<Robots> {
-  const hit = robotsCache.get(u.host);
+  const hit = robotsCache.get(u.origin);
   if (hit && hit.expires > clock.now()) return Promise.resolve(hit);
-  let p = robotsPending.get(u.host); // concurrent first callers share one fetch
-  if (!p) { p = loadRobots(u).finally(() => robotsPending.delete(u.host)); robotsPending.set(u.host, p); }
+  let p = robotsPending.get(u.origin); // concurrent first callers share one fetch
+  if (!p) { p = loadRobots(u).finally(() => robotsPending.delete(u.origin)); robotsPending.set(u.origin, p); }
   return p;
 }
 
 async function loadRobots(u: URL): Promise<Robots> {
-  const set = (r: Omit<Robots, "expires">, ttl: number) => { const v = { ...r, expires: clock.now() + ttl }; robotsCache.set(u.host, v); return v; };
+  const set = (r: Omit<Robots, "expires">, ttl: number) => {
+    const h = hosts.get(u.host);
+    if (h) h.gap = Math.max(MIN_GAP_MS, r.delayMs); // every load resets the gap, so an old Crawl-delay does not linger
+    const v = { ...r, expires: clock.now() + ttl }; robotsCache.set(u.origin, v); return v;
+  };
   try {
-    const res = await rawGet(`${u.origin}/robots.txt`, "text/plain");
+    const res = await rawGet(`${u.origin}/robots.txt`, "text/plain", true);
     if (res.status === 404 || res.status === 410) return set({ rules: [], delayMs: 0 }, ROBOTS_TTL_MS);
     if (!res.ok) return set({ rules: [{ allow: false, path: "/" }], delayMs: 0 }, res.status === 401 || res.status === 403 ? ROBOTS_TTL_MS : ROBOTS_FAIL_TTL_MS);
-    const parsed = parseRobots((await res.text()).slice(0, ROBOTS_MAX_BYTES));
-    const h = hosts.get(u.host);
-    if (h) h.gap = Math.max(MIN_GAP_MS, parsed.delayMs);
-    return set(parsed, ROBOTS_TTL_MS);
+    return set(parseRobots(await readCapped(res, ROBOTS_MAX_BYTES)), ROBOTS_TTL_MS);
   } catch {
     return set({ rules: [{ allow: false, path: "/" }], delayMs: 0 }, ROBOTS_FAIL_TTL_MS);
   }
@@ -137,15 +157,31 @@ export const ROBOTS_API_EXCEPTIONS: { host: string; path: string; reason: string
 ];
 const robotsException = (u: URL) => ROBOTS_API_EXCEPTIONS.some((e) => e.host === u.host && u.pathname === e.path);
 
-/** The only way adapters reach the network: robots.txt honoured (except ROBOTS_API_EXCEPTIONS), 1 request/s per host, identifying User-Agent, 30 s timeout, 20 MB cap, throws on non-2xx. */
+/** Retry-After as seconds or an HTTP-date, in seconds from now. */
+function retryAfter(h: string | null): number | undefined {
+  if (!h?.trim()) return undefined;
+  const n = Number(h);
+  if (Number.isFinite(n)) return Math.max(0, n);
+  const t = Date.parse(h);
+  return Number.isNaN(t) ? undefined : Math.max(0, Math.ceil((t - clock.now()) / 1000));
+}
+
+/** The only way adapters reach the network: robots.txt honoured (except ROBOTS_API_EXCEPTIONS) on every redirect hop, 1 request/s per host, identifying User-Agent, 30 s timeout, 20 MB cap, throws on non-2xx. */
 export async function httpGet(url: string, accept = "*/*"): Promise<RawDoc & { status: number }> {
-  const u = new URL(url);
-  const robots = await robotsFor(u);
-  if (!robotsException(u) && !robotsAllows(robots.rules, u.pathname + u.search)) throw new RobotsDisallowedError(url);
-  const res = await rawGet(url, accept);
+  let target = url, res: Response;
+  for (let hop = 0; ; hop++) { // each redirect hop is checked against its own robots.txt and gated on its own host
+    const u = new URL(target);
+    const robots = await robotsFor(u);
+    if (!robotsException(u) && !robotsAllows(robots.rules, u.pathname + u.search)) throw new RobotsDisallowedError(target);
+    res = await rawGet(target, accept);
+    const loc = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!loc) break;
+    if (hop >= MAX_REDIRECTS) throw new Error(`GET ${url}: more than ${MAX_REDIRECTS} redirects`);
+    target = new URL(loc, target).toString();
+  }
   if (!res.ok) {
-    const retryAfterSec = Number(res.headers.get("retry-after")) || undefined;
-    throw Object.assign(new Error(`GET ${url} failed: HTTP ${res.status}${retryAfterSec ? ` (retry-after ${retryAfterSec}s)` : ""}`), { httpStatus: res.status, retryAfterSec });
+    const retryAfterSec = retryAfter(res.headers.get("retry-after"));
+    throw Object.assign(new Error(`GET ${url} failed: HTTP ${res.status}${retryAfterSec !== undefined ? ` (retry-after ${retryAfterSec}s)` : ""}`), { httpStatus: res.status, retryAfterSec });
   }
   if (Number(res.headers.get("content-length") ?? 0) > MAX_BYTES) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);
   const body = await res.text();

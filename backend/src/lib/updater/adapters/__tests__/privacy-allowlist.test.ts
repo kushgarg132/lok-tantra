@@ -59,6 +59,11 @@ describe("privacy allow-list", () => {
     expect(scanProposals(ps)).toEqual([]);
   });
 
+  it("a free-text key is skipped only as a top-level after string, and place names pass", () => {
+    const ps: Proposal[] = [{ entityType: "person", op: "update", matchKey: "t:1", after: { note: "x", nested: { note: "PAN ABCDE1234F" }, constituency: "Bidhan Nagar" }, sourceUrl: "https://example.org/x" }];
+    expect(scanProposals(ps, ["note"])).toEqual([expect.stringContaining("after.nested.note: looks like pan")]);
+  });
+
   it("the gate can fail: a leaking adapter is caught", () => {
     const leak: Proposal[] = [{ entityType: "person", op: "update", matchKey: "t:1", after: { phone: "x", remark: "id 1234 5678 9012" }, sourceUrl: "https://example.org/x" }];
     expect(scanProposals(leak)).toEqual(expect.arrayContaining([expect.stringContaining("key name"), expect.stringContaining("aadhaar")]));

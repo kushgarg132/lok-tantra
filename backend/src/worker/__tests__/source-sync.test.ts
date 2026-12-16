@@ -13,6 +13,7 @@ vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.
 
 import { deadLettered, processSourceSync, registerSourceSchedules } from "@/worker/source-sync";
 import { ZeroItemsError } from "@/lib/updater/run";
+import { AdapterSchemaError } from "@/lib/updater/contract";
 import { testAdapter } from "@/lib/updater/__tests__/test-adapter";
 
 const a = { ...testAdapter([]), id: "alpha", cadence: "0 */6 * * *" };
@@ -95,6 +96,14 @@ describe("processSourceSync", () => {
     const run = vi.fn().mockRejectedValue(boom);
     await expect(processSourceSync({ id: "j3", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never })).rejects.toBe(boom);
     expect(alertCreate).not.toHaveBeenCalled();
+  });
+
+  it("fails a schema violation without retry, and the dlq path alerts it", async () => {
+    const run = vi.fn().mockRejectedValue(new AdapterSchemaError("alpha", "doc-1", "after.phone"));
+    const err = await processSourceSync({ id: "j5", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never }).catch((e) => e);
+    expect(err).toBeInstanceOf(UnrecoverableError);
+    expect(err.message).toMatch(/after\.phone/);
+    expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, err)).toBe(true);
   });
 });
 

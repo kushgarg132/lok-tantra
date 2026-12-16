@@ -1,3 +1,4 @@
+import { parseExpression } from "cron-parser";
 import { z } from "zod";
 import { redactPII } from "./redact";
 import type { Proposal, ProposalOp, SourceAdapter } from "./types";
@@ -29,8 +30,16 @@ export const proposalSchema = (entityType: string, op: ProposalOp, after: z.ZodT
 export function assertProposals(adapter: Pick<SourceAdapter, "id" | "schema">, docKey: string, proposals: Proposal[]): void {
   for (const p of proposals) {
     const r = adapter.schema.safeParse(p);
-    if (!r.success) throw new AdapterSchemaError(adapter.id, docKey, r.error.issues[0].path.join("."));
+    if (!r.success) throw new AdapterSchemaError(adapter.id, docKey, deepestPath(r.error.issues[0]).join("."));
   }
+}
+
+/** zod 3 reports a failed union as one `invalid_union` issue at the root: name the deepest path any branch reached instead. */
+function deepestPath(issue: z.ZodIssue): (string | number)[] {
+  if (issue.code !== "invalid_union") return issue.path;
+  let best = issue.path;
+  for (const e of issue.unionErrors) for (const i of e.issues) { const p = deepestPath(i); if (p.length > best.length) best = p; }
+  return best;
 }
 
 /** Masks PII in the adapter's declared free-text fields (top-level keys of `after`), in place. */
@@ -43,27 +52,46 @@ export function redactFreeText(adapter: Pick<SourceAdapter, "freeTextFields">, p
   }
 }
 
-/** Top-level `after` keys a schema can carry (walks unions and objects); null when it cannot tell (e.g. z.any()). */
-function afterKeys(schema: z.ZodTypeAny): Set<string> | null {
-  if (schema instanceof z.ZodUnion) {
-    const parts = (schema.options as z.ZodTypeAny[]).map(afterKeys);
-    return parts.some((p) => !p) ? null : new Set(parts.flatMap((p) => Array.from(p!)));
+const unwrap = (t: z.ZodTypeAny): z.ZodTypeAny =>
+  t instanceof z.ZodOptional || t instanceof z.ZodNullable ? unwrap(t.unwrap()) : t instanceof z.ZodDefault ? unwrap(t._def.innerType) : t;
+
+/** Path of the first place the schema could let an unknown key through, or null when every object is `.strict()`. */
+function looseAt(t: z.ZodTypeAny, path: string): string | null {
+  t = unwrap(t);
+  if (t instanceof z.ZodObject) {
+    if (t._def.unknownKeys !== "strict") return path || "(root)";
+    for (const [k, v] of Object.entries(t.shape as Record<string, z.ZodTypeAny>)) { const r = looseAt(v, path ? `${path}.${k}` : k); if (r) return r; }
+    return null;
   }
-  if (!(schema instanceof z.ZodObject)) return null;
-  const after = schema.shape.after as z.ZodTypeAny | undefined;
-  return after instanceof z.ZodObject ? new Set(Object.keys(after.shape)) : null;
+  if (t instanceof z.ZodUnion || t instanceof z.ZodDiscriminatedUnion) {
+    for (const o of t.options as z.ZodTypeAny[]) { const r = looseAt(o, path); if (r) return r; }
+    return null;
+  }
+  if (t instanceof z.ZodArray) return looseAt(t.element, `${path}[]`);
+  if (t instanceof z.ZodAny || t instanceof z.ZodUnknown || t instanceof z.ZodRecord || t instanceof z.ZodEffects || t instanceof z.ZodLazy || t instanceof z.ZodIntersection) return path || "(root)";
+  return null; // scalars, literals, enums
 }
 
+/** Proposal branches of the schema (a strict object or a union of them). */
+const branches = (t: z.ZodTypeAny): z.ZodTypeAny[] =>
+  t instanceof z.ZodUnion || t instanceof z.ZodDiscriminatedUnion ? (t.options as z.ZodTypeAny[]).flatMap(branches) : [t];
+
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-const CRON = /^\S+ \S+ \S+ \S+ \S+$/;
 
 /** Load-time check of a registered adapter (adapters/index.ts). */
 export function checkAdapter(a: SourceAdapter): void {
   if (!KEBAB.test(a.id)) throw new Error(`adapter id must be kebab-case: ${a.id}`);
-  if (!CRON.test(a.cadence)) throw new Error(`${a.id}: cadence must be a 5-field cron pattern`);
-  const keys = afterKeys(a.schema);
+  const cronOk = a.cadence.trim().split(/\s+/).length === 5 && (() => { try { parseExpression(a.cadence); return true; } catch { return false; } })();
+  if (!cronOk) throw new Error(`${a.id}: cadence must be a valid 5-field cron pattern`);
+  const loose = looseAt(a.schema, "");
+  if (loose) throw new Error(`${a.id}: schema must be .strict() objects only (loose at ${loose})`);
+  const afters = branches(a.schema)
+    .map((b) => (b instanceof z.ZodObject ? unwrap(b.shape.after as z.ZodTypeAny) : undefined))
+    .filter((o): o is z.AnyZodObject => o instanceof z.ZodObject);
   for (const f of a.freeTextFields ?? []) {
-    if (!f) throw new Error(`${a.id}: empty freeTextFields entry`);
-    if (keys && !keys.has(f)) throw new Error(`${a.id}: freeTextFields "${f}" is not a key of the schema's after`);
+    const types = afters.map((o) => o.shape[f] as z.ZodTypeAny | undefined).filter((t): t is z.ZodTypeAny => !!t);
+    if (!types.length) throw new Error(`${a.id}: freeTextFields "${f}" is not a key of the schema's after`);
+    // Only strings are redacted: a free-text field of another type would be neither redacted nor scanned.
+    if (!types.every((t) => unwrap(t) instanceof z.ZodString)) throw new Error(`${a.id}: freeTextFields "${f}" must be a string in every branch`);
   }
 }

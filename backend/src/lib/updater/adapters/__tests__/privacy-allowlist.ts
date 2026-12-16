@@ -1,11 +1,14 @@
 import { PII, PII_KEY } from "../../redact";
 import type { Proposal } from "../../types";
 
-/** Findings (path + reason, never the value) for structured keys/values that look like personal data. `freeText` keys are skipped (they go through redactPII). */
+/**
+ * Findings (path + reason, never the value) for structured keys/values that look like personal data. A `freeText` key is
+ * skipped only where the runner redacts it: a string at the top level of `after` (redactFreeText).
+ */
 export function scanProposals(proposals: Proposal[], freeText: readonly string[] = []): string[] {
   const out: string[] = [];
   const walk = (v: unknown, path: string, key: string) => {
-    if (freeText.includes(key)) return;
+    if (typeof v === "string" && /^#\d+\.after\.[^.[]+$/.test(path) && freeText.includes(key)) return;
     if (PII_KEY.test(key)) out.push(`${path}: key name`);
     if (typeof v === "string") {
       // URLs: only email-like text, after dropping the query string (Wikidata ids and Commons file names carry digit runs).

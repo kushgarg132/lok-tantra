@@ -6,6 +6,7 @@ import { createLogger } from "@/lib/observability/logger";
 import { ADAPTERS } from "@/lib/updater/adapters";
 import { HELD_RULE, raiseReviewAlerts } from "@/lib/updater/review";
 import { runAdapter, ZeroItemsError } from "@/lib/updater/run";
+import { AdapterSchemaError } from "@/lib/updater/contract";
 import type { SourceAdapter } from "@/lib/updater/types";
 
 // Data updater queue (Story 5.2): one job = one adapter run (Architecture Decision 8).
@@ -61,6 +62,7 @@ async function processRun(job: Pick<Job, "id" | "data">, adapter: SourceAdapter,
       { source: adapter.scraperSource, jobId: job.id },
     );
   } catch (e) {
+    if (e instanceof AdapterSchemaError) throw new UnrecoverableError(e.message); // deterministic: a retry parses the same output; dlq alerts
     if (!(e instanceof ZeroItemsError)) throw e; // retried by BullMQ, then dlq
     try {
       // One open alert per adapter: the next scheduled runs fail the same way until the adapter is fixed.

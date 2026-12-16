@@ -77,7 +77,59 @@ describe("httpGet politeness", () => {
   });
 });
 
+describe("httpGet review fixes", () => {
+  const stub = (routes: Record<string, () => Response>) => vi.stubGlobal("fetch", async (url: string, init: { headers: Record<string, string>; redirect?: string }) => {
+    calls.push({ url, at: now, ua: init.headers["User-Agent"] });
+    return (routes[url] ?? (() => (url.endsWith("/robots.txt") ? new Response("", { status: 404 }) : new Response("{}", { status: 200 }))))();
+  });
+
+  it("re-checks robots.txt and the host gap on every redirect hop, and caps the hops", async () => {
+    stub({
+      "https://a.test/1": () => new Response(null, { status: 301, headers: { location: "https://b.test/private/x" } }),
+      "https://b.test/robots.txt": () => new Response("User-agent: *\nDisallow: /private", { status: 200 }),
+      "https://a.test/2": () => new Response(null, { status: 302, headers: { location: "/3" } }),
+      "https://a.test/loop": () => new Response(null, { status: 302, headers: { location: "/loop" } }),
+    });
+    await expect(httpGet("https://a.test/1")).rejects.toBeInstanceOf(RobotsDisallowedError);
+    expect(data().map((c) => c.url)).toEqual(["https://a.test/1"]); // nothing fetched on b
+    calls.length = 0;
+    await expect(httpGet("https://a.test/2")).resolves.toMatchObject({ status: 200 });
+    const hops = data().map((c) => c.at);
+    expect(hops[1] - hops[0]).toBeGreaterThanOrEqual(1000);
+    await expect(httpGet("https://a.test/loop")).rejects.toThrow(/more than 5 redirects/);
+  });
+
+  it("reads robots.txt once per origin, at most 512 KB of it", async () => {
+    stub({ "https://a.test/robots.txt": () => new Response("User-agent: *\n#" + "x".repeat(600 * 1024) + "\nDisallow: /", { status: 200 }) });
+    await expect(httpGet("https://a.test/1")).resolves.toBeTruthy(); // the Disallow past the cap is not read
+    await httpGet("http://a.test/1");
+    expect(calls.filter((c) => c.url.endsWith("/robots.txt")).map((c) => c.url)).toEqual(["https://a.test/robots.txt", "http://a.test/robots.txt"]);
+  });
+
+  it("drops an old Crawl-delay when robots.txt is reloaded without one", async () => {
+    let body = "User-agent: *\nCrawl-delay: 5";
+    stub({ "https://a.test/robots.txt": () => new Response(body, { status: 200 }) });
+    await httpGet("https://a.test/1");
+    now += 25 * 3600_000; body = "User-agent: *";
+    await httpGet("https://a.test/2"); await httpGet("https://a.test/3");
+    const [, last2, last3] = data().map((c) => c.at);
+    expect(last3 - last2).toBe(1000);
+  });
+
+  it("reads Retry-After as an HTTP-date too", async () => {
+    stub({ "https://a.test/1": () => new Response("", { status: 503, headers: { "retry-after": new Date(now + 30_000).toUTCString() } }) });
+    await expect(httpGet("https://a.test/1")).rejects.toMatchObject({ httpStatus: 503, retryAfterSec: 30 });
+  });
+});
+
 describe("robots parsing", () => {
+  it("an empty or partial User-agent is not ours; same-agent groups merge", () => {
+    const r = parseRobots("User-agent:\nDisallow: /\n\nUser-agent: updater\nDisallow: /\n\nUser-agent: *\nDisallow: /a\n\nUser-agent: *\nDisallow: /b");
+    expect(robotsAllows(r.rules, "/c")).toBe(true);
+    expect(robotsAllows(r.rules, "/a")).toBe(false);
+    expect(robotsAllows(r.rules, "/b")).toBe(false);
+  });
+
   it("prefers our token's group, honours $ and wildcards", () => {
     const r = parseRobots("User-agent: *\nDisallow: /\n\nUser-agent: LokTantraUpdater\nDisallow: /*.pdf$\nCrawl-delay: 2");
     expect(r.delayMs).toBe(2000);
