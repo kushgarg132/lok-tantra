@@ -14,6 +14,19 @@ inputDocuments:
   - "docs/etl-pipelines.md"
   - "docs/ai-rag-system.md"
   - "docs/deployment.md"
+partII:
+  name: coverage-expansion
+  prd: "_bmad-output/planning-artifacts/prds/prd-lok-tantra-2026-12-16/prd.md"
+  inputDocuments:
+    - "_bmad-output/planning-artifacts/prds/prd-lok-tantra-2026-12-16/prd.md"
+    - "_bmad-output/planning-artifacts/prds/prd-lok-tantra-2026-12-16/research-data-sources.md"
+    - "docs/superpowers/specs/2026-12-15-ui-redesign-design.md"
+    - "docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md"
+    - "backend/prisma/schema.prisma"
+  stepsCompleted: [1, 2, 3, 4, 5, 6, 7, 8]
+  lastStep: 8
+  status: 'complete'
+  completedAt: '2026-12-16'
 workflowType: 'architecture'
 project_name: 'lok-tantra'
 user_name: 'Kush'
@@ -836,3 +849,324 @@ All 16 checklist items checked. No critical gaps. 4 important gaps identified �
 2. Add `Tenure` model to `prisma/schema.prisma` + migration
 3. Replace `Position.currentHolderId` reads with `getActiveTenure()`
 4. Implement `neo4j-sync` worker for Tenure events
+
+---
+
+# Part II: Coverage Expansion (2026-12-16)
+
+*Input: `prds/prd-lok-tantra-2026-12-16/prd.md` (CV-PRD) with its research, reviews and decision log. Part I decisions stay in force; changes to them are flagged here.*
+
+## II-2. Project Context Analysis
+
+### Requirements Overview
+
+**Functional Requirements:** 22 (CV-FR-1 to CV-FR-22) in 7 groups.
+
+| Group | FRs | Architectural meaning |
+|---|---|---|
+| Registry | 1–3 | New Jurisdiction tree (LGD/ECI codes, validity dates, aliases); every `Position` gets Jurisdiction, Layer, Tier; PIN to Constituency many-to-many. |
+| Holder coverage | 4–8 | ~15k Offices fed by many new adapters; Time Travel extended to State/District; per-Tier SLAs (48 h / 7 d / best-effort). |
+| Person record | 9–12 | Candidate Record + Affidavit per election (~500k rows); Activity Data; identity matching across 5+ sources at ~200k Persons. |
+| Ask | 13–15 | Ask moves to structured query first (today RAG + LLM generation in `lib/answer/generate.ts`); output checker gate; group tables with pagination and export. |
+| Freshness | 16–18 | Source Updated + Last Checked per Fact (today `DataProvenance` is per entity); daily coverage snapshots; feed-health alerts. |
+| Corrections / legal | 19–21 | Error Report as `ChangeProposal`; instant hide of any field; hand entry; bulk approve; extends the Story 5.3 Review Queue. |
+| Boundaries | 22 | Official outline only; boundary source recorded. |
+
+**Non-Functional Requirements that drive architecture:**
+- Privacy by design: per-adapter field allow-lists enforced by test; `Person.contact` removed.
+- Neutrality in data: criminal-case counts never a sort key, column or export field.
+- Freshness table (CV-PRD §6.3): per-Layer check cadence, flag and hide thresholds.
+- Cache-first pages: election-day traffic served from Vercel's cache, not the VM.
+- Ask cost cap with structured fallback (no generated text past the cap).
+- Search over English and Hindi aliases at ~200k Persons.
+- Off-VM backup and restore drill.
+
+**Scale & Complexity:**
+- Primary domain: full-stack, weighted to data integration (multi-source, identity resolution, temporal).
+- Complexity level: high (10+ heterogeneous sources incl. scrape/PDF, ~500k Candidate Records, per-field provenance, legal exposure, single operator).
+- Estimated new or changed components: ~12 (Jurisdiction registry, Office catalogue with Tier, per-Fact provenance, Candidate Record/Affidavit store, Activity store, identity resolver, ~8 adapters, updater election mode + per-field policy, structured Ask + checker, coverage service, error intake, legal hide switch).
+
+### Technical Constraints & Dependencies
+- Single Oracle VM hosts Postgres, Redis, Neo4j (1 GB heap), API and worker; frontend on Vercel; API stays on nip.io (owner decision).
+- Reachability: Rajya Sabha, ECI and some State sites did not respond from the VM; each needs a fallback or seeded data; no proxies to get around blocks.
+- Licensing: commercial-reuse sources only; TCPD excluded; MyNeta depends on ADR permission, ECI filings as fallback.
+- Updater pipeline fixed by Part I Decision 8 (adapters propose, one applier writes); its run guard (close > 10%, update > 25%) needs an election mode.
+- Schema is applied with `prisma db push` (no migrations); the new models make a move to real migrations a step-4 decision.
+- Already landed: Review Queue (Story 5.3, in review), `wikidata-offices` adapter, Ask API and cards (Stories 7.2, 7.5).
+
+### Cross-Cutting Concerns Identified
+1. Per-Fact provenance (Source, Source Updated, Last Checked) on every displayed value.
+2. Temporal correctness: validity dates on Jurisdictions, Tenures, portfolios and Candidate Records, all read by Time Travel.
+3. Identity resolution: one Person across sources, with undoable merges.
+4. Privacy and legal enforcement: allow-lists, hide switch, criminal-case fields never auto-applied, no ranking.
+5. Review load: election mode, per-source budget, pause new States above 50 open items.
+6. Cache invalidation: Next data cache, Neo4j LRU and stored Answer Cards must invalidate on applier writes.
+7. Neutrality: one template per rank, protocol or alphabetical ordering, equal prominence for every Tier.
+
+## II-3. Starter
+
+Unchanged: the existing LokTantra codebase (Part I §3, Decision 9 workspaces).
+
+## II-4. Core Architectural Decisions
+
+Decision numbers continue from Part I (Decisions 1–9). No new technology is introduced: Prisma 5.15, Postgres 16 (`pg_trgm` is bundled), Redis/BullMQ, Neo4j 5, Fastify 5, Next.js and the existing Ask LLM client.
+
+### Decision Priority Analysis
+
+**Critical (block implementation):** D13 migrations, D10 Jurisdiction, D11 provenance, D12 Candidate Record/Affidavit, D17 allow-lists, D20 per-field policy, D35 election mode, D23 structured Ask.
+
+**Important (shape the architecture):** D14 Suppression, D15 search, D19 reports, D24–D27 card contract, endpoints, caching, D29–D31 frontend, D34 adapters, D38 backup.
+
+**Deferred (post-MVP):** Local Body Jurisdictions (kind reserved, no data); constituency maps (D32); on-demand cache revalidation (D27); a real domain (CV-PRD §11).
+
+### Data Architecture
+
+- **D10 — Jurisdiction spine.** One self-referencing `Jurisdiction` table: `kind` (india | state | district | ac | pc; `local` reserved), `code` (LGD for state/district, ECI number for ac/pc), `parentId`, `validFrom`, `validTo`, plus `JurisdictionAlias`. `StateUT`, `District`, `Constituency` keep their detail columns and reference it. `Position` gains `jurisdictionId`, `layer`, `tier`. Coverage and Time Travel walk one tree.
+- **D11 — Row-level provenance.** Every fact-bearing table (Tenure, Portfolio, CandidateRecord, Affidavit, AffidavitCase, ActivityRecord) carries `sourceId`, `sourceUpdatedAt`, `lastCheckedAt`. `Source` becomes a register: publisher, URL pattern, licence, attribution text, permission status, fallback. Person scalar fields (name, DOB, photo) keep provenance in `Person.fieldProvenance` (JSON). Rejected: a per-field fact table (~5M rows, a join on every read).
+- **D12 — Candidate Record and Affidavit.** `CandidateRecord` (person, election, constituency, party, votes, vote share, result) 1:1 `Affidavit` (declared totals, education, filing URL) 1:N `AffidavitCase` (verbatim text, sections, status as filed). Replaces `ElectionCandidate`, `Person.assets`, `Person.criminalCases`. Group tables read a database view with no case columns, so the no-ranking rule is enforced by the schema.
+- **D13 — Prisma migrations.** Leave `db push`. Baseline the live schema as migration 0 (`prisma migrate diff`, then `migrate resolve --applied`); every later change is a reviewed migration applied by `prisma migrate deploy` before the backend starts.
+- **D14 — Suppression.** One `Suppression` table (entityType, entityId, field or `*`, reason, noticeRef, createdBy, createdAt). The data layer (`backend/src/lib/data/*`) filters it, so a hidden Fact never reaches a page, Ask or an export.
+- **D15 — Search and matching in Postgres.** `pg_trgm` GIN indexes on Person and place alias tables (English and Hindi). `updater/match.ts` moves its trigram scoring from JS to SQL. No Elasticsearch on the VM.
+- **D16 — Neo4j scope.** Neo4j stays a projection; only Tier A Offices and their holders sync (Power graph). District and candidate data stay in Postgres.
+
+### Authentication & Security
+
+Login and roles are unchanged (Part I Decision 9: `lt_session`, `requireRole`).
+
+- **D17 — Adapter field allow-lists.** Every adapter's output passes a `.strict()` Zod schema; unknown fields fail the run. A shared test runs all adapters on their `__fixtures__` and fails on keys or values that look like phone numbers, emails, addresses, Aadhaar or PAN.
+- **D18 — Contact purge.** A migration drops `Person.contact`; seeds are cleaned. DOB kept only from official profiles, with provenance.
+- **D19 — Error report intake.** `POST /api/reports`: Zod body, JSON content-type only, Redis rate-limit class `report` (5/min/IP), honeypot field, max 20 open reports per Fact. No email or IP stored; the status link uses a random token stored hashed. Each report is a held `ChangeProposal` (`kind: error_report`); the queue shows counts by the reported Person's party.
+- **D20 — Per-field apply policy.** A rules table states auto vs review per entity and field. `AffidavitCase` and Affidavit asset fields always wait for review on first import per election; identical re-fetches only bump `lastCheckedAt`.
+- **D21 — Admin powers.** Hide, hand entry (Source URL required) and bulk approve are `requireRole("ADMIN")`, go through the applier (undoable) and write `auditEvent`.
+- **D22 — Legal pages.** Terms, Privacy, Takedown as static frontend pages linked from the footer; a legal notice becomes a `Suppression` row with `noticeRef`.
+
+### API & Communication Patterns
+
+- **D23 — Structured-first Ask.** (1) Route: deterministic patterns plus alias lookup (office-of-place, my MLA/MP, PIN, person name, group); otherwise the LLM returns `{intent, slots}` JSON only. (2) Query: a fixed data-layer query per intent. (3) Build: templates fill the card; the LLM may write only the `why` line, from the given rows. (4) Check: every name, number and date in card text must appear in the rows, else the card ships without generated text. Constitution and civics questions keep the current RAG path. The LLM client in `lib/answer/generate.ts` is unchanged.
+- **D24 — Card contract.** New blocks `holder` (office, person, since, beta) and `table` (columns, rows, allowed sort keys; no criminal-case column). `sources[]` gains `sourceUpdated`, `lastChecked`. `AskResult` gains a `choices` variant for disambiguation. Unanswered questions write a `Gap` row (intent, slots, missing Office or Layer).
+- **D25 — Card freshness.** Stored cards record `entityRefs[]`; an `EntityEvent` on a referenced entity marks the card stale and it is rebuilt on next request.
+- **D26 — Endpoints.** `GET /api/views/person/:id`, `/api/views/office/:id`, `/api/views/jurisdiction/:code` (`?on=`); `GET /api/places/lookup?q=|pin=`; `GET /api/groups/:kind/:id?sort=&limit=&offset=` (limit ≤ 100, sort allow-list); `GET /api/groups/:kind/:id.csv` (streamed, ≤ 5,000 rows, Source column); `GET /api/coverage`; `POST /api/reports`, `GET /api/reports/:token`. All follow the project API rules (Zod, error envelope, pagination, selective `select`, `app.inject` tests).
+- **D27 — Caching.** `apiGetOr` revalidate: 600 s for Person, Office, Jurisdiction; 3,600 s for coverage. Vercel's cache absorbs election-day load. No on-demand revalidation (Next has no API routes since Story 6.4).
+- **D28 — Ask cost cap.** Redis daily counter on LLM calls; past the cap, routing is pattern-only and card text template-only. The `ai` rate-limit class stays.
+
+### Frontend Architecture
+
+- **D29 — Routes.** `/p/[id]-[slug]` Person; `/o/[id]` Office; `/place/[code]` any Jurisdiction (My Representatives hub); `/me` picker (State → District → Constituency, PIN helper marked approximate); `/groups/[kind]/[id]`; `/coverage`, `/terms`, `/privacy`, `/takedown`, `/report/[token]`.
+- **D30 — Shared components.** `ProvenanceLine` (always visible), `BetaBadge`, `StaleFlag`, `PersonTemplate` (one per rank), `DataTable` (URL-driven sort/page, allow-listed keys, CSV link), `AffidavitCases` (fixed disclaimer line), `ReportError` sheet; Time Travel keeps `?on=`.
+- **D31 — State.** Server components fetch views; sort, page and date live in the URL; Zustand for UI-only state.
+- **D32 — Maps.** No new maps. `LokSabhaMap` must use the official outline and show its source, or it is removed. Constituency maps deferred.
+- **D33 — Names and language.** Hindi spellings render with `lang="hi"` and are searchable; UI strings through the redesign i18n setup; English UI only.
+
+### Infrastructure & Deployment
+
+- **D34 — Adapters.** `sansad-ls` (daily), `rajya-sabha` (weekly; seeded 245-row roster fallback), `eci-results` (15 min during counting, else manual trigger), `affidavits` (ECI portal; MyNeta after ADR permission; per election then monthly), `wikidata-offices` (exists, 6 h), `state-rosters` (weekly; one generic HTML-table scraper with per-State selector config), `judges` (weekly), `district-officers` (weekly, beta), `activity` (weekly), `lgd` (quarterly). Every blocked or captcha source has a **manual file import**: the owner uploads the file in admin and the same adapter parses it. `fetch.ts` adds ≤ 1 request/s per host, cached robots.txt checks and an identifying `User-Agent`; no proxies.
+- **D35 — Election mode.** When a State's `Election` is counting or declared, the run guard's expected turnover is that State's seat count; the run is held only for zero items or more proposals than seats. Matched sitting members auto-apply; new Persons go to review grouped by Constituency.
+- **D36 — Worker.** One worker container; `source-sync` concurrency 2; a daily `CoverageSnapshot` job. Fresh, flagged and hidden states are computed at read time from `lastCheckedAt`.
+- **D37 — Deploy.** `prisma migrate deploy` runs before the new backend starts; `docs/deployment.md` and the host CLAUDE.md deploy line are updated.
+- **D38 — Off-VM backup.** Nightly `pg_dump` of `loktantra` and a Neo4j export pushed to OCI Object Storage (free tier), 14 days kept; quarterly restore drill into a scratch database.
+- **D39 — Monitoring.** Feed failures, row-count drops and stale sources on the admin observability page; LokTantra API health added to deskpet `CHECKS`.
+
+### Decision Impact Analysis
+
+**Implementation sequence:**
+1. D13 migrations baseline, then D18 contact purge (first real migration).
+2. D10 Jurisdiction + D11 provenance + `Source` register; LGD and ECI constituency import (D34 `lgd`, manual import).
+3. D12 Candidate Record/Affidavit + D14 Suppression + D17 allow-list test harness + D20 per-field policy.
+4. D35 election mode + `fetch.ts` politeness + manual import path; then adapters in source-reliability order: `sansad-ls`, `wikidata-offices` extension (CMs, Governors), `eci-results`, `affidavits`, `rajya-sabha`, `state-rosters`, `judges`, `activity`, `district-officers`.
+5. D15 search in Postgres; D26 view and group endpoints; D19 reports.
+6. D23–D25, D28 structured Ask.
+7. D29–D33 frontend pages and components.
+8. D36 coverage snapshots, D38 backups, D39 monitoring, D22 legal pages (launch gate).
+
+**Cross-component dependencies:**
+- D11 provenance is read by D24 (card `sources[]`), D30 `ProvenanceLine`, D36 coverage and the §6.3 thresholds.
+- D14 Suppression must sit in the data layer before any D26 endpoint or D23 Ask query ships.
+- D12's no-case view is what D26 groups and D30 `DataTable` read; D24 `table` blocks inherit the same restriction.
+- D35 and D20 both live in the updater rules; D19 reports reuse the Review Queue from Story 5.3.
+- D10 is required by D29 `/place`, D26 `jurisdiction` views, CV-FR-8 Time Travel and D36 coverage.
+- D13 must land first; every later decision ships as migrations.
+
+## II-5. Implementation Patterns & Consistency Rules
+
+Part I §5 patterns still apply. These add the conflict points Part II introduces.
+
+- **P1 — Provenance shape.** One type in `shared/src/types/provenance.ts`:
+  ```ts
+  type Provenance = { source: { id: string; publisher: string; url: string; licence: string };
+                      sourceUpdated: string | null; lastChecked: string } // ISO 8601
+  ```
+  Every view that returns a Fact returns its `provenance` beside it. The frontend never computes or guesses these dates.
+- **P2 — One freshness function.** `freshness(layer, tier, lastChecked, now): "fresh" | "flagged" | "hidden"` lives in `shared/`, with the CV-PRD §6.3 thresholds as constants beside it. No other code hard-codes day counts.
+- **P3 — Suppression gate.** Fact tables are read only through `backend/src/lib/data/*`, and every function there applies `withSuppression()`. Routes never query fact tables with Prisma directly. A test helper asserts that a suppressed Fact is absent from every endpoint and from Ask.
+- **P4 — Adapter contract.** One file per adapter, `backend/src/lib/updater/adapters/<source-id>.ts` (kebab-case id), exporting `{ id, cadence, schema /* .strict() Zod */, fetch, parse }`. Fixtures in `__fixtures__/<id>/`. Manual import calls the same `parse()`. Adapters never write Prisma.
+- **P5 — Field keys.** `ChangeProposal` field paths and the per-field policy table use the same `Entity.field` key (e.g. `AffidavitCase.status`).
+- **P6 — Criminal-case boundary.** `AffidavitCase` data is read only in `backend/src/lib/data/affidavit.ts` and rendered only by the `AffidavitCases` component. A test asserts no group, table, CSV or Answer Card column key refers to cases.
+- **P7 — Jurisdiction codes.** `IN`; States ISO 3166-2 (`IN-RJ`); Districts `LGD-<code>`; Constituencies `AC-IN-RJ-<no>` and `PC-IN-RJ-<no>`. URLs (`/place/[code]`) use the same codes.
+- **P8 — Names.** `Person.name` as spelled by the primary Source; aliases carry `lang` and `script`; all normalisation goes through `normalizeName()` in `updater/match.ts`.
+- **P9 — Dates.** Tenure, portfolio and Jurisdiction dates are ISO dates (`YYYY-MM-DD`) with an `approximate` flag; `?on=` uses the same format.
+- **P10 — Ask intents.** `AskIntent` enum in `shared/`; one file per intent, `backend/src/lib/answer/intents/<intent>.ts`, exporting `{ patterns, slots, query, template }`. The output checker runs once in the route, never inside an intent.
+- **P11 — Fixed copy.** "not available", "not published by this legislature", "No sourced answer found", "approximate", "beta" and the affidavit-case disclaimer live in one shared copy file (i18n-ready). No inline copies.
+- **P12 — Mandatory tests.** A fixture test per adapter; an `app.inject` test per endpoint; the suppression test (P3), the privacy allow-list test (D17) and the no-case-column test (P6) gate CI.
+
+## II-6. Project Structure & Boundaries
+
+### II-6.1 New and changed files (Coverage Expansion delta)
+
+Paths are relative to the repo root. `←` marks changed files; everything else is new.
+
+```
+backend/
+  prisma/
+    schema.prisma                         ← Jurisdiction, JurisdictionAlias, Source register, CandidateRecord,
+                                            Affidavit, AffidavitCase, Portfolio, ActivityRecord, PersonAlias,
+                                            Suppression, Gap, CoverageSnapshot, PinCodeConstituency, MergeLog;
+                                            Position.jurisdictionId/layer/tier; provenance columns; drop Person.contact,
+                                            Person.assets, Person.criminalCases, ElectionCandidate
+    migrations/
+      0_init/                             # baseline of the live schema (D13)
+      <ts>_drop_person_contact/           # D18
+      <ts>_jurisdiction_spine/            # D10
+      <ts>_provenance_and_source/         # D11
+      <ts>_candidate_affidavit/           # D12 (+ group view without case columns)
+      <ts>_suppression_gap_coverage/      # D14, D24, D36
+      <ts>_pg_trgm_aliases/               # D15
+  src/
+    routes/
+      ask.ts                              ← structured-first pipeline + checker (D23)
+      places.ts                           # GET /api/places/lookup
+      groups.ts                           # GET /api/groups/:kind/:id(.csv)
+      coverage.ts                         # GET /api/coverage
+      reports.ts                          # POST /api/reports, GET /api/reports/:token
+      admin-updates.ts                    ← hide, hand entry, bulk approve, manual file import
+      views/person.ts | office.ts | jurisdiction.ts
+    lib/
+      data/
+        suppression.ts                    # withSuppression() (P3)
+        jurisdiction.ts | person.ts | office.ts | group.ts | coverage.ts | gap.ts
+        affidavit.ts                      # the only reader of AffidavitCase (P6)
+        provenance.ts                     # builds Provenance objects (P1)
+      answer/
+        route-intent.ts                   # patterns + alias lookup, LLM {intent, slots} fallback
+        check.ts                          # output checker (D23 step 4)
+        cap.ts                            # daily LLM cap (D28)
+        intents/office-holder.ts | my-reps.ts | person.ts | group.ts | place.ts
+        generate.ts                       ← LLM limited to intent parsing and the `why` line
+        store.ts                          ← entityRefs + stale marking (D25)
+      updater/
+        fetch.ts                          ← per-host rate limit, robots.txt cache, User-Agent
+        match.ts                          ← trigram scoring moved to SQL
+        guard.ts                          ← election mode (D35)
+        rules/policy.ts                   # per-field auto/review table (D20, P5)
+        import.ts                         # manual file import → adapter.parse()
+        adapters/
+          sansad-ls.ts | rajya-sabha.ts | eci-results.ts | affidavits.ts | state-rosters.ts
+          judges.ts | district-officers.ts | activity.ts | lgd.ts
+          wikidata-offices.ts             ← CMs, Governors
+          state-rosters/<IN-xx>.json      # per-State selector configs
+          __fixtures__/<id>/
+          __tests__/privacy-allowlist.test.ts   # D17 gate
+    worker/
+      source-sync.ts                      ← register new adapters and cadences
+      coverage-snapshot.ts                # daily job (D36)
+  scripts/
+    backup-offsite.sh                     # pg_dump + Neo4j export → OCI Object Storage (D38)
+shared/src/
+  types/provenance.ts                     # P1
+  types/answer-card.ts                    ← holder + table blocks, sources[] dates, choices, AskIntent (D24, P10)
+  types/views/person.ts | office.ts | jurisdiction.ts | group.ts | coverage.ts
+  freshness.ts                            # P2
+  copy.ts                                 # P11
+frontend/src/
+  app/
+    p/[id]/page.tsx  o/[id]/page.tsx  place/[code]/page.tsx  me/page.tsx
+    groups/[kind]/[id]/page.tsx  coverage/page.tsx  report/[token]/page.tsx
+    terms/page.tsx  privacy/page.tsx  takedown/page.tsx
+  components/
+    coverage/  ProvenanceLine.tsx  BetaBadge.tsx  StaleFlag.tsx  PersonTemplate.tsx
+    DataTable.tsx  AffidavitCases.tsx  ReportError.tsx  PlacePicker.tsx
+    elections/LokSabhaMap.tsx             ← official outline + source, or removed (D32)
+docs/deployment.md                        ← `prisma migrate deploy` step (D37)
+```
+
+### II-6.2 FR → location mapping
+
+| CV-FR | Backend | Frontend |
+|---|---|---|
+| 1 Jurisdictions | `prisma` (Jurisdiction), `adapters/lgd.ts`, `data/jurisdiction.ts` | `place/[code]` |
+| 2 Office catalogue | `prisma` (Position layer/tier, Portfolio), seeds | `o/[id]` |
+| 3 Place lookup | `routes/places.ts`, PinCodeConstituency | `me/`, `PlacePicker` |
+| 4–6 Holders | adapters `sansad-ls`, `rajya-sabha`, `wikidata-offices`, `state-rosters`, `judges`, `eci-results` | `p/[id]`, `o/[id]`, `place/[code]` |
+| 7 District (beta) | `adapters/district-officers.ts`, `shared/freshness.ts` | `BetaBadge`, `StaleFlag` |
+| 8 Time Travel | `data/*` with `?on=` | existing Time Travel control |
+| 9 Person page | `views/person.ts`, `data/person.ts` | `p/[id]`, `PersonTemplate` |
+| 10 Affidavit | `adapters/affidavits.ts`, `data/affidavit.ts`, `rules/policy.ts` | `AffidavitCases` |
+| 11 Activity Data | `adapters/activity.ts` | Person page section |
+| 12 Identity matching | `updater/match.ts`, MergeLog | admin Review Queue |
+| 13–14 Ask, gaps | `answer/*`, `data/gap.ts` | existing Ask UI + new blocks |
+| 15 Group views | `routes/groups.ts`, `data/group.ts` (no-case view) | `groups/[kind]/[id]`, `DataTable` |
+| 16 Source Updated / Last Checked | provenance columns, `data/provenance.ts` | `ProvenanceLine` |
+| 17 Coverage page | `worker/coverage-snapshot.ts`, `routes/coverage.ts` | `coverage/` |
+| 18 Feed health | `updater/run.ts`, observability | admin observability |
+| 19 Error reports | `routes/reports.ts` | `ReportError`, `report/[token]` |
+| 20 Legal | `data/suppression.ts` | `terms`, `privacy`, `takedown` |
+| 21 Review Queue | `routes/admin-updates.ts`, `updater/import.ts` | admin |
+| 22 Boundaries | Source register entry for the outline | `LokSabhaMap` |
+
+### II-6.3 Boundaries
+
+- **Write boundary:** only the updater applier writes fact tables (Part I Decision 8). Error reports, hand entries and manual imports all become `ChangeProposal`s.
+- **Read boundary:** fact tables are read only through `backend/src/lib/data/*` with `withSuppression()` (P3). `AffidavitCase` only through `data/affidavit.ts` (P6).
+- **Privacy boundary:** source data enters only through an adapter's strict schema (D17); nothing outside the allow-list reaches the database.
+- **LLM boundary:** the LLM sees questions and result rows only; it returns intents/slots and one `why` line; the checker gates its output (D23).
+- **Frontend boundary:** unchanged from Story 6.4: the frontend reads `/api/views/*` and other `/api/*` routes, never a database.
+
+### II-6.4 Data flow: election result to Answer Card
+
+1. Counting starts → `Election` status `counting` → `eci-results` runs every 15 min (or Kush uploads the results file).
+2. `parse()` → strict schema → `ChangeProposal`s; guard in election mode expects up to the State's seat count.
+3. Policy: matched sitting members' Tenures auto-apply; new Persons and all `AffidavitCase` fields go to the Review Queue.
+4. Applier writes Tenures with provenance → `EntityEvent`s → Neo4j sync (Tier A) and stored Answer Cards referencing those entities marked stale.
+5. Next "Who won {constituency}?" → route-intent → `place`/`office-holder` query → template card with `holder` block and `ProvenanceLine` → checker → stored with `entityRefs`.
+6. Pages pick up the change within their 600 s revalidate window.
+
+## II-7. Architecture Validation Results
+
+### Coherence Validation ✅
+- **Decision compatibility:** no new technology; every decision uses the existing stack (Prisma 5.15, Postgres 16 with bundled `pg_trgm`, Redis/BullMQ, Neo4j 5, Fastify 5, Next.js). D13 (migrations) precedes all schema decisions, so no decision depends on `db push`.
+- **Pattern consistency:** P1–P12 implement D10–D39 one-to-one (provenance P1↔D11, suppression P3↔D14, adapters P4↔D17/D34, policy keys P5↔D20, case boundary P6↔D12, intents P10↔D23).
+- **Structure alignment:** every decision has a location in II-6.1; boundaries in II-6.3 match Part I Decisions 8 and 9.
+
+### Requirements Coverage Validation ✅
+- **Functional:** CV-FR-1 to CV-FR-22 each map to backend and frontend locations (II-6.2).
+- **Non-functional:** privacy (D17, D18), neutrality (D12 view, P6, D30), freshness (D11, P2, D36), cache-first performance (D27), Ask cost (D28), search incl. Hindi (D15, D33), backup (D38), monitoring (D39), accuracy audit (V4 below).
+
+### Implementation Readiness Validation ✅
+Critical decisions, patterns, file tree, FR mapping and one end-to-end data flow (II-6.4) are documented. Implementation order is in II-4 Decision Impact Analysis.
+
+### Validation Issues Addressed
+
+These amend II-4 and II-6; where they conflict, this section wins.
+
+- **V1 (critical) — Election model.** `Election` gains `jurisdictionId`, `status` (`scheduled | counting | declared`) and `kind` (`general | bye`); uniqueness becomes `(jurisdictionId, year, type, kind)`, since several States vote in the same year. D35 election mode reads `status`. Ships in the `<ts>_candidate_affidavit` migration.
+- **V2 (critical) — Vacancy.** New `Vacancy` table (positionId, from, to, provenance columns). Coverage (CV-PRD Glossary) subtracts open Vacancies; Office pages show "Vacant since {date}".
+- **V3 (critical) — Legal hide vs page cache.** Owner decision 2026-12-16: accept up to 10 minutes. A `Suppression` row takes effect immediately in the API and Ask (it emits an `EntityEvent`, so stored Answer Cards go stale); cached pages clear within their 600 s revalidate window. The Takedown page states this. No Next route handler is added (Story 6.4 rule kept).
+- **V4 (important) — Accuracy audit tooling.** A monthly worker job draws 30 current Office Holders per Layer into `AuditSample`; Kush records correct/incorrect against a second Source in admin; `/coverage` shows the result with its error margin (CV-PRD §5).
+- **V5 (important) — Row-count hold.** `guard.ts` holds a run returning < 80% of the previous run's rows for the same query (CV-FR-18), in addition to the Part I guard and D35 election mode.
+- **V6 (important) — History start.** `Position.historyFrom` (year) drives "no record before {year}" (CV-FR-8).
+- **V7 (minor) — Derived Facts.** Computed values (e.g. judges' retirement date from DOB and the 65/62 rule) live in `backend/src/lib/data/derived.ts`, returned with `derivedFrom` and the rule text.
+- **V8 (minor) — Photo licensing.** `Person.fieldProvenance.photo` stores licence, author and file URL; `PersonTemplate` shows the attribution.
+
+### Gap Analysis Results
+- **Remaining, non-blocking (owned outside architecture):** PIN-to-Constituency source choice (CV-PRD §11 Q1), reachability spike for Rajya Sabha/ECI/State sites (Q2), ADR permission (Q3). Adapters D34 already define a fallback for each.
+- **Nice-to-have:** a `docs/sources.md` generated from the `Source` register; an admin view of per-source review minutes (CV-PRD §6.5 budget).
+
+### Architecture Completeness Checklist
+- [x] Requirements analysed (II-2)
+- [x] Starter confirmed (II-3)
+- [x] Core decisions with rationale (II-4)
+- [x] Implementation patterns (II-5)
+- [x] Structure, FR mapping, boundaries, data flow (II-6)
+- [x] Validation issues resolved (II-7)
+
+### Readiness Assessment
+**Ready for epics and stories.** Before the adapter epic: run the reachability spike and request ADR permission (CV-PRD §11).

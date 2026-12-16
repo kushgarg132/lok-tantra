@@ -272,7 +272,7 @@ The site publishes Terms of Use, a Privacy Policy with DPDP notice, a grievance 
 
 **Consequences (testable):**
 - All pages are live and linked from every page footer before launch.
-- A legal notice about a Fact can hide that Fact at once, pending review.
+- A legal notice about a Fact hides it at once in the API and Ask, and on cached pages within 10 minutes, pending review.
 - Written legal sign-off on §6.1 and §6.2 exists before launch.
 
 #### CV-FR-21: Review Queue
