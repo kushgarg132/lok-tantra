@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ApiError } from "@/lib/api/client";
-import { errorText, hide, listHidden, notFoundWarning, prefillRef, unhide } from "../suppression-model";
+import { createdText, errorText, hide, listHidden, notFoundWarning, prefillRef, unhide, whenText } from "../suppression-model";
 import { SuppressionTable } from "../SuppressionAdmin";
 import type { SuppressionRow } from "@/types/suppression";
 
@@ -50,6 +50,10 @@ describe("suppression API calls", () => {
 
   it("texts and prefill", () => {
     expect(notFoundWarning("Tenure.*#t9")).toContain("no row t9");
+    expect(createdText({ ref: "Person.*#c1", entityFound: false })).toContain("no row c1");
+    expect(createdText({ ref: "Person.*#c1", entityFound: null })).toBe("Hidden: Person.*#c1"); // unknown is not "missing"
+    expect(whenText("2026-12-16T10:00:00.000Z")).toBe("2026-12-16 10:00 UTC");
+    expect(prefillRef("Person.*#a#b")).toBe("");
     expect(prefillRef("Person.*#c1")).toBe("Person.*#c1");
     expect(prefillRef("javascript:alert(1)")).toBe("");
     expect(prefillRef(null)).toBe("");
@@ -59,7 +63,7 @@ describe("suppression API calls", () => {
 describe("SuppressionTable", () => {
   it("renders each hidden Fact with an Unhide button", () => {
     const html = renderToStaticMarkup(<SuppressionTable rows={[row]} onUnhide={() => {}} />);
-    for (const t of ["Person.photoUrl#c1", "legal notice", "LN-7", "u1", "2026-12-16 10:00", "Unhide"]) expect(html).toContain(t);
+    for (const t of ["Person.photoUrl#c1", "legal notice", "LN-7", "u1", "2026-12-16 10:00 UTC", "Unhide"]) expect(html).toContain(t);
   });
 
   it("says when nothing is hidden", () => {

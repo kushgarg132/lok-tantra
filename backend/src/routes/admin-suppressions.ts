@@ -16,15 +16,18 @@ function outcome(e: unknown): [number, { error: string; reason?: string }] | nul
   return null;
 }
 
+type Result = { id: string; ref: string; field: string; reason: string; noticeRef: string | null };
+
 /** Runs one action and writes its AuditLog row, success or failure. The Suppression id is known only after a create. */
-async function act<T extends { id: string }>(
+async function act<T extends Result>(
   req: FastifyRequest, reply: FastifyReply, action: string, payload: Record<string, unknown>, resourceId: string | undefined,
   fn: () => Promise<T>,
 ) {
   const base = { action, resource: "Suppression", userId: req.user!.id, ipAddress: req.ip, payload };
   try {
     const result = await fn();
-    await auditEvent({ ...base, resourceId: result.id, result: "success" });
+    const { ref, field, reason, noticeRef } = result; // the stored row: create and delete log the same fields (AC 3)
+    await auditEvent({ ...base, payload: { ref, field, reason, noticeRef }, resourceId: result.id, result: "success" });
     return result;
   } catch (e) {
     const mapped = outcome(e);
@@ -54,7 +57,7 @@ export const adminSuppressionsRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post("/", {
     schema: { body: z.object({
-      ref:       z.string().min(1).max(200),
+      ref:       z.string().trim().min(1).max(200),
       reason:    z.string().trim().min(1).max(500),
       noticeRef: z.string().trim().max(200).optional(),
     }) },

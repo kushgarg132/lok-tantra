@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { createLogger } from "@/lib/observability/logger";
 import { dropSearchDocs } from "@/lib/search/drop";
-import { FACT_ENTITIES, type FactEntity } from "./suppression";
+import { FACT_ENTITIES, type FactEntity, wholeRow } from "./suppression";
 
 // Story 8.6 (D14, P5): the writer side of Suppression. One plain function per action, so the admin API and later the
 // error-report flow (13.5) share it. Nothing here returns Fact content: a hidden Fact must not leak through its own hiding.
@@ -18,7 +18,7 @@ export class SuppressionNotFound extends Error { name = "SuppressionNotFound"; }
 
 export type FactRef = { entityType: FactEntity; field: string; entityId: string };
 
-const REF = /^([A-Za-z]+)\.([A-Za-z0-9_*]+)#(\S{1,64})$/;
+const REF = /^([A-Za-z]+)\.([A-Za-z0-9_*]+)#([\w.:-]{1,64})$/;
 
 /** `Entity.field#id` (P5); field `*` is the whole row. Checks the entity and field too. */
 export function parseFactRef(ref: string): FactRef {
@@ -26,7 +26,9 @@ export function parseFactRef(ref: string): FactRef {
   if (!m) throw new SuppressionInvalid("Reference must look like Entity.field#id, e.g. Person.photoUrl#clx123 or Tenure.*#clx456");
   const [, entityType, field, entityId] = m;
   assertHideable(entityType, field);
-  return { entityType: entityType as FactEntity, field, entityId };
+  // Fields that hide the whole row are stored as "*", so two hides of the same thing cannot coexist (409) and one
+  // Unhide always shows the row again.
+  return { entityType: entityType as FactEntity, field: wholeRow(entityType, field) ? "*" : field, entityId };
 }
 
 export function assertHideable(entityType: string, field: string): asserts entityType is FactEntity {
@@ -64,8 +66,8 @@ export async function createSuppression(input: { ref: string; reason: string; no
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new SuppressionConflict(`${refOf({ entityType, field, entityId })} is already hidden`);
     throw e;
   }
-  // Open Question 2: a Suppression may predate its row; the screen warns instead of refusing.
-  const entityFound = !!(await delegate(entityType).findUnique({ where: { id: entityId }, select: { id: true } }).catch(() => null));
+  // Open Question 2: a Suppression may predate its row; the screen warns instead of refusing. null: lookup failed.
+  const entityFound = await delegate(entityType).findUnique({ where: { id: entityId }, select: { id: true } }).then((r) => !!r, () => null);
   // After the commit and outside it: the hide already holds in the API, the index drop only clears stale text.
   await dropSearchDocs(entityType, entityId).catch((e: Error) => log.error("search drop failed", { ref: refOf(row), error: e.message }));
   return { ...row, ref: refOf(row), entityFound };

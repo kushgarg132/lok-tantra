@@ -19,7 +19,7 @@ const categoryColors: Record<string, { bg: string; text: string; dot: string }> 
 };
 
 export default async function TimelinePage() {
-  // Historical timeline data is static: cached for a day.
+  // Facts: cached at most FACT_REVALIDATE (10 min), so a hide shows soon (CV-FR-20).
   const { events } = await apiGetOr<TimelineView>("/api/views/timeline", { events: [] }, { revalidate: FACT_REVALIDATE });
 
   return (

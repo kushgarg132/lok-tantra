@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function RepresentativesPage() {
-  // Only the state names; representatives load on search. Refreshes at most every hour.
+  // Only the state names; representatives load on search. Cached at most FACT_REVALIDATE (10 min).
   const { states: stateNames } = await apiGetOr<RepresentativesView>(
     "/api/views/representatives", { states: [] }, { revalidate: FACT_REVALIDATE },
   );

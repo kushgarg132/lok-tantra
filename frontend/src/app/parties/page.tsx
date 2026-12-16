@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PartiesPage() {
-  // Party data (seats, ideology) changes at most every hour
+  // Facts: cached at most FACT_REVALIDATE (10 min), so a hide shows soon (CV-FR-20).
   const { parties, ideologySpectrum } = await apiGetOr<PartiesView>(
     "/api/views/parties", { parties: [], ideologySpectrum: [] }, { revalidate: FACT_REVALIDATE },
   );

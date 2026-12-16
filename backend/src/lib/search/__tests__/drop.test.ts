@@ -17,7 +17,7 @@ describe("dropSearchDocs", () => {
 
   it("deletes the entity's document by id across the indices", async () => {
     expect(await dropSearchDocs("Person", "c1")).toBe(1);
-    expect(m.client!.deleteByQuery).toHaveBeenCalledWith(expect.objectContaining({ index: ALL_INDICES, ignore_unavailable: true, conflicts: "proceed", query: { ids: { values: ["person-c1"] } } }));
+    expect(m.client!.deleteByQuery).toHaveBeenCalledWith(expect.objectContaining({ index: ALL_INDICES, ignore_unavailable: true, conflicts: "proceed", query: { ids: { values: ["person-c1"] } } }), { requestTimeout: 5000, maxRetries: 0 });
   });
 
   it("an entity without its own document drops nothing, and no match is not an error", async () => {

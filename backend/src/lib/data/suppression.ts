@@ -31,16 +31,18 @@ const WHOLE_ROW_ANY = new Set(["id", "name", "title"]);
 const WHOLE_ROW_FIELDS: Partial<Record<FactEntity, ReadonlySet<string>>> = {
   Tenure: new Set(["startDate", "endDate", "personId", "positionId"]),
 };
-const wholeRow = (e: string, field: string) => WHOLE_ROW_ANY.has(field) || !!WHOLE_ROW_FIELDS[e as FactEntity]?.has(field);
-// A hidden field also hides the columns that carry the same value.
+export const wholeRow = (e: string, field: string) => WHOLE_ROW_ANY.has(field) || !!WHOLE_ROW_FIELDS[e as FactEntity]?.has(field);
+// A hidden field also hides the columns that carry the same value, and a hidden foreign key `<x>Id` hides the
+// relation `<x>` a reader selected with it (Story 8.6 review: hiding Person.partyId must not leave `party` shown).
 const TWINS: Record<string, string[]> = { photoUrl: ["thumbnailUrl"] };
+const twinsOf = (field: string) => [...(TWINS[field] ?? []), ...(field.length > 2 && field.endsWith("Id") ? [field.slice(0, -2)] : [])];
 
 export function suppressionsOf(rows: { entityType: string; entityId: string; field: string }[]): Suppressions {
   const byKey = new Map<string, Set<string>>();
   for (const r of rows) {
     const key = `${r.entityType}:${r.entityId}`;
     const set = byKey.get(key) ?? byKey.set(key, new Set()).get(key)!;
-    for (const f of wholeRow(r.entityType, r.field) ? [ALL] : [r.field, ...(TWINS[r.field] ?? [])]) set.add(f);
+    for (const f of wholeRow(r.entityType, r.field) ? [ALL] : [r.field, ...twinsOf(r.field)]) set.add(f);
   }
   const fields = (e: FactEntity, id: string) => byKey.get(`${e}:${id}`) ?? EMPTY;
   return {

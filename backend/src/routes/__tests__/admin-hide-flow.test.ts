@@ -11,8 +11,10 @@ const db = vi.hoisted(() => {
     { id: "ev2", date: new Date("1951-10-25"), displayDate: "1951", title: "First election", description: "Lok Sabha polls", category: "elections", significance: 5 },
   ];
   let n = 0;
+  const notIns: string[][] = [];
   const visible = (where: Row | undefined) => {
     const notIn = ((where?.AND as Row[] | undefined)?.[1]?.id as { notIn?: string[] } | undefined)?.notIn ?? [];
+    notIns.push(notIn);
     return timeline.filter((r) => !notIn.includes(r.id as string));
   };
   const prisma = {
@@ -39,7 +41,7 @@ const db = vi.hoisted(() => {
       findUnique: async ({ where }: { where: { id: string } }) => timeline.find((r) => r.id === where.id) ?? null,
     },
   };
-  return { prisma, sup, events };
+  return { prisma, sup, events, notIns };
 });
 vi.mock("@/lib/db", () => ({ prisma: db.prisma }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: async () => undefined, queryAuditLog: vi.fn(), getAuditStats: vi.fn() }));
@@ -62,7 +64,9 @@ describe("hide and unhide through the admin API", () => {
     const res = await hide("TimelineEvent.*#ev1");
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({ entityFound: true });
+    db.notIns.length = 0;
     const after = await timeline();
+    expect(db.notIns.some((n) => n.includes("ev1"))).toBe(true); // the reader really filtered in SQL, so the fake is not passing vacuously
     expect(after.data.map((r) => r.id)).toEqual(["ev2"]);
     expect(after.total).toBe(1);
     expect((await hide("TimelineEvent.*#ev1")).statusCode).toBe(409);

@@ -18,6 +18,6 @@ export async function dropSearchDocs(entityType: FactEntity, entityId: string): 
   const res = await client.deleteByQuery({
     index: ALL_INDICES, ignore_unavailable: true, allow_no_indices: true, conflicts: "proceed", refresh: true,
     query: { ids: { values: ids } },
-  });
+  }, { requestTimeout: 5000, maxRetries: 0 }); // the hide is already committed: do not hold the admin request on a slow ES
   return res.deleted ?? 0;
 }

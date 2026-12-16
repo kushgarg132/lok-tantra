@@ -34,7 +34,9 @@ describe("parseFactRef", () => {
   it.each([
     ["Person.photoUrl#c1", { entityType: "Person", field: "photoUrl", entityId: "c1" }],
     ["Tenure.*#t1", { entityType: "Tenure", field: "*", entityId: "t1" }],
-    ["  Tenure.positionId#clx_9-a  ", { entityType: "Tenure", field: "positionId", entityId: "clx_9-a" }],
+    ["  Tenure.mechanism#clx_9-a  ", { entityType: "Tenure", field: "mechanism", entityId: "clx_9-a" }],
+    ["Person.name#pos-pm.1:x", { entityType: "Person", field: "*", entityId: "pos-pm.1:x" }], // whole-row fields are stored as "*"
+    ["Tenure.positionId#t1", { entityType: "Tenure", field: "*", entityId: "t1" }],
   ])("accepts %s", (ref, want) => expect(parseFactRef(ref)).toEqual(want));
 
   it.each([
@@ -46,6 +48,8 @@ describe("parseFactRef", () => {
     ["Person.photoUrl#", /Entity\.field#id/],
     ["Person.photo-Url#c1", /Entity\.field#id/],
     ["Person.photoUrl#a b", /Entity\.field#id/],
+    ["Person.photoUrl#a#b", /Entity\.field#id/],
+    ["Person.photoUrl#a\"b", /Entity\.field#id/],
     [`Person.photoUrl#${"x".repeat(65)}`, /Entity\.field#id/],
   ])("refuses %s", (ref, msg) => expect(() => parseFactRef(ref)).toThrow(msg));
 
@@ -73,6 +77,11 @@ describe("createSuppression", () => {
     m.tx.suppression.create.mockRejectedValue(new Prisma.PrismaClientKnownRequestError("dup", { code: "P2002", clientVersion: "5" }));
     await expect(createSuppression({ ref: "Person.*#c1", reason: "r", userId: "u1" })).rejects.toThrow(SuppressionConflict);
     expect(m.drop).not.toHaveBeenCalled();
+  });
+
+  it("a failed row lookup is unknown (null), not 'no such row'", async () => {
+    m.prisma.person.findUnique.mockRejectedValue(new Error("db"));
+    expect(await createSuppression({ ref: "Person.*#c1", reason: "r", userId: "u1" })).toMatchObject({ entityFound: null });
   });
 
   it("a failing search drop does not fail the hide", async () => {

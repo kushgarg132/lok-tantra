@@ -56,6 +56,12 @@ describe("withSuppression", () => {
     expect(withSuppression(t, "Tenure", { id: "t2", mechanism: "m", endDate: null })).toEqual({ id: "t2", mechanism: null, endDate: null });
     expect(withSuppression(t, "Person", { id: "p1", photoUrl: "a", thumbnailUrl: "b" })).toEqual({ id: "p1", photoUrl: null, thumbnailUrl: null });
   });
+
+  it("a hidden foreign key also hides the relation selected with it", () => {
+    const t = suppressionsOf([{ entityType: "Person", entityId: "p1", field: "partyId" }]);
+    expect(withSuppression(t, "Person", { id: "p1", partyId: "x", party: { name: "P" }, name: "N" })).toEqual({ id: "p1", partyId: null, party: null, name: "N" });
+    expect(suppressionsOf([{ entityType: "Person", entityId: "p1", field: "Id" }]).fields("Person", "p1")).toEqual(new Set(["Id"]));
+  });
 });
 
 describe("withNested / notHidden", () => {

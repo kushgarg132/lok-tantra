@@ -15,7 +15,7 @@ export interface SuppressionRow {
 
 export interface SuppressionListResponse { data: SuppressionRow[]; total: number; limit: number; offset: number }
 
-/** POST answer: the stored row, and whether a row with that id exists yet (a hide may predate its row). */
-export type SuppressionCreated = SuppressionRow & { entityFound: boolean };
+/** POST answer: the stored row, and whether a row with that id exists yet (a hide may predate its row); null if unknown. */
+export type SuppressionCreated = SuppressionRow & { entityFound: boolean | null };
 
 export interface SuppressionInput { ref: string; reason: string; noticeRef?: string }

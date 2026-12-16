@@ -25,6 +25,7 @@ beforeEach(() => { vi.clearAllMocks(); m.auditEvent.mockResolvedValue(undefined)
 const URL = "/api/admin/suppressions";
 const post = (body: unknown, cookie = admin) => app.inject({ method: "POST", url: URL, headers: { cookie }, payload: body as object });
 const good = { ref: "Person.photoUrl#c1", reason: "legal notice", noticeRef: "LN-7" };
+const stored = { id: "s1", ref: good.ref, field: "photoUrl", reason: good.reason, noticeRef: "LN-7" };
 
 describe("guard", () => {
   it.each([["GET", URL], ["POST", URL], ["DELETE", `${URL}/s1`]] as const)("%s %s needs ADMIN", async (method, url) => {
@@ -55,14 +56,14 @@ describe("GET", () => {
 
 describe("POST", () => {
   it("creates as the session user (never from the body), 201, audited with the Suppression id", async () => {
-    m.create.mockResolvedValue({ id: "s1", ref: good.ref, entityFound: true });
-    const res = await post({ ...good, createdBy: "someone-else", userId: "x" });
+    m.create.mockResolvedValue({ ...stored, entityFound: true });
+    const res = await post({ ...good, ref: `  ${good.ref} `, createdBy: "someone-else", userId: "x" });
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({ id: "s1", entityFound: true });
     expect(m.create).toHaveBeenCalledWith({ ...good, userId: "user-admin" });
     expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({
       action: "suppression.create", resource: "Suppression", resourceId: "s1", userId: "user-admin", result: "success",
-      payload: { ref: good.ref, reason: good.reason, noticeRef: "LN-7" },
+      payload: { ref: good.ref, field: "photoUrl", reason: good.reason, noticeRef: "LN-7" },
     }));
   });
 
@@ -96,11 +97,13 @@ describe("POST", () => {
 
 describe("DELETE", () => {
   it("removes, audited", async () => {
-    m.remove.mockResolvedValue({ id: "s1", ref: good.ref });
+    m.remove.mockResolvedValue(stored);
     const res = await app.inject({ method: "DELETE", url: `${URL}/s1`, headers: { cookie: admin } });
     expect(res.statusCode).toBe(200);
     expect(m.remove).toHaveBeenCalledWith("s1", "user-admin");
-    expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "suppression.delete", resourceId: "s1", result: "success" }));
+    expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      action: "suppression.delete", resourceId: "s1", result: "success", payload: { ref: good.ref, field: "photoUrl", reason: good.reason, noticeRef: "LN-7" },
+    }));
   });
 
   it("404 when missing, audited as a failure; 400 on an over-long id", async () => {
