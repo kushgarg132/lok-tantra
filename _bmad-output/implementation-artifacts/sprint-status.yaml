@@ -88,7 +88,7 @@ development_status:
   5-1-updater-core-pipeline-data-model: done
   5-2-updater-worker-scheduler-legacy-ingestor-removal: done
   5-3-review-queue-alerts: backlog
-  5-4-office-holders-feed-with-historical-backfill: backlog
+  5-4-office-holders-feed-with-historical-backfill: ready-for-dev
   5-5-deploy-loktantra-and-the-updater-on-the-vm: in-progress  # API, worker, Neo4j, Redis, Vercel live 2026-12-15; updater run (AC5) waits on 5.1-5.4
   5-6-accountability-feed-myneta: backlog
   5-7-ai-wrapper-plain-language-summaries: backlog
