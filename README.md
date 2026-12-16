@@ -64,8 +64,8 @@ cp frontend/.env.example frontend/.env.local   # Next.js
 # 4. Start infrastructure (PostgreSQL, Redis, Neo4j; Elasticsearch with --profile search)
 docker compose up -d postgres redis neo4j
 
-# 5. Push Prisma schema and seed data
-npm run db:push -w backend
+# 5. Apply the Prisma migrations and seed data
+npm run db:migrate -w backend
 npm run db:seed -w backend
 
 # 6. Start the API (port 4000) and the web app (port 3000) in two terminals
@@ -95,7 +95,9 @@ npm run worker -w backend
 | `npm test -w frontend` | Frontend tests |
 | `npm run worker -w backend` | BullMQ ETL worker process |
 | `npm run db:generate -w backend` | Generate Prisma client after schema changes |
-| `npm run db:push -w backend` | Push Prisma schema to database (dev) |
+| `npm run db:migrate -w backend` | Apply migrations to the local DB; `-- --create-only --name <name>` writes a new one from `schema.prisma` |
+| `npm run db:migrate:deploy -w backend` | Apply pending migrations (deploy, CI) |
+| `npm run db:push -w backend` | Prototype only, never against a shared DB: pushes the schema without a migration |
 | `npm run db:seed -w backend` | Seed database with initial civic data |
 | `npm run db:studio -w backend` | Open Prisma Studio |
 

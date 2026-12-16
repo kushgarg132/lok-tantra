@@ -112,7 +112,7 @@ See [README.md](README.md) for full setup instructions. The minimum to start con
 cp backend/.env.example backend/.env && cp frontend/.env.example frontend/.env.local
 # Set: DATABASE_URL, AUTH_JWT_SECRET (same in both files), ANTHROPIC_API_KEY
 docker compose up -d postgres redis neo4j
-npm run db:push -w backend   # creates tables
+npm run db:migrate -w backend   # applies the migrations
 npm run db:seed -w backend   # loads initial data
 npm run dev -w backend       # Fastify API at localhost:4000
 npm run dev -w frontend      # Next.js at localhost:3000

@@ -87,7 +87,11 @@ jobs:
         run: npm run db:generate -w backend
 
       - name: Run DB migrations (test)
-        run: npx prisma db push --skip-generate
+        run: npx prisma migrate deploy
+        working-directory: backend
+
+      - name: Schema matches migrations
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
         working-directory: backend
 
       - name: Run tests

@@ -118,7 +118,8 @@ Run from the repo root.
 - `npm run build -w frontend` — production build (needs no DB or Redis env; pages render on demand)
 - `npm run check:boundaries -w frontend` — fails if the frontend imports a server package (`@prisma/client`, `ioredis`, `bullmq`, `neo4j-driver`, `@elastic/elasticsearch`) or backend code
 - `npm run worker -w backend` — BullMQ ETL worker
-- `npm run db:generate -w backend`, `db:push`, `db:seed`, `db:studio` — Prisma
+- `npm run db:generate -w backend`, `db:migrate`, `db:migrate:deploy`, `db:seed`, `db:studio` — Prisma. Schema changes are migrations (Story 8.1): `npm run db:migrate -w backend -- --create-only --name <name>` against a local DB, review the SQL, commit it; `db:push` is for throwaway prototypes only
+- `backend/scripts/backup-db.sh [label]` — verified `pg_dump` of the VM's `loktantra` DB into `~/backups/loktantra/`; required before a migration that drops or rewrites data
 
 - Env files are per workspace (each app runs from its own folder): `backend/.env` (API, worker, scripts, Prisma CLI; loaded by `backend/src/env.ts`, imported first) and `frontend/.env.local` (Next). Templates: `backend/.env.example`, `frontend/.env.example`.
 

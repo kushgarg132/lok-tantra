@@ -28,8 +28,8 @@ cp backend/.env.example backend/.env && cp frontend/.env.example frontend/.env.l
 docker-compose up -d
 
 # 4. Initialize and seed database
-npm run db:push
-npm run db:seed
+npm run db:migrate -w backend
+npm run db:seed -w backend
 
 # 5. Start Next.js dev server
 npm run dev
@@ -97,7 +97,31 @@ All environment variables are documented in `backend/.env.example` and `frontend
 
 ---
 
-## 3. Production Topology
+## 3. VM deploy (Oracle VM, `docker-compose.vm.yml`)
+
+Production runs on the Oracle VM from the deploy clone `/home/ubuntu/deploys/lok-tantra`: `backend` (API on host `127.0.0.1:8087`), `worker`, `redis`, `neo4j`; Postgres is the host's `shared-postgres` (database `loktantra`). Section 3b (Kubernetes) is legacy.
+
+Schema changes are Prisma migrations in `backend/prisma/migrations/` (baseline `0_init`, 2026-12-16). Create one with `npm run db:migrate -w backend -- --create-only --name <name>` against a local database, review the SQL, commit it. Never run `prisma db push`, `migrate dev` or `migrate reset` against the VM database.
+
+Deploy, in this order:
+
+```bash
+cd /home/ubuntu/deploys/lok-tantra
+git pull --ff-only
+# Required when the new commits add a migration that drops or rewrites data:
+backend/scripts/backup-db.sh pre-<story>        # verified pg_dump into ~/backups/loktantra/
+export GIT_SHA=$(git rev-parse HEAD)
+docker compose -f docker-compose.vm.yml build backend worker
+docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma migrate deploy
+docker compose -f docker-compose.vm.yml up -d backend worker
+curl -s https://loktantra.161.118.167.148.nip.io/api/health   # shows the new SHA
+```
+
+Run `migrate deploy` and `up -d` back to back: between them the old backend runs against the new schema. The migration is a separate step, not part of the container start, so a failed migration never leaves a half-started backend. Check the state any time with `... run --rm --no-deps backend npx prisma migrate status`.
+
+---
+
+## 3b. Production Topology (legacy Kubernetes)
 
 ### 3.1 Kubernetes Workloads (`infra/k8s/`)
 
@@ -163,7 +187,7 @@ Runs on every pull request to `main`:
 2. TypeScript type check (`npx tsc --noEmit`)
 3. ESLint (`npm run lint`)
 4. Next.js build (`npm run build`)
-5. Prisma schema validation
+5. Prisma: `prisma migrate deploy` on an empty Postgres 16, then `prisma migrate diff --exit-code` fails the job if `schema.prisma` and the migrations differ
 
 All checks must pass before merge.
 

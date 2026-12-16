@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit -p .",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:political": "tsx prisma/seed-political.ts",
     "db:seed:external-ids": "tsx prisma/seed-external-ids.ts",
