@@ -506,67 +506,67 @@
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 1,
    "name": "Sarguja",
    "reservation": "ST"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 2,
    "name": "Raigarh",
    "reservation": "ST"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 3,
    "name": "Janjgir–Champa",
    "reservation": "SC"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 4,
    "name": "Korba",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 5,
    "name": "Bilaspur",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 6,
    "name": "Rajnandgaon",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 7,
    "name": "Durg",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 8,
    "name": "Raipur",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 9,
    "name": "Mahasamund",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 10,
    "name": "Bastar",
    "reservation": "ST"
   },
   {
-   "stateIso": "IN-CT",
+   "stateIso": "IN-CG",
    "number": 11,
    "name": "Kanker",
    "reservation": "ST"
@@ -1790,127 +1790,127 @@
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 1,
    "name": "Bargarh",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 2,
    "name": "Sundargarh",
    "reservation": "ST"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 3,
    "name": "Sambalpur",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 4,
    "name": "Keonjhar",
    "reservation": "ST"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 5,
    "name": "Mayurbhanj",
    "reservation": "ST"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 6,
    "name": "Balasore",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 7,
    "name": "Bhadrak",
    "reservation": "SC"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 8,
    "name": "Jajpur",
    "reservation": "SC"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 9,
    "name": "Dhenkanal",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 10,
    "name": "Bolangir",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 11,
    "name": "Kalahandi",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 12,
    "name": "Nabarangpur",
    "reservation": "ST"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 13,
    "name": "Kandhamal",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 14,
    "name": "Cuttack",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 15,
    "name": "Kendrapara",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 16,
    "name": "Jagatsinghpur",
    "reservation": "SC"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 17,
    "name": "Puri",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 18,
    "name": "Bhubaneswar",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 19,
    "name": "Aska",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 20,
    "name": "Berhampur",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-OR",
+   "stateIso": "IN-OD",
    "number": 21,
    "name": "Koraput",
    "reservation": "ST"
@@ -2390,103 +2390,103 @@
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 1,
    "name": "Adilabad",
    "reservation": "ST"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 2,
    "name": "Peddapalle",
    "reservation": "SC"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 3,
    "name": "Karimnagar",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 4,
    "name": "Nizamabad",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 5,
    "name": "Zahirabad",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 6,
    "name": "Medak",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 7,
    "name": "Malkajgiri",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 8,
    "name": "Secunderabad",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 9,
    "name": "Hyderabad",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 10,
    "name": "Chevella",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 11,
    "name": "Mahbubnagar",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 12,
    "name": "Nagarkurnool",
    "reservation": "SC"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 13,
    "name": "Nalgonda",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 14,
    "name": "Bhongir",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 15,
    "name": "Warangal",
    "reservation": "SC"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 16,
    "name": "Mahabubabad",
    "reservation": "ST"
   },
   {
-   "stateIso": "IN-TG",
+   "stateIso": "IN-TS",
    "number": 17,
    "name": "Khammam",
    "reservation": "GEN"
@@ -2984,31 +2984,31 @@
    "reservation": "SC"
   },
   {
-   "stateIso": "IN-UT",
+   "stateIso": "IN-UK",
    "number": 1,
    "name": "Tehri Garhwal",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-UT",
+   "stateIso": "IN-UK",
    "number": 2,
    "name": "Garhwal",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-UT",
+   "stateIso": "IN-UK",
    "number": 3,
    "name": "Almora",
    "reservation": "SC"
   },
   {
-   "stateIso": "IN-UT",
+   "stateIso": "IN-UK",
    "number": 4,
    "name": "Nainital–Udhamsingh Nagar",
    "reservation": "GEN"
   },
   {
-   "stateIso": "IN-UT",
+   "stateIso": "IN-UK",
    "number": 5,
    "name": "Haridwar",
    "reservation": "GEN"

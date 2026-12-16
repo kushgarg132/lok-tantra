@@ -172,7 +172,7 @@ Claude Opus 5.5 (dev-story, worktree story-8-3)
 
 - Data (never typed from memory): PCs from Wikipedia "List of constituencies of the Lok Sabha" rev 1391895939 (ECI Delimitation Order 2008), parsed by script; totals 543 = 412 GEN + 84 SC + 47 ST and per-State counts equal seed.ts lsSeats. Rajya Sabha from the Fourth Schedule, Constitution of India (Legislative Department PDF on cdnbbsr.s3waas.gov.in), sum 233 verified, equals seed.ts rsSeats for every State. ISO codes from Wikipedia ISO 3166-2:IN rev 1375974781. Retrieved 2026-12-16.
 - Q1 source/licence: Wikipedia table of the ECI list (ECI site not fetchable); facts only, no text copied, noted in each file's `licenceNote`. Kush should re-verify against ECI before relying on names.
-- Q2 ISO codes: the Wikipedia current table shows IN-CG/IN-OD/IN-TS/IN-UK but its own change log records IN-CT, IN-OR, IN-TG, IN-UT; used the change-log codes (the real ISO list). StateUT.code keeps legacy values.
+- Q2 ISO codes: current ISO 3166-2:IN codes, incl. the 2023-11-23 change (IN-CG, IN-OD, IN-TS, IN-UK); corrected by the lead after review.
 - Q3 validity dates: all `validFrom`/`validTo` left null; sources give none and nothing was invented.
 - Q4 historyFrom: null.
 - Q5 lgdCode: null (LGD import is Epic 11).

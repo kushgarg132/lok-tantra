@@ -1,7 +1,7 @@
 {
  "source": {
   "publisher": "Wikipedia (citing ISO 3166 Maintenance Agency); State/UT names and legacyCode from prisma/seed.ts",
-  "title": "ISO 3166-2:IN (revision 1375974781), codes IN-CT, IN-OR, IN-TG, IN-UT per the page's own change history (the current-codes table on that revision shows IN-CG, IN-OD, IN-TS, IN-UK, which contradict the change log and ISO's published list)",
+  "title": "ISO 3166-2:IN (revision 1375974781), current codes table; codes for Chhattisgarh, Odisha, Telangana and Uttarakhand are IN-CG, IN-OD, IN-TS, IN-UK per the ISO change of 2023-11-23",
   "url": "https://en.wikipedia.org/wiki/ISO_3166-2:IN",
   "retrievedOn": "2026-12-16",
   "licenceNote": "ISO code values are facts; Wikipedia text CC BY-SA 4.0, not copied"
@@ -38,7 +38,7 @@
   {
    "name": "Chhattisgarh",
    "kind": "state",
-   "isoCode": "IN-CT",
+   "isoCode": "IN-CG",
    "legacyCode": "CG",
    "lgdCode": null
   },
@@ -136,7 +136,7 @@
   {
    "name": "Odisha",
    "kind": "state",
-   "isoCode": "IN-OR",
+   "isoCode": "IN-OD",
    "legacyCode": "OD",
    "lgdCode": null
   },
@@ -171,7 +171,7 @@
   {
    "name": "Telangana",
    "kind": "state",
-   "isoCode": "IN-TG",
+   "isoCode": "IN-TS",
    "legacyCode": "TS",
    "lgdCode": null
   },
@@ -192,7 +192,7 @@
   {
    "name": "Uttarakhand",
    "kind": "state",
-   "isoCode": "IN-UT",
+   "isoCode": "IN-UK",
    "legacyCode": "UK",
    "lgdCode": null
   },
