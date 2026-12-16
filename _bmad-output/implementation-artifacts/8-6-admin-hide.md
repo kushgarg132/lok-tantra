@@ -4,7 +4,7 @@ baseline_commit: 7738b966ce10d68e9ada0c2409bf2ef913368fde
 
 # Story 8.6: Admin Hide
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Part II (Story 8.6), architecture.md Part II (D14, D27, P3, P5), CV-PRD CV-FR-20 / CV-FR-21, the "From Story 8.5 review" section of deferred-work.md, and a read of backend/src/lib/data/suppression.ts, routes/admin.ts, routes/admin-updates.ts (+ its test), lib/audit/service.ts, lib/updater/apply/apply.ts (EntityEvent write), lib/search/{retriever,indices}.ts, frontend/src/lib/api/server.ts, the Fact pages and the admin screens on 2026-12-16. Depends on 8.5 (Suppression table and readers, done). Independent of 8.7. -->
 
@@ -61,6 +61,26 @@ so that I can act on a notice at once.
   - [x] 8.2 `deferred-work.md`: mark the 8.6 items from the 8.5 review done (a "Resolved in 8.6" line); keep the not-done ones (probing through a hidden field, per-request memo, transitive Institution hide).
   - [x] 8.3 `classify` the new `lib/data/suppression-admin.ts` exports as `NOT_FACT` ("writer / admin API, returns Suppression rows, no Fact") in `suppression.contract.test.ts`.
   - [x] 8.4 lint, typecheck and tests green in both workspaces; frontend `npm run build`; `check:boundaries`. No migration in this story (the table exists).
+
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). 0 decision-needed, 11 patch, 4 defer, 10 dismissed.
+
+- [x] [Review][Patch] DELETE audit row has an empty payload (AC 3): audit success payload from the returned row (`ref`, `field`, `reason`, `noticeRef`) for create and delete [backend/src/routes/admin-suppressions.ts:66]
+- [x] [Review][Patch] Hiding a foreign key (`Person.partyId`, as the 400 message suggests) leaves the nested relation object (`party`) visible in readers and the search doc: a hidden `<x>Id` also hides `<x>` [backend/src/lib/data/suppression.ts:36]
+- [x] [Review][Patch] Equivalent hides both accepted (`Person.name#c1` and `Person.*#c1`), so Unhide of one leaves the row hidden: store whole-row fields as `*` (409 on the second) [backend/src/lib/data/suppression-admin.ts:52]
+- [x] [Review][Patch] Search drop has no timeout: a hung ES stalls the POST after the commit (retry then gets 409) [backend/src/lib/search/drop.ts:18]
+- [x] [Review][Patch] `entityFound` lookup error reported as false ("no row exists yet"): return null when unknown, warn only on false [backend/src/lib/data/suppression-admin.ts:68]
+- [x] [Review][Patch] Revalidate guard only sees pages with a literal `/api/views/`, reads `revalidate: 60 * 60` as 60, ignores `export const revalidate`: scan every page/opengraph file that calls `apiGet`/`apiGetOr`, list non-Fact pages by name with a reason [frontend/src/lib/api/__tests__/fact-revalidate.test.ts:14]
+- [x] [Review][Patch] Stale cache comments ("cached for a day", "at most every hour") next to `FACT_REVALIDATE` [frontend/src/app/{bureaucracy,parties,representatives,timeline}/page.tsx]
+- [x] [Review][Patch] Screen hint and API doc list the whole-row and twin rules incompletely (`id`, Tenure `personId`/`positionId`, `photoUrl` also hides `thumbnailUrl`; doc says "dates or ends") [frontend/src/components/admin/SuppressionAdmin.tsx:101]
+- [x] [Review][Patch] Screen: an unhide 404 leaves a stale row (reload on error); pager vanishes on a later page when total drops; one `busy` slot lets a second action re-enable buttons early (disable all while busy); times shown in UTC without a label [frontend/src/components/admin/SuppressionAdmin.tsx:85]
+- [x] [Review][Patch] Reference id accepts any non-space (`#`, quotes, `%`): restrict to `[\w.:-]{1,64}`; `ref` not trimmed in the route, so the audit ref can differ from the stored one [backend/src/lib/data/suppression-admin.ts:21]
+- [x] [Review][Patch] Hide-flow test fake reads `where.AND[1].id.notIn`; a shape change could pass it vacuously: assert the hidden row really is filtered by the fake (non-empty notIn) [backend/src/routes/__tests__/admin-hide-flow.test.ts:20]
+- [x] [Review][Defer] Stored Ask answer cards (`/a/[slug]`, 3600 s, `GET /answers/:slug` has no suppression step) can still quote a Fact hidden later — deferred: AnswerCards are out of 8.6 scope, Story 12.7 (fresh answer cards)
+- [x] [Review][Defer] A Fact copied into another entity's search document (party name, institution name or current role inside a person doc) stays searchable until a reindex; nothing schedules a reindex after a hide — deferred: ES is off on the VM (D15 moves search to Postgres)
+- [x] [Review][Defer] A failed search drop after a field hide is logged, not retried; field-hidden docs pass the whole-row hit filter — deferred: ES off on the VM
+- [x] [Review][Defer] Requests refused by Zod or the 415 hook are not audited — deferred: same as admin-updates.ts, the model the story names
 
 ## Dev Notes
 
@@ -160,3 +180,4 @@ Claude Opus 5.5 (claude-opus-5-5), 2026-12-16
 ### Change Log
 
 - 2026-12-16: Admin Hide implemented (writer, admin API, search drop, 600 s Fact page cache, admin screen, docs).
+- 2026-12-16: Code review: 11 patches applied (delete audit payload, FK hide hides its relation, whole-row hides stored as `*`, ES drop timeout, entityFound null, broader revalidate guard, screen fixes, id charset); 4 deferred.

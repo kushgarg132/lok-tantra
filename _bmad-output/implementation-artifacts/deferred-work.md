@@ -209,3 +209,10 @@
 - The per-host gate spaces request starts, not requests in flight: a slow request does not hold back the next. Adapters fetch sequentially today.
 - `retryAfterSec` is attached to the error but nothing uses it (gap or BullMQ delay). Pick up with the run guards in 8.8.
 - Robots rules are matched against the percent-encoded path; a non-ASCII or space rule never matches. No such rule on current sources.
+
+## Deferred from: code review of 8-6-admin-hide (2026-12-16)
+
+- Stored Ask answer cards (`/a/[slug]`, revalidate 3600 s; `GET /answers/:slug` returns the stored card without a suppression step) can quote a Fact hidden after the card was saved. Story 12.7 (fresh answer cards).
+- A Fact copied into another entity's search document (party name, institution name, current role inside a `person-` doc) stays searchable until a reindex, and nothing schedules a reindex after a hide. ES is off on the VM; D15 moves search to Postgres.
+- A failed search drop after a field hide is only logged; field-hidden docs pass the retriever's whole-row hit filter. ES off on the VM.
+- Requests refused by Zod (400) or the JSON content-type hook (415) on `/api/admin/suppressions` are not audited, as on `/api/admin/updates`.
