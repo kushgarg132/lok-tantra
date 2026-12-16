@@ -1,6 +1,6 @@
 # Story 8.4: Sources, Provenance, Aliases and Freshness
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Part II (Story 8.4), architecture.md Part II (D11, D13, P1, P2, P8, P11, V8, II-6), CV-PRD CV-FR-16 / CV-NFR-12 / §6.3 / §6.4, CLAUDE.md, and a read of schema.prisma, lib/updater/*, lib/observability/*, and a repo-wide grep for DataSource / DataProvenance on 2026-12-16. Depends on Story 8.1 (migrations), 8.2 (Person.contact dropped) and 8.3 (Position.layer / tier / jurisdictionId). -->
 
@@ -256,6 +256,25 @@ Path `backend/src/lib/data/provenance.ts` (II-6.1). It is a data-layer reader (P
 6. **Held and review interplay.** Proposed: a Tenure with an open review proposal is not bumped. If a Wikidata error (CJI and CEC have two open statements, per Story 5.4) leaves proposals open for weeks, those Tenures will flag "may be outdated" after 14 days. Is that desired (honest) or should the unaffected sibling Tenure be bumped? Proposed: honest.
 7. **Applying the `DataProvenance` write:** keep writing it (proposed, zero risk) or stop now to avoid double bookkeeping? Stopping changes `run.test.ts`, `review.test.ts` and `getProvenanceSummary()`.
 8. **Source rename approach.** `@@map("DataSource")` keeps the table name, but the Prisma model is `Source`; confirm Kush prefers that over a real `ALTER TABLE ... RENAME TO "Source"` (also safe, renames the FK constraint names, a bigger diff for the same result).
+
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). 8 patch, 6 defer, rest dismissed.
+
+- [x] [Review][Patch] `checkedScope` confirmed every Wikidata Tenure of the Position, even one whose statement the doc no longer has: now only statements present in the doc; query by Position first (no full ExternalId scan) [backend/src/lib/updater/adapters/wikidata-offices.ts]
+- [x] [Review][Patch] A proposal approved days later moved `lastCheckedAt` back to its old run start: never moves backwards [backend/src/lib/updater/apply/tenure.ts]
+- [x] [Review][Patch] Disputed-row check counted non-tenure proposals: filtered to `entityType: "tenure"` [backend/src/lib/updater/run.ts]
+- [x] [Review][Patch] A run with no docs could create a Source with an empty URL: no create without a doc URL [backend/src/lib/updater/run.ts]
+- [x] [Review][Patch] A `pending` Source showed its licence as if granted: licence only for `open`/`granted` [backend/src/lib/data/provenance.ts]
+- [x] [Review][Patch] Null Position layer/tier silently took the Union rule: throws (Dev Notes "do not guess") [backend/src/lib/data/provenance.ts]
+- [x] [Review][Patch] Undo marker was a string literal in two files: `UNDO_NOTE` constant [backend/src/lib/updater/apply/types.ts, apply.ts, undo.ts]
+- [x] [Review][Patch] Missing test: alias cascade on person delete (real Postgres, `updater.integration.test.ts`); tests for each patch above
+- [x] [Review][Defer] Aliases deduped by `normalizeName` in a proposal but keyed by the raw name in the DB: near-duplicates across runs — deferred to D15 (normalized search columns)
+- [x] [Review][Defer] Undo leaves `fieldProvenance` of the reverted field as it was — deferred, low impact (undo is rare; the Source was still the last writer)
+- [x] [Review][Defer] `LOCAL_BODY` uses the Union/State rule (never hidden): PRD §6.3 has no Local Body row — deferred until Local Body coverage exists
+- [x] [Review][Defer] Backfill fallback `startDate` when no applied run exists — deferred, did not occur on prod (all 153 got the last applied run)
+- [x] [Review][Defer] P11 hard-code guard scans the new files only; existing UI copy predates P11 — deferred
+- [x] [Review][Defer] `fieldProvenance` merge is read-then-write (lost update if two applies hit one Person at once) — deferred, one worker (concurrency 1)
 
 ## Dev Agent Record
 

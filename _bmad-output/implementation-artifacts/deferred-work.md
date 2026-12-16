@@ -183,3 +183,12 @@
 - 8.3: `neo4j/tenure-sync.ts` MATCHes a Position node that seed-neo4j skips for seats; fix before seat Tenures (8.11).
 - 8.3: `routes/elections.ts:49,59` return `StateUT.jurisdictionId` (no `select`).
 
+## Deferred from: code review of 8-4-sources-provenance-aliases-and-freshness (2026-12-16)
+
+- PersonAlias unique key uses the raw name; proposals dedupe by `normalizeName`, so near-duplicates can accumulate across runs (fix with D15 normalized columns).
+- Undo of a Person field leaves that field's `fieldProvenance` entry unchanged.
+- `freshness()` has no Local Body row (PRD §6.3): `LOCAL_BODY` follows the Union/State rule, never hidden.
+- 8.4 backfill falls back to `startDate` when no applied run exists (not hit on prod).
+- P11 hard-code guard covers only the new provenance files.
+- `fieldProvenance` merge is read-then-write; safe only with one updater worker.
+
