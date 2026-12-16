@@ -4,7 +4,7 @@ baseline_commit: 1c63118
 
 # Story 5.4: Office Holders Feed with Historical Backfill
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Epic 5 (Story 5.4, FR-9, AR-14), architecture.md Decision 8 + §5.4 (Neo4j sync contract), docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md §4 (wikidata-offices row), Stories 5.1 (pipeline) and 5.2 (source-sync worker, per-doc zero-items), tenure.service.ts / sync-queue.ts (Stories 1.1/1.2), the live prod DB on 2026-12-16 (0 Positions, 0 Tenures, 57 seeded Persons without DOB or ExternalIds, 16 central Institutions) and a live Wikidata SPARQL probe the same day (office QIDs and statement counts below). -->
 
@@ -232,3 +232,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-16: Implemented, deployed, first prod run done. Status → review.
+- 2026-12-16: Code review; patches applied and deployed (`1be8d1b`). Second prod run: 18 proposals, 14 duplicates of open review rows, 4 held `overlap` re-checked (still two open CJI and two open CEC terms on Wikidata), 0 failed. The 13 older `no_start,overlap` rows keep their stale `overlap` code (no_start blocks the re-check). Report regenerated. Status → done.
