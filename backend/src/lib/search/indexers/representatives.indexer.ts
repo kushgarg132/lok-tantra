@@ -22,7 +22,7 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
   try {
     // Person with current direct party relation + current roles + recent election candidacies
     // Story 8.5: hidden rows are not indexed.
-    const s = await loadSuppressions(["Person", "PoliticalParty"]);
+    const s = await loadSuppressions(["Person", "PoliticalParty", "Institution"]);
     const people = withNested(s, "PoliticalParty", withSuppression(s, "Person", await prisma.person.findMany({
       select: {
         id:          true,
@@ -39,7 +39,7 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
         // Temporal role — current assignment
         roles: {
           where:  { validTo: null },
-          select: { title: true, institution: { select: { name: true } } },
+          select: { title: true, institutionId: true, institution: { select: { id: true, name: true } } },
           take: 1,
           orderBy: { validFrom: "desc" },
         },
@@ -56,7 +56,9 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
         },
       },
       take: 2000,
-    })), "party");
+    })), "party")
+      // A role in a hidden Institution is not indexed.
+      .map((p) => ({ ...p, roles: p.roles.filter((r) => !(r.institutionId && s.has("Institution", r.institutionId))) }));
 
     const docs: IndexedDocument[] = people.map((p) => {
       const recentElection  = p.elections[0];

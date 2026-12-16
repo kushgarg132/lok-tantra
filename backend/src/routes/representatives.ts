@@ -40,6 +40,8 @@ export const representativesRoutes: FastifyPluginAsyncZod = async (app) => {
 
     if (party) {
       const partyId = await findPartyId(party);
+      // A hidden party lists no one: its membership is the hidden Fact.
+      if (partyId === false) return { data: [], total: 0, limit, offset };
       if (partyId) where.partyId = partyId;
     }
 

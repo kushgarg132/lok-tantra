@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
+import { loadSuppressions, notHidden, withSuppression } from "@/lib/data/suppression";
 
 export async function getElectionSummaries(type?: string) {
   const s = await loadSuppressions(["ElectionSummary"]);
@@ -35,6 +35,7 @@ export async function getLatestPartyResults() {
 export async function getRecentPartyResults(take: number) {
   const s = await loadSuppressions(["PartyElectionResult"]);
   return withSuppression(s, "PartyElectionResult", await prisma.partyElectionResult.findMany({
+    where: notHidden(s, "PartyElectionResult"),
     orderBy: [{ year: "desc" }, { seats: "desc" }],
     take,
   }));

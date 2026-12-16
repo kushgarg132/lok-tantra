@@ -30,9 +30,11 @@ const fake = vi.hoisted(() => {
     if (v === undefined) return true;
     if (k === "NOT") return !ok(r, v as Row);
     if (k === "OR") return (v as Row[]).some((w) => ok(r, w));
+    if (k === "AND") return (v as Row[]).every((w) => ok(r, w));
     if (v === null) return r[k] == null;
     if (typeof v !== "object" || v instanceof Date) return r[k] === v;
     if ("in" in (v as Row)) return ((v as { in: unknown[] }).in).includes(r[k]);
+    if ("notIn" in (v as Row)) return !((v as { notIn: unknown[] }).notIn).includes(r[k]);
     return true; // contains, gt, relation filters: not modelled
   });
   const model = (name: string) => {
@@ -53,6 +55,7 @@ vi.mock("@/lib/db", () => ({ prisma: fake.prisma }));
 // Ask: no Redis, no audit DB, no stored cards; generation and retrieval are the real offline path.
 vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: async () => ({ blocked: false, headers: {} }) }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: async () => undefined }));
+vi.mock("@/lib/media/cache", () => ({ getCachedVariants: async () => ({ original: "cached.jpg" }), setCachedVariants: async () => undefined, invalidateMediaCache: async () => undefined }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: async () => null, findBySlug: async () => null, saveCard: async (_k: string, c: unknown) => c }));
 
 import { testApp } from "@/routes/__tests__/helpers";
@@ -94,8 +97,8 @@ const personBase = { designation: "MP", state: "S", stateCode: "S", constituency
   elections: [], partyHistory: [], roles: [], electionResults: [] };
 const person = {
   // photoUrl is field-suppressed on the visible Person.
-  v: { ...personBase, id: "v-person", name: "Visible person", photoUrl: "HIDDEN.jpg", partyId: "h-party", party: party.h, tenures: [] as unknown[] },
-  h: { ...personBase, id: "h-person", name: "HIDDEN person", photoUrl: null, partyId: "v-party", party: party.v, tenures: [] as unknown[] },
+  v: { ...personBase, id: "v-person", name: "Visible person", photoUrl: "HIDDEN.jpg", thumbnailUrl: "HIDDEN-thumb.jpg", partyId: "h-party", party: party.h, tenures: [] as unknown[] },
+  h: { ...personBase, id: "h-person", name: "HIDDEN person", constituency: "SECRET-SEAT", photoUrl: null, partyId: "v-party", party: party.v, tenures: [] as unknown[] },
 };
 type Linked = { id: string } & Record<string, unknown>;
 const ten = (id: string, start: number, p: Linked, o: Linked, mechanism = "election") => ({
@@ -172,8 +175,8 @@ const FACT_READERS: Record<string, Check> = {
   "elections.getRecentPartyResults": { visible: [() => elections.getRecentPartyResults(10)] },
   "elections.getStateUTs": { visible: [() => elections.getStateUTs()] },
   "elections.getStateByCode": { visible: [() => elections.getStateByCode("VS")], hidden: [() => elections.getStateByCode("HS")] },
-  "elections.getAssemblyStateNames": { visible: [async () => ({ names: await elections.getAssemblyStateNames(), id: "v-" })] },
-  "elections.getElectionsViewData": { visible: [async () => ({ ...(await elections.getElectionsViewData()), id: "v-" })] },
+  "elections.getAssemblyStateNames": { visible: [() => elections.getAssemblyStateNames()] },
+  "elections.getElectionsViewData": { visible: [() => elections.getElectionsViewData()] },
   "institutions.listInstitutions": { visible: [() => institutions.listInstitutions({}, 10, 0)] },
   "institutions.getInstitutionBySlug": { visible: [() => institutions.getInstitutionBySlug("v")], hidden: [() => institutions.getInstitutionBySlug("h")] },
   "institutions.getInstitutionTree": { visible: [() => institutions.getInstitutionTree()] },
@@ -202,22 +205,29 @@ const FACT_READERS: Record<string, Check> = {
   },
   "representatives.findPartyId": { visible: [() => representatives.findPartyId("V")], hidden: [() => representatives.findPartyId("H")] },
   "representatives.listRepresentatives": { visible: [() => representatives.listRepresentatives({}, 10, 0)] },
-  "tenure.getTenuresForPerson": { visible: [() => tenure.getTenuresForPerson("v-person")] },
+  "tenure.getTenuresForPerson": { visible: [() => tenure.getTenuresForPerson("v-person")], hidden: [() => tenure.getTenuresForPerson("h-person")] },
   "tenure.getActiveTenuresForPositions": { visible: [() => map(tenure.getActiveTenuresForPositions(["v-pos"], new Date(D)))] },
-  "tenure.getActivePositionForPerson": { visible: [() => tenure.getActivePositionForPerson("v-person", new Date(D))] },
+  "tenure.getActivePositionForPerson": {
+    visible: [() => tenure.getActivePositionForPerson("v-person", new Date(D))], hidden: [() => tenure.getActivePositionForPerson("h-person", new Date(D))],
+  },
   "timeline.getTimelineEvents": { visible: [() => timeline.getTimelineEvents()] },
   "timeline.listTimelineEvents": { visible: [() => timeline.listTimelineEvents(undefined, 10, 0)] },
   "timeline.getTimelineViewEvents": { visible: [() => timeline.getTimelineViewEvents()] },
 };
 const EDITORIAL = "editorial explainer written by the project (not a Fact, Open Question 1)";
 const NOT_FACT: Record<string, string> = {
-  "citizen.*": EDITORIAL, "learn.*": EDITORIAL, "simulator.*": EDITORIAL,
+  "citizen.getCitizenActions": EDITORIAL, "citizen.getCitizenActionBySlug": EDITORIAL,
+  "learn.getLearningPaths": EDITORIAL, "learn.getLearningPathBySlug": EDITORIAL,
+  "simulator.getGovernanceProcesses": EDITORIAL, "simulator.getGovernanceProcessBySlug": EDITORIAL,
   "constitution.getConstitutionParts": EDITORIAL, "constitution.getAmendments": EDITORIAL,
   "constitution.searchAmendments": EDITORIAL, "constitution.getWrits": EDITORIAL,
   "parties.getIdeologySpectrum": EDITORIAL,
-  "accountability.*": "parsers of raw JSON; their caller (profiles.getPersonProfile, DiscoveryService) applies Person field suppression first",
-  "power-statements.*": "parser of raw JSON; profiles.getOfficeProfile applies Position field suppression first",
-  "tenure-rules.*": "pure date rules", "tenure.resolvePersonActiveTenure": "pure (re-export of tenure-rules)",
+  "accountability.parseAssets": "parser of raw JSON; its callers (profiles.getPersonProfile, DiscoveryService) apply Person field suppression first",
+  "accountability.parseCases": "parser of raw JSON; same callers as parseAssets",
+  "power-statements.parseStatements": "parser of raw JSON; profiles.getOfficeProfile applies Position field suppression first",
+  "tenure-rules.isActiveOn": "pure date rule", "tenure-rules.resolvePersonActiveTenure": "pure date rule",
+  "tenure-rules.resolveActiveTenure": "pure date rule", "tenure-rules.windowState": "pure date rule",
+  "tenure-rules.resolveOfficeState": "pure date rule", "tenure.resolvePersonActiveTenure": "pure (re-export of tenure-rules)",
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
   "jurisdiction.closeJurisdiction": "a write, not a reader",
@@ -255,10 +265,32 @@ describe("Fact readers leave out hidden Facts", () => {
     for (const call of visible) {
       const result = await call();
       const json = noLeak(key, result);
-      expect(json, `${key} returned no visible row`).toContain("v-");
+      expect(json, `${key} returned no visible row`).toMatch(/v-|Visible/);
       for (const k of absentKeys) expect(result).not.toHaveProperty(k);
     }
-    for (const call of hidden) expect(await call(), `${key} on a hidden row`).toBeNull();
+    for (const call of hidden) {
+      const r = await call();
+      expect(r === null || r === false || (Array.isArray(r) && r.length === 0), `${key} on a hidden row: ${JSON.stringify(r)}`).toBe(true);
+    }
+  });
+});
+
+describe("field suppression", () => {
+  it("a hidden photo is null with its thumbnail; a hidden basis is null", async () => {
+    const p = await profiles.getPersonProfile("v-person", D);
+    expect(p?.photoUrl).toBeNull();
+    const { rows } = await representatives.listRepresentatives({}, 10, 0);
+    expect(rows.find((r) => r.id === "v-person")).toMatchObject({ photoUrl: null, thumbnailUrl: null, party: null });
+    const o = await profiles.getOfficeProfile("v-pos", D);
+    expect(o && typeof o === "object" && o.constitutionalBasisText).toBeNull();
+  });
+});
+
+describe("search", () => {
+  it("drops hits of hidden rows by doc id, keeps the rest", async () => {
+    const { visibleHits } = await import("@/lib/search/retriever");
+    const hits = ["person-h-person", "person-v-person", "case-h-case", "inst-db-h-inst", "article-21"].map((id) => ({ id })) as never[];
+    expect((await visibleHits(hits)).map((h: { id: string }) => h.id)).toEqual(["person-v-person", "article-21"]);
   });
 });
 
@@ -291,13 +323,21 @@ describe("services", () => {
           { id: "h-pos", kind: "office", label: "HIDDEN office", basis: null, establishedOn: null, abolishedOn: null },
           { id: "h-inst", kind: "institution", label: "HIDDEN inst", basis: null, establishedOn: null, abolishedOn: null },
           { id: "x-pos", kind: "office", label: "HIDDEN office of a hidden inst", basis: null, establishedOn: null, abolishedOn: null },
+          { id: "y-pos", kind: "office", label: "HIDDEN office, owner outside the subgraph", basis: null, establishedOn: null, abolishedOn: null, ownerId: "h-inst" },
         ];
       });
     const g = await GraphService.getTemporalSubgraph(D);
     expect(noLeak("graph", g)).toContain("v-pos");
     expect(g.nodes.map((n) => n.id).sort()).toEqual(["pm", "v-pos"]);
     expect(await GraphService.expandNode("h-pos", D)).toBeNull();
-    spy.mockRestore();
+    // A hide written after a first read applies on the next read (no cache before the filter).
+    fake.rows.suppression.push({ entityType: "Position", entityId: "v-pos", field: "*" });
+    try {
+      expect((await GraphService.getTemporalSubgraph(D)).nodes.map((n) => n.id)).toEqual(["pm"]);
+    } finally {
+      fake.rows.suppression.pop();
+      spy.mockRestore();
+    }
   });
 });
 
@@ -312,20 +352,40 @@ describe("routes", () => {
   });
   const factAccess = new RegExp(`prisma\\.(${FACT_MODELS.join("|")})\\.`);
 
-  it("no route queries a Fact table with Prisma (P3: routes go through lib/data readers)", () => {
-    const offenders = walk(join(SRC, "routes")).filter((f) => factAccess.test(readFileSync(f, "utf8")));
+  // Outside lib/data, Fact tables are read only by these, each filtering through suppression.ts or writing, not serving.
+  const ALLOW: Record<string, string> = {
+    "lib/services/discovery.service.ts": "reader for /representatives/discover and /:id; filters itself (tested above)",
+    "lib/services/tenure.service.ts": "writes Tenures (admin), returns no Fact to a page",
+    "lib/search/indexers/constitution.indexer.ts": "filters rows with withSuppression before indexing",
+    "lib/search/indexers/elections.indexer.ts": "filters rows with withSuppression before indexing",
+    "lib/search/indexers/institutions.indexer.ts": "filters rows with withSuppression before indexing",
+    "lib/search/indexers/representatives.indexer.ts": "filters rows with withSuppression before indexing",
+  };
+  it("no route, service or search module queries a Fact table outside lib/data, except the allowlist (P3)", () => {
+    const offenders = ["routes", "lib/services", "lib/search"].flatMap((d) => walk(join(SRC, d)))
+      .filter((f) => factAccess.test(readFileSync(f, "utf8")))
+      .map((f) => f.slice(SRC.length + 1))
+      .filter((f) => !(f in ALLOW));
     expect(offenders).toEqual([]);
   });
 
   const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}`);
-  const API = ["/api/representatives", "/api/representatives?id=ckxyz1234567890abcdefghij", "/api/parties", "/api/parties?abbr=V",
+  const API = ["/api/representatives", "/api/representatives?party=H", "/api/parties", "/api/parties?abbr=V",
     "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
     "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",
     "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person"];
   it.each([...views, ...API])("GET %s leaves out hidden Facts", async (url) => {
     const res = await app.inject({ method: "GET", url });
-    expect(res.statusCode, res.body).toBeLessThan(500);
+    expect(res.statusCode, res.body).toBe(200);
     noLeak(url, res.body);
+  });
+
+  it("a hidden party lists no one", async () => {
+    expect((await app.inject({ method: "GET", url: "/api/representatives?party=H" })).json()).toMatchObject({ data: [], total: 0 });
+  });
+
+  it.each(["person/h-person", "person/v-person", "party/h-party", "court/h-court"])("GET /api/media/entity/%s is 404 (hidden entity or photo), cache or not", async (path) => {
+    expect((await app.inject({ method: "GET", url: `/api/media/entity/${path}` })).statusCode).toBe(404);
   });
 
   it("Ask reads no Fact table; its answer carries no hidden Fact", async () => {
@@ -333,8 +393,9 @@ describe("routes", () => {
     const offenders = files.filter((f) => factAccess.test(readFileSync(f, "utf8")) || /lib\/data\//.test(readFileSync(f, "utf8")));
     // Epic 12 (Ask intents over the DB) must read through lib/data readers and extend this test.
     expect(offenders).toEqual([]);
-    const res = await app.inject({ method: "POST", url: "/api/ask", payload: { question: "who holds the Visible office" } });
+    // The question names a hidden Person; the answer must add nothing the DB holds about them.
+    const res = await app.inject({ method: "POST", url: "/api/ask", payload: { question: "which seat does HIDDEN person represent" } });
     expect(res.statusCode).toBe(200);
-    noLeak("/api/ask", res.body);
+    expect(res.body).not.toContain("SECRET-SEAT");
   });
 });

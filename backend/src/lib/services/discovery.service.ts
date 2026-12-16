@@ -117,8 +117,9 @@ export class DiscoveryService {
     const person = {
       ...p,
       party: withSuppression(s, "PoliticalParty", p.party),
-      partyHistory: withNested(s, "PoliticalParty", p.partyHistory, "party").filter((h) => h.party),
-      roles: withNested(s, "Institution", p.roles, "institution"),
+      // A membership of a hidden party, or a role in a hidden Institution, is itself the hidden Fact: drop the row.
+      partyHistory: withNested(s, "PoliticalParty", p.partyHistory.filter((h) => !s.has("PoliticalParty", h.partyId)), "party"),
+      roles: withNested(s, "Institution", p.roles.filter((r) => !(r.institutionId && s.has("Institution", r.institutionId))), "institution"),
     };
 
     return {

@@ -6,7 +6,7 @@ const m = vi.hoisted(() => ({
   getCachedVariants: vi.fn(), setCachedVariants: vi.fn(), invalidateMediaCache: vi.fn(),
   add: vi.fn(), batchIngestPersonMedia: vi.fn(), batchIngestPartyMedia: vi.fn(), refreshStaleAssets: vi.fn(),
 }));
-vi.mock("@/lib/db", () => ({ prisma: { mediaAsset: { findFirst: m.findFirst, updateMany: m.updateMany } } }));
+vi.mock("@/lib/db", () => ({ prisma: { suppression: { findMany: async () => [] }, mediaAsset: { findFirst: m.findFirst, updateMany: m.updateMany } } }));
 vi.mock("@/lib/media/cache", () => ({
   getCachedVariants: m.getCachedVariants, setCachedVariants: m.setCachedVariants, invalidateMediaCache: m.invalidateMediaCache,
 }));

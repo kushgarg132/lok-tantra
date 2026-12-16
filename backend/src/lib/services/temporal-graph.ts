@@ -12,6 +12,8 @@ export type RawNode = {
   establishedOn: string | null;
   abolishedOn: string | null;
   slug?: string | null;
+  /** An Office's owning Institution (first PART_OF), for suppression (Story 8.5). */
+  ownerId?: string | null;
 };
 export type RawEdge = { source: string; rel: string; target: string; basis: string | null };
 export type RawTenure = {
@@ -37,17 +39,19 @@ export type RawSubgraph = { nodes: RawNode[]; edges: RawEdge[]; tenures: RawTenu
  */
 export function suppressSubgraph(s: Suppressions, raw: RawSubgraph): RawSubgraph {
   const entity = (n: RawNode) => (n.kind === "office" ? "Position" : "Institution");
+  // The owner comes with the node: a hidden owner is not in the node set, so its PART_OF edge is never returned.
   const hiddenOwner = new Set(raw.edges.filter((e) => e.rel === "PART_OF" && s.has("Institution", e.target)).map((e) => e.source));
   const nodes = raw.nodes
-    .filter((n) => !s.has(entity(n), n.id) && !(n.kind === "office" && hiddenOwner.has(n.id)))
+    .filter((n) => !s.has(entity(n), n.id) && !(n.kind === "office" && (hiddenOwner.has(n.id) || (n.ownerId && s.has("Institution", n.ownerId)))))
     .map((n) => (s.has(entity(n), n.id, "constitutionalBasis") ? { ...n, basis: null } : n));
   const ids = new Set(nodes.map((n) => n.id));
   const tenures = raw.tenures
-    .filter((t) => ids.has(t.positionId) && !(t.tenureId && s.has("Tenure", t.tenureId)) && !s.has("Person", t.personId))
+    // Every HOLDS_POSITION carries tenureId (seed constraint, tenure-sync); one without it fails closed once any Tenure is hidden.
+    .filter((t) => ids.has(t.positionId) && !(t.tenureId ? s.has("Tenure", t.tenureId) : s.any("Tenure")) && !s.has("Person", t.personId))
     .map((t) => ({
       ...t,
       photoUrl: s.has("Person", t.personId, "photoUrl") ? null : t.photoUrl,
-      partyAbbreviation: t.partyId && s.has("PoliticalParty", t.partyId) ? null : t.partyAbbreviation,
+      partyAbbreviation: t.partyId && s.has("PoliticalParty", t.partyId, "abbreviation") ? null : t.partyAbbreviation,
     }));
   return { nodes, edges: raw.edges.filter((e) => ids.has(e.source) && ids.has(e.target)), tenures };
 }

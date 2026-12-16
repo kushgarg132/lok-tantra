@@ -22,14 +22,15 @@ export async function getRepresentativeById(id: string) {
   return { ...withNested(s, "PoliticalParty", [person], "party")[0], currentPosition };
 }
 
-/** Party id by abbreviation or name, for the list filter; a hidden party matches nothing. */
-export async function findPartyId(party: string) {
+/** Party id by abbreviation or name, for the list filter: null when unknown (filter ignored), false when hidden (no rows). */
+export async function findPartyId(party: string): Promise<string | null | false> {
   const s = await loadSuppressions(["PoliticalParty"]);
   const row = await prisma.politicalParty.findFirst({
     where: { OR: [{ abbreviation: party }, { name: party }] },
     select: { id: true },
   });
-  return row && !s.has("PoliticalParty", row.id) ? row.id : null;
+  if (!row) return null;
+  return s.has("PoliticalParty", row.id) ? false : row.id;
 }
 
 /** GET /representatives: one page plus the total, hidden Persons left out of both. */

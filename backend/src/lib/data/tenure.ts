@@ -37,7 +37,8 @@ function visibleTenures(s: Suppressions, rows: TenureWithPerson[]): TenureWithPe
  * Position or Institution, are left out.
  */
 export async function getTenuresForPerson(personId: string) {
-  const s = await loadSuppressions(["Tenure", "Position", "Institution"]);
+  const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution"]);
+  if (s.has("Person", personId)) return [];
   const rows = await prisma.tenure.findMany({
     where: { personId },
     orderBy: { startDate: "asc" },

@@ -5,8 +5,14 @@ import { requireRole } from "@/lib/auth/guard";
 import { getCachedVariants, setCachedVariants, invalidateMediaCache } from "@/lib/media/cache";
 import { lenientJson, jsonBody, INVALID_JSON } from "@/lib/http/lenient-json";
 import type { EntityType, IngestJobData, MediaVariants } from "@/lib/media/types";
+import { loadSuppressions, type FactEntity } from "@/lib/data/suppression";
 
 const VALID_ENTITY_TYPES = new Set<EntityType>(["person", "party", "institution", "ministry", "court", "constituency"]);
+// Story 8.5: media of a hidden Fact entity (or a hidden photo/logo field) is not served, cached or not.
+const MEDIA_FACT: Partial<Record<EntityType, [FactEntity, string]>> = {
+  person: ["Person", "photoUrl"], party: ["PoliticalParty", "logoUrl"], institution: ["Institution", "logoUrl"],
+  ministry: ["Ministry", "logoUrl"], court: ["Court", "logoUrl"],
+};
 
 // `type` is checked in the handlers to keep the old messages; `id` is bounded here.
 const EntityParams = z.object({ type: z.string(), id: z.string().min(1).max(200) });
@@ -42,6 +48,11 @@ export const mediaRoutes: FastifyPluginAsyncZod = async (app) => {
     const entityId   = req.params.id;
     if (!VALID_ENTITY_TYPES.has(entityType)) {
       return reply.code(400).send({ error: `Invalid entity type: ${entityType}` });
+    }
+
+    const fact = MEDIA_FACT[entityType];
+    if (fact && (await loadSuppressions([fact[0]])).has(fact[0], entityId, fact[1])) {
+      return reply.code(404).send({ entityType, entityId, variants: null, hasMedia: false });
     }
 
     const cached = await getCachedVariants(entityType, entityId);

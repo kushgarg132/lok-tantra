@@ -35,7 +35,8 @@ RETURN n.id AS id,
        n.constitutionalBasis AS basis,
        toString(w.establishedOn) AS establishedOn,
        toString(w.abolishedOn) AS abolishedOn,
-       n.slug AS slug
+       n.slug AS slug,
+       CASE WHEN n:Position THEN owner.id END AS ownerId
 `;
 
 const SUBGRAPH_EDGES_CYPHER = `
@@ -126,90 +127,6 @@ export class GraphService {
     } finally {
       await session.close();
     }
-  }
-
-  /**
-   * Institutional Hierarchy Graph
-   * Returns the REPORTS_TO and PART_OF tree up to a certain depth.
-   */
-  static async getInstitutionalHierarchy(institutionId: string, options: GraphQueryOptions = {}) {
-    const depth = options.depth || 3;
-    const cypher = `
-      MATCH path = (child)-[:REPORTS_TO|PART_OF*1..${depth}]->(parent:Institution {id: $id})
-      RETURN path
-    `;
-    return this.executeQuery(cypher, { id: institutionId }, options.skipCache);
-  }
-
-  /**
-   * Political Relationship Graph
-   * Traces BELONGS_TO, ALLIED_WITH, and ELECTED_FROM relationships.
-   */
-  static async getPoliticalNetwork(personId: string, options: GraphQueryOptions = {}) {
-    const cypher = `
-      MATCH (p:Person {id: $id})
-      OPTIONAL MATCH (p)-[membership:BELONGS_TO]->(party:Party)
-      OPTIONAL MATCH (p)-[election:ELECTED_FROM]->(constituency:Constituency)
-      OPTIONAL MATCH (party)-[alliance:ALLIED_WITH]-(alliedParty:Party)
-      RETURN p, membership, party, election, constituency, alliance, alliedParty
-    `;
-    return this.executeQuery(cypher, { id: personId }, options.skipCache);
-  }
-
-  /**
-   * Constitutional Authority Graph
-   * Explores the APPOINTS, REMOVES, SUPERVISES, and CONSTITUTIONAL_AUTHORITY_OVER edges.
-   */
-  static async getConstitutionalAuthority(positionId: string, options: GraphQueryOptions = {}) {
-    const cypher = `
-      MATCH (pos:Position {id: $id})
-      OPTIONAL MATCH (pos)-[appoints:APPOINTS]->(targetPos:Position)
-      OPTIONAL MATCH (pos)-[removes:REMOVES]->(targetRem:Position)
-      OPTIONAL MATCH (pos)-[supervises:SUPERVISES]->(targetSup:Position)
-      RETURN pos, appoints, targetPos, removes, targetRem, supervises, targetSup
-    `;
-    return this.executeQuery(cypher, { id: positionId }, options.skipCache);
-  }
-
-  /**
-   * Administrative Hierarchy Graph
-   * Specialized for Bureaucracy (GOVERNS, ADMINISTRATIVE_CONTROL_OVER).
-   */
-  static async getAdministrativeHierarchy(ministryId: string, options: GraphQueryOptions = {}) {
-    const cypher = `
-      MATCH (m:Ministry {id: $id})-[admin:ADMINISTRATIVE_CONTROL_OVER]->(d:Department)
-      OPTIONAL MATCH (d)-[governs:GOVERNS]->(entity)
-      RETURN m, admin, d, governs, entity
-    `;
-    return this.executeQuery(cypher, { id: ministryId }, options.skipCache);
-  }
-
-  /**
-   * Judicial Review Network
-   * Explores STRUCK_DOWN and INTERPRETED relationships for a case or court.
-   */
-  static async getJudicialImpact(caseId: string, options: GraphQueryOptions = {}) {
-    const cypher = `
-      MATCH (c:Case {id: $id})
-      OPTIONAL MATCH (c)-[interprets:INTERPRETED]->(article:Article)
-      OPTIONAL MATCH (c)-[struck_down:STRUCK_DOWN]->(act:Act)
-      RETURN c, interprets, article, struck_down, act
-    `;
-    return this.executeQuery(cypher, { id: caseId }, options.skipCache);
-  }
-
-  /**
-   * Shortest Path Pathfinding
-   * maxHops defaults to 6 — prevents unbounded traversal across the full graph.
-   */
-  static async getShortestPath(startId: string, endId: string, options: GraphQueryOptions = {}) {
-    const maxHops = Math.min(options.maxHops ?? 6, 10); // hard ceiling of 10
-    const cypher = `
-      MATCH (start {id: $startId}), (end {id: $endId})
-      MATCH path = shortestPath((start)-[*..${maxHops}]-(end))
-      RETURN path
-    `;
-    return this.executeQuery(cypher, { startId, endId }, options.skipCache);
   }
 
   // ── Temporal (Story 1.3): never cached, always read Neo4j (AR-7) ──────────

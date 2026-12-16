@@ -307,35 +307,7 @@ Generates a simplified, politically neutral explanation of a specific constituti
 
 ## Graph APIs
 
-### `GET /api/graph/hierarchy`
-
-Returns the Neo4j institutional hierarchy subgraph for a given institution.
-
-**Query params**
-
-| Param | Type | Description |
-|-------|------|-------------|
-| `id` | string | Institution ID |
-| `depth` | integer | Traversal depth (default 3, max 5) |
-
-**Response**: `{ data: GraphPath[] }`
-
----
-
-### `GET /api/graph/path`
-
-Returns the shortest path between two nodes in the governance graph.
-
-**Query params**
-
-| Param | Type | Description |
-|-------|------|-------------|
-| `from` | string | Start node ID |
-| `to` | string | End node ID |
-
-**Response**: `{ data: GraphPath[] }` — path bounded to max 6 hops.
-
----
+Power Explorer only: `GET /api/graph/temporal`, `/api/graph/expand`, `/api/graph/office/:id`, `/api/graph/person/:id` (`backend/src/routes/graph.ts`). The untimed `/graph/hierarchy`, `/network` and `/path` were removed in Story 8.5: no page used them and they returned hidden Facts.
 
 ## Admin APIs (ADMIN role required)
 

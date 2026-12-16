@@ -39,9 +39,22 @@ describe("withSuppression", () => {
     expect(s.hidden("Person").sort()).toEqual(["p1", "p3"]);
   });
 
-  it("idOf picks the id; a row without one passes", () => {
+  it("idOf picks the id; a row without one fails closed once the entity has suppressions", () => {
     expect(withSuppression(s, "Person", [{ personId: "p1" }, { personId: "p9" }], (r) => r.personId)).toEqual([{ personId: "p9" }]);
-    expect(withSuppression(s, "Person", [{ name: "no id" }])).toEqual([{ name: "no id" }]);
+    expect(() => withSuppression(s, "Person", [{ name: "no id" }])).toThrow("row has no id");
+    expect(withSuppression(s, "Court", [{ name: "no id" }])).toEqual([{ name: "no id" }]);
+  });
+
+  it("id, name, title and a Tenure's dates or ends hide the whole row; photoUrl takes thumbnailUrl with it", () => {
+    const t = suppressionsOf([
+      { entityType: "Tenure", entityId: "t1", field: "endDate" }, { entityType: "Position", entityId: "o1", field: "title" },
+      { entityType: "Court", entityId: "c1", field: "id" }, { entityType: "Tenure", entityId: "t2", field: "mechanism" },
+      { entityType: "Person", entityId: "p1", field: "photoUrl" },
+    ]);
+    expect(t.hidden("Tenure")).toEqual(["t1"]);
+    expect(t.has("Position", "o1") && t.has("Court", "c1")).toBe(true);
+    expect(withSuppression(t, "Tenure", { id: "t2", mechanism: "m", endDate: null })).toEqual({ id: "t2", mechanism: null, endDate: null });
+    expect(withSuppression(t, "Person", { id: "p1", photoUrl: "a", thumbnailUrl: "b" })).toEqual({ id: "p1", photoUrl: null, thumbnailUrl: null });
   });
 });
 
@@ -49,11 +62,13 @@ describe("withNested / notHidden", () => {
   it("nulls a hidden to-one relation and filters a to-many one", () => {
     const rows = [{ id: "t1", person: { id: "p1" }, people: [{ id: "p1" }, { id: "p4" }] }];
     expect(withNested(s, "Person", rows, "person")).toEqual([{ id: "t1", person: null, people: rows[0].people }]);
+    // The foreign key of a hidden to-one relation goes too.
+    expect(withNested(s, "Person", [{ personId: "p1", person: { id: "p1" } }], "person")).toEqual([{ personId: null, person: null }]);
     expect(withNested(s, "Person", rows, "people")[0].people).toEqual([{ id: "p4" }]);
   });
 
   it("adds NOT id IN only when something is hidden, keeping the where as is otherwise", () => {
-    expect(notHidden(s, "Tenure", { a: 1 })).toEqual({ a: 1, NOT: { id: { in: ["p2"] } } });
+    expect(notHidden(s, "Tenure", { a: 1, NOT: { b: 2 } })).toEqual({ AND: [{ a: 1, NOT: { b: 2 } }, { id: { notIn: ["p2"] } }] });
     expect(notHidden(s, "Ministry", undefined)).toBeUndefined();
     const w = { a: 1 };
     expect(notHidden(s, "Ministry", w)).toBe(w);

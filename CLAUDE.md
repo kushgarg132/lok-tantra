@@ -106,7 +106,6 @@ Next serves no API routes (`frontend/src/app/api/` is gone since Story 6.3).
 
 ## Graph Query Safety
 - All variable-length Cypher paths must have a maximum hop count — never use unbounded `[*]`
-- `GraphService.getShortestPath()` defaults to 6 hops, hard ceiling 10
 - In-memory query cache is LRU-capped at 500 entries with 30-minute TTL
 
 ## Commands

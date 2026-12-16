@@ -35,10 +35,11 @@ export async function getInstitutionBySlug(slug: string, { childrenLimit = 20, p
   const institution = withSuppression(s, "Institution", await prisma.institution.findUnique({
     where: { slug },
     include: {
-      children:  { take: childrenLimit, orderBy: { name: "asc" } },
+      // Hidden rows are excluded in SQL so the caps still fill.
+      children:  { where: notHidden(s, "Institution"), take: childrenLimit, orderBy: { name: "asc" } },
       parent:    true,
       // Offices only: seat Positions (seatNo set, Story 8.3) are 788 rows that belong to the constituency views.
-      positions: { where: { seatNo: null }, take: positionsLimit, orderBy: { title: "asc" } },
+      positions: { where: notHidden(s, "Position", { seatNo: null }), take: positionsLimit, orderBy: { title: "asc" } },
     },
   }));
 
