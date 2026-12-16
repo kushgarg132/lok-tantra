@@ -4,7 +4,7 @@ baseline_commit: 3c42257
 
 # Story 5.2: Updater Worker, Scheduler & Legacy Ingestor Removal
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Epic 5 (Story 5.2, AR-12, AR-15), architecture.md Decision 8, docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md (§2 "Removed", §6 error table), Story 5.1 (runAdapter contract, deferred "two runs can overlap"), the live worker (backend/src/worker/index.ts, neo4j-sync.ts), lib/etl/queue.ts, lib/observability/{instrumentation,scraper-run,recovery,diagnostics}.ts, routes/admin.ts + admin-queues.ts, the admin ObservabilityDashboard, and prod Redis on 2026-12-16 (no legacy repeatable jobs registered; only bull:neo4j-sync:repeat:neo4j-reconcile). -->
 
@@ -62,6 +62,23 @@ so that updates happen on their own and broken sources are caught.
 - [x] **Task 6: Deploy** (AC: 1, 4)
   - [x] 6.1 Prod: DB dump to `~/backups/loktantra/pre-5.2-<stamp>.dump`; in `/home/ubuntu/deploys/lok-tantra` after `git pull --ff-only`: `export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker`, then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (plan: only `UpdateRun.itemCount`).
   - [x] 6.2 Obliterate the empty `scrape-html` and `pdf-ocr` queues in prod Redis (check `getJobCounts()` is all zero first). Worker logs show the source-sync worker started and 0 adapters scheduled; `/api/health` ok; `/api/admin/observability` queue depths list `source-sync`. No adapter runs in prod yet (Story 5.4 adds the first; 5.5 AC 5 then completes).
+
+### Review Findings
+
+- [x] [Review][Decision] Zero-items check compares item counts from different documents — resolved: per-doc count on `SourceSnapshot` (Kush, 2026-12-16). `UpdateRun.itemCount` counts only changed docs, yet it is compared with the last run whatever docs changed then. A legitimately empty new doc after a run with items alerts on every schedule; one broken doc next to a changed doc that still parses never alerts. Options: per-doc count on `SourceSnapshot` (drop `UpdateRun.itemCount`), check only when every fetched doc changed, or keep.
+- [x] [Review][Patch] A failed zero-items alert write leaves no alert at all (the `zero-items:` prefix also skips the dlq alert) [backend/src/worker/source-sync.ts:42]
+- [x] [Review][Patch] Zero-items alert context has no `runId` (Decision 3) [backend/src/worker/source-sync.ts:45]
+- [x] [Review][Patch] Zero-items alert repeats on every scheduled run; skip when an unresolved one exists for the adapter [backend/src/worker/source-sync.ts:42]
+- [x] [Review][Patch] A worker killed mid-run leaves the UpdateRun `running` and its PENDING proposals block re-proposal forever; sweep stale runs of the source at run start, give the worker a stop grace period [backend/src/lib/updater/run.ts, docker-compose.vm.yml]
+- [x] [Review][Patch] Zero-items check and `itemCount` count raw parse output, not valid entries [backend/src/lib/updater/run.ts:67]
+- [x] [Review][Patch] One bad adapter schedule aborts the rest of registration and stale removal [backend/src/worker/source-sync.ts:58]
+- [x] [Review][Patch] Worker starts before schedules are reconciled, so a waiting job of a removed adapter raises a critical alert [backend/src/worker/index.ts]
+- [x] [Review][Patch] An error from `finishRun` in the catch path replaces the original error (hides `ZeroItemsError`) [backend/src/lib/observability/instrumentation.ts]
+- [x] [Review][Patch] `adapterById` is exported but unused [backend/src/lib/updater/adapters/index.ts]
+- [x] [Review][Patch] Stale references to removed ingestors/scheduler/queues: ARCHITECTURE.md, CONTRIBUTING.md, .claude/instructions/AI_MANDATE.md, docker-compose.vm.yml header, `api-fetch` comment in queue.ts, KEDA triggers in infra/k8s/worker/keda-scaledobject.yaml
+- [x] [Review][Patch] "Runs never overlap" holds only for one worker process; state the single-worker assumption [deferred-work.md, docs/etl-pipelines.md]
+- [x] [Review][Defer] A run held by the guard raises no alert [backend/src/worker/source-sync.ts] — deferred, Story 5.3 owns review alerts
+- [x] [Review][Defer] Failure between `saveSnapshots` and the final `updateRun.update` leaves the run `running` and the retry sees unchanged docs [backend/src/lib/updater/run.ts] — deferred, pre-existing order from 5.1
 
 ## Dev Notes
 
@@ -124,6 +141,8 @@ Claude Opus 5.5 (claude-opus-5-5)
 - Checks: `npm test -w backend` 623 passed, 8 skipped. Backend and frontend typecheck clean. `check:boundaries` ok.
 - Prod (2026-12-16): dump `~/backups/loktantra/pre-5.2-20261216-1522.dump`. Backend and worker were built at 345b264. `prisma db push` added `UpdateRun.itemCount`, and 57 Persons are intact. The empty `scrape-html` / `pdf-ocr` queues were obliterated (all counts 0 first). The worker log shows `source-sync schedules registered {"adapters":[]}`. `/api/health` ok, `/api/graph/temporal` 200, and the logs have no errors. Nothing is scheduled until Story 5.4 adds `wikidata-offices`.
 
+- Code review 2026-12-16: the zero-items check is now per document. `SourceSnapshot.itemCount` stores the valid items parsed from each doc, and `UpdateRun.itemCount` is dropped (prod table was empty). A changed doc that parses to no valid item, when its previous parse had items, fails the run. `ZeroItemsError` carries `runId` and the affected docs. There is one open `updater.zero-items` alert per adapter. If that alert cannot be written, the job fails without the prefix, so the dlq alert fires instead. A run still `running` from a killed worker is closed at the next run start, and its unapplied proposals are marked FAILED (`run interrupted`). The worker has `stop_grace_period: 5m`. Schedules register per adapter (a failure raises an `updater.schedule` alert) before the worker starts (`autorun: false`). `withJobInstrumentation` always rethrows the job's own error. `adapterById` was removed. Stale ingestor/scheduler text was fixed in ARCHITECTURE.md, CONTRIBUTING.md, AI_MANDATE.md, the compose header and the queue.ts comment. The scrape-html/pdf-ocr KEDA triggers are gone, and source-sync is deliberately not autoscaled. The single-worker assumption is documented. Backend: 629 passed, 8 skipped; typecheck clean. Prod: 4379b10 deployed, `SourceSnapshot.itemCount` added, 57 Persons intact, worker log `schedules registered {"adapters":[],"failed":0}`, StopTimeout 300, health ok, graph 200.
+
 ### File List
 
 - CLAUDE.md
@@ -145,7 +164,6 @@ Claude Opus 5.5 (claude-opus-5-5)
 - backend/src/lib/updater/adapters/index.ts
 - backend/src/lib/updater/index.ts
 - backend/src/lib/updater/run.ts
-- backend/src/lib/updater/__tests__/fake-prisma.ts
 - backend/src/lib/updater/__tests__/run.test.ts
 - backend/src/routes/admin.ts
 - backend/src/routes/admin-queues.ts
@@ -154,9 +172,18 @@ Claude Opus 5.5 (claude-opus-5-5)
 - backend/src/worker/scheduler.ts (deleted)
 - backend/src/worker/source-sync.ts
 - backend/src/worker/__tests__/source-sync.test.ts
+- backend/src/lib/updater/fetch.ts
+- backend/src/lib/observability/instrumentation.ts
+- backend/src/lib/observability/__tests__/instrumentation.test.ts
+- ARCHITECTURE.md
+- CONTRIBUTING.md
+- .claude/instructions/AI_MANDATE.md
+- docker-compose.vm.yml
+- infra/k8s/worker/keda-scaledobject.yaml
 - frontend/src/components/admin/ObservabilityDashboard.tsx
 
 ## Change Log
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-16: Implemented and deployed (dev-story). Status → review.
+- 2026-12-16: Code review (3 layers): 1 decision (per-doc zero-items count), 11 patches applied, 2 deferred, 11 dismissed. Status → done.
