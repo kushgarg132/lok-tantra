@@ -11,11 +11,11 @@ const graph: TemporalGraph = {
     id: "pm", type: "institution", label: "Prime Minister", state: "occupied",
     personId: null, occupantName: null, photoUrl: null, partyAbbreviation: null, partyTagSlot: null,
     positionId: null, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
-    tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null,
+    tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null, establishedOn: null, abolishedOn: null,
   }],
   edges: [],
   resolvedDate: "2026-12-15",
-  tenures: [{ positionId: "x", personId: "y", startDate: "2014-05-26", endDate: null, startDateApproximate: false }],
+  tenures: [{ positionId: "x", personId: "y", personName: "Y", photoUrl: null, partyAbbreviation: null, startDate: "2014-05-26", endDate: null, startDateApproximate: false, mechanism: null }],
   rootId: "pm",
 };
 const initial = usePowerExplorerStore.getState();

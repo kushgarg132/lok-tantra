@@ -6,7 +6,7 @@ const node = (over: Partial<GraphNodeData>): GraphNodeData => ({
   id: "x", type: "office", label: "X", state: "vacant",
   personId: null, occupantName: null, photoUrl: null, partyAbbreviation: null, partyTagSlot: null,
   positionId: null, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
-  tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null,
+  tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null, establishedOn: null, abolishedOn: null,
   ...over,
 });
 const pm = node({

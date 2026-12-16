@@ -1,17 +1,23 @@
 import { describe, it, expect } from "vitest";
-import fixture from "./fixtures/temporal-parity.json";
-import { resolveOfficeState, type ExistenceWindow } from "@/lib/data/tenure";
+// The fixture and resolver are the frontend's (Story 3.2); they import only @/types and @/data, which map to shared/.
+import { cases, positionIds, tenures, windows } from "../../../../../frontend/src/lib/power-explorer/__fixtures__/tenure-test-data";
+import { resolveNodeStatesAtDate } from "../../../../../frontend/src/lib/power-explorer/tenure-resolver";
+import { buildTemporalGraph, type RawNode } from "@/lib/services/temporal-graph";
 
-const d = (s: string | null) => (s ? new Date(s) : null);
-const tenures = fixture.tenures.map((t) => ({ ...t, startDate: d(t.startDate)!, endDate: d(t.endDate) }));
-const windows = fixture.windows as Record<string, { establishedOn: string | null; abolishedOn: string | null }>;
-const windowFor = (id: string): ExistenceWindow | undefined =>
-  windows[id] ? { establishedOn: d(windows[id].establishedOn), abolishedOn: d(windows[id].abolishedOn) } : undefined;
+const rawNodes: RawNode[] = positionIds.map((id) => ({
+  id, kind: "office", label: id, basis: null,
+  establishedOn: windows[id]?.establishedOn ?? null, abolishedOn: windows[id]?.abolishedOn ?? null,
+}));
+const rawTenures = tenures.map((t) => ({ ...t, mechanism: t.mechanism }));
 
-describe("resolveOfficeState parity fixture", () => {
-  it.each(fixture.cases)("$rule ($positionId @ $date)", (c) => {
-    const r = resolveOfficeState(tenures, c.positionId, new Date(c.date), windowFor(c.positionId));
-    expect(r.state).toBe(c.expectedState);
-    expect(r.tenure?.personId ?? null).toBe(c.expectedPersonId);
+describe("temporal parity: server buildTemporalGraph vs client resolver", () => {
+  it.each(cases)("$rule ($positionId @ $date)", (c) => {
+    const server = buildTemporalGraph({ nodes: rawNodes, edges: [], tenures: rawTenures }, c.date).nodes.find((n) => n.id === c.positionId)!;
+    expect(server.state).toBe(c.expectedState);
+    expect(server.personId).toBe(c.expectedPersonId);
+
+    const client = resolveNodeStatesAtDate(buildTemporalGraph({ nodes: rawNodes, edges: [], tenures: [] }, c.date).nodes, tenures, new Date(c.date)).get(c.positionId)!;
+    expect(client.state).toBe(server.state);
+    expect(client.tenure?.personId ?? null).toBe(server.personId);
   });
 });

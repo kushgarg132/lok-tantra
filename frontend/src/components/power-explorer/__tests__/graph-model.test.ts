@@ -8,7 +8,7 @@ const base: GraphNodeData = {
   id: "", type: "office", label: "", state: "vacant",
   personId: null, occupantName: null, photoUrl: null, partyAbbreviation: null, partyTagSlot: null,
   positionId: null, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
-  tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null,
+  tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null, establishedOn: null, abolishedOn: null,
 };
 const office = (id: string, party: string | null, extra: Partial<GraphNodeData> = {}): GraphNodeData => ({
   ...base, id, label: `Office ${id}`, positionId: id,

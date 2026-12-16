@@ -81,6 +81,7 @@ export function emptyNode(id: string, type: GraphNodeData["type"], label: string
     personId: null, occupantName: null, photoUrl: null, partyAbbreviation: null, partyTagSlot: null,
     positionId: null, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
     tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null,
+    establishedOn: null, abolishedOn: null,
   };
 }
 
@@ -102,7 +103,7 @@ export function buildTemporalGraph(raw: RawSubgraph, date: string, rootId: strin
   });
 
   const nodes = resolved.map(({ n, state, tenure }) => {
-    const node = { ...emptyNode(n.id, n.kind, n.label), state };
+    const node = { ...emptyNode(n.id, n.kind, n.label), state, establishedOn: n.establishedOn ?? null, abolishedOn: n.abolishedOn ?? null };
     if (n.kind === "office") {
       node.positionId = n.id;
       node.constitutionalBasis = basisLabel(n.basis);
@@ -138,7 +139,8 @@ export function buildTemporalGraph(raw: RawSubgraph, date: string, rootId: strin
   }
 
   const tenureSummaries: TenureSummary[] = raw.tenures.map((t) => ({
-    positionId: t.positionId, personId: t.personId, startDate: t.startDate, endDate: t.endDate, startDateApproximate: t.startDateApproximate,
+    positionId: t.positionId, personId: t.personId, personName: t.personName, photoUrl: t.photoUrl, partyAbbreviation: t.partyAbbreviation,
+    startDate: t.startDate, endDate: t.endDate, startDateApproximate: t.startDateApproximate, mechanism: t.mechanism,
   }));
 
   return { nodes, edges, resolvedDate: date, tenures: tenureSummaries, rootId: rootId && nodes.some((n) => n.id === rootId) ? rootId : null };

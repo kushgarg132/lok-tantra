@@ -28,6 +28,9 @@ export interface GraphNodeData {
   tenureEndDate: string | null;
   tenureMechanism: string | null;
   startDateApproximate: boolean | null;
+  /** Existence window (YYYY-MM-DD) of an Office or Institution, for client-side resolution (Story 3.2); null = unknown. */
+  establishedOn: string | null;
+  abolishedOn: string | null;
 }
 
 export interface GraphEdgeData {
@@ -45,12 +48,17 @@ export interface GraphEdgeData {
 }
 
 /** A Tenure row as preloaded by the client store for Time Travel (Architecture §5.3). */
+/** Every recorded Tenure of the loaded Offices (not only active ones): the client Time Travel cache (Story 3.2). */
 export interface TenureSummary {
   positionId: string;
   personId: string;
+  personName: string;
+  photoUrl: string | null;
+  partyAbbreviation: string | null;
   startDate: string;
   endDate: string | null;
   startDateApproximate: boolean;
+  mechanism: string | null;
 }
 
 export interface TemporalGraph {

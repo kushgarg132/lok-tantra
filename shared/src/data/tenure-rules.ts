@@ -1,5 +1,6 @@
-// Pure temporal rules, no database imports: shared by the server graph API and the
-// client Time Travel resolver (Architecture Decision 2). Re-exported from tenure.ts.
+// Pure temporal rules, no imports: the one implementation behind the server graph API
+// (backend/src/lib/data/tenure-rules.ts re-exports it) and the client Time Travel resolver
+// (frontend/src/lib/power-explorer/tenure-resolver.ts), so both agree by construction (Architecture Decision 2).
 
 // ── Pure resolution logic (testable without DB) ─────────────
 
