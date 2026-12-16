@@ -117,11 +117,11 @@ development_status:
 
   # Part II: Coverage Expansion (epics.md rev 2.1, 2026-12-16). Spikes S1-S4 gate 8.13, Epic 10, 11.2, 12.10.
   # Exposure: COVERAGE_PUBLIC off until 13-10.
-  epic-8: backlog
-  8-1-migrations-baseline-ci-and-pre-migration-backups: backlog
-  8-2-contact-purge: backlog
-  8-3-jurisdictions-and-parliament-seats: backlog
-  8-4-sources-provenance-aliases-and-freshness: backlog
+  epic-8: in-progress
+  8-1-migrations-baseline-ci-and-pre-migration-backups: ready-for-dev
+  8-2-contact-purge: ready-for-dev
+  8-3-jurisdictions-and-parliament-seats: ready-for-dev
+  8-4-sources-provenance-aliases-and-freshness: ready-for-dev
   8-5-suppression-in-the-data-layer: backlog
   8-6-admin-hide: backlog
   8-7-adapter-contract-privacy-test-and-polite-fetch: backlog
