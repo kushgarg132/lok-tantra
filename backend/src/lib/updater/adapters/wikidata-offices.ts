@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/db";
+import { z } from "zod";
+import { aliasSchema, proposalSchema } from "../contract";
 import { httpGet } from "../fetch";
 import type { Proposal, RawDoc, SourceAdapter } from "../types";
 
@@ -116,14 +118,22 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 export const wikidataOffices: SourceAdapter = {
   id: "wikidata-offices",
   scraperSource: "WIKIDATA",
-  schedule: "15 */6 * * *",
+  cadence: "15 */6 * * *",
+  schema: z.union([
+    proposalSchema("person", "create", z.object({ name: z.string(), dateOfBirth: z.string().optional(), photoUrl: z.string().optional(), aliases: z.array(aliasSchema).optional() }).strict(), true),
+    proposalSchema("tenure", "create", z.object({
+      personQid: z.string(), positionId: z.string(), startDate: z.string().nullable(), endDate: z.string().nullable(),
+      startDateApproximate: z.boolean(), statementId: z.string(),
+    }).strict()),
+    proposalSchema("tenure", "update", z.object({ startDate: z.string(), startDateApproximate: z.boolean() }).strict()),
+    proposalSchema("tenure", "close", z.object({ endDate: z.string() }).strict()),
+  ]),
   expectsItems: true,
 
   async fetch(): Promise<RawDoc[]> {
     const { positions } = await mappings();
     const docs: RawDoc[] = [];
     for (const qid of Array.from(positions.keys()).sort()) {
-      if (docs.length) await new Promise((r) => setTimeout(r, 1000)); // sequential and spaced: Wikidata query etiquette
       const res = await httpGet(`${ENDPOINT}?query=${encodeURIComponent(sparqlFor(qid))}`, "application/sparql-results+json");
       docs.push({ key: qid, url: `https://www.wikidata.org/wiki/${qid}`, body: res.body, contentType: res.contentType });
     }

@@ -1,0 +1,66 @@
+import { describe, it, expect, vi } from "vitest";
+import { readFileSync } from "fs";
+import { join } from "path";
+import { fakePrisma } from "../../__tests__/fake-prisma";
+
+const fake = vi.hoisted(() => ({ current: null as unknown as ReturnType<typeof import("../../__tests__/fake-prisma").fakePrisma> }));
+vi.mock("@/lib/db", () => ({ get prisma() { return fake.current.prisma; } }));
+
+import { ADAPTERS } from "../index";
+import { assertProposals, redactFreeText } from "../../contract";
+import { scanProposals } from "./privacy-allowlist";
+import type { Proposal, RawDoc } from "../../types";
+
+const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
+
+/** Per adapter id: fixture docs and the DB rows parse() reads. A new adapter fails the first test until it is added here (P12). */
+const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]> }> = {
+  "wikidata-offices": {
+    docs: ["Q192711", "Q313383", "Q3344881", "Q3522413"].map((qid) => ({
+      key: qid, url: `https://www.wikidata.org/wiki/${qid}`, contentType: "application/sparql-results+json",
+      body: readFileSync(join(__dirname, "../__fixtures__/wikidata-offices", `${qid}.json`), "utf8"),
+    })),
+    seed: { externalId: [
+      ext("position", "pos-pm", "wikidata", "Q192711"), ext("position", "pos-pres", "wikidata", "Q313383"),
+      ext("position", "pos-spk", "wikidata", "Q3344881"), ext("position", "pos-cec", "wikidata", "Q3522413"),
+    ] },
+  },
+};
+
+describe("privacy allow-list", () => {
+  it("has fixtures for every registered adapter", () => {
+    expect(Object.keys(FIXTURES).sort()).toEqual(ADAPTERS.map((a) => a.id).sort());
+  });
+
+  for (const adapter of ADAPTERS) {
+    it(`${adapter.id}: parsed proposals pass their schema and carry no personal data`, async () => {
+      const fx = FIXTURES[adapter.id];
+      fake.current = fakePrisma(fx.seed as never);
+      for (const doc of fx.docs) {
+        const ps = await adapter.parse(doc);
+        expect(ps.length).toBeGreaterThan(0); // an empty parse proves nothing
+        assertProposals(adapter, doc.key, ps);
+        expect(scanProposals(ps, adapter.freeTextFields)).toEqual([]);
+      }
+    });
+  }
+
+  const pii = "Call 98765 43210 or mail raj@example.com. PAN ABCDE1234F. Aadhaar 1234 5678 9012.\nFlat 4, Gandhi Nagar, Jaipur 302001\nHeld the seat since 2019.";
+  const withNote = (): Proposal[] => [{ entityType: "person", op: "update", matchKey: "t:1", after: { note: pii }, sourceUrl: "https://example.org/x" }];
+
+  it("free-text fields are redacted by the runner path, and the scan catches them when not declared", () => {
+    expect(scanProposals(withNote()).length).toBeGreaterThan(0);
+    expect(scanProposals(withNote(), ["note"])).toEqual([]);
+    const ps = withNote();
+    redactFreeText({ freeTextFields: ["note"] }, ps);
+    const note = ps[0].after.note as string;
+    for (const bad of ["98765", "raj@", "ABCDE1234F", "5678 9012", "Gandhi", "302001"]) expect(note).not.toContain(bad);
+    expect(note).toContain("Held the seat since 2019");
+    expect(scanProposals(ps)).toEqual([]);
+  });
+
+  it("the gate can fail: a leaking adapter is caught", () => {
+    const leak: Proposal[] = [{ entityType: "person", op: "update", matchKey: "t:1", after: { phone: "x", remark: "id 1234 5678 9012" }, sourceUrl: "https://example.org/x" }];
+    expect(scanProposals(leak)).toEqual(expect.arrayContaining([expect.stringContaining("key name"), expect.stringContaining("aadhaar")]));
+  });
+});

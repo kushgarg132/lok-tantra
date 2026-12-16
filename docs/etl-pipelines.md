@@ -32,8 +32,7 @@ The worker runs separately from the API: `npm run worker -w backend` (compose se
 
 ## 2. Adapters
 
-Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). None yet: Story 5.4 adds
-`wikidata-offices`; Stories 5.6–5.11 add `myneta`, `prs-bills`, `india-code`, `eci-results` and `sci-judgments`.
+Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `wikidata-offices` (Story 5.4; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). Stories 5.6–5.11 add `myneta`, `prs-bills`, `india-code`, `eci-results` and `sci-judgments`.
 Media ingestion (profile photos, logos) is separate: queue `image-ingest`, on demand.
 
 ---
@@ -60,6 +59,9 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 | A changed document parses to no valid item when its previous parse had items (`expectsItems`; count kept per document on `SourceSnapshot`) | run failed, nothing applied, snapshots not saved (the next run checks again), one open critical `AlertEvent` `updater.zero-items` per adapter, no retry |
 | Worker killed mid-run | the next run of that adapter closes the stale run and its unapplied proposals (`run interrupted`) |
 | A schedule cannot be registered | the other adapters still register; `AlertEvent` `updater.schedule` |
+| A proposal does not match its adapter's strict `schema` (Story 8.7) | run failed, nothing stored, ordinary retry then `dlq`; the error names the field path, never the value |
+| robots.txt disallows the URL, or cannot be read (5xx, 403, network) | `RobotsDisallowedError` before the request, run failed, ordinary retry; a 404 robots.txt allows all |
+| URL is a listed API exception (`ROBOTS_API_EXCEPTIONS` in `fetch.ts`; today only `query.wikidata.org/sparql`, owner decision 2026-12-16: no robots-allowed Wikidata route answers "who held office X") | fetched despite robots.txt, still 1 req/s and identified; add an exception only with the owner's sign-off |
 | A rule fails, a person is unmatched, or the run guard holds the run | proposals go to the Review Queue (`NEEDS_REVIEW`, Story 5.3) |
 
 Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the admin observability dashboard
@@ -88,7 +90,9 @@ Alerts appear in `/admin/observability` → Alerts:
 
 ## 5. Adding an adapter
 
-1. Implement `SourceAdapter` (`backend/src/lib/updater/types.ts`) in `backend/src/lib/updater/adapters/<id>.ts`: `fetch()` (use `httpGet` from `fetch.ts`), `parse(doc)` returning proposals, `recordCounts()` for the run guard, a cron `schedule`, `expectsItems`.
+1. Implement `SourceAdapter` (`backend/src/lib/updater/types.ts`) in `backend/src/lib/updater/adapters/<id>.ts`: `id` (kebab-case), `cadence` (5-field cron), a strict Zod `schema` for the proposals `parse()` returns (`proposalSchema()` in `contract.ts`; `.strict()` everywhere, aliases as `after.aliases` via `aliasSchema`), `fetch()`, `parse(doc)`, `recordCounts()` for the run guard, `expectsItems`, and `freeTextFields` (top-level `after` keys holding free text; the runner passes them through `redactPII()`). The runner rejects any proposal outside the schema.
+   Network access is only through `httpGet` (`fetch.ts`): at most 1 request/s per host (a `Crawl-delay` raises it, cap 30 s), `robots.txt` read once per host and cached 24 h, `User-Agent` = project name and URL only. No conditional GET or in-fetch retries: the content hash and the queue retries cover them.
 2. Add rules for any new entity type in `backend/src/lib/updater/rules/` and an applier in `apply/`.
 3. Add it to `ADAPTERS`. The worker registers its schedule at the next start and removes schedules of adapters taken out.
-4. Test `parse` with saved source responses in `adapters/__fixtures__/` (no live network in tests).
+4. Add the adapter to `FIXTURES` in `adapters/__tests__/privacy-allowlist.test.ts` (the test fails until it has fixtures): `parse()` output must carry no phone, email, address, Aadhaar or PAN outside `freeTextFields`.
+5. Test `parse` with saved source responses in `adapters/__fixtures__/` (no live network in tests).

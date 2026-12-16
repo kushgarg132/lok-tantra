@@ -15,8 +15,8 @@ import { deadLettered, processSourceSync, registerSourceSchedules } from "@/work
 import { ZeroItemsError } from "@/lib/updater/run";
 import { testAdapter } from "@/lib/updater/__tests__/test-adapter";
 
-const a = { ...testAdapter([]), id: "alpha", schedule: "0 */6 * * *" };
-const b = { ...testAdapter([]), id: "beta", schedule: "0 2 * * 1", scraperSource: "PRS_INDIA" as const };
+const a = { ...testAdapter([]), id: "alpha", cadence: "0 */6 * * *" };
+const b = { ...testAdapter([]), id: "beta", cadence: "0 2 * * 1", scraperSource: "PRS_INDIA" as const };
 const result = { runId: "r1", status: "applied", heldReason: null, counts: { docs: 1, skipped: 0, proposals: 4, duplicates: 0, unchanged: 0, applied: 4, review: 0, failed: 0 } };
 
 beforeEach(() => { vi.clearAllMocks(); alertCreate.mockResolvedValue({}); alertFind.mockResolvedValue(null); });

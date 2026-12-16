@@ -4,6 +4,7 @@ import { createLogger } from "@/lib/observability/logger";
 import { applyProposals, origin } from "./apply/apply";
 import { applierFor } from "./apply/index";
 import type { Tx } from "./apply/types";
+import { assertProposals, redactFreeText } from "./contract";
 import { changedDocs, saveSnapshots } from "./fetch";
 import { guardRun } from "./guard";
 import { stableJson } from "./json";
@@ -121,6 +122,8 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     const items = new Map<string, number>();
     for (const d of changed) {
       const ps = await adapter.parse(d);
+      assertProposals(adapter, d.key, ps);
+      redactFreeText(adapter, ps);
       parsed.push(...ps);
       items.set(d.key, adapter.countItems ? adapter.countItems(d) : ps.filter(isValid).length);
     }
