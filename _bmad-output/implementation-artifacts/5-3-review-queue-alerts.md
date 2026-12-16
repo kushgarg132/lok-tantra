@@ -1,6 +1,6 @@
 # Story 5.3: Review Queue & Alerts
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -39,24 +39,24 @@ Implements: FR-11. Closes the 5.1/5.2/5.4 deferrals listed under "Deferred items
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Review service `backend/src/lib/updater/review.ts`** (AC: 1–4)
-  - [ ] 1.1 `listProposals({ view, source?, entityType?, limit, offset })`:
+- [x] **Task 1: Review service `backend/src/lib/updater/review.ts`** (AC: 1–4)
+  - [x] 1.1 `listProposals({ view, source?, entityType?, limit, offset })`:
     - `view: "review"` lists `status NEEDS_REVIEW`, excluding guard-held rows (see Decision 2).
     - `view: "applied"` lists `AUTO_APPLIED | APPROVED`, newest `appliedAt` first, for undo.
     - `select` is explicit. It returns `{ data, total, limit, offset }` via `prisma.$transaction([findMany, count])`.
-  - [ ] 1.2 `listHeldRuns({ limit, offset })`:
+  - [x] 1.2 `listHeldRuns({ limit, offset })`:
     - Lists `UpdateRun` rows with `status: "held"`.
     - Each row carries `heldReason`, `startedAt`, `source`, a count of its open proposals by `op`, and the first 20 proposals (`id, entityType, op, matchKey, after, before, sourceUrl`).
-  - [ ] 1.3 `approve(id, reviewer, edits?)`: applies Decision 3 (edits) and Decision 4 (a failed approval goes back to the queue).
-  - [ ] 1.4 `reject(id, reviewer, note?)`: a guarded `updateMany` with `where { id, status: "NEEDS_REVIEW", appliedAt: null }` that sets `REJECTED`, `reviewedBy` and `reviewNote`. When the count is 0 it throws `ReviewConflict`.
-  - [ ] 1.5 `pickCandidate(id, personId, reviewer)` (Decision 5).
-  - [ ] 1.6 `approveRun(runId, reviewer)` / `rejectRun(runId, reviewer, note?)` (Decision 2).
-  - [ ] 1.7 Undo uses the existing `undo(proposalId, reviewedBy)` from `apply/undo.ts` unchanged. Do not write a second undo.
-  - [ ] 1.8 After any action that resolves a person, call `refreshSource(source)` (Decision 6).
-  - [ ] 1.9 Export the service from `lib/updater/index.ts` only if that file already re-exports similar functions. Otherwise import `@/lib/updater/review` directly.
-- [ ] **Task 2: Routes `backend/src/routes/admin-updates.ts`** (AC: 3, 5, 6)
-  - [ ] 2.1 Register it inside `adminRoutes` (`routes/admin.ts`) with `await app.register(adminUpdatesRoutes, { prefix: "/updates" })`, next to the queues plugin. It inherits the ADMIN `onRequest` hook, so do not add a second guard.
-  - [ ] 2.2 Endpoints (all bodies and params are Zod; ids are `z.string().min(1).max(64)`):
+  - [x] 1.3 `approve(id, reviewer, edits?)`: applies Decision 3 (edits) and Decision 4 (a failed approval goes back to the queue).
+  - [x] 1.4 `reject(id, reviewer, note?)`: a guarded `updateMany` with `where { id, status: "NEEDS_REVIEW", appliedAt: null }` that sets `REJECTED`, `reviewedBy` and `reviewNote`. When the count is 0 it throws `ReviewConflict`.
+  - [x] 1.5 `pickCandidate(id, personId, reviewer)` (Decision 5).
+  - [x] 1.6 `approveRun(runId, reviewer)` / `rejectRun(runId, reviewer, note?)` (Decision 2).
+  - [x] 1.7 Undo uses the existing `undo(proposalId, reviewedBy)` from `apply/undo.ts` unchanged. Do not write a second undo.
+  - [x] 1.8 After any action that resolves a person, call `refreshSource(source)` (Decision 6).
+  - [x] 1.9 Export the service from `lib/updater/index.ts` only if that file already re-exports similar functions. Otherwise import `@/lib/updater/review` directly.
+- [x] **Task 2: Routes `backend/src/routes/admin-updates.ts`** (AC: 3, 5, 6)
+  - [x] 2.1 Register it inside `adminRoutes` (`routes/admin.ts`) with `await app.register(adminUpdatesRoutes, { prefix: "/updates" })`, next to the queues plugin. It inherits the ADMIN `onRequest` hook, so do not add a second guard.
+  - [x] 2.2 Endpoints (all bodies and params are Zod; ids are `z.string().min(1).max(64)`):
     - `GET    /api/admin/updates?view=review|applied&source=&entityType=&limit=&offset=` (limit 1–100, default 50)
     - `GET    /api/admin/updates/runs?limit=&offset=`
     - `POST   /api/admin/updates/:id/approve`, body `{ after?: Record<string, string | boolean | null>, note?: string(max 500) }`
@@ -65,12 +65,12 @@ Implements: FR-11. Closes the 5.1/5.2/5.4 deferrals listed under "Deferred items
     - `POST   /api/admin/updates/:id/undo`
     - `POST   /api/admin/updates/runs/:runId/approve`
     - `POST   /api/admin/updates/runs/:runId/reject`, body `{ note?: string(max 500) }`
-  - [ ] 2.3 Map service errors to responses:
+  - [x] 2.3 Map service errors to responses:
     - `ReviewConflict` returns 409 `{ error: "Already handled" }`.
     - `ReviewRejected` returns 422 `{ error: "Not applied", reason }`. Here `reason` is the applier's message, such as `tenure: create needs startDate`. It is an admin-only route, so the domain message is fine to show, but never show raw Prisma errors.
     - Not found returns 404 `{ error: "Not found" }`.
     - Anything else throws to the central handler (500).
-  - [ ] 2.4 Every POST calls `auditEvent` (`lib/audit/service.ts`) with these fields:
+  - [x] 2.4 Every POST calls `auditEvent` (`lib/audit/service.ts`) with these fields:
     - `action`: one of `updates.approve`, `updates.edit_approve`, `updates.reject`, `updates.pick_candidate`, `updates.undo`, `updates.run_approve`, `updates.run_reject`
     - `resource`: `"ChangeProposal"` or `"UpdateRun"`
     - `resourceId`
@@ -79,43 +79,43 @@ Implements: FR-11. Closes the 5.1/5.2/5.4 deferrals listed under "Deferred items
     - `payload`: the edits, note, personId, or counts
     - `result`: `"success"`, or `"failure"` with `reason` on 409/422/404
     Use try/finally or explicit branches so failures are audited too.
-  - [ ] 2.5 Do not import `@/lib/etl/queue` at the top. `review.ts` → `apply.ts` → `apply/tenure.ts` already loads the sync queue lazily. Keep it that way: no top-level import of `@/lib/neo4j/sync-queue` anywhere in this chain.
-- [ ] **Task 3: Alerts** (AC: 7)
-  - [ ] 3.1 Add `raiseReviewAlerts(now)` in `review.ts`:
+  - [x] 2.5 Do not import `@/lib/etl/queue` at the top. `review.ts` → `apply.ts` → `apply/tenure.ts` already loads the sync queue lazily. Keep it that way: no top-level import of `@/lib/neo4j/sync-queue` anywhere in this chain.
+- [x] **Task 3: Alerts** (AC: 7)
+  - [x] 3.1 Add `raiseReviewAlerts(now)` in `review.ts`:
     - When any `NEEDS_REVIEW` proposal has `createdAt < now − 7 days` and no `AlertEvent` with `rule: "updater.review-stale", resolvedAt: null` exists, create one: severity `warning`, message `N review item(s) older than 7 days`, context `{ count, oldest }`.
     - When none is older, set `resolvedAt` on the open one.
     - This follows the one-open-alert pattern of `updater.zero-items` in `worker/source-sync.ts`.
-  - [ ] 3.2 Held-run alert (deferred from 5.2):
+  - [x] 3.2 Held-run alert (deferred from 5.2):
     - When `runAdapter` returns `status: "held"`, `processSourceSync` creates `AlertEvent` `rule: "updater.held"`, severity `warning`, message `<adapter> run held: <heldReason>`, context `{ adapterId, runId }`.
     - Only one open alert per adapter, same lookup as zero-items.
     - `approveRun` and `rejectRun` set `resolvedAt` on the open `updater.held` alert for that adapter once it has no other held run.
-  - [ ] 3.3 Call `raiseReviewAlerts(new Date())` at the end of `processSourceSync`, on success and failure alike, wrapped in try/catch so an alert error never fails the job. With every adapter on a 6-hourly schedule, that is the check cadence.
-  - [ ] 3.4 Check that `/admin/observability` → Alerts shows these rows. It renders `getRecentAlerts(50)` from `AlertEvent`, so no change is expected. Confirm `AlertList` copes with the new rule ids. Do not add an `ALERT_RULES` entry: those re-create an `AlertEvent` every 15 minutes while the dashboard is open.
-- [ ] **Task 4: Admin UI** (AC: 1–4)
-  - [ ] 4.1 `frontend/src/app/admin/updates/page.tsx`: a server shell with `metadata` (`"Data updates — LokTantra Admin"`) that renders `<UpdateReview />`. Follow `app/admin/moderation/page.tsx`.
-  - [ ] 4.2 `frontend/src/components/admin/UpdateReview.tsx` (`"use client"`, default export like its siblings `ModerationQueue` and `AuditLog`):
+  - [x] 3.3 Call `raiseReviewAlerts(new Date())` at the end of `processSourceSync`, on success and failure alike, wrapped in try/catch so an alert error never fails the job. With every adapter on a 6-hourly schedule, that is the check cadence.
+  - [x] 3.4 Check that `/admin/observability` → Alerts shows these rows. It renders `getRecentAlerts(50)` from `AlertEvent`, so no change is expected. Confirm `AlertList` copes with the new rule ids. Do not add an `ALERT_RULES` entry: those re-create an `AlertEvent` every 15 minutes while the dashboard is open.
+- [x] **Task 4: Admin UI** (AC: 1–4)
+  - [x] 4.1 `frontend/src/app/admin/updates/page.tsx`: a server shell with `metadata` (`"Data updates — LokTantra Admin"`) that renders `<UpdateReview />`. Follow `app/admin/moderation/page.tsx`.
+  - [x] 4.2 `frontend/src/components/admin/UpdateReview.tsx` (`"use client"`, default export like its siblings `ModerationQueue` and `AuditLog`):
     - Tabs "Review" and "Applied".
     - Filters: a source select fed from the distinct sources in the results, plus `wikidata-offices`; an entity type select (`person`, `tenure`).
     - Prev/next pagination (50 per page).
     - The Held runs section sits above the list: one card per run with reason, counts, the first 20 rows collapsed, and Approve all / Reject all.
-  - [ ] 4.3 Item card:
+  - [x] 4.3 Item card:
     - source, entity type, op, `matchKey`, created date
     - failed-check chips with plain labels (Decision 7)
     - "AI-generated" badge when `aiGenerated`
     - a before/after table, by key: changed rows highlighted, `before` empty for creates
     - source link (`target="_blank" rel="noreferrer"`)
     - candidates as buttons ("This is <name>", score) when `candidates` is set
-  - [ ] 4.4 Edit then approve:
+  - [x] 4.4 Edit then approve:
     - An "Edit" toggle turns every editable `after` value into an `<input>`. Editable means a string, boolean or null value whose key is not locked (Decision 3).
     - A boolean becomes a checkbox.
     - It submits only the changed keys.
-  - [ ] 4.5 Applied tab: rows with an Undo button. Confirm with `window.confirm` first, because undo deletes created rows.
-  - [ ] 4.6 After each action, show the API error text (`error`, plus `reason` when present) inline on the card, then refetch. Buttons are disabled while a request is in flight.
-  - [ ] 4.7 Add a card to `app/admin/page.tsx` `CARDS`: href `/admin/updates`, title "Data updates", desc "Review held source changes, approve or reject, undo applied ones.". Add the new endpoints to the API list at the bottom.
-  - [ ] 4.8 Wire types go in `shared/src/types/updater.ts` (new): `ReviewProposal`, `HeldRun`, `ProposalListResponse`, with dates as ISO strings. The backend route return types and the component both import them.
-  - [ ] 4.9 Styling: the admin pages use the dark slate palette (`bg-slate-950`, `border-slate-800`). Match it; the public Gazette design does not apply to `/admin`.
-- [ ] **Task 5: Tests** (AC: 8)
-  - [ ] 5.1 `backend/src/lib/updater/__tests__/review.test.ts` on `fakePrisma` (`__tests__/fake-prisma.ts`), the same way `run.test.ts` wires it. Extend the fake if it lacks `lt` or `orderBy` (keep it minimal and say so in its header comment). Cases:
+  - [x] 4.5 Applied tab: rows with an Undo button. Confirm with `window.confirm` first, because undo deletes created rows.
+  - [x] 4.6 After each action, show the API error text (`error`, plus `reason` when present) inline on the card, then refetch. Buttons are disabled while a request is in flight.
+  - [x] 4.7 Add a card to `app/admin/page.tsx` `CARDS`: href `/admin/updates`, title "Data updates", desc "Review held source changes, approve or reject, undo applied ones.". Add the new endpoints to the API list at the bottom.
+  - [x] 4.8 Wire types go in `shared/src/types/updater.ts` (new): `ReviewProposal`, `HeldRun`, `ProposalListResponse`, with dates as ISO strings. The backend route return types and the component both import them.
+  - [x] 4.9 Styling: the admin pages use the dark slate palette (`bg-slate-950`, `border-slate-800`). Match it; the public Gazette design does not apply to `/admin`.
+- [x] **Task 5: Tests** (AC: 8)
+  - [x] 5.1 `backend/src/lib/updater/__tests__/review.test.ts` on `fakePrisma` (`__tests__/fake-prisma.ts`), the same way `run.test.ts` wires it. Extend the fake if it lacks `lt` or `orderBy` (keep it minimal and say so in its header comment). Cases:
     - approve applies a `NEEDS_REVIEW` tenure create: `APPROVED`, `reviewedBy` set, Tenure row exists.
     - approve whose applier throws: proposal back to `NEEDS_REVIEW`, `reviewNote` holds the reason, `ReviewRejected` thrown.
     - reject: `REJECTED`; a second reject throws `ReviewConflict`.
@@ -126,22 +126,22 @@ Implements: FR-11. Closes the 5.1/5.2/5.4 deferrals listed under "Deferred items
     - held run reject-all: all open proposals of the run `REJECTED`, run `rejected`.
     - `raiseReviewAlerts`: creates one alert, does not duplicate it, resolves it when the old items are gone.
     - `refreshSource` deletes the source's `SourceSnapshot` rows.
-  - [ ] 5.2 `backend/src/routes/__tests__/admin-updates.test.ts`, with `vi.mock("@/lib/updater/review")`, `vi.mock("@/lib/updater/apply/undo")` and `vi.mock("@/lib/audit/service")`:
+  - [x] 5.2 `backend/src/routes/__tests__/admin-updates.test.ts`, with `vi.mock("@/lib/updater/review")`, `vi.mock("@/lib/updater/apply/undo")` and `vi.mock("@/lib/audit/service")`:
     - 401 without a session and 403 for MODERATOR
     - 400 on a bad body (an `after` value that is an object, a `limit` of 101)
     - 409 and 422 mapping
     - an audit row on success and on failure
     - pagination defaults
     - The existing `admin.test.ts` mocks must still pass. Add the new module mock there if `admin.ts` now imports it.
-  - [ ] 5.3 `worker/__tests__` (or wherever `processSourceSync` is tested): a held run raises one `updater.held` alert; a `raiseReviewAlerts` failure does not fail the job.
-  - [ ] 5.4 Run `npm test -w backend`, `npm run typecheck -w backend`, `npm run typecheck -w frontend` and `npm run check:boundaries -w frontend`. All must be green.
-- [ ] **Task 6: Deploy and process the real queue** (AC: 1, 7)
-  - [ ] 6.1 Take a dump first: `~/backups/loktantra/pre-5.3-<stamp>.dump` (the same command as 5.4). The schema is unchanged: no `db push`.
-  - [ ] 6.2 Commit, push (HEAD subject ends `[skip ci]`), then pull the deploy clone. Run `export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker` in `/home/ubuntu/deploys/lok-tantra`. Vercel builds the frontend on push.
-  - [ ] 6.3 Smoke test:
+  - [x] 5.3 `worker/__tests__` (or wherever `processSourceSync` is tested): a held run raises one `updater.held` alert; a `raiseReviewAlerts` failure does not fail the job.
+  - [x] 5.4 Run `npm test -w backend`, `npm run typecheck -w backend`, `npm run typecheck -w frontend` and `npm run check:boundaries -w frontend`. All must be green.
+- [x] **Task 6: Deploy and process the real queue** (AC: 1, 7)
+  - [x] 6.1 Take a dump first: `~/backups/loktantra/pre-5.3-<stamp>.dump` (the same command as 5.4). The schema is unchanged: no `db push`.
+  - [x] 6.2 Commit, push (HEAD subject ends `[skip ci]`), then pull the deploy clone. Run `export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker` in `/home/ubuntu/deploys/lok-tantra`. Vercel builds the frontend on push.
+  - [x] 6.3 Smoke test:
     - `GET https://loktantra.161.118.167.148.nip.io/api/admin/updates` returns 401 without a cookie.
     - With Kush's admin session, `https://lok-tantra-iota.vercel.app/admin/updates` lists the 18 open items (13 `no_start,overlap`, 4 `overlap`, 1 `no_start`).
-  - [ ] 6.4 Do **not** approve or reject prod items on Kush's behalf. Those are editorial calls: the two open CJI and CEC terms on Wikidata are real data conflicts. Leave the queue to him and list what is in it in the completion notes.
+  - [x] 6.4 Do **not** approve or reject prod items on Kush's behalf. Those are editorial calls: the two open CJI and CEC terms on Wikidata are real data conflicts. Leave the queue to him and list what is in it in the completion notes.
 
 ## Dev Notes
 
@@ -296,12 +296,54 @@ Implements: FR-11. Closes the 5.1/5.2/5.4 deferrals listed under "Deferred items
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- fakePrisma: created `alertEvent` rows had no `resolvedAt`, so `resolvedAt: null` lookups missed them; added defaults. Filters `isEmpty`, `lt` and JSON `path`/`equals` were added to the fake.
+- The real Prisma queries the fake cannot run (`NOT` with a `run` relation filter, `failedChecks: { isEmpty }`, `distinct`, `groupBy` with `orderBy`) were run read-only against the prod DB through `tsx`: review 18 (all `wikidata-offices` tenure creates), applied 299, held runs 0.
 
 ### Completion Notes List
 
+- Service `lib/updater/review.ts` (errors in `review-errors.ts`, so route tests can mock the service) and routes `routes/admin-updates.ts` under the admin plugin. Every action is audited (`updates.*`), success or failure; 404/409/422/400 mapped, other errors stay the 500 envelope.
+- Decisions 1-7 implemented as written. Extras:
+  - Approving a held run applies person creates first, so tenures of the same run resolve their holder.
+  - A failed edit-then-approve puts the original `after` back.
+  - `undoProposal` maps Prisma `P2025` to 404, keeps other Prisma errors as 500, and turns undo's refusals into 422.
+- Worker:
+  - `processSourceSync` raises `updater.held` (one open per adapter) and runs `raiseReviewAlerts` after every job (in `finally`, errors logged only).
+  - `raiseReviewAlerts` is injectable through `SourceSyncDeps`.
+- UI:
+  - `/admin/updates` has Review and Applied tabs, source and type filters, 50 per page, held-run cards with confirm dialogs, inline edit and candidate buttons, and inline errors.
+  - There is a card on `/admin`.
+- Tests: `npm test -w backend` 695 passed, 8 skipped (was 643). Backend and frontend typechecks are clean, and `check:boundaries` is ok.
+- Deploy 2026-12-16:
+  - Dump `~/backups/loktantra/pre-5.3-20261216-1714.dump`; schema unchanged.
+  - Backend and worker rebuilt at `3f65974`. The worker registered the schedules.
+  - `/api/admin/updates` answers 401 without a session, both direct and through Vercel.
+  - The Vercel deployment of `3f65974` succeeded.
+- Not checked: the page rendered with an admin session (no admin cookie available here); Kush to open `/admin/updates`.
+- Prod queue left untouched for Kush (Task 6.4): 13 `no_start,overlap`, 4 `overlap`, 1 `no_start`, all `wikidata-offices` tenure creates, mostly two open CJI/CEC terms and Cabinet Secretary/CAG statements without a start date.
+
 ### File List
+
+- backend/src/lib/updater/review.ts (new)
+- backend/src/lib/updater/review-errors.ts (new)
+- backend/src/lib/updater/__tests__/review.test.ts (new)
+- backend/src/lib/updater/__tests__/fake-prisma.ts
+- backend/src/lib/updater/types.ts
+- backend/src/routes/admin-updates.ts (new)
+- backend/src/routes/__tests__/admin-updates.test.ts (new)
+- backend/src/routes/admin.ts
+- backend/src/worker/source-sync.ts
+- backend/src/worker/__tests__/source-sync.test.ts
+- shared/src/types/updater.ts (new)
+- frontend/src/app/admin/updates/page.tsx (new)
+- frontend/src/components/admin/UpdateReview.tsx (new)
+- frontend/src/app/admin/page.tsx
+- docs/etl-pipelines.md
 
 ## Change Log
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev. Ultimate context engine analysis completed - comprehensive developer guide created.
+- 2026-12-16: Implemented and deployed (`3f65974`). Status → review.

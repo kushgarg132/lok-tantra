@@ -87,7 +87,7 @@ development_status:
   epic-5: backlog
   5-1-updater-core-pipeline-data-model: done
   5-2-updater-worker-scheduler-legacy-ingestor-removal: done
-  5-3-review-queue-alerts: ready-for-dev
+  5-3-review-queue-alerts: review
   5-4-office-holders-feed-with-historical-backfill: done
   5-5-deploy-loktantra-and-the-updater-on-the-vm: done  # live 2026-12-15; first updater run (wikidata-offices) 2026-12-16
   5-6-accountability-feed-myneta: backlog
