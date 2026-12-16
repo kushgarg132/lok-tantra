@@ -1,6 +1,6 @@
 # Story 8.5: Suppression in the Data Layer
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Part II (Story 8.5), architecture.md Part II (D14, P3, P5, C4), CV-PRD CV-FR-20 / CV-FR-21 / CV-NFR-11, Fact definition (PRD glossary), and a read of backend/src/lib/data/*, routes/*, routes/views/*, services/graph.service.ts, services/temporal-graph.ts, services/discovery.service.ts, routes/ask.ts, lib/search/indexers/* and the route tests on 2026-12-16. Depends on 8.1 (migrations) and 8.4 (data layer conventions). Story 8.6 adds the admin hide/unhide on top of this table. -->
 
@@ -156,6 +156,32 @@ Pagination rule: for paginated lists, exclude `*`-suppressed ids in the SQL `whe
 1. Editorial content (Constitution articles, amendments, writs, learning paths, citizen-action guides, simulator processes, ideology spectrum) is not suppressible in this story. Proposed: right, they are project-written explainers; add them later if a notice ever targets one.
 2. `Person.name` field suppression: proposed to behave like `*` for that Person everywhere (a Fact without its subject's name is useless and a partial hide could still identify them). Confirm.
 3. Search: ES is off on the VM; proposed to wire indexers + hit filtering anyway (cheap) rather than leave the route uncovered.
+
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). 14 patch, 6 defer, 3 dismissed.
+
+- [x] [Review][Patch] Untimed graph routes `/graph/hierarchy`, `/network`, `/path` returned raw, cached Neo4j rows with hidden Persons/Offices [routes/graph.ts] — removed with their GraphService methods and tests (no page used them); docs/api-reference.md, CLAUDE.md updated
+- [x] [Review][Patch] `/media/entity/:type/:id` served photos/logos of hidden entities or hidden photo fields, Redis cache first [routes/media.ts] — suppression check before the cache, 404
+- [x] [Review][Patch] `?party=<hidden>` dropped the filter and listed everyone [routes/representatives.ts] — `findPartyId` returns false for a hidden party; the route answers an empty page
+- [x] [Review][Patch] `withSuppression` passed rows with no id (fail open) [suppression.ts] — throws when the entity has any suppression
+- [x] [Review][Patch] Hiding a Tenure's start/end date (null endDate = current holder; ymd(null) 500) or any `id`/`name`/`title` broke rows or kept a nameless row [suppression.ts] — those fields hide the whole row
+- [x] [Review][Patch] Hidden `photoUrl` still served as `thumbnailUrl` [suppression.ts] — twin columns hidden together
+- [x] [Review][Patch] A hidden to-one relation left its `<key>Id` FK (e.g. `partyId`) [suppression.ts withNested] — FK nulled
+- [x] [Review][Patch] `notHidden` spread could overwrite a caller's `NOT` [suppression.ts] — `AND: [where, { id: { notIn } }]`
+- [x] [Review][Patch] Nested `take` (institution children/positions, recent party results) under-filled after post-filtering [institutions.ts, elections.ts] — hidden ids excluded in SQL there too
+- [x] [Review][Patch] Discovery profile kept roles in hidden Institutions; party-history filter dropped rows by the wrong test [discovery.service.ts] — rows of hidden parties/Institutions dropped
+- [x] [Review][Patch] Person search index wrote hidden Institution names from roles [representatives.indexer.ts] — those roles not indexed
+- [x] [Review][Patch] Graph kept Offices of a hidden Institution when the PART_OF edge was outside the subgraph; HOLDS_POSITION without tenureId failed open; hidden party abbreviation field ignored [temporal-graph.ts, graph.service.ts] — `ownerId` on the node row, fail closed without tenureId, abbreviation field honoured (live Neo4j: 153/153 edges carry tenureId)
+- [x] [Review][Patch] `getTenuresForPerson`/`getActivePositionForPerson` answered for a hidden Person id [tenure.ts] — empty
+- [x] [Review][Patch] Contract test could not fail in places: `id: "v-"` wrappers, routes accepted any status < 500, Ask question named no hidden Person, no graph "hide after first read", no search hit test, editorial wildcards, scan only `routes/` — fixed: visible check matches real rows, routes must be 200, Ask asserts the hidden seat is absent, graph re-read after a new hide, `visibleHits` test, explicit NOT_FACT list, scan covers `lib/services` and `lib/search` with an allowlist, media and hidden-party route cases, explicit photo/thumbnail/basis null checks
+- [x] [Review][Defer] Field-level hides are not removed from already-indexed ES text/snippets until a reindex (ES off on the VM) — 8.6 should reindex or drop affected docs on hide
+- [x] [Review][Defer] A hidden field still matches `q`/filters on list routes (probing) — low; strip hidden-field matches if a notice ever targets a searchable field
+- [x] [Review][Defer] Suppressions load more than once per request in nested readers (consistency window, cost grows with the table) — per-request memo if the table grows
+- [x] [Review][Defer] `Suppression.entityType`/`field` are free text (a typo never applies) — 8.6's admin API validates against FACT_ENTITIES and model fields
+- [x] [Review][Defer] An Institution PART_OF a hidden Institution stays in the graph (only Offices follow their owner) — transitive hide if needed
+- [x] [Review][Defer] Next views cache 1-24 h vs CV-FR-20's 10 minutes — 8.6 (on-demand revalidation)
+- Dismissed: deleted readers had no callers (grep); stored AnswerCards come from static knowledge, not Fact tables; `getLatestPartyResults` reads only the year of a summary.
 
 ## Dev Agent Record
 

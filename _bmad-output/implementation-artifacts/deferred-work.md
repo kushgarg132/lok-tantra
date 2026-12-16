@@ -192,3 +192,12 @@
 - P11 hard-code guard covers only the new provenance files.
 - `fieldProvenance` merge is read-then-write; safe only with one updater worker.
 
+
+## From Story 8.5 review (2026-12-16)
+
+- Field-level hides stay in already-indexed ES text/snippets until a reindex (ES off on the VM); 8.6 should reindex or drop affected docs on hide.
+- A hidden field still matches `q`/filters on list routes (value probing); low.
+- Suppressions load more than once per request in nested readers; add a per-request memo if the table grows.
+- `Suppression.entityType`/`field` are free text; 8.6's admin API must validate against FACT_ENTITIES and model fields.
+- An Institution PART_OF a hidden Institution stays in the Power Explorer graph (only Offices follow their owner).
+- Next views revalidate every 1-24 h vs CV-FR-20's 10 minutes; 8.6 on-demand revalidation.
