@@ -17,7 +17,6 @@ interface RepDTO {
   state: string;
   level: string;
   chamber: "lok_sabha" | "rajya_sabha" | "state_assembly" | null;
-  contact: Record<string, string>;
   profile: Record<string, any>;
   socialLinks?: Record<string, string>;
   assets?: DeclaredAssets | null;
@@ -232,7 +231,7 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
                 Select a Representative
               </h3>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-                Click on any representative to see their full profile, contact information, and performance metrics.
+                Click on any representative to see their full profile and performance metrics.
               </p>
             </div>
           )}
@@ -336,24 +335,6 @@ function RepDetailPanel({ rep, isLoading }: { rep: RepDTO; isLoading: boolean })
           </div>
         )}
 
-        {/* Contact */}
-        <div>
-          <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
-            Contact Information
-          </h4>
-          <div className="space-y-2">
-            {rep.contact?.email ? (
-              <ContactRow icon="mail" label="Email" value={rep.contact.email} />
-            ) : <span className="text-xs text-slate-400 italic">Email not available</span>}
-            {rep.contact?.phone && (
-              <ContactRow icon="phone" label="Phone" value={rep.contact.phone} />
-            )}
-            {rep.contact?.address && (
-              <ContactRow icon="home" label="Address" value={rep.contact.address} />
-            )}
-          </div>
-        </div>
-
         {/* Social Links */}
         {rep.socialLinks && Object.keys(rep.socialLinks).length > 0 && (
            <div>
@@ -381,15 +362,6 @@ function StatBox({ label, value, color }: { label: string; value: string; color?
     <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-center border border-slate-100 dark:border-slate-800">
       <div className={`text-lg font-bold ${colorClass}`}>{value}</div>
       <div className="text-[10px] uppercase tracking-wide text-slate-500 mt-1">{label}</div>
-    </div>
-  );
-}
-
-function ContactRow({ icon, label, value }: { icon: string; label: string; value: string }) {
-  return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className="text-slate-400 w-12 text-xs text-right uppercase tracking-wider">{label}</span>
-      <span className="text-slate-700 dark:text-slate-300 truncate">{value}</span>
     </div>
   );
 }

@@ -43,17 +43,7 @@ export interface Representative {
   state: string;
   level: GovernmentLevel;
   chamber?: "lok_sabha" | "rajya_sabha" | "state_assembly";
-  contact: ContactInfo;
   profile: RepresentativeProfile;
-}
-
-export interface ContactInfo {
-  email?: string;
-  phone?: string;
-  address?: string;
-  website?: string;
-  twitter?: string;
-  constituencyOffice?: string;
 }
 
 export interface RepresentativeProfile {

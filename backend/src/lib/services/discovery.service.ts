@@ -106,7 +106,6 @@ export class DiscoveryService {
     return {
       ...person,
       // Ensure these JSON fields are parsed cleanly
-      contact: person.contact as Record<string, string> || {},
       socialLinks: person.socialLinks as Record<string, string> || {},
       assets: parseAssets(person.assets, person.id),
       criminalCases: parseCases(person.criminalCases, person.id),

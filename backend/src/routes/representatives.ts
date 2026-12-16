@@ -106,7 +106,6 @@ export const representativesRoutes: FastifyPluginAsyncZod = async (app) => {
         state: p.state ?? "",
         level: p.level ?? "central",
         chamber: p.chamber,
-        contact: (p.contact as Record<string, string>) ?? {},
         profile: (p.profile as Record<string, unknown>) ?? {},
       }));
       return { data };

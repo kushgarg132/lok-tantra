@@ -127,7 +127,7 @@ describe("GET /api/representatives/:id", () => {
 describe("GET /api/representatives/discover", () => {
   const person = {
     id: "p1", name: "A", designation: null, party: { abbreviation: "BJP", color: "#f90" },
-    constituency: "Varanasi", state: null, level: null, chamber: "lok_sabha", contact: null, profile: { x: 1 },
+    constituency: "Varanasi", state: null, level: null, chamber: "lok_sabha", profile: { x: 1 },
   };
 
   it("is not captured by /:id and maps to the DTO", async () => {
@@ -135,9 +135,10 @@ describe("GET /api/representatives/discover", () => {
     const res = await get("/api/representatives/discover?state=UP");
     expect(res.statusCode).toBe(200);
     expect(m.profile).not.toHaveBeenCalled();
+    expect(res.json().data[0]).not.toHaveProperty("contact");
     expect(res.json()).toEqual({ data: [
-      { id: "p1", name: "A", designation: "", party: "BJP", partyColor: "#f90", constituency: "Varanasi", state: "", level: "central", chamber: "lok_sabha", contact: {}, profile: { x: 1 } },
-      { id: "p2", name: "B", designation: "", party: "IND", partyColor: "#808080", constituency: "", state: "", level: "central", chamber: "rajya_sabha", contact: {}, profile: {} },
+      { id: "p1", name: "A", designation: "", party: "BJP", partyColor: "#f90", constituency: "Varanasi", state: "", level: "central", chamber: "lok_sabha", profile: { x: 1 } },
+      { id: "p2", name: "B", designation: "", party: "IND", partyColor: "#808080", constituency: "", state: "", level: "central", chamber: "rajya_sabha", profile: {} },
     ] });
   });
 

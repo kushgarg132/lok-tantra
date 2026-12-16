@@ -104,7 +104,6 @@ async function main() {
         chamber:      p.chamber,
         constituency: p.constituency ?? null,
         level:        p.chamber === "state_assembly" ? "state" : "central",
-        contact:      {},
         profile:      { termStart: "2024" },
       },
     });

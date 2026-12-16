@@ -370,7 +370,6 @@ model Person {
   constituency    String?
   chamber         String?
   level           String?
-  contact         Json?
   profile         Json?
   socialLinks     Json?                // [NEW] Facebook, Twitter, Instagram, Website
   assets          Json?                // [NEW] Declared assets, liabilities

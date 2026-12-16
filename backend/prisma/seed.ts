@@ -83,16 +83,16 @@ async function main() {
   // ═══════════════════════════════════════════════════════════════
   console.log("  Seeding representatives...");
   const peopleData = [
-    { name: "Droupadi Murmu", designation: "President of India", gender: "Female", state: "Odisha", partyAbbr: "BJP", chamber: null, constituency: null, level: "central", contact: {}, profile: {} },
-    { name: "Jagdeep Dhankhar", designation: "Vice President of India", gender: "Male", state: "Rajasthan", partyAbbr: "BJP", chamber: null, constituency: null, level: "central", contact: {}, profile: {} },
-    { name: "Narendra Modi", designation: "Prime Minister / MP", gender: "Male", state: "Uttar Pradesh", partyAbbr: "BJP", chamber: "lok_sabha", constituency: "Varanasi", level: "central", contact: { email: "pm@nic.in", phone: "+91-11-23012312", website: "https://www.narendramodi.in", twitter: "@narendramodi", address: "7, Lok Kalyan Marg, New Delhi" }, profile: { education: "MA Political Science", age: 75, attendance: 87, questionsAsked: 0, debatesParticipated: 12, billsIntroduced: 0, termStart: "2024" } },
-    { name: "Rahul Gandhi", designation: "Leader of Opposition / MP", gender: "Male", state: "Uttar Pradesh", partyAbbr: "INC", chamber: "lok_sabha", constituency: "Rae Bareli", level: "central", contact: { email: "rahul@inc.in", twitter: "@RahulGandhi" }, profile: { education: "MPhil Development Studies", age: 55, attendance: 72, questionsAsked: 15, debatesParticipated: 28, billsIntroduced: 3, termStart: "2024" } },
-    { name: "Akhilesh Yadav", designation: "Member of Parliament", gender: "Male", state: "Uttar Pradesh", partyAbbr: "SP", chamber: "lok_sabha", constituency: "Kannauj", level: "central", contact: { twitter: "@aborakhaborileshyadav" }, profile: { education: "MSc Environmental Engineering", age: 51, termStart: "2024" } },
-    { name: "Mamata Banerjee", designation: "Chief Minister / MLA", gender: "Female", state: "West Bengal", partyAbbr: "TMC", chamber: "state_assembly", constituency: "Bhawanipur", level: "state", contact: { phone: "+91-33-22145555", twitter: "@MamataOfficial" }, profile: { termStart: "2021" } },
-    { name: "M.K. Stalin", designation: "Chief Minister / MLA", gender: "Male", state: "Tamil Nadu", partyAbbr: "DMK", chamber: "state_assembly", constituency: "Kolathur", level: "state", contact: { twitter: "@mkstalin" }, profile: { termStart: "2021" } },
-    { name: "Sanjiv Khanna", designation: "Chief Justice of India", gender: "Male", state: "Delhi", partyAbbr: null, chamber: null, constituency: null, level: "central", contact: {}, profile: {} },
-    { name: "Om Birla", designation: "Speaker of Lok Sabha", gender: "Male", state: "Rajasthan", partyAbbr: "BJP", chamber: "lok_sabha", constituency: "Kota", level: "central", contact: {}, profile: {} },
-    { name: "Rajiv Kumar", designation: "Chief Election Commissioner", gender: "Male", state: null, partyAbbr: null, chamber: null, constituency: null, level: "central", contact: {}, profile: {} },
+    { name: "Droupadi Murmu", designation: "President of India", gender: "Female", state: "Odisha", partyAbbr: "BJP", chamber: null, constituency: null, level: "central", profile: {} },
+    { name: "Jagdeep Dhankhar", designation: "Vice President of India", gender: "Male", state: "Rajasthan", partyAbbr: "BJP", chamber: null, constituency: null, level: "central", profile: {} },
+    { name: "Narendra Modi", designation: "Prime Minister / MP", gender: "Male", state: "Uttar Pradesh", partyAbbr: "BJP", chamber: "lok_sabha", constituency: "Varanasi", level: "central", profile: { education: "MA Political Science", age: 75, attendance: 87, questionsAsked: 0, debatesParticipated: 12, billsIntroduced: 0, termStart: "2024" } },
+    { name: "Rahul Gandhi", designation: "Leader of Opposition / MP", gender: "Male", state: "Uttar Pradesh", partyAbbr: "INC", chamber: "lok_sabha", constituency: "Rae Bareli", level: "central", profile: { education: "MPhil Development Studies", age: 55, attendance: 72, questionsAsked: 15, debatesParticipated: 28, billsIntroduced: 3, termStart: "2024" } },
+    { name: "Akhilesh Yadav", designation: "Member of Parliament", gender: "Male", state: "Uttar Pradesh", partyAbbr: "SP", chamber: "lok_sabha", constituency: "Kannauj", level: "central", profile: { education: "MSc Environmental Engineering", age: 51, termStart: "2024" } },
+    { name: "Mamata Banerjee", designation: "Chief Minister / MLA", gender: "Female", state: "West Bengal", partyAbbr: "TMC", chamber: "state_assembly", constituency: "Bhawanipur", level: "state", profile: { termStart: "2021" } },
+    { name: "M.K. Stalin", designation: "Chief Minister / MLA", gender: "Male", state: "Tamil Nadu", partyAbbr: "DMK", chamber: "state_assembly", constituency: "Kolathur", level: "state", profile: { termStart: "2021" } },
+    { name: "Sanjiv Khanna", designation: "Chief Justice of India", gender: "Male", state: "Delhi", partyAbbr: null, chamber: null, constituency: null, level: "central", profile: {} },
+    { name: "Om Birla", designation: "Speaker of Lok Sabha", gender: "Male", state: "Rajasthan", partyAbbr: "BJP", chamber: "lok_sabha", constituency: "Kota", level: "central", profile: {} },
+    { name: "Rajiv Kumar", designation: "Chief Election Commissioner", gender: "Male", state: null, partyAbbr: null, chamber: null, constituency: null, level: "central", profile: {} },
   ];
   const personMap: Record<string, string> = {};
   for (const p of peopleData) {
@@ -108,7 +108,6 @@ async function main() {
         chamber: p.chamber,
         constituency: p.constituency,
         level: p.level,
-        contact: p.contact,
         profile: p.profile,
       },
     });

@@ -87,7 +87,7 @@ The schema (`prisma/schema.prisma`) is divided into domain groups. All models us
 
 | Model | Purpose |
 |-------|---------|
-| `Person` | Any politician, judge, or bureaucrat. Carries contact, profile JSON, criminal cases, and declared assets. |
+| `Person` | Any politician, judge, or bureaucrat. Carries profile JSON, criminal cases, and declared assets. |
 | `PersonPartyHistory` | Temporal record of party memberships (supports tracking defections). |
 | `PersonRole` | Temporal record of institutional roles a person has held. |
 
