@@ -201,3 +201,10 @@
 - `Suppression.entityType`/`field` are free text; 8.6's admin API must validate against FACT_ENTITIES and model fields.
 - An Institution PART_OF a hidden Institution stays in the Power Explorer graph (only Offices follow their owner).
 - Next views revalidate every 1-24 h vs CV-FR-20's 10 minutes; 8.6 on-demand revalidation.
+
+## Deferred from: code review of 8-7-adapter-contract-privacy-test-and-polite-fetch (2026-12-16)
+
+- `httpGet` rate limit and robots cache are module state, so per process: a second worker replica doubles the rate per host. Fine with one worker; move to Redis if the worker scales.
+- The per-host gate spaces request starts, not requests in flight: a slow request does not hold back the next. Adapters fetch sequentially today.
+- `retryAfterSec` is attached to the error but nothing uses it (gap or BullMQ delay). Pick up with the run guards in 8.8.
+- Robots rules are matched against the percent-encoded path; a non-ASCII or space rule never matches. No such rule on current sources.

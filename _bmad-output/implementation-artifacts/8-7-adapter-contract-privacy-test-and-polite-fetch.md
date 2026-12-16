@@ -1,6 +1,6 @@
 # Story 8.7: Adapter Contract, Privacy Test and Polite Fetch
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Part II (Story 8.7), architecture.md Part II (D17, D34 fetch, P4, P12), CV-PRD CV-NFR-9 / CV-NFR-13 (restated in epics.md requirements list), CLAUDE.md, docs/etl-pipelines.md, and a read of backend/src/lib/updater/* (types, run, fetch, guard, adapters, tests) and backend/src/worker/source-sync.ts on 2026-12-16. Depends on 8.4 (checkedScope, ProposalAlias, Source register). Stories 8.8 (manual import, run guards), 8.11+ (new adapters) build on this contract. -->
 
@@ -51,6 +51,29 @@ so that no personal data leaks in and no site is hammered.
   - [x] 7.1 `docs/etl-pipelines.md` section 2 ("None yet" is stale: `wikidata-offices` exists) and section 5 "Adding an adapter": new contract (`cadence`, `schema`, `aliases`, `freeTextFields`), the allow-list test registry step, polite fetch rules and the `RobotsDisallowedError` failure row in section 4.
   - [x] 7.2 `CLAUDE.md` (repo) Architecture Notes: one line that adapters only reach the network through `httpGet` (polite fetch) and only emit proposals that pass their strict `schema`.
   - [x] 7.3 `npm run lint`, typecheck and `npm test` green in `backend`; `check:boundaries` if it covers `lib/updater`. No Prisma schema change, no migration, no new dependency.
+
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). 0 decision-needed, 14 patch, 4 defer, 12 dismissed.
+
+- [x] [Review][Patch] Robots group match: an empty or substring `User-agent` value (`"".includes`) wins over `*`; groups for the same agent are not merged (RFC 9309) [backend/src/lib/updater/fetch.ts:88]
+- [x] [Review][Patch] Redirects skip the robots check and the per-host gate (`fetch` follows by default); follow by hand with a hop limit through robots + gate [backend/src/lib/updater/fetch.ts:67]
+- [x] [Review][Patch] `checkAdapter` does not enforce strictness: non-strict objects, `z.any()`, unknown schema kinds pass; `freeTextFields` typo check skipped when `afterKeys` is null; a non-string free-text field is neither redacted nor scanned [backend/src/lib/updater/contract.ts:62]
+- [x] [Review][Patch] Free-text scope mismatch: the scan skips a listed key at any depth, redaction only covers top-level `after` strings [backend/src/lib/updater/adapters/__tests__/privacy-allowlist.ts:8]
+- [x] [Review][Patch] Union schema errors report `(root)`: zod 3 gives one `invalid_union` issue at path []; report the deepest path from `unionErrors` [backend/src/lib/updater/contract.ts:32]
+- [x] [Review][Patch] `AdapterSchemaError` is retried 3 times though deterministic; make it `UnrecoverableError` (dlq alert still raised), update the docs row [backend/src/worker/source-sync.ts:64]
+- [x] [Review][Patch] Aadhaar `4-4-4` with dashes and phone forms `987 654 3210` / `98-7654-3210` are missed (Task 4.1); guard the dashed Aadhaar against GUID segments with `[\w-]` lookarounds [backend/src/lib/updater/redact.ts:4]
+- [x] [Review][Patch] Address in the structured scan flags any `Nagar|Road|...` value (a constituency such as "Bidhan Nagar") and any 6-digit number; scan structured values for a PIN only, keep the keyword branch for free-text redaction [backend/src/lib/updater/redact.ts:6]
+- [x] [Review][Patch] Cadence check accepts any 5 tokens (`a b c d e`); validate with `cron-parser` (already a bullmq dependency) [backend/src/lib/updater/contract.ts:58]
+- [x] [Review][Patch] robots.txt 512 KB cap applies after the whole body is read; check content-length and stop reading at the cap [backend/src/lib/updater/fetch.ts:117]
+- [x] [Review][Patch] Robots cache keyed by host, not origin (http and https share an entry) [backend/src/lib/updater/fetch.ts:112]
+- [x] [Review][Patch] A robots failure or 404 on refresh keeps a stale Crawl-delay gap; reset the gap on every load [backend/src/lib/updater/fetch.ts:116]
+- [x] [Review][Patch] `Retry-After` as an HTTP-date is dropped (`Number(...) || undefined`) [backend/src/lib/updater/fetch.ts:147]
+- [x] [Review][Patch] Tests: the "no direct fetch" guard misses `globalThis.fetch(`, `http`/`https`/`undici`/`axios` imports and subfolders; the runner-path proof covers a phone only (Task 5.3: full PII string through `runAdapter`); the "value not echoed" test runs the adapter twice [backend/src/lib/updater/__tests__/contract.test.ts:49]
+- [x] [Review][Defer] Rate limit and robots cache are per process [backend/src/lib/updater/fetch.ts:458] — deferred: one worker replica today
+- [x] [Review][Defer] Gate spaces request starts, not requests in flight [backend/src/lib/updater/fetch.ts:465] — deferred: adapters fetch sequentially today
+- [x] [Review][Defer] `retryAfterSec` is attached but nothing widens the gap or delays the retry [backend/src/lib/updater/fetch.ts:147] — deferred: run guards in 8.8
+- [x] [Review][Defer] Robots rules are matched against the percent-encoded path, so a non-ASCII rule never matches [backend/src/lib/updater/fetch.ts:144] — deferred: no such rule on current sources
 
 ## Dev Notes
 
