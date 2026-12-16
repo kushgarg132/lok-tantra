@@ -150,3 +150,8 @@
 - `updater.held` and `updater.review-stale` are created with find-then-create and no unique key, so they can duplicate if worker concurrency grows past 1 (`worker/source-sync.ts`, `review.ts` `raiseReviewAlerts`). This is the same one-worker shortcut as `run.ts`.
 - `listProposals` and `listHeldRuns` have no automated test: fakePrisma has no `NOT` or relation filters. Run them against the real-Postgres test DB once it exists (open since 5.1).
 - The admin-updates routes do not type their responses with `shared/src/types/updater.ts`: Prisma `Date` vs ISO wire strings. This needs response schemas.
+
+## Deferred from: code review of 3-2-client-side-tenure-resolver (2026-12-16)
+
+- `/api/graph/temporal` is about 66 KB with no gzip (48 KB of it is tenures). Add `gzip on; gzip_types application/json;` to the LokTantra Nginx site (see /home/ubuntu/docs/host/nginx-tls.md). The tenure count grows with Epics 8–13.
+- Story 3.3: build scrub query dates with `atDay("YYYY-MM-DD")` from `tenure-resolver.ts` (UTC midnight, the same as the server). `new Date(y, m, d)` is local time and shifts boundary days.

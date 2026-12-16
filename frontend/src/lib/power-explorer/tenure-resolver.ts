@@ -45,6 +45,14 @@ export function resolveTenuresAtDate(
   return out;
 }
 
+/** `cache` plus the tenures of `added` it lacks (same position, person and start). Returns `cache` itself when nothing is new, so its parsed groups stay cached. */
+export function mergeTenures(cache: TenureSummary[], added: TenureSummary[]): TenureSummary[] {
+  const key = (t: TenureSummary) => `${t.positionId}|${t.personId}|${t.startDate}`;
+  const seen = new Set(cache.map(key));
+  const fresh = added.filter((t) => !seen.has(key(t)) && seen.add(key(t)));
+  return fresh.length ? [...cache, ...fresh] : cache;
+}
+
 const windows = new WeakMap<GraphNodeData, ExistenceWindow>();
 function windowOf(n: GraphNodeData): ExistenceWindow {
   let w = windows.get(n);

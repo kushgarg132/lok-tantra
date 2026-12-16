@@ -45,11 +45,21 @@ describe("resolveTenuresAtDate (5 rules, no window)", () => {
         big.push({ ...tenures[0], positionId: `p${p}`, personId: `${p}-${k}`, startDate: `${y}-01-01`, endDate: k === 4 ? null : `${y + 14}-12-31` });
       }
     }
-    resolveTenuresAtDate(big, new Date("1990-06-01")); // warm-up: parses and groups once per array
+    // Warm-up: parses and groups once per array, and lets the JIT settle (a cold first call spiked once under load).
+    for (let y = 1950; y < 2030; y++) resolveTenuresAtDate(big, new Date(`${y}-06-01`));
     const t0 = performance.now();
     const m = resolveTenuresAtDate(big, new Date("1991-06-01"));
     const ms = performance.now() - t0;
     expect(m.size).toBe(80);
     expect(ms).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("mergeTenures", () => {
+  it("adds only new tenures and keeps the same array when nothing is new", async () => {
+    const { mergeTenures } = await import("@/lib/power-explorer/tenure-resolver");
+    expect(mergeTenures(tenures, tenures.slice(0, 2))).toBe(tenures);
+    const extra = { ...tenures[0], personId: "zz" };
+    expect(mergeTenures(tenures, [extra, extra])).toEqual([...tenures, extra]);
   });
 });

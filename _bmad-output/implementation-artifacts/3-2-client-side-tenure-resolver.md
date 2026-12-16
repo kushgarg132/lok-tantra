@@ -1,6 +1,6 @@
 # Story 3.2: Client-Side Tenure Resolver
 
-Status: review
+Status: done
 
 ## Story
 
@@ -60,6 +60,18 @@ Implements: AR-6 (Architecture Decision 2, hybrid temporal resolution).
 - [Source: _bmad-output/planning-artifacts/decision-3-1-scrub-performance.md (resolver ≤ ~1 ms per tick)]
 - [Source: backend/src/lib/data/tenure-rules.ts, backend/src/lib/services/temporal-graph.ts, graph.service.ts]
 
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter and Acceptance Auditor, run inline because the diff is small).
+
+- [x] [Review][Patch] `expandNode` dropped the `tenures` of `/api/graph/expand`. Offices that an expansion added had nothing in `tenureCache`, so the client resolver would draw them vacant at every date (AC 3). Fix: `mergeTenures` (dedupe on position, person and start; it returns the same array when nothing is new, so the parsed groups stay cached) is now called in `expandNode`. Covered by new tests in the store and resolver suites. [frontend/src/store/powerExplorerStore.ts, frontend/src/lib/power-explorer/tenure-resolver.ts]
+- [x] [Review][Patch] The ≤ 2 ms benchmark failed once in a full parallel run: a cold JIT, with typical runs at 0.24 ms. Fix: warm up over 80 dates before the single measured call. [frontend/src/lib/power-explorer/__tests__/tenure-resolver.test.ts]
+- [x] [Review][Defer] `/api/graph/temporal` is served without gzip (66 KB). This is Nginx site config, not story code. [deferred-work.md]
+- [x] [Review][Defer] Story 3.3 must build query dates with `atDay(YYYY-MM-DD)` (UTC midnight), never `new Date(y, m, d)` (local time), or a boundary day shifts in timezones west of UTC. [deferred-work.md]
+- Dismissed:
+  - Equal start dates on one position: both sides resolve them in array order through the same function, so parity holds.
+  - A collapse leaves the collapsed Offices' tenures in the cache: harmless, because they resolve only for nodes on the canvas.
+
 ## Dev Agent Record
 
 ### Agent Model Used
@@ -95,3 +107,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-16: Implemented. Status → review.
+- 2026-12-16: Code review: 2 patches applied, 2 deferred. Status → done.

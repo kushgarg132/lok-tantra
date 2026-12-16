@@ -3,6 +3,7 @@ import { apiFetch } from "@/lib/api/client";
 import { t } from "@/lib/i18n";
 import { collapseNeighborhood, mergeNeighborhood, type Expansions } from "@/components/power-explorer/graph-model";
 import { keepProfile, type ProfileRef } from "@/components/power-explorer/profile-model";
+import { mergeTenures } from "@/lib/power-explorer/tenure-resolver";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from "@/types/power-explorer";
 
 /** Today's date in India, YYYY-MM-DD (the backend defaults to the same). */
@@ -158,7 +159,7 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
     set((s) => ({ expandingNodeIds: [...s.expandingNodeIds, id], expandError: null }));
     const done = (s: PowerExplorerState) => s.expandingNodeIds.filter((x) => x !== id);
     try {
-      const { data } = await apiFetch<{ data: { nodes: GraphNodeData[]; edges: GraphEdgeData[] } }>(
+      const { data } = await apiFetch<{ data: { nodes: GraphNodeData[]; edges: GraphEdgeData[]; tenures?: TenureSummary[] } }>(
         `/api/graph/expand?nodeId=${encodeURIComponent(id)}&date=${activeDate}`,
       );
       if (seq !== loadSeq) return;
@@ -171,6 +172,8 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
       const m = mergeNeighborhood(cur, data);
       set((s) => ({
         nodes: m.nodes, edges: m.edges, expandingNodeIds: done(s),
+        // Offices the expansion adds need their tenures in the cache, or Time Travel would draw them vacant (Story 3.2).
+        tenureCache: mergeTenures(s.tenureCache, data.tenures ?? []),
         expansions: { ...s.expansions, [id]: { nodeIds: m.newNodeIds, edgeIds: m.newEdgeIds, seenIds: data.nodes.map((n) => n.id) } },
       }));
     } catch (err) {

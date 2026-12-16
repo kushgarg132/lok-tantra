@@ -148,6 +148,13 @@ describe("expansion (Story 1.5)", () => {
     expect(st()).toMatchObject({ expandError: null, expansions: { a: { nodeIds: ["x"], edgeIds: [], seenIds: ["x"] } } });
   });
 
+  it("an expansion adds its Offices' tenures to the cache, without duplicates", async () => {
+    const tx = { ...graph.tenures[0], positionId: "x", personId: "z" };
+    apiFetch.mockResolvedValueOnce({ data: { nodes: [node("x")], edges: [], tenures: [graph.tenures[0], tx] } });
+    await st().focusNode("a");
+    expect(st().tenureCache).toEqual([graph.tenures[0], tx]);
+  });
+
   it("collapse removes only what the expansion added", async () => {
     apiFetch.mockResolvedValue({ data: { nodes: [node("a"), node("x")], edges: [e("x", "a")] } });
     await st().focusNode("a");
