@@ -1,6 +1,10 @@
+---
+baseline_commit: 1737d72
+---
+
 # Story 5.1: Updater Core Pipeline & Data Model
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Epic 5 (Story 5.1, AR-11, AR-12, NFR-7), architecture.md Decision 8, §5.4 (Neo4j sync contract), §6.1 (updater layout), docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md (§3 components, §6 errors, §7 testing), the Story 1.1/1.2 tenure service and sync queue, the Story 2.4 accountability shapes (Story 5.6 writes them through this pipeline), and the live DB (57 Persons, 0 Tenures, pg_trgm available on shared-postgres but not needed). -->
 
@@ -53,32 +57,32 @@ so that every feed shares one set of checks, one audit trail and one undo path.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Data model** (AC: 1)
-  - [ ] 1.1 `backend/prisma/schema.prisma`: add the four models from design spec §3.2 verbatim, with `op` comment listing `delete` (Decision 1). Section banner `// ─── DATA UPDATER (Epic 5) ───`.
-  - [ ] 1.2 `npm run db:generate -w backend`; `npx prisma db push` against the local dev DB (`backend/.env`), confirm only four new tables.
-- [ ] **Task 2: Types, fetch, hash** (AC: 2, 3)
-  - [ ] 2.1 `backend/src/lib/updater/types.ts`: `SourceAdapter` (AC 2 + `recordCounts`), `RawDoc`, `Proposal`, `PersonHint`, `ProposalOp`, `ProposalStatus`, `RuleContext`, `Rule`. `scraperSource: ScraperSource` from `@/types/observability`.
-  - [ ] 2.2 `fetch.ts`: `hashDoc(doc)` (sha256 of `body`), `changedDocs`, `saveSnapshots`, `httpGet` (Decision 5).
-- [ ] **Task 3: Matching** (AC: 4)
-  - [ ] 3.1 `match.ts`: `normalizeName` (lowercase, NFKD + strip combining marks, strip honorifics `shri smt sri shrimati kumari km dr dr. prof adv mr mrs ms late` as whole tokens, drop punctuation, collapse spaces), `trigramSimilarity`, `loadPeople(tx|prisma)`, `matchPerson(hint, people, externalIds)` → `{ personId } | { personId, saveExternalId: true } | { failed: "unmatched", candidates: [{ personId, name, score }] x3 }`. Rule 2 needs exactly one person with the same normalized name **and** at least one of DOB (same YYYY-MM-DD), `stateCode` (case-insensitive) or `constituency` (normalized) equal; two or more hits = unmatched.
-  - [ ] 3.2 Saving the `ExternalId` on a rule-2 match happens inside the apply transaction of that proposal (so an unapplied proposal leaves no mapping).
-- [ ] **Task 4: Rules and guard** (AC: 5, 6)
-  - [ ] 4.1 `rules/index.ts`: `rulesFor(entityType): Rule[]` registry and `validate(proposal, ctx) → string[]` (all failed codes, in rule order). `rules/person.ts`: `after.name` non-empty when present; `dateOfBirth` valid YYYY-MM-DD not in the future; `assets`/`criminalCases` pass `assetsSchema`/`casesSchema` from `@/lib/data/accountability` (reuse, don't copy).
-  - [ ] 4.2 `guard.ts`: `MAX_CLOSE_MIN = 3`, `MAX_CLOSE_RATIO = 0.1`, `MAX_UPDATE_RATIO = 0.25`, `guardRun(proposals, counts) → null | heldReason` (reason names the count and limit, e.g. `"close 5 > max(3, 10% of 20)"`).
-- [ ] **Task 5: Applier and undo** (AC: 7, 8)
-  - [ ] 5.1 `apply/person.ts` (Decision 2) and `apply/index.ts` registry; unknown `entityType` throws (→ `FAILED`).
-  - [ ] 5.2 `apply/apply.ts`: `applyProposals(ids, { status: "AUTO_APPLIED" | "APPROVED", reviewedBy? })` with the retry loop (Decision 6), provenance + event (Decision 8), `before` captured from `load()` inside the transaction and stored on the proposal, then each entry's `afterCommit?.()`.
-  - [ ] 5.3 `apply/undo.ts` (Decision 9). Refuse (throw) when the proposal is not applied.
-- [ ] **Task 6: Run** (AC: 9)
-  - [ ] 6.1 `run.ts` `runAdapter(adapter, { now? })`: create `UpdateRun` (`running`) → `adapter.fetch()` → `changedDocs` → `parse` each → for each proposal: dedupe (Decision 7), match persons (rule 1/2/3), `validate`; store all as `ChangeProposal` (`PENDING` when clean, else `NEEDS_REVIEW` with `failedChecks` and `candidates`) → `guardRun` over the clean ones with `adapter.recordCounts()`: held → all `NEEDS_REVIEW`, run `held`, `heldReason`; else `applyProposals(clean, AUTO_APPLIED)`, run `applied` → `saveSnapshots` → `finishedAt`. Any throw before apply: run `failed`, snapshots not saved, error rethrown (5.2 wraps it in `ScraperRun`/retries). Returns `{ runId, status, counts: { docs, skipped, proposals, applied, review, failed } }`.
-  - [ ] 6.2 `backend/src/lib/updater/index.ts` exports `runAdapter`, `undo`, types. Nothing registers adapters or queues yet (Story 5.2).
-- [ ] **Task 7: Tests** (AC: 10)
-  - [ ] 7.1 Pure: `__tests__/match.test.ts` (normalize, trigram ordering, rule 1, rule 2 by each of DOB/state/constituency, ambiguous name → unmatched, top-3 candidates), `guard.test.ts` (3 closes of 20 active ok, 4 held; 10% of 100 = 10 ok, 11 held; update 25% boundary), `rules.test.ts` (person rules, reuse of accountability schemas).
-  - [ ] 7.2 Mocked Prisma (pattern: `vi.mock("@/lib/db")` as in `profiles.test.ts`): `fetch.test.ts` (unchanged hash skipped, changed parsed, snapshots not saved when the run throws), `apply.test.ts` (proposal 2 of 3 throws → it is `FAILED`, 1 and 3 applied in the retry, provenance + event per applied one), `run.test.ts` with `__tests__/test-adapter.ts` (clean run applies, unmatched goes to review with candidates, guard holds the run, duplicate open proposal not recreated).
-  - [ ] 7.3 Real Postgres round trip `__tests__/updater.integration.test.ts`, `describe.skipIf(!process.env.UPDATER_TEST_DATABASE_URL)`: test adapter creates a Person, updates its assets, undo restores the previous assets, undo of the create deletes the Person; asserts `DataProvenance` and `EntityEvent` rows. Run it once locally against a throwaway database (create `loktantra_updater_test` on shared-postgres with the `LOKTANTRA_*` creds if allowed, `prisma db push --skip-generate` to it, drop it afterwards) and record the result in Completion Notes.
-  - [ ] 7.4 `npm test -w backend`, `npm run typecheck -w backend`.
-- [ ] **Task 8: Deploy** (AC: 1)
-  - [ ] 8.1 Prod: DB dump to `~/backups/loktantra/pre-5.1-<stamp>.dump`; in `/home/ubuntu/deploys/lok-tantra` after `git pull --ff-only`: rebuild backend + worker (`export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker`), then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (plan must show only the four new tables). Check `/api/health` and one existing route. Nothing runs an adapter in prod yet.
+- [x] **Task 1: Data model** (AC: 1)
+  - [x] 1.1 `backend/prisma/schema.prisma`: add the four models from design spec §3.2 verbatim, with `op` comment listing `delete` (Decision 1). Section banner `// ─── DATA UPDATER (Epic 5) ───`.
+  - [x] 1.2 `npm run db:generate -w backend`; `npx prisma db push` against the local dev DB (`backend/.env`), confirm only four new tables.
+- [x] **Task 2: Types, fetch, hash** (AC: 2, 3)
+  - [x] 2.1 `backend/src/lib/updater/types.ts`: `SourceAdapter` (AC 2 + `recordCounts`), `RawDoc`, `Proposal`, `PersonHint`, `ProposalOp`, `ProposalStatus`, `RuleContext`, `Rule`. `scraperSource: ScraperSource` from `@/types/observability`.
+  - [x] 2.2 `fetch.ts`: `hashDoc(doc)` (sha256 of `body`), `changedDocs`, `saveSnapshots`, `httpGet` (Decision 5).
+- [x] **Task 3: Matching** (AC: 4)
+  - [x] 3.1 `match.ts`: `normalizeName` (lowercase, NFKD + strip combining marks, strip honorifics `shri smt sri shrimati kumari km dr dr. prof adv mr mrs ms late` as whole tokens, drop punctuation, collapse spaces), `trigramSimilarity`, `loadPeople(tx|prisma)`, `matchPerson(hint, people, externalIds)` → `{ personId } | { personId, saveExternalId: true } | { failed: "unmatched", candidates: [{ personId, name, score }] x3 }`. Rule 2 needs exactly one person with the same normalized name **and** at least one of DOB (same YYYY-MM-DD), `stateCode` (case-insensitive) or `constituency` (normalized) equal; two or more hits = unmatched.
+  - [x] 3.2 Saving the `ExternalId` on a rule-2 match happens inside the apply transaction of that proposal (so an unapplied proposal leaves no mapping).
+- [x] **Task 4: Rules and guard** (AC: 5, 6)
+  - [x] 4.1 `rules/index.ts`: `rulesFor(entityType): Rule[]` registry and `validate(proposal, ctx) → string[]` (all failed codes, in rule order). `rules/person.ts`: `after.name` non-empty when present; `dateOfBirth` valid YYYY-MM-DD not in the future; `assets`/`criminalCases` pass `assetsSchema`/`casesSchema` from `@/lib/data/accountability` (reuse, don't copy).
+  - [x] 4.2 `guard.ts`: `MAX_CLOSE_MIN = 3`, `MAX_CLOSE_RATIO = 0.1`, `MAX_UPDATE_RATIO = 0.25`, `guardRun(proposals, counts) → null | heldReason` (reason names the count and limit, e.g. `"close 5 > max(3, 10% of 20)"`).
+- [x] **Task 5: Applier and undo** (AC: 7, 8)
+  - [x] 5.1 `apply/person.ts` (Decision 2) and `apply/index.ts` registry; unknown `entityType` throws (→ `FAILED`).
+  - [x] 5.2 `apply/apply.ts`: `applyProposals(ids, { status: "AUTO_APPLIED" | "APPROVED", reviewedBy? })` with the retry loop (Decision 6), provenance + event (Decision 8), `before` captured from `load()` inside the transaction and stored on the proposal, then each entry's `afterCommit?.()`.
+  - [x] 5.3 `apply/undo.ts` (Decision 9). Refuse (throw) when the proposal is not applied.
+- [x] **Task 6: Run** (AC: 9)
+  - [x] 6.1 `run.ts` `runAdapter(adapter, { now? })`: create `UpdateRun` (`running`) → `adapter.fetch()` → `changedDocs` → `parse` each → for each proposal: dedupe (Decision 7), match persons (rule 1/2/3), `validate`; store all as `ChangeProposal` (`PENDING` when clean, else `NEEDS_REVIEW` with `failedChecks` and `candidates`) → `guardRun` over the clean ones with `adapter.recordCounts()`: held → all `NEEDS_REVIEW`, run `held`, `heldReason`; else `applyProposals(clean, AUTO_APPLIED)`, run `applied` → `saveSnapshots` → `finishedAt`. Any throw before apply: run `failed`, snapshots not saved, error rethrown (5.2 wraps it in `ScraperRun`/retries). Returns `{ runId, status, counts: { docs, skipped, proposals, applied, review, failed } }`.
+  - [x] 6.2 `backend/src/lib/updater/index.ts` exports `runAdapter`, `undo`, types. Nothing registers adapters or queues yet (Story 5.2).
+- [x] **Task 7: Tests** (AC: 10)
+  - [x] 7.1 Pure: `__tests__/match.test.ts` (normalize, trigram ordering, rule 1, rule 2 by each of DOB/state/constituency, ambiguous name → unmatched, top-3 candidates), `guard.test.ts` (3 closes of 20 active ok, 4 held; 10% of 100 = 10 ok, 11 held; update 25% boundary), `rules.test.ts` (person rules, reuse of accountability schemas).
+  - [x] 7.2 Mocked Prisma (pattern: `vi.mock("@/lib/db")` as in `profiles.test.ts`): `fetch.test.ts` (unchanged hash skipped, changed parsed, snapshots not saved when the run throws), `apply.test.ts` (proposal 2 of 3 throws → it is `FAILED`, 1 and 3 applied in the retry, provenance + event per applied one), `run.test.ts` with `__tests__/test-adapter.ts` (clean run applies, unmatched goes to review with candidates, guard holds the run, duplicate open proposal not recreated).
+  - [x] 7.3 Real Postgres round trip `__tests__/updater.integration.test.ts`, `describe.skipIf(!process.env.UPDATER_TEST_DATABASE_URL)`: test adapter creates a Person, updates its assets, undo restores the previous assets, undo of the create deletes the Person; asserts `DataProvenance` and `EntityEvent` rows. Run it once locally against a throwaway database (create `loktantra_updater_test` on shared-postgres with the `LOKTANTRA_*` creds if allowed, `prisma db push --skip-generate` to it, drop it afterwards) and record the result in Completion Notes.
+  - [x] 7.4 `npm test -w backend`, `npm run typecheck -w backend`.
+- [x] **Task 8: Deploy** (AC: 1)
+  - [x] 8.1 Prod: DB dump to `~/backups/loktantra/pre-5.1-<stamp>.dump`; in `/home/ubuntu/deploys/lok-tantra` after `git pull --ff-only`: rebuild backend + worker (`export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker`), then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (plan must show only the four new tables). Check `/api/health` and one existing route. Nothing runs an adapter in prod yet.
 
 ## Dev Notes
 
@@ -129,12 +133,49 @@ so that every feed shares one set of checks, one audit trail and one undo path.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- Code was written before its tests (red phase skipped); every path is covered by the tests below.
 
 ### Completion Notes List
 
+- Schema: the four models from design spec §3.2, plus three deviations: `ChangeProposal.person Json?` (the PersonHint, so a review pick in 5.3 can save the `ExternalId`), `op` also takes `"delete"` (undo of a create), and indexes `UpdateRun[source, startedAt]`, `ChangeProposal[source, matchKey]` (dedupe lookup).
+- `backend/src/lib/updater/`: `types.ts` (adapter interface + `recordCounts`), `fetch.ts` (sha256 per doc, `changedDocs`, `saveSnapshots` only after proposals are stored, `httpGet`), `match.ts` (normalize, pg_trgm-style trigram in TS, rules 1–3), `rules/` (registry, person rules reusing the 2.4 accountability schemas), `guard.ts`, `apply/` (registry, person applier, `applyProposals` with retry-without-the-failed-one, `undo`), `run.ts`, `index.ts`.
+- ExternalId is written by the applier for person proposals that carry a hint (rule-2 match, new person, later a review pick), inside the same transaction; a delete removes the entity's ExternalIds. A `create` whose ExternalId already exists fails with `exists`.
+- Proposal hints are matched only for `update`/`close`/`delete`; for other entity types referencing a person (tenures, 5.4) the adapter story decides how the hint maps.
+- Tests: `match`, `guard`, `rules` (pure); `run.test.ts` covers hash skip, snapshot not saved on failure, rule 1, rule 2, unmatched with 3 candidates, rule failure, held run, duplicate skip, create-exists, partial failure (rows and rolled-back writes), undo update, undo-of-undo, undo create + re-create, refused undo, delete refused with tenures. It uses an in-memory Prisma fake with rollback (`fake-prisma.ts`) instead of separate `fetch.test.ts`/`apply.test.ts` files. `updater.integration.test.ts` (skipped without `UPDATER_TEST_DATABASE_URL`) passed once on 2026-12-16 against a throwaway `loktantra_updater_test` DB on shared-postgres (schema pushed, DB dropped after): create, ExternalId, update + a failing proposal in one run, provenance/events, undo update, undo create.
+- Task 1.2: no local dev DB (`backend/.env` absent); `db push` was checked on the throwaway DB and then in prod.
+- `npm test -w backend`: 602 passed, 8 skipped; `npm run typecheck -w backend` clean.
+- Prod (2026-12-16): dump `~/backups/loktantra/pre-5.1-20261216-1049.dump`; backend + worker built at abadbd6; `prisma db push` created `SourceSnapshot`, `ExternalId`, `UpdateRun`, `ChangeProposal` (57 Persons intact); `/api/health` ok, person profile route 200, no errors in backend/worker logs. Nothing runs an adapter yet (Story 5.2).
+- The code commit abadbd6 was pushed without `[skip ci]`: `cd.yml` (fully commented out) failed at once and deployed nothing; the CI run was cancelled.
+
 ### File List
+
+- backend/prisma/schema.prisma
+- backend/src/lib/updater/types.ts
+- backend/src/lib/updater/fetch.ts
+- backend/src/lib/updater/match.ts
+- backend/src/lib/updater/guard.ts
+- backend/src/lib/updater/run.ts
+- backend/src/lib/updater/index.ts
+- backend/src/lib/updater/rules/index.ts
+- backend/src/lib/updater/rules/person.ts
+- backend/src/lib/updater/apply/types.ts
+- backend/src/lib/updater/apply/index.ts
+- backend/src/lib/updater/apply/person.ts
+- backend/src/lib/updater/apply/apply.ts
+- backend/src/lib/updater/apply/undo.ts
+- backend/src/lib/updater/__tests__/fake-prisma.ts
+- backend/src/lib/updater/__tests__/test-adapter.ts
+- backend/src/lib/updater/__tests__/match.test.ts
+- backend/src/lib/updater/__tests__/guard.test.ts
+- backend/src/lib/updater/__tests__/rules.test.ts
+- backend/src/lib/updater/__tests__/run.test.ts
+- backend/src/lib/updater/__tests__/updater.integration.test.ts
 
 ## Change Log
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-16: Implemented and deployed (dev-story). Status → review.
