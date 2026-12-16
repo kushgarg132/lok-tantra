@@ -14,3 +14,11 @@ describe("gapsAndOverlaps", () => {
     expect(gapsAndOverlaps([span("X", "2022-05-15", null), span("Y", "2025-02-19", null)], d("2026-12-16")).overlaps).toEqual(["X / Y (665 days)"]);
   });
 });
+
+describe("gapsAndOverlaps with nested tenures", () => {
+  it("measures gaps from the latest end so far, and overlaps against the covering tenure", () => {
+    const r = gapsAndOverlaps([span("A", "1990-01-01", "2010-01-01"), span("B", "1995-01-01", "2000-01-01"), span("C", "2001-01-01", "2005-01-01")], d("2026-12-16"));
+    expect(r.gaps).toEqual([]);
+    expect(r.overlaps).toEqual(["A / B (1826 days)", "A / C (1461 days)"]);
+  });
+});

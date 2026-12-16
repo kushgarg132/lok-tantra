@@ -130,3 +130,16 @@
 
 - A run held by the guard raises no alert (`backend/src/worker/source-sync.ts`): Story 5.3 owns review-queue alerts.
 - Failure between `saveSnapshots` and the final `updateRun.update` leaves the run `running` and the retry sees unchanged docs (`backend/src/lib/updater/run.ts`): pre-existing order from 5.1.
+
+## Deferred from: code review of 5-4-office-holders-feed-with-historical-backfill (2026-12-16)
+
+- A corrected or removed end on an already closed tenure is not synced; only open → closed is proposed (`backend/src/lib/updater/adapters/wikidata-offices.ts`).
+- A mapped statement deleted or deprecated on Wikidata leaves its tenure as is (an open one blocks successors via `overlap`): needs a review-only proposal type, with Story 5.3.
+- A statement moved to another office keeps its tenure on the old position (statement mapping is global).
+- Tenures created outside the feed are not matched to statements (no `wikidata-stmt` mapping), so the feed would add a duplicate: none exist today (prod had 0 tenures before 5.4).
+- `overlap` checks only open creates; a closed historical create overlapping another closed tenure applies unflagged. The coverage report shows these.
+- Undo is not sticky: the next changed run re-proposes an undone create or close. Story 5.3 (review/undo UI) owns tombstones.
+- Start corrections auto-apply and would overwrite a human edit of a tenure's start: no human edits exist yet; revisit with 5.3.
+- `possible_duplicate` (same normalized name) applies to every adapter's person creates, not only Wikidata's: wanted behaviour, noted for the next person adapter (5.6).
+- A held `person_pending` tenure is re-checked only when its office's doc changes (hash skip); approving the person in 5.3 should re-run the adapter or clear the snapshot.
+- Year- or month-only end dates round to the period's last day, so the coverage report can show short overlaps (Balayogi, Speaker, ends "2002").

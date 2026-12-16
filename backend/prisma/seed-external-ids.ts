@@ -16,7 +16,7 @@ const PERSON_QIDS = [
 ] as const;
 
 async function mapId(entityType: string, entityId: string, system: string, value: string) {
-  const ext = await prisma.externalId.findUnique({ where: { system_value: { system, value } } });
+  const ext = await prisma.externalId.findUnique({ where: { system_value: { system, value } }, select: { entityType: true, entityId: true } });
   if (ext && (ext.entityType !== entityType || ext.entityId !== entityId)) {
     throw new Error(`${system}:${value} already maps to ${ext.entityType} ${ext.entityId}, not ${entityType} ${entityId}`);
   }

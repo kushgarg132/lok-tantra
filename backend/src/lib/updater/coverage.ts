@@ -6,15 +6,19 @@ const days = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 86_4
 
 export interface Span { name: string; start: Date; end: Date | null; approximate: boolean }
 
-/** Gaps over GAP_DAYS between consecutive tenures, and overlapping ones (sorted by start). */
+/** Gaps over GAP_DAYS where no tenure covers the office, and each tenure overlapping an earlier one (sorted by start). */
 export function gapsAndOverlaps(spans: Span[], now = new Date()) {
   const s = [...spans].sort((a, b) => a.start.getTime() - b.start.getTime());
   const gaps: string[] = [], overlaps: string[] = [];
-  for (let i = 1; i < s.length; i++) {
-    const prevEnd = s[i - 1].end ?? now;
-    const d = days(prevEnd, s[i].start);
-    if (d > GAP_DAYS) gaps.push(`${ymd(prevEnd)} → ${ymd(s[i].start)} (${d} days)`);
-    if (d < 0) overlaps.push(`${s[i - 1].name} / ${s[i].name} (${-d} days)`);
+  let cover: Span | null = null; // the earlier tenure that runs latest
+  for (const x of s) {
+    if (cover) {
+      const coverEnd = cover.end ?? now;
+      const d = days(coverEnd, x.start);
+      if (d > GAP_DAYS) gaps.push(`${ymd(coverEnd)} → ${ymd(x.start)} (${d} days)`);
+      if (d < 0) overlaps.push(`${cover.name} / ${x.name} (${Math.min(-d, days(x.start, x.end ?? now))} days)`);
+    }
+    if (!cover || (x.end ?? now) > (cover.end ?? now)) cover = x;
   }
   return { gaps, overlaps };
 }

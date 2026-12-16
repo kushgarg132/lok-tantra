@@ -21,8 +21,8 @@ export async function undo(proposalId: string, reviewedBy: string) {
   const current = p.op === "delete" ? null : await applierFor(p.entityType).load(prisma as unknown as Tx, p.entityId);
   if (p.op !== "delete") {
     if (!current) throw new Error(`${p.entityType} ${p.entityId} no longer exists`);
-    // Only fields the applier loads: inputs like a tenure's personQid are not stored as such.
-    const changed = Object.keys(after).filter((k) => k in current && stableJson(current[k] ?? null) !== stableJson(after[k] ?? null));
+    const inputs = applierFor(p.entityType).inputKeys ?? []; // e.g. a tenure's personQid is resolved, not stored
+    const changed = Object.keys(after).filter((k) => !inputs.includes(k) && stableJson(current[k] ?? null) !== stableJson(after[k] ?? null));
     if (changed.length) throw new Error(`${p.entityType} ${p.entityId} changed since (${changed.join(", ")}); undo the newer change first`);
   }
 

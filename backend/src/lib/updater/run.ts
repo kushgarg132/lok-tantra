@@ -28,9 +28,11 @@ const isValid = (p: Proposal) => !!p && typeof p.after === "object" && p.after !
 interface Staged { p: Proposal; entityId: string | null; failedChecks: string[]; candidates: MatchCandidate[] | null }
 
 const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after">) => `${p.matchKey}|${p.op}|${stableJson(p.after)}`;
+/** Checks that can clear without a human (a seat freed later, a person approved later): such held proposals are re-checked. */
+const RECHECK = new Set(["overlap", "person_pending"]);
 
 /** Resolves the target person, or records why it cannot be (Story 5.1 Decision 1, AC 4). */
-function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>, hintsSeen: Set<string>) {
+function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>, hintsSeen: Set<string>, namesSeen: Set<string>) {
   const { p } = s;
   if (p.entityType === "person" && p.op === "create") {
     if (!p.person) { s.failedChecks.push("no_hint"); return; }
@@ -43,7 +45,8 @@ function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>,
       // Same normalized name, nothing to tell them apart: a human decides whether it is the same person (Story 5.4).
       const n = normalizeName(p.person.name);
       const same = n ? people.filter((x) => normalizeName(x.name) === n) : [];
-      if (same.length) { s.failedChecks.push("possible_duplicate"); s.candidates = same.slice(0, 3).map((x) => ({ personId: x.id, name: x.name, score: 1 })); }
+      if (same.length || namesSeen.has(n)) { s.failedChecks.push("possible_duplicate"); s.candidates = same.slice(0, 3).map((x) => ({ personId: x.id, name: x.name, score: 1 })); }
+      if (n) namesSeen.add(n); // two new people with one name in a run: the second waits for a human
     }
     hintsSeen.add(key);
     return;
@@ -92,9 +95,11 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     const valid = parsed.filter(isValid);
     const open = valid.length ? await prisma.changeProposal.findMany({
       where: { source: adapter.id, status: { in: ["PENDING", "NEEDS_REVIEW"] }, matchKey: { in: valid.map((p) => p.matchKey) } },
-      select: { matchKey: true, op: true, after: true },
+      select: { id: true, matchKey: true, op: true, after: true, status: true, failedChecks: true },
     }) : [];
-    const seen = new Set(open.map((o) => proposalKey(o as Pick<Proposal, "matchKey" | "op" | "after">)));
+    const recheck = (o: (typeof open)[number]) => o.status === "NEEDS_REVIEW" && o.failedChecks.length > 0 && o.failedChecks.every((c) => RECHECK.has(c));
+    const superseded = open.filter(recheck).map((o) => o.id);
+    const seen = new Set(open.filter((o) => !recheck(o)).map((o) => proposalKey(o as Pick<Proposal, "matchKey" | "op" | "after">)));
     const fresh = parsed.filter((p) => {
       if (!valid.includes(p)) return true; // validate() reports it as after_invalid
       const k = proposalKey(p);
@@ -113,24 +118,28 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     ]) : [[] as PersonRow[], []];
     const extMap = new Map(ext.map((e) => [extKey(e.system, e.value), e.entityId]));
 
-    const extra = await prepareRules(fresh.filter(isValid));
-    const hintsSeen = new Set<string>();
+    const extra = await prepareRules(fresh.filter(isValid), { now });
+    const hintsSeen = new Set<string>(), namesSeen = new Set<string>();
     const staged: Staged[] = [];
     let unchanged = 0;
     for (const p of fresh) {
       const s: Staged = { p, entityId: p.entityId ?? null, failedChecks: validate(p, { now, extra }), candidates: null };
-      if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, hintsSeen);
+      if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, hintsSeen, namesSeen);
       if (await isNoOp(s)) { unchanged++; continue; }
       staged.push(s);
     }
 
-    const rows = await prisma.$transaction(staged.map((s) => prisma.changeProposal.create({ data: {
+    // The re-parsed copy replaces a held one, so it is checked again (and applies once its check clears).
+    const [, ...rows] = await prisma.$transaction([
+      prisma.changeProposal.updateMany({ where: { id: { in: superseded }, status: "NEEDS_REVIEW" }, data: { status: "FAILED", reviewNote: `superseded by run ${run.id}` } }),
+      ...staged.map((s) => prisma.changeProposal.create({ data: {
       runId: run.id, source: adapter.id, entityType: String(s.p.entityType), op: String(s.p.op), matchKey: String(s.p.matchKey), entityId: s.entityId,
       after: (s.failedChecks.includes("after_invalid") ? { invalid: stableJson(s.p.after) ?? null } : s.p.after) as Prisma.InputJsonValue,
       person: (s.p.person ?? undefined) as Prisma.InputJsonValue | undefined,
       status: s.failedChecks.length ? "NEEDS_REVIEW" : "PENDING", failedChecks: s.failedChecks,
       candidates: (s.candidates ?? undefined) as Prisma.InputJsonValue | undefined, sourceUrl: String(s.p.sourceUrl),
-    }, select: { id: true, op: true, status: true } })));
+    }, select: { id: true, op: true, status: true } })),
+    ]);
 
     const clean = rows.filter((r) => r.status === "PENDING");
     const heldReason = clean.length ? guardRun(clean, await adapter.recordCounts()) : null;

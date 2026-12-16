@@ -1,6 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import { assertTenureDates } from "@/lib/services/tenure-dates";
+import { createLogger } from "@/lib/observability/logger";
 import type { EntityApplier, Fields, Tx } from "./types";
+
+const log = createLogger("UPDATER");
 
 // Tenure writes for the updater (Story 5.4). Writes go through `tx` (the service functions use the global
 // client and would escape the transaction); the Neo4j event is published after commit (§5.4).
@@ -14,7 +17,12 @@ type Row = Prisma.TenureGetPayload<{ select: typeof SELECT }>;
 let syncQueue: Promise<typeof import("@/lib/neo4j/sync-queue")> | null = null;
 const publish = (action: "upsert" | "delete", row: Row | { id: string }) => () => {
   syncQueue ??= import("@/lib/neo4j/sync-queue");
-  void syncQueue.then((m) => (action === "upsert" ? m.publishTenureSync("upsert", row as Row) : m.publishTenureSync("delete", row)));
+  syncQueue
+    .then((m) => (action === "upsert" ? m.publishTenureSync("upsert", row as Row) : m.publishTenureSync("delete", row)))
+    .catch((e) => {
+      syncQueue = null; // a failed import is retried next time; the neo4j-sync reconcile job repairs the missed event
+      log.error("tenure sync publish failed", { action, id: row.id, error: e instanceof Error ? e.message : String(e) });
+    });
 };
 
 async function personFor(tx: Tx, after: Fields): Promise<string> {
@@ -27,6 +35,8 @@ async function personFor(tx: Tx, after: Fields): Promise<string> {
 }
 
 export const tenureApplier: EntityApplier = {
+  inputKeys: ["personQid"],
+
   async load(tx, id) {
     const t = await tx.tenure.findUnique({ where: { id }, select: SELECT });
     if (!t) return null;

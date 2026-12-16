@@ -4,13 +4,13 @@ import { prepareTenureRules, tenureRules } from "./tenure";
 
 const RULES: Record<string, Rule[]> = { person: personRules, tenure: tenureRules };
 /** Per entity type: loads what its rules need from the DB once per run (rules stay pure). Gets the run's valid proposals. */
-const PREPARE: Record<string, (all: Proposal[]) => Promise<unknown>> = { tenure: prepareTenureRules };
+const PREPARE: Record<string, (all: Proposal[], ctx: RuleContext) => Promise<unknown>> = { tenure: prepareTenureRules };
 
 export const rulesFor = (entityType: string): Rule[] => RULES[entityType] ?? [];
 
-export async function prepareRules(proposals: Proposal[]): Promise<Record<string, unknown>> {
+export async function prepareRules(proposals: Proposal[], ctx: RuleContext): Promise<Record<string, unknown>> {
   const extra: Record<string, unknown> = {};
-  for (const t of Array.from(new Set(proposals.map((p) => p.entityType)))) if (PREPARE[t]) extra[t] = await PREPARE[t](proposals);
+  for (const t of Array.from(new Set(proposals.map((p) => p.entityType)))) if (PREPARE[t]) extra[t] = await PREPARE[t](proposals, ctx);
   return extra;
 }
 

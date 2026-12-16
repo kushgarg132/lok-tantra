@@ -4,7 +4,7 @@ baseline_commit: 1c63118
 
 # Story 5.4: Office Holders Feed with Historical Backfill
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Epic 5 (Story 5.4, FR-9, AR-14), architecture.md Decision 8 + §5.4 (Neo4j sync contract), docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md §4 (wikidata-offices row), Stories 5.1 (pipeline) and 5.2 (source-sync worker, per-doc zero-items), tenure.service.ts / sync-queue.ts (Stories 1.1/1.2), the live prod DB on 2026-12-16 (0 Positions, 0 Tenures, 57 seeded Persons without DOB or ExternalIds, 16 central Institutions) and a live Wikidata SPARQL probe the same day (office QIDs and statement counts below). -->
 
@@ -99,27 +99,47 @@ so that the graph and Time Travel reflect real, current, sourced data.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Source and registry plumbing** (AC 2)
-  - [ ] 1.1 `WIKIDATA` source everywhere listed in Decision 9; frontend typecheck.
-  - [ ] 1.2 `RuleContext.extra` + `RULE_CONTEXT` prepare hook in `rules/index.ts` and `run.ts` (Decision 6). Existing person rules untouched; run.test.ts still green.
-- [ ] **Task 2: Tenure rules and applier** (AC 3, 4, 6)
-  - [ ] 2.1 `rules/tenure.ts` + prepare (Decisions 6, 7). Pure tests in `rules.test.ts`.
-  - [ ] 2.2 `apply/tenure.ts` (Decision 5), registered in `apply/index.ts`. Extend `fake-prisma.ts` only as far as tenure needs (`tenure` model is already listed).
-- [ ] **Task 3: Adapter** (AC 2, 3)
-  - [ ] 3.1 `adapters/wikidata-offices.ts`: `OFFICE_QIDS` (title, institution slug, QID, single), SPARQL builder, `toDate`, `fetch`, `parse`, `recordCounts`, `schedule: "15 */6 * * *"`, `expectsItems: true`. Add it to `ADAPTERS`.
-  - [ ] 3.2 Save real responses with `curl` (Decision 2 query) for Q313383 (President), Q192711 (PM), Q3522413 (CEC, two open statements) into `adapters/__fixtures__/wikidata-offices/*.json`. Trim to ≤ 6 bindings each, keep them real.
-- [ ] **Task 4: Seed** (AC 1)
-  - [ ] 4.1 `prisma/seed-external-ids.ts` (Decision 1): Positions + position ExternalIds + seeded-person ExternalIds (static `PERSON_QIDS` list, each QID checked by hand against Wikidata label and office). Add the `db:seed:external-ids` script. Running it twice changes nothing.
-- [ ] **Task 5: Tests** (AC 7)
-  - [ ] 5.1 `adapters/__tests__/wikidata-offices.test.ts`: parse from fixtures. Cover a new appointment (person create + tenure create), a resignation (a mapped open tenure whose statement now has an end → close), a year-only date (1 January, approximate), and a missing start (`no_start` via validate). Already-mapped persons are not re-proposed.
-  - [ ] 5.2 `run.test.ts`-style end-to-end with the fake Prisma: backfill applies person + tenures in one run, with tenure ExternalIds stored and `publishTenureSync` called after commit (mock `@/lib/neo4j/sync-queue`). The two open CEC statements both go to review (`overlap`). The new holder plus the close of the old holder in one run both apply. A person create in review (namesake) sends its tenure to review (`person_pending`), not to FAILED. Undo of a tenure create deletes the row and publishes delete.
-  - [ ] 5.3 Optional real-Postgres check: extend `updater.integration.test.ts` with one tenure create + close, if quick.
-  - [ ] 5.4 `npm test -w backend`, both typechecks, `check:boundaries`.
-- [ ] **Task 6: Coverage script** (AC 5): `scripts/tenure-coverage.ts` (Decision 10) + script entry.
-- [ ] **Task 7: Deploy and first run** (AC 5, 8)
-  - [ ] 7.1 Dump prod DB; pull the deploy clone; rebuild backend + worker; `db push` (only if the schema changed: it should not); run the seed in the backend container (`docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prisma/seed-external-ids.ts`).
-  - [ ] 7.2 Trigger the first run by adding one job (`sourceSyncQueue.add("run", { adapterId: "wikidata-offices" })` via a `node -e` in the worker container) instead of waiting 6 h. Check `ScraperRun` `success`, the `UpdateRun` status and counts, Tenure and Person counts, review items with their failed checks, and the Neo4j sync (worker log, then `GET /api/graph/temporal?date=<today>` shows the holders).
-  - [ ] 7.3 Run the coverage script in prod, then commit the report. Set Story 5.5 to done in `sprint-status.yaml` (AC 5 met), and update the root `CLAUDE.md` LokTantra row: remove "No Positions/Tenures until the Story 5.4 feed exists"; note that the feed runs every 6 h.
+- [x] **Task 1: Source and registry plumbing** (AC 2)
+  - [x] 1.1 `WIKIDATA` source everywhere listed in Decision 9; frontend typecheck.
+  - [x] 1.2 `RuleContext.extra` + `RULE_CONTEXT` prepare hook in `rules/index.ts` and `run.ts` (Decision 6). Existing person rules untouched; run.test.ts still green.
+- [x] **Task 2: Tenure rules and applier** (AC 3, 4, 6)
+  - [x] 2.1 `rules/tenure.ts` + prepare (Decisions 6, 7). Pure tests in `rules.test.ts`.
+  - [x] 2.2 `apply/tenure.ts` (Decision 5), registered in `apply/index.ts`. Extend `fake-prisma.ts` only as far as tenure needs (`tenure` model is already listed).
+- [x] **Task 3: Adapter** (AC 2, 3)
+  - [x] 3.1 `adapters/wikidata-offices.ts`: `OFFICE_QIDS` (title, institution slug, QID, single), SPARQL builder, `toDate`, `fetch`, `parse`, `recordCounts`, `schedule: "15 */6 * * *"`, `expectsItems: true`. Add it to `ADAPTERS`.
+  - [x] 3.2 Save real responses with `curl` (Decision 2 query) for Q313383 (President), Q192711 (PM), Q3522413 (CEC, two open statements) into `adapters/__fixtures__/wikidata-offices/*.json`. Trim to ≤ 6 bindings each, keep them real.
+- [x] **Task 4: Seed** (AC 1)
+  - [x] 4.1 `prisma/seed-external-ids.ts` (Decision 1): Positions + position ExternalIds + seeded-person ExternalIds (static `PERSON_QIDS` list, each QID checked by hand against Wikidata label and office). Add the `db:seed:external-ids` script. Running it twice changes nothing.
+- [x] **Task 5: Tests** (AC 7)
+  - [x] 5.1 `adapters/__tests__/wikidata-offices.test.ts`: parse from fixtures. Cover a new appointment (person create + tenure create), a resignation (a mapped open tenure whose statement now has an end → close), a year-only date (1 January, approximate), and a missing start (`no_start` via validate). Already-mapped persons are not re-proposed.
+  - [x] 5.2 `run.test.ts`-style end-to-end with the fake Prisma: backfill applies person + tenures in one run, with tenure ExternalIds stored and `publishTenureSync` called after commit (mock `@/lib/neo4j/sync-queue`). The two open CEC statements both go to review (`overlap`). The new holder plus the close of the old holder in one run both apply. A person create in review (namesake) sends its tenure to review (`person_pending`), not to FAILED. Undo of a tenure create deletes the row and publishes delete.
+  - [ ] 5.3 (skipped, optional) Optional real-Postgres check: extend `updater.integration.test.ts` with one tenure create + close, if quick.
+  - [x] 5.4 `npm test -w backend`, both typechecks, `check:boundaries`.
+- [x] **Task 6: Coverage script** (AC 5): `scripts/tenure-coverage.ts` (Decision 10) + script entry.
+- [x] **Task 7: Deploy and first run** (AC 5, 8)
+  - [x] 7.1 Dump prod DB; pull the deploy clone; rebuild backend + worker; `db push` (only if the schema changed: it should not); run the seed in the backend container (`docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prisma/seed-external-ids.ts`).
+  - [x] 7.2 Trigger the first run by adding one job (`sourceSyncQueue.add("run", { adapterId: "wikidata-offices" })` via a `node -e` in the worker container) instead of waiting 6 h. Check `ScraperRun` `success`, the `UpdateRun` status and counts, Tenure and Person counts, review items with their failed checks, and the Neo4j sync (worker log, then `GET /api/graph/temporal?date=<today>` shows the holders).
+  - [x] 7.3 Run the coverage script in prod, then commit the report. Set Story 5.5 to done in `sprint-status.yaml` (AC 5 met), and update the root `CLAUDE.md` LokTantra row: remove "No Positions/Tenures until the Story 5.4 feed exists"; note that the feed runs every 6 h.
+
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). Kush chose: re-validate held proposals; apply every patch.
+
+- [x] [Review][Decision] Held proposals never re-checked: a new holder listed before the old holder's end stays in `overlap` forever (`run.ts`). Fixed: an open NEEDS_REVIEW proposal whose only checks are `overlap`/`person_pending` is superseded (FAILED, `superseded by run …`) and its re-parsed copy is checked again.
+- [x] [Review][Patch] Failed Neo4j publish was an unhandled rejection with a poisoned import cache (`apply/tenure.ts`): `.catch` logs and resets the cache.
+- [x] [Review][Patch] A close counted as freeing the seat before its own checks (`rules/tenure.ts`): only a close that passes `endCheck` frees it; a close's end is checked against the DB start (`end_before_start`).
+- [x] [Review][Patch] A person create held for its own checks was still "resolvable", so its tenure FAILED with `person_unresolved` (`rules/tenure.ts`): person rules run in prepare. Two new QIDs with one name in a run: the second is `possible_duplicate` (`run.ts`).
+- [x] [Review][Patch] Nondeterministic SPARQL (SAMPLE, no ORDER BY, first binding wins) could flip starts between runs: MIN aggregates, ORDER BY, and the most precise then earliest value per statement.
+- [x] [Review][Patch] Coarse end dates rounded to the 1st caused false `end_before_start`: month/year ends are the last day of the period.
+- [x] [Review][Patch] An unreadable end (precision below year) became `null`, i.e. an open term: the raw value is kept, so `end_invalid` sends it to review.
+- [x] [Review][Patch] Coverage gaps compared neighbours only: running max end.
+- [x] [Review][Patch] `undo` skipped every key the loader lacks (any applier): appliers declare `inputKeys` (tenure: `personQid`).
+- [x] [Review][Patch] Duplicate statements for one term (same holder, same start) hit the unique key and FAILED each run: collapsed in `parse`.
+- [x] [Review][Patch] A future end date (announced retirement) was accepted: `end_future` sends it to review.
+- [x] [Review][Patch] `select` on the seed's `findUnique`; project-context.md notes the new updater patterns.
+- [x] [Review][Defer] End corrections on closed tenures, deleted/deprecated statements, statements moved to another office, hand-made tenures, closed-range overlap, sticky undo, start corrections over human edits, global `possible_duplicate`, `person_pending` re-check needs a doc change, coarse-end overlaps in the report: `deferred-work.md`.
+- [x] [Review][Dismiss] Re-proposal pile-up: `run.ts` already drops proposals identical to an open one. `ScraperSource` enum: `ScraperRun.source` is a string column; the prod run wrote WIKIDATA.
+- Note (AC 8): on 2026-12-16, CJI and CEC have no current holder in the graph because Wikidata lists two open terms for each (held as `overlap`); Cabinet Secretary statements have no start. That is the source's state, not a feed fault.
 
 ## Dev Notes
 
@@ -176,12 +196,39 @@ so that the graph and Time Travel reflect real, current, sourced data.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- Probe 2026-12-16: holders with only a `mul` label (Vajpayee Q233289, Shastri, Deve Gowda); the query takes `COALESCE(en, mul)`. Balayogi (Speaker) has year-precision dates; CAG Stephen Jacob and several Cabinet Secretaries have no start.
+- vitest: three concurrent `import("@/lib/neo4j/sync-queue")` calls bypassed the test mock and opened Redis; the applier now caches the import promise (one import per process).
+- `undo` compared every `after` key with the loaded row, so a tenure create (whose `after` has `personQid`, `statementId`) could never be undone; it now compares only keys the applier loads.
 
 ### Completion Notes List
 
+- Adapter `wikidata-offices` (WIKIDATA, every 6 h at :15): one SPARQL query per mapped office, 1 s apart. Proposes person creates for unmapped holders (first in the doc), tenure creates per P39 statement, closes when an open mapped statement gains an end, and start corrections. `countItems` returns statements per doc, so an all-mapped doc (no proposals) does not trip the zero-items check.
+- Tenure rules: `no_start`, `start_future`, `close_without_end`, `end_invalid`, `end_before_start`, `overlap` (every Position is one seat: shortcut comment), `person_pending`. Prepared once per run (`prepareRules`). A statement with no dates is missing data, not an open term (fix after the first prod run sent 13 of them to review as `overlap`).
+- Person create whose normalized name equals an existing person's goes to review (`possible_duplicate`, candidates).
+- Tests: rule tests live in `adapters/__tests__/wikidata-offices.test.ts` (not `rules.test.ts`); gap/overlap helper in `lib/updater/coverage.ts` with its own test. Task 5.3 (real Postgres) skipped. `npm test -w backend`: 643 passed, 8 skipped; both typechecks clean; `check:boundaries` ok.
+- Prod 2026-12-16: dump `~/backups/loktantra/pre-5.4-20261216-1544.dump`; schema unchanged; seed created 9 Positions and mapped 6 persons (second run: nothing). First run (manual job): 9 docs, 327 proposals, 299 applied, 18 review, 0 failed, `ScraperRun` success. 203 Persons (no duplicate names), 153 Tenures. `seed-neo4j.ts` (no `--reset`) re-run: 9 Position nodes, 153 HOLDS_POSITION edges. `/api/graph/temporal` shows Murmu, Modi, Radhakrishnan today; Patil/Manmohan Singh in 2010; Fakhruddin Ali Ahmed/Indira Gandhi in 1975. Report: `tenure-coverage-report.md`. CAG has no tenures (its statements lack start dates).
+
 ### File List
+
+- backend/src/lib/updater/adapters/wikidata-offices.ts (new)
+- backend/src/lib/updater/adapters/index.ts
+- backend/src/lib/updater/adapters/__fixtures__/wikidata-offices/Q313383.json, Q192711.json, Q3522413.json, Q3344881.json (new)
+- backend/src/lib/updater/adapters/__tests__/wikidata-offices.test.ts (new)
+- backend/src/lib/updater/rules/tenure.ts (new), rules/index.ts
+- backend/src/lib/updater/apply/tenure.ts (new), apply/index.ts, apply/undo.ts
+- backend/src/lib/updater/coverage.ts (new), __tests__/coverage.test.ts (new)
+- backend/src/lib/updater/run.ts, types.ts
+- backend/src/lib/services/tenure-dates.ts (new), services/tenure.service.ts
+- backend/src/lib/observability/scraper-run.ts, backend/src/routes/admin.ts, backend/src/worker/index.ts
+- backend/prisma/seed-external-ids.ts (new), backend/scripts/tenure-coverage.ts (new), backend/package.json
+- shared/src/types/observability.ts, frontend/src/components/admin/ScraperHealthGrid.tsx
+- _bmad-output/implementation-artifacts/tenure-coverage-report.md (new)
 
 ## Change Log
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-16: Implemented, deployed, first prod run done. Status → review.

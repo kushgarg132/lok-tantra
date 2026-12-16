@@ -23,7 +23,7 @@ const QID = /^Q\d+$/;
 /** All P39 statements for one office: holder, English (else multilingual) name, DOB, image, start/end with precision. */
 export const sparqlFor = (officeQid: string) => {
   if (!QID.test(officeQid)) throw new Error(`not a QID: ${officeQid}`);
-  return `SELECT ?st ?holder (SAMPLE(COALESCE(?en, ?mul)) AS ?label) (SAMPLE(?dob) AS ?birth) (SAMPLE(?img) AS ?image) ?start ?startPrec ?end ?endPrec WHERE {
+  return `SELECT ?st ?holder (MIN(COALESCE(?en, ?mul)) AS ?label) (MIN(?dob) AS ?birth) (MIN(STR(?img)) AS ?image) ?start ?startPrec ?end ?endPrec WHERE {
   ?holder p:P39 ?st . ?st ps:P39 wd:${officeQid} .
   FILTER NOT EXISTS { ?st wikibase:rank wikibase:DeprecatedRank }
   OPTIONAL { ?st pqv:P580 ?sv . ?sv wikibase:timeValue ?start ; wikibase:timePrecision ?startPrec }
@@ -33,11 +33,15 @@ export const sparqlFor = (officeQid: string) => {
   OPTIONAL { ?holder p:P569/psv:P569 ?dv . ?dv wikibase:timeValue ?dob ; wikibase:timePrecision 11 }
   OPTIONAL { ?holder wdt:P18 ?img }
 }
-GROUP BY ?st ?holder ?start ?startPrec ?end ?endPrec`;
+GROUP BY ?st ?holder ?start ?startPrec ?end ?endPrec
+ORDER BY ?st ?start ?end`;
 };
 
-/** Wikidata time + precision → YYYY-MM-DD and whether it is approximate; null below year precision or when unparseable. */
-export function toDate(value: string | undefined, precision: string | undefined): { date: string; approximate: boolean } | null {
+/**
+ * Wikidata time + precision → YYYY-MM-DD and whether it is approximate; null below year precision or when unparseable.
+ * A month- or year-precision end is the last day of that period, so it never falls before a day-precision start in it.
+ */
+export function toDate(value: string | undefined, precision: string | undefined, end = false): { date: string; approximate: boolean } | null {
   const m = value?.match(/^\+?(\d{4})-(\d{2})-(\d{2})T/);
   const prec = Number(precision);
   if (!m || !(prec >= 9)) return null;
@@ -46,11 +50,20 @@ export function toDate(value: string | undefined, precision: string | undefined)
     const dt = new Date(`${y}-${mo}-${d}T00:00:00Z`);
     return isNaN(dt.getTime()) || !dt.toISOString().startsWith(`${y}-${mo}-${d}`) ? null : { date: `${y}-${mo}-${d}`, approximate: false };
   }
-  return prec === 10 && mo !== "00" ? { date: `${y}-${mo}-01`, approximate: true } : { date: `${y}-01-01`, approximate: true };
+  const month = prec === 10 && mo !== "00" && Number(mo) <= 12 ? mo : null;
+  if (!end) return { date: `${y}-${month ?? "01"}-01`, approximate: true };
+  const last = month ? new Date(Date.UTC(Number(y), Number(month), 0)) : new Date(Date.UTC(Number(y), 11, 31));
+  return { date: `${y}-${last.toISOString().slice(5, 10)}`, approximate: true };
 }
 
 type Binding = Record<string, { value: string } | undefined>;
-interface Stmt { id: string; holder: string; name: string; dob: string | null; image: string | null; start: ReturnType<typeof toDate>; end: ReturnType<typeof toDate> }
+interface Stmt {
+  id: string; holder: string; name: string; dob: string | null; image: string | null;
+  start: ReturnType<typeof toDate>; end: ReturnType<typeof toDate>;
+  /** Wikidata has an end the feed cannot read (precision below year): flagged `end_invalid`, never taken as open. */
+  endUnreadable: string | null;
+}
+const prec = (b: Binding, k: string) => Number(b[k]?.value ?? -1);
 
 const tail = (iri = "") => iri.slice(iri.lastIndexOf("/") + 1);
 const photo = (img?: string) => {
@@ -62,14 +75,19 @@ const photo = (img?: string) => {
 function statements(body: string): Stmt[] {
   const json = JSON.parse(body) as { results?: { bindings?: Binding[] } };
   if (!Array.isArray(json.results?.bindings)) throw new Error("wikidata-offices: response has no results.bindings");
-  const seen = new Map<string, Stmt>(); // a statement with two start values appears twice: keep the first
-  for (const b of json.results!.bindings!) {
+  // A statement with two start (or end) values appears once per value: keep the most precise, then the earliest.
+  const rows = [...json.results!.bindings!].sort((a, b) =>
+    (a.st?.value ?? "").localeCompare(b.st?.value ?? "") || prec(b, "startPrec") - prec(a, "startPrec") || (a.start?.value ?? "").localeCompare(b.start?.value ?? "")
+    || prec(b, "endPrec") - prec(a, "endPrec") || (a.end?.value ?? "").localeCompare(b.end?.value ?? ""));
+  const seen = new Map<string, Stmt>();
+  for (const b of rows) {
     const id = tail(b.st?.value), holder = tail(b.holder?.value);
     if (!id || !QID.test(holder) || seen.has(id)) continue;
     const dob = toDate(b.birth?.value, "11");
     seen.set(id, {
       id, holder, name: b.label?.value?.trim() ?? "", dob: dob?.date ?? null, image: photo(b.image?.value),
-      start: toDate(b.start?.value, b.startPrec?.value), end: toDate(b.end?.value, b.endPrec?.value),
+      start: toDate(b.start?.value, b.startPrec?.value), end: toDate(b.end?.value, b.endPrec?.value, true),
+      endUnreadable: b.end && !toDate(b.end.value, b.endPrec?.value, true) ? b.end.value : null,
     });
   }
   return Array.from(seen.values()).sort((a, b) => a.id.localeCompare(b.id));
@@ -119,8 +137,15 @@ export const wikidataOffices: SourceAdapter = {
     const out: Proposal[] = [];
     const created = new Set<string>();
     const stmts = statements(doc.body);
+    // Wikidata often repeats a term as two statements (same holder, same start): one tenure, the first statement wins.
+    const term = (s: Stmt) => (s.start ? `${s.holder}|${s.start.date}` : null);
+    const terms = new Set(stmts.filter((s) => m.tenures.has(s.id)).map(term).filter(Boolean));
     for (const s of stmts) {
       const tenure = m.tenures.get(s.id);
+      if (!tenure && term(s)) {
+        if (terms.has(term(s))) continue;
+        terms.add(term(s));
+      }
       const sourceUrl = `https://www.wikidata.org/wiki/${s.holder}`;
       const matchKey = `wikidata-stmt:${s.id}`;
       if (!tenure) {
@@ -135,7 +160,7 @@ export const wikidataOffices: SourceAdapter = {
           });
         }
         out.push({ entityType: "tenure", op: "create", matchKey, sourceUrl, after: {
-          personQid: s.holder, positionId, startDate: s.start?.date ?? null, endDate: s.end?.date ?? null,
+          personQid: s.holder, positionId, startDate: s.start?.date ?? null, endDate: s.end?.date ?? s.endUnreadable,
           startDateApproximate: s.start?.approximate ?? false, statementId: s.id,
         } });
         continue;
@@ -145,8 +170,9 @@ export const wikidataOffices: SourceAdapter = {
         out.push({ entityType: "tenure", op: "update", matchKey, sourceUrl, entityId: tenure.id,
           after: { startDate: s.start.date, startDateApproximate: s.start.approximate } });
       }
-      if (!tenure.endDate && s.end) {
-        out.push({ entityType: "tenure", op: "close", matchKey, sourceUrl, entityId: tenure.id, after: { endDate: s.end.date } });
+      const end = s.end?.date ?? s.endUnreadable;
+      if (!tenure.endDate && end) {
+        out.push({ entityType: "tenure", op: "close", matchKey, sourceUrl, entityId: tenure.id, after: { endDate: end } });
       }
     }
     return out;
