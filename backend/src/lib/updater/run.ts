@@ -74,15 +74,19 @@ async function isNoOp(s: Staged): Promise<boolean> {
  */
 async function markChecked(adapter: SourceAdapter, runId: string, docs: RawDoc[], now: Date): Promise<number> {
   try {
+    if (!docs.length) {
+      await prisma.source.updateMany({ where: { name: adapter.id }, data: { lastFetchedAt: now, fetchCount: { increment: 1 } } });
+      return 0;
+    }
     const source = await prisma.source.upsert({
-      where: { name: adapter.id }, create: { name: adapter.id, url: origin(docs[0]?.url ?? ""), lastFetchedAt: now, fetchCount: 1 },
+      where: { name: adapter.id }, create: { name: adapter.id, url: origin(docs[0].url), lastFetchedAt: now, fetchCount: 1 },
       update: { lastFetchedAt: now, fetchCount: { increment: 1 } }, select: { id: true },
     });
-    if (!adapter.checkedScope || !docs.length) return 0;
+    if (!adapter.checkedScope) return 0;
     const rows = (await Promise.all(docs.map((d) => adapter.checkedScope!(d)))).flatMap((s) => s.rows);
     if (!rows.length) return 0;
     const disputed = await prisma.changeProposal.findMany({
-      where: { source: adapter.id, OR: [{ status: { in: ["PENDING", "NEEDS_REVIEW"] } }, { runId, status: "FAILED" }] },
+      where: { source: adapter.id, entityType: "tenure", OR: [{ status: { in: ["PENDING", "NEEDS_REVIEW"] } }, { runId, status: "FAILED" }] },
       select: { matchKey: true, entityId: true },
     });
     const keys = new Set(disputed.map((d) => d.matchKey));

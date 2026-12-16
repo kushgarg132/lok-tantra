@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { createLogger } from "@/lib/observability/logger";
 import type { PersonHint } from "../types";
 import { applierFor } from "./index";
-import type { Tx } from "./types";
+import { UNDO_NOTE, type Tx } from "./types";
 
 const log = createLogger("UPDATER");
 
@@ -46,7 +46,7 @@ async function applyOne(tx: Tx, p: ChangeProposal, ctx: Ctx) {
     ctx.runStarts.set(p.runId, startedAt);
   }
   // An undo restores old values; it is not a check against the Source, so it leaves lastCheckedAt alone.
-  const checkedAt = p.reviewNote?.startsWith("undo of ") ? null : startedAt;
+  const checkedAt = p.reviewNote?.startsWith(UNDO_NOTE) ? null : startedAt;
 
   const applier = applierFor(p.entityType);
   const before = p.entityId ? await applier.load(tx, p.entityId) : null;

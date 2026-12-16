@@ -126,6 +126,14 @@ describe("applier provenance (AC 2, 3, 7)", () => {
     for (const t of fake.current.rows("tenure")) expect(t).toMatchObject({ sourceId: "src-wd", lastCheckedAt: NOW, sourceUpdatedAt: null });
   });
 
+  it("a late approval never moves lastCheckedAt backwards", async () => {
+    seed([proposal("c2", { op: "close", entityId: "t1", after: { endDate: "2025-01-01" } })]);
+    const later = new Date("2026-12-20T00:00:00Z");
+    fake.current.rows("tenure")[0].lastCheckedAt = later;
+    await applyProposals(["c2"], { status: "APPROVED", reviewedBy: "admin" });
+    expect(fake.current.rows("tenure")[0]).toMatchObject({ endDate: new Date("2025-01-01T00:00:00Z"), lastCheckedAt: later });
+  });
+
   it("an unregistered Source is created with its base URL, not the item URL", async () => {
     seed([proposal("c1", { source: "new-feed", after: { personId: "p1", positionId: "pos2", startDate: "2020-01-01" } })]);
     await applyProposals(["c1"], { status: "AUTO_APPLIED" });

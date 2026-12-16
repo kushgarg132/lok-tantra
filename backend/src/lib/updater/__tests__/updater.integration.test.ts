@@ -22,6 +22,17 @@ describe.skipIf(!url)("updater against a real Postgres", () => {
     for (const m of ["changeProposal", "updateRun", "sourceSnapshot", "externalId", "dataProvenance", "entityEvent", "personAlias", "source"]) await prisma[m].deleteMany();
     await prisma.person.deleteMany({ where: { name: { startsWith: "IT " } } });
   });
+
+  it("Story 8.4: a create writes its aliases, and deleting the person removes them (cascade)", async () => {
+    const hint = { system: "it", value: "alias", name: "IT Alias Person" };
+    const aliases = [{ name: "आईटी", lang: "hi", script: "Deva" }];
+    await runAdapter(testAdapter([doc("al", [{ entityType: "person", op: "create", matchKey: "it:alias", person: hint, after: { name: "IT Alias Person", aliases }, sourceUrl: SRC }])]));
+    const person = await prisma.person.findFirstOrThrow({ where: { name: "IT Alias Person" } });
+    expect(await prisma.personAlias.findMany({ where: { personId: person.id }, select: { name: true, lang: true, script: true } })).toEqual(aliases);
+    await prisma.externalId.deleteMany({ where: { entityId: person.id } });
+    await prisma.person.delete({ where: { id: person.id } });
+    expect(await prisma.personAlias.count({ where: { personId: person.id } })).toBe(0);
+  });
   afterAll(async () => { await prisma?.$disconnect(); });
 
   it("create, update, partial failure, undo of update and undo of create round-trip", async () => {

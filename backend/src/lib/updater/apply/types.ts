@@ -7,6 +7,9 @@ export type Fields = Record<string, unknown>;
  * Provenance for a write (Story 8.4). `checkedAt` is the run start of the fetch-and-compare that produced the proposal;
  * null for writes that are not a check (an undo), which leave lastCheckedAt as it is.
  */
+/** reviewNote prefix of an undo proposal (undo.ts writes it, apply.ts reads it). */
+export const UNDO_NOTE = "undo of ";
+
 export interface ApplyMeta { sourceId: string; checkedAt: Date | null }
 
 /** One entity type's writes. Runs inside the applier's transaction; never commits on its own. */

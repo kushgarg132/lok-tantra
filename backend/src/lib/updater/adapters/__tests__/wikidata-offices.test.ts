@@ -128,6 +128,18 @@ describe("runAdapter with wikidata-offices", () => {
     expect(src).toMatchObject({ fetchCount: 2, lastFetchedAt: t1 });
   });
 
+  it("Story 8.4: checkedScope confirms only statements still in the doc", async () => {
+    await runAdapter(adapter("Q313383"));
+    const [kept] = fake.current.rows("externalId").filter((e) => e.system === "wikidata-stmt");
+    const gone = { ...kept, id: "x-gone", value: "Q1-dropped-statement", entityId: "t-gone" };
+    fake.current.rows("externalId").push(gone as never);
+    fake.current.rows("tenure").push({ ...tenure("t-gone", "p-murmu", "pos-pres", "1990-01-01", "1991-01-01"), lastCheckedAt: null } as never);
+    const scope = await wikidataOffices.checkedScope!(doc("Q313383"));
+    expect(scope.rows.map((r) => r.id)).toContain(kept.entityId);
+    expect(scope.rows.map((r) => r.id)).not.toContain("t-gone");
+    expect(scope.rows).toHaveLength(3);
+  });
+
   it("two open holders of one office both go to review (overlap); the closed term applies", async () => {
     const r = await runAdapter(adapter("Q3522413"));
     const props = fake.current.rows("changeProposal").filter((p) => p.entityType === "tenure");

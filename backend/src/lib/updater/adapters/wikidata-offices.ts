@@ -187,11 +187,13 @@ export const wikidataOffices: SourceAdapter = {
     const m = await mappings(doc.key);
     const positionId = m.positions.get(doc.key);
     if (!positionId) return { entityType: "tenure", rows: [] };
-    const stmts = await prisma.externalId.findMany({ where: { system: "wikidata-stmt", entityType: "tenure" }, select: { value: true, entityId: true } });
-    const ofPosition = new Set((await prisma.tenure.findMany({
-      where: { positionId, id: { in: stmts.map((x) => x.entityId) } }, select: { id: true },
-    })).map((t) => t.id));
-    return { entityType: "tenure", rows: stmts.filter((x) => ofPosition.has(x.entityId)).map((x) => ({ id: x.entityId, matchKey: `wikidata-stmt:${x.value}` })) };
+    // Only statements still in this doc: a Tenure whose statement Wikidata dropped is not confirmed by it.
+    const inDoc = new Set(statements(doc.body).map((s) => s.id));
+    const ids = (await prisma.tenure.findMany({ where: { positionId }, select: { id: true } })).map((t) => t.id);
+    const stmts = ids.length ? await prisma.externalId.findMany({
+      where: { system: "wikidata-stmt", entityType: "tenure", entityId: { in: ids } }, select: { value: true, entityId: true },
+    }) : [];
+    return { entityType: "tenure", rows: stmts.filter((x) => inDoc.has(x.value)).map((x) => ({ id: x.entityId, matchKey: `wikidata-stmt:${x.value}` })) };
   },
 
   async recordCounts() {

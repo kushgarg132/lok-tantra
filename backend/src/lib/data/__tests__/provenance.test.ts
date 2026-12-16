@@ -24,6 +24,10 @@ describe("buildProvenance (P1)", () => {
     expect(buildProvenance(WD, null, null)).toBeNull();
   });
 
+  it("makes no licence claim while permission is pending", () => {
+    expect(buildProvenance({ ...WD, permissionStatus: "pending" }, null, NOW)?.source.licence).toBe("licence not stated");
+  });
+
   it("makes no licence claim for an unregistered Source, and names it by its id", () => {
     const p = buildProvenance({ ...WD, publisher: null, licence: "CC BY 4.0", permissionStatus: "unknown" }, null, NOW);
     expect(p?.source).toMatchObject({ publisher: "wikidata-offices", licence: "licence not stated" });
@@ -44,6 +48,11 @@ describe("tenureProvenance", () => {
     expect(Array.from(m.entries()).map(([id, v]) => [id, v.freshness, v.provenance === null])).toEqual([
       ["a", "fresh", false], ["b", "flagged", false], ["c", "hidden", false], ["d", "flagged", true],
     ]);
+  });
+
+  it("refuses to guess a rule for a Position without layer or tier", async () => {
+    prisma.tenure.findMany.mockResolvedValue([{ id: "a", sourceUpdatedAt: null, lastCheckedAt: NOW, source: WD, position: { layer: null, tier: "A" } }]);
+    await expect(tenureProvenance(["a"], NOW)).rejects.toThrow("no layer/tier");
   });
 
   it("does not query for no ids", async () => {

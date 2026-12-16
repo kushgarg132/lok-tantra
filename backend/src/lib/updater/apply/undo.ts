@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { stableJson } from "../json";
 import { applyProposals } from "./apply";
 import { applierFor } from "./index";
-import type { Fields, Tx } from "./types";
+import { UNDO_NOTE, type Fields, type Tx } from "./types";
 
 /**
  * Undo an applied proposal through the same path (Decision 8): a new APPROVED proposal whose `after`
@@ -14,7 +14,7 @@ export async function undo(proposalId: string, reviewedBy: string) {
   const p = await prisma.changeProposal.findUniqueOrThrow({ where: { id: proposalId } });
   if (p.status !== "AUTO_APPLIED" && p.status !== "APPROVED") throw new Error(`proposal ${proposalId} is ${p.status}, not applied`);
   if (!p.entityId) throw new Error(`proposal ${proposalId} has no entityId`);
-  const done = await prisma.changeProposal.findFirst({ where: { reviewNote: `undo of ${p.id}`, appliedAt: { not: null } }, select: { id: true } });
+  const done = await prisma.changeProposal.findFirst({ where: { reviewNote: `${UNDO_NOTE}${p.id}`, appliedAt: { not: null } }, select: { id: true } });
   if (done) throw new Error(`proposal ${proposalId} already undone by ${done.id}`);
 
   const after = p.after as Fields;
@@ -37,7 +37,7 @@ export async function undo(proposalId: string, reviewedBy: string) {
     const r = await prisma.changeProposal.create({ data: {
       runId: run.id, source: p.source, entityType: p.entityType, op: reverse.op, matchKey: p.matchKey, entityId: reverse.entityId,
       after: reverse.after as Prisma.InputJsonValue, person: (p.person ?? undefined) as Prisma.InputJsonValue | undefined,
-      status: "APPROVED", failedChecks: [], sourceUrl: p.sourceUrl, reviewedBy, reviewNote: `undo of ${p.id}`,
+      status: "APPROVED", failedChecks: [], sourceUrl: p.sourceUrl, reviewedBy, reviewNote: `${UNDO_NOTE}${p.id}`,
     } });
     const res = await applyProposals([r.id], { status: "APPROVED", reviewedBy });
     if (res.applied.length !== 1) {

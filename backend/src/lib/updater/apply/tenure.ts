@@ -79,6 +79,9 @@ export const tenureApplier: EntityApplier = {
     if (p.op === "close" && typeof after.endDate !== "string") throw new Error("tenure: close needs endDate");
     const current = await tx.tenure.findUniqueOrThrow({ where: { id: p.entityId }, select: SELECT });
     const data: Prisma.TenureUncheckedUpdateInput = { ...prov };
+    // A proposal approved days later carries its old run start: never move a newer check date backwards.
+    const prevChecked = (await tx.tenure.findUnique({ where: { id: p.entityId }, select: { lastCheckedAt: true } }))?.lastCheckedAt;
+    if (meta.checkedAt && prevChecked && prevChecked > meta.checkedAt) delete data.lastCheckedAt;
     if ("startDate" in after) data.startDate = date(after.startDate) ?? undefined;
     if ("endDate" in after) data.endDate = date(after.endDate);
     if ("startDateApproximate" in after) data.startDateApproximate = after.startDateApproximate === true;

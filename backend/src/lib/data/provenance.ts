@@ -14,7 +14,8 @@ type SourceRow = { id: string; name: string; publisher: string | null; url: stri
  */
 export function buildProvenance(src: SourceRow | null, sourceUpdatedAt: Date | null, lastCheckedAt: Date | null): Provenance | null {
   if (!src || !lastCheckedAt) return null;
-  const licence = src.permissionStatus !== "unknown" && src.licence ? src.licence : copy.licenceNotStated;
+  // Only a Source whose terms allow use (open, or written permission granted) makes a licence claim (CV-PRD 6.4).
+  const licence = ["open", "granted"].includes(src.permissionStatus) && src.licence ? src.licence : copy.licenceNotStated;
   return {
     source: { id: src.id, publisher: src.publisher ?? src.name, url: src.url, licence },
     sourceUpdated: sourceUpdatedAt ? sourceUpdatedAt.toISOString() : null,
@@ -35,6 +36,7 @@ export async function tenureProvenance(tenureIds: string[], now = new Date()) {
     },
   });
   for (const t of rows) {
+    if (!t.position.layer || !t.position.tier) throw new Error(`Position of Tenure ${t.id} has no layer/tier (Story 8.3 backfill)`);
     out.set(t.id, {
       provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt),
       freshness: freshness(t.position.layer as PositionLayer, t.position.tier as PositionTier, t.lastCheckedAt, now),
