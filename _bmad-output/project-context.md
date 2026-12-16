@@ -57,7 +57,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - Fastify routes (`backend/src/routes/*.ts`, `FastifyPluginAsyncZod`, registered under `/api` in `buildApp`): declare Zod `schema.querystring`/`body`/`params`; validation errors become 400 `{ error: "Invalid query parameters", details }` and any throw becomes 500 `{ error: "Internal server error" }` in the central `setErrorHandler`, unknown routes 404 `{ error: "Not found" }`. Test with `buildApp({ rateLimit: false })` + `app.inject` (`rateLimit: "memory"` exercises the real limiter). Fastify 4xx errors keep their status; `req.ip` trusts only loopback/private proxies (`TRUSTED_PROXIES`); repeated query keys keep the last value (custom `querystringParser`, same as the old `Object.fromEntries`). Auth: guard routes with `onRequest: requireRole("ADMIN")` (`lib/auth/guard.ts`; 401/403 envelopes, sets `req.user`) and read optional sessions with `getSessionUser(req)` (`lib/auth/session.ts`, the `lt_session` JWT from `lib/auth/token.ts`; Story 6.3). Frontend reads the user with `useAuth()` (`components/auth/AuthProvider.tsx`), never the cookie. In tests, use `testApp()` and `sessionCookie(role)` from `routes/__tests__/helpers.ts` and `vi.mock` every lib module a route touches. Never import `@/lib/etl/queue` (or modules that import it) at the top of a route file: it opens Redis at import. Import it lazily in the handler; shutdown closes it through `lib/lifecycle/closers.ts`. Routes that must keep their own "Invalid JSON" message use `lenientJson(app)` from `lib/http/lenient-json.ts`. Env: `backend/.env` loaded by `backend/src/env.ts` (import it first in entrypoints), `frontend/.env.local` for Next
 - Remaining Next API route error handling (until 6.2): `try { ... } catch (error) { console.error("[API:<name>]", error); return NextResponse.json({ error: "Internal server error" }, { status: 500 }); }` — never leak raw Prisma/driver errors to the client
 - Server-component data fetches wrap Prisma calls with `.catch(() => [])` / `.catch(() => 0)` so one failed query doesn't blank the page (see `bureaucracy/page.tsx`)
-- ETL ingestors: resolve async/network-bound IDs **outside** `prisma.$transaction()` first (network calls can't run inside a transaction), then perform all writes in one atomic `$transaction`
+- Source data: only through the updater (`backend/src/lib/updater/`, Epic 5). Adapters fetch and parse (no DB writes, no AI); only `apply/` writes, inside one `$transaction`, never with network calls inside it. Register an adapter in `lib/updater/adapters/index.ts`; the `source-sync` worker schedules it (`docs/etl-pipelines.md`)
 
 ### Framework-Specific Rules (Next.js / React)
 
@@ -83,8 +83,8 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - No enforced formatter; match surrounding style — the codebase favors dense, aligned object literals and compact ternaries over verbose multi-line formatting (see `classifyRoute` in `middleware.ts`, `select` blocks in `parties/route.ts`)
 - Feature-based organization mirrors routes: `src/components/<feature>/` ↔ `src/app/<feature>/page.tsx` (e.g. `components/elections/` ↔ `app/elections/`)
 - Domain data-access lives in `src/lib/data/<domain>.ts` as named async exports (`getAllParties`, `getPartyByAbbreviation`); cross-entity/graph logic goes through `src/lib/services/` (`GraphService`, `DiscoveryService`) — never directly in routes/components
-- Naming: components are PascalCase matching filename (`PartyTracker.tsx` → `export function PartyTracker`); data/lib functions are camelCase verbs (`getAllParties`, `resolvePoliticianId`); ingestor classes are `<Source>Ingestor` (`ECIIngestor`, `ADRIngestor`) with a `process*` entry method
-- Section-banner comments (`// ── Title ─...─`) delimit logical blocks in larger files (`middleware.ts`, `eci.ingestor.ts`) — match this style there, but don't add explanatory comments for self-evident code elsewhere
+- Naming: components are PascalCase matching filename (`PartyTracker.tsx` → `export function PartyTracker`); data/lib functions are camelCase verbs (`getAllParties`, `resolvePoliticianId`); updater adapters are kebab-case ids (`wikidata-offices`) in `lib/updater/adapters/<id>.ts`
+- Section-banner comments (`// ── Title ─...─`) delimit logical blocks in larger files (`middleware.ts`, `worker/index.ts`) — match this style there, but don't add explanatory comments for self-evident code elsewhere
 
 ### Development Workflow Rules
 
@@ -101,7 +101,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - Fetching large text columns (e.g. article full text) on list endpoints — `select` only what's needed; full text belongs on detail routes
 - Unbounded variable-length Cypher paths (`[*]` with no hop cap) — forbidden; `GraphService.getShortestPath()` defaults to 6 hops, hard ceiling 10
 - Instantiating new Prisma/Neo4j/Redis clients per request — always use the singletons (`@/lib/db`, `getNeo4jDriver()`)
-- Adding ETL writes without `prisma.$transaction()` wrapping — existing ingestors have gaps here (known issue); don't replicate that in new ingestor code, always wrap multi-row writes atomically
+- Writing source data outside the updater applier, or multi-row writes without `prisma.$transaction()`
 
 **Security rules:**
 - Never expose raw Prisma/driver error messages to clients — always generic `{ error: "Internal server error" }` + 500

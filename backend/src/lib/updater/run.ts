@@ -15,6 +15,14 @@ export { stableJson };
 
 const log = createLogger("UPDATER");
 
+/** Changed docs parsed to nothing after a run that had items: the source layout probably changed (Story 5.2). */
+export class ZeroItemsError extends Error {
+  constructor(readonly adapterId: string, readonly previousItems: number) {
+    super(`${adapterId}: zero items parsed, previous run had ${previousItems}`);
+    this.name = "ZeroItemsError";
+  }
+}
+
 interface Staged { p: Proposal; entityId: string | null; failedChecks: string[]; candidates: MatchCandidate[] | null }
 
 const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after">) => `${p.matchKey}|${p.op}|${stableJson(p.after)}`;
@@ -56,6 +64,12 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     const changed = await changedDocs(adapter.id, docs);
     const parsed: Proposal[] = [];
     for (const d of changed) parsed.push(...(await adapter.parse(d)));
+    if (adapter.expectsItems && changed.length > 0 && parsed.length === 0) {
+      const prev = await prisma.updateRun.findFirst({
+        where: { source: adapter.id, itemCount: { not: null }, id: { not: run.id } }, orderBy: { startedAt: "desc" }, select: { itemCount: true },
+      });
+      if (prev?.itemCount) throw new ZeroItemsError(adapter.id, prev.itemCount);
+    }
 
     // Skip repeats inside this run and proposals identical to one still open (Decision 7).
     const valid = parsed.filter((p) => p && typeof p.after === "object" && p.after !== null);
@@ -112,7 +126,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     }
 
     await saveSnapshots(adapter.id, changed, now);
-    await prisma.updateRun.update({ where: { id: run.id }, data: { status, heldReason, finishedAt: new Date() } });
+    await prisma.updateRun.update({ where: { id: run.id }, data: { status, heldReason, itemCount: changed.length ? parsed.length : null, finishedAt: new Date() } });
     const counts = {
       docs: docs.length, skipped: docs.length - changed.length, proposals: parsed.length, duplicates: parsed.length - fresh.length, unchanged,
       applied: applied.length, review: rows.length - clean.length + (heldReason ? clean.length : 0), failed: failed.length,

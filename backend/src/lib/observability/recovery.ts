@@ -1,12 +1,11 @@
-import { apiFetchQueue, scrapeHtmlQueue, pdfOcrQueue, imageIngestQueue } from "@/lib/etl/queue";
+import { apiFetchQueue, sourceSyncQueue, imageIngestQueue } from "@/lib/etl/queue";
 
-export type QueueName = "api-fetch" | "scrape-html" | "pdf-ocr" | "image-ingest";
+export type QueueName = "api-fetch" | "source-sync" | "image-ingest";
 
 function resolveQueue(name: QueueName) {
   switch (name) {
     case "api-fetch":    return apiFetchQueue;
-    case "scrape-html":  return scrapeHtmlQueue;
-    case "pdf-ocr":      return pdfOcrQueue;
+    case "source-sync":  return sourceSyncQueue;
     case "image-ingest": return imageIngestQueue;
   }
 }
@@ -35,7 +34,7 @@ export async function requeueFailed(queueName: QueueName, limit = 50): Promise<R
 }
 
 export async function requeueAllFailed(limit = 50): Promise<RecoveryResult[]> {
-  const names: QueueName[] = ["api-fetch", "scrape-html", "pdf-ocr", "image-ingest"];
+  const names: QueueName[] = ["api-fetch", "source-sync", "image-ingest"];
   return Promise.all(names.map((q) => requeueFailed(q, limit)));
 }
 
@@ -51,16 +50,14 @@ export async function drainQueue(queueName: QueueName): Promise<{ drained: numbe
 }
 
 export async function getQueueDepths(): Promise<Record<QueueName, Record<string, number>>> {
-  const [api, scrape, pdf, img] = await Promise.all([
+  const [api, sync, img] = await Promise.all([
     apiFetchQueue.getJobCounts(),
-    scrapeHtmlQueue.getJobCounts(),
-    pdfOcrQueue.getJobCounts(),
+    sourceSyncQueue.getJobCounts(),
     imageIngestQueue.getJobCounts(),
   ]);
   return {
-    "api-fetch":   api,
-    "scrape-html": scrape,
-    "pdf-ocr":     pdf,
+    "api-fetch":    api,
+    "source-sync":  sync,
     "image-ingest": img,
   };
 }

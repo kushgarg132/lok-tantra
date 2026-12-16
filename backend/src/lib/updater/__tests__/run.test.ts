@@ -5,7 +5,7 @@ const fake = vi.hoisted(() => ({ current: null as unknown as ReturnType<typeof i
 vi.mock("@/lib/db", () => ({ get prisma() { return fake.current.prisma; } }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
-import { runAdapter } from "../run";
+import { runAdapter, ZeroItemsError } from "../run";
 import { applyProposals } from "../apply/apply";
 import { undo } from "../apply/undo";
 import { doc, testAdapter } from "./test-adapter";
@@ -39,6 +39,7 @@ describe("runAdapter", () => {
     const a = doc("a", [upd("1", "Narendra Modi", { assets: ASSETS }, { stateCode: "GJ" })]);
     await runAdapter(testAdapter([a]));
     const second = testAdapter([a, doc("b", [])]);
+    second.expectsItems = false; // an empty new doc is not the layout check under test here
     const r = await runAdapter(second);
     expect(second.parsed).toEqual(["b"]);
     expect(r.counts).toMatchObject({ docs: 2, skipped: 1, proposals: 0 });
@@ -146,6 +147,41 @@ describe("runAdapter", () => {
     fake.current.rows("externalId").push({ id: "e1", entityType: "person", entityId: "p2", system: "myneta", value: "9" });
     await runAdapter(testAdapter([doc("a", [{ ...upd("9", "Rahul Gandhi", { name: "Rahul Gandhi" }), op: "create" }])]));
     expect(fake.current.rows("changeProposal")[0]).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["exists"] });
+  });
+});
+
+describe("zero items (Story 5.2)", () => {
+  const t1 = new Date("2026-12-01T00:00:00Z"), t2 = new Date("2026-12-02T00:00:00Z"), t3 = new Date("2026-12-03T00:00:00Z");
+  const withItems = () => doc("a", [upd("1", "Narendra Modi", { assets: ASSETS }, { stateCode: "GJ" })]);
+
+  it("fails a run that parses nothing after a run with items: no proposals, no snapshot, data unchanged", async () => {
+    await runAdapter(testAdapter([withItems()]), { now: t1 });
+    const before = structuredClone(fake.current.rows("person"));
+    const err = await runAdapter(testAdapter([doc("a", [])]), { now: t2 }).catch((e) => e);
+    expect(err).toBeInstanceOf(ZeroItemsError);
+    expect(err).toMatchObject({ adapterId: "test-source", previousItems: 1 });
+    expect(fake.current.rows("updateRun")[1]).toMatchObject({ status: "failed" });
+    expect(fake.current.rows("updateRun")[1].itemCount ?? null).toBeNull();
+    expect(fake.current.rows("changeProposal")).toHaveLength(1);
+    expect(fake.current.rows("person")).toEqual(before);
+    // snapshot not saved: the same empty doc is parsed and fails again
+    const again = testAdapter([doc("a", [])]);
+    await expect(runAdapter(again, { now: t3 })).rejects.toBeInstanceOf(ZeroItemsError);
+    expect(again.parsed).toEqual(["a"]);
+  });
+
+  it("passes on the first run, when every hash is unchanged, and when the adapter does not expect items", async () => {
+    await expect(runAdapter(testAdapter([doc("a", [])]), { now: t1 })).resolves.toMatchObject({ status: "applied" });
+    expect(fake.current.rows("updateRun")[0]).toMatchObject({ itemCount: 0 });
+
+    fake.current = fakePrisma({ person: [person("p1", "Narendra Modi", { stateCode: "GJ" })] });
+    await runAdapter(testAdapter([withItems()]), { now: t1 });
+    await expect(runAdapter(testAdapter([withItems()]), { now: t2 })).resolves.toMatchObject({ counts: { skipped: 1, proposals: 0 } });
+    expect(fake.current.rows("updateRun").map((r) => r.itemCount)).toEqual([1, null]);
+
+    const lax = testAdapter([doc("a", [])]);
+    lax.expectsItems = false;
+    await expect(runAdapter(lax, { now: t3 })).resolves.toMatchObject({ status: "applied" });
   });
 });
 

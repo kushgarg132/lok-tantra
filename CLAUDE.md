@@ -15,7 +15,7 @@ LokTantra is an interactive civic intelligence platform for understanding Indian
 - **Search**: Fuse.js (client-side knowledge retrieval), Elasticsearch 9 (full-text + hybrid BM25+KNN)
 - **Embeddings**: Voyage AI (`voyage-3`, 1024-dim) via `backend/src/lib/search/rag-pipeline.ts`
 - **AI**: Anthropic Claude API (`backend/src/lib/rag/generator.ts`, route at `backend/src/routes/assistant.ts`)
-- **Queue / ETL**: BullMQ + Redis (`backend/src/worker/`, `backend/src/lib/etl/`)
+- **Queue / ETL**: BullMQ + Redis (`backend/src/worker/`); data updater in `backend/src/lib/updater/` (Epic 5), queues in `backend/src/lib/etl/queue.ts`
 - **Auth**: backend-owned (Story 6.3) — `lt_session` httpOnly cookie with an HS256 JWT (`jose`, `AUTH_JWT_SECRET`); bcrypt email/password and Google Identity Services ID tokens (`google-auth-library`); routes in `backend/src/routes/auth.ts`
 - **Storage**: Local / Cloudflare R2 / AWS S3 (controlled by `STORAGE_PROVIDER` env)
 - **Validation**: Zod — required on ALL API routes (query params + request bodies)
@@ -29,7 +29,7 @@ backend/            # Fastify API, Prisma, BullMQ worker, ETL, Neo4j (everything
   src/server.ts     # listen on PORT (4000) + graceful shutdown (SIGINT/SIGTERM)
   src/routes/       # Fastify route plugins, one per URL segment (constitution.ts, admin.ts, ...), registered in app.ts under /api; tests in routes/__tests__
   src/lib/          # see backend/src/lib/ below
-  src/worker/       # BullMQ worker entrypoint + cron scheduler
+  src/worker/       # BullMQ worker entrypoint, source-sync (updater runs + schedules), neo4j-sync
   prisma/           # Prisma schema and seeds
   scripts/          # ES ingest, Neo4j seed
   Dockerfile, Dockerfile.worker   # build from the repo root: docker build -f backend/Dockerfile .
@@ -70,7 +70,8 @@ backend/src/lib/
     auth/           # Session JWT (token.ts), cookie reader (session.ts), requireRole guard, Google ID-token check, permissions
     audit/          # Audit event service
     data/           # Typed Prisma query functions (data access layer)
-    etl/            # BullMQ ingestors (adr, eci, prs, india-code) + normalization engine
+    etl/            # BullMQ queue definitions (queue.ts)
+    updater/        # Data updater: SourceAdapter, fetch/hash, match, rules, guard, apply/undo, run; adapters/ registry (docs/etl-pipelines.md)
     moderation/     # Auto-check AI response neutrality
     neo4j/          # Neo4j driver singleton
     observability/  # Scraper health, data freshness, alert engine, metrics, recovery
@@ -149,14 +150,12 @@ Run from the repo root.
 - Server components fetch their page view from the backend (`/api/views/<page>`); pages pass the props to client components. The backend queries the DB with Prisma (`backend/src/lib/data/` holds typed query functions)
 - API routes use the service layer (`src/lib/services/`) for graph and cross-entity logic
 - Neo4j `GraphService` caches query results in-memory (LRU, 500-entry cap, 30-min TTL)
-- ETL ingestors in `src/lib/etl/ingestors/` write to PostgreSQL; future: sync to Neo4j via Redis events
+- Source data arrives only through the updater (`lib/updater/`): adapters propose, rules and the run guard decide, one applier writes in a `$transaction` with provenance. Adapters run on the `source-sync` queue (`docs/etl-pipelines.md`)
 - `shared/src/data/` contains legacy static data (retained as reference, superseded by DB)
 - Admin routes `/api/admin/*` (Bull Board at `/api/admin/queues` included) need ADMIN; `/api/moderation/queue` needs MODERATOR or ADMIN; `POST /api/media/ingest` and `DELETE /api/media/entity/*` need ADMIN. Enforced in the backend by `requireRole` (Story 6.2)
 - Route files must not import `@/lib/etl/queue` (or modules that import it) at the top: it opens Redis at import. Import it inside the handler; it registers its own shutdown closer
 
 ## Known Gaps (see AUDIT.md for full checklist and roadmap)
 - Next middleware rate limiter is in-memory (the Fastify backend's is on Redis); it covers pages only
-- ETL ingestors lack `prisma.$transaction()` wrapping — partial-ingest risk on job failure
-- BullMQ has no dead-letter queue handler or alerting on exhausted retries
 - `recharts`, `maplibre-gl`, `d3` have zero active imports — remove when features confirmed dropped
 - AI assistant response is not streamed — full buffer before returning (~3–8s latency for long answers)

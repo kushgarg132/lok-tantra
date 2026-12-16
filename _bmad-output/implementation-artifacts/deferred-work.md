@@ -112,7 +112,7 @@
 
 ## Deferred from: code review of 2-4-accountability-data (2026-12-16)
 
-- `parseAssets`/`parseCases` log `console.error` on every read of a legacy-shaped row (`accountability.ts`). Prod has none; ends when Story 5.2 removes the ADR ingestor, which still writes the old shape.
+- ~~`parseAssets`/`parseCases` log `console.error` on every read of a legacy-shaped row (`accountability.ts`). Prod has none; ends when Story 5.2 removes the ADR ingestor, which still writes the old shape.~~ Resolved by Story 5.2: the ADR ingestor is gone.
 - `sourceUrl` (MyNeta candidate page) is validated and returned but never shown as a link to the affidavit. Add when the block gets per-figure citations.
 - `ymd()` in `profiles.ts` formats in UTC: a "Last updated" date written 00:00–05:30 IST shows the previous day.
 - `affidavitYear` future check uses the server's UTC year: an affidavit dated 1 January IST fails validation for a few hours.
@@ -122,6 +122,6 @@
 
 - One transaction per run with a full retry per failed proposal (O(n²)) can hit the 60 s timeout on large runs (`backend/src/lib/updater/apply/apply.ts`): fine at current sizes; batch when an adapter proposes thousands.
 - Every run with a hint loads the whole Person table (`backend/src/lib/updater/run.ts`): shortcut noted in Decision 4; pg_trgm when Persons pass ~50k.
-- Two runs of the same adapter can overlap (`backend/src/lib/updater/run.ts`): Story 5.2 owns scheduling: one job per adapter, concurrency 1.
+- ~~Two runs of the same adapter can overlap (`backend/src/lib/updater/run.ts`): Story 5.2 owns scheduling: one job per adapter, concurrency 1.~~ Resolved by Story 5.2: `source-sync` worker concurrency 1.
 - An ExternalId pointing at a Person deleted outside the updater makes that record FAIL on every run (no FK) (`backend/prisma/schema.prisma`): rare; 5.3 review can re-pick the match.
 - Over ~16k hints in one run exceeds the Postgres bind-parameter limit in the ExternalId query (`backend/src/lib/updater/run.ts`): no source is near that size.

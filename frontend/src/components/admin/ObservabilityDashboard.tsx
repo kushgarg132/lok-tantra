@@ -8,7 +8,7 @@ import FreshnessTable from "./FreshnessTable";
 import LogStream from "./LogStream";
 import type { ScraperHealth, FreshnessEntry, AlertEvaluation } from "@/types/observability";
 
-type QueueName = "api-fetch" | "scrape-html" | "pdf-ocr" | "image-ingest";
+type QueueName = "api-fetch" | "source-sync" | "image-ingest";
 type TabId = "queues" | "scrapers" | "alerts" | "freshness" | "logs";
 
 interface DashboardData {
@@ -28,7 +28,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "logs",     label: "Logs"     },
 ];
 
-const QUEUE_NAMES: QueueName[] = ["api-fetch", "scrape-html", "pdf-ocr", "image-ingest"];
+const QUEUE_NAMES: QueueName[] = ["api-fetch", "source-sync", "image-ingest"];
 
 export default function ObservabilityDashboard() {
   const [data,     setData]     = useState<DashboardData | null>(null);

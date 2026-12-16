@@ -1,0 +1,80 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { UnrecoverableError } from "bullmq";
+
+const { alertCreate, instrument } = vi.hoisted(() => ({
+  alertCreate: vi.fn(),
+  instrument: vi.fn(async (fn: () => Promise<unknown>, _opts: unknown) => fn()),
+}));
+vi.mock("@/lib/etl/queue", () => ({ redisConnection: {} }));
+vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate } } }));
+vi.mock("@/lib/observability/instrumentation", () => ({ withJobInstrumentation: instrument }));
+vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
+
+import { deadLettered, processSourceSync, registerSourceSchedules } from "@/worker/source-sync";
+import { ZeroItemsError } from "@/lib/updater/run";
+import { testAdapter } from "@/lib/updater/__tests__/test-adapter";
+
+const a = { ...testAdapter([]), id: "alpha", schedule: "0 */6 * * *" };
+const b = { ...testAdapter([]), id: "beta", schedule: "0 2 * * 1", scraperSource: "PRS_INDIA" as const };
+const result = { runId: "r1", status: "applied", heldReason: null, counts: { docs: 1, skipped: 0, proposals: 4, duplicates: 0, unchanged: 0, applied: 4, review: 0, failed: 0 } };
+
+beforeEach(() => { vi.clearAllMocks(); alertCreate.mockResolvedValue({}); });
+
+describe("processSourceSync", () => {
+  it("runs the adapter named in the job, instrumented under its scraperSource", async () => {
+    const run = vi.fn().mockResolvedValue(result);
+    const r = await processSourceSync({ id: "j1", data: { adapterId: "beta" } }, { adapters: [a, b], runAdapter: run as never });
+    expect(run).toHaveBeenCalledWith(b);
+    expect(instrument).toHaveBeenCalledWith(expect.any(Function), { source: "PRS_INDIA", jobId: "j1" });
+    expect(r).toMatchObject({ runId: "r1", recordsProcessed: 4 });
+  });
+
+  it("fails an unknown or missing adapter without retry and without running anything", async () => {
+    const run = vi.fn();
+    for (const data of [{ adapterId: "nope" }, {}, undefined]) {
+      await expect(processSourceSync({ id: "j", data }, { adapters: [a], runAdapter: run as never })).rejects.toBeInstanceOf(UnrecoverableError);
+    }
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("raises one zero-items alert and fails without retry", async () => {
+    const run = vi.fn().mockRejectedValue(new ZeroItemsError("alpha", 12));
+    const err = await processSourceSync({ id: "j2", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never }).catch((e) => e);
+    expect(err).toBeInstanceOf(UnrecoverableError);
+    expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, err)).toBe(false); // alerted here, not again by the dlq path
+    expect(alertCreate).toHaveBeenCalledTimes(1);
+    expect(alertCreate.mock.calls[0][0].data).toMatchObject({ rule: "updater.zero-items", severity: "critical", context: { adapterId: "alpha", previousItems: 12 } });
+  });
+
+  it("rethrows other errors unchanged so BullMQ retries them", async () => {
+    const boom = new Error("ECONNRESET");
+    const run = vi.fn().mockRejectedValue(boom);
+    await expect(processSourceSync({ id: "j3", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never })).rejects.toBe(boom);
+    expect(alertCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("deadLettered", () => {
+  it("is true once attempts are used up, or at once for an unrecoverable error", () => {
+    const e = new Error("x");
+    expect(deadLettered({ attemptsMade: 2, opts: { attempts: 3 } }, e)).toBe(false);
+    expect(deadLettered({ attemptsMade: 3, opts: { attempts: 3 } }, e)).toBe(true);
+    expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, new UnrecoverableError("unknown adapter: x"))).toBe(true);
+  });
+});
+
+describe("registerSourceSchedules", () => {
+  it("upserts one scheduler per adapter and removes only stale source-sync ones", async () => {
+    const q = {
+      upsertJobScheduler: vi.fn().mockResolvedValue({}),
+      getJobSchedulers: vi.fn().mockResolvedValue([{ key: "source-sync:alpha" }, { key: "source-sync:gone" }, { key: "neo4j-reconcile" }]),
+      removeJobScheduler: vi.fn().mockResolvedValue(true),
+    };
+    await registerSourceSchedules(q as never, [a, b]);
+    expect(q.upsertJobScheduler.mock.calls).toEqual([
+      ["source-sync:alpha", { pattern: "0 */6 * * *" }, { name: "run", data: { adapterId: "alpha" } }],
+      ["source-sync:beta", { pattern: "0 2 * * 1" }, { name: "run", data: { adapterId: "beta" } }],
+    ]);
+    expect(q.removeJobScheduler.mock.calls).toEqual([["source-sync:gone"]]);
+  });
+});

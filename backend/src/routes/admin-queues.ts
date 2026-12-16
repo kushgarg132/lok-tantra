@@ -20,11 +20,10 @@ export const adminQueuesRoutes: FastifyPluginAsync = async (app) => {
 
   let loaded: Promise<void> | null = null;
   const loadQueues = async () => {
-    const { apiFetchQueue, scrapeHtmlQueue, pdfOcrQueue } = await import("@/lib/etl/queue");
+    const { apiFetchQueue, sourceSyncQueue } = await import("@/lib/etl/queue");
     setQueues([
       new BullMQAdapter(apiFetchQueue),
-      new BullMQAdapter(scrapeHtmlQueue),
-      new BullMQAdapter(pdfOcrQueue),
+      new BullMQAdapter(sourceSyncQueue),
     ]);
   };
   // Runs after the parent's requireRole hook, so an unauthenticated request never loads the queues.

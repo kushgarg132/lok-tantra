@@ -1,11 +1,6 @@
 import "@/env";
 import { Worker, Queue } from "bullmq";
-import { redisConnection } from "../lib/etl/queue";
-import { ADRIngestor } from "../lib/etl/ingestors/adr.ingestor";
-import { ECIIngestor } from "../lib/etl/ingestors/eci.ingestor";
-import { PRSIngestor } from "../lib/etl/ingestors/prs.ingestor";
-import { IndiaCodeIngestor } from "../lib/etl/ingestors/india-code.ingestor";
-import { SupremeCourtIngestor } from "../lib/etl/ingestors/supreme-court.ingestor";
+import { redisConnection, sourceSyncQueue } from "../lib/etl/queue";
 import { ingestEntityMedia, refreshStaleAssets } from "../lib/media/ingestion";
 import type { IngestJobData } from "../lib/media/types";
 import { createLogger } from "../lib/observability/logger";
@@ -15,6 +10,8 @@ import { prisma } from "../lib/db";
 import { closeNeo4jDriver } from "../lib/neo4j/driver";
 import { startNeo4jSyncWorker } from "./neo4j-sync";
 import { neo4jSyncQueue, neo4jSyncDlq } from "../lib/neo4j/sync-queue";
+import { ADAPTERS } from "../lib/updater/adapters";
+import { deadLettered, registerSourceSchedules, startSourceSyncWorker } from "./source-sync";
 
 const SOURCE_PROBE_URLS: Partial<Record<ScraperSource, string>> = {
   ADR_MYNETA:    "https://myneta.info",
@@ -34,28 +31,6 @@ log.info("Starting LokTantra ETL Worker Process");
 const apiFetchWorker = new Worker(
   "api-fetch",
   async (job) => {
-    if (job.name === "prs-mp-track") {
-      return withJobInstrumentation(
-        async () => {
-          const ingestor = new PRSIngestor();
-          await ingestor.processMPPerformance(job.data.url);
-          return { success: true };
-        },
-        { source: "PRS_INDIA", jobId: job.id },
-      );
-    }
-
-    if (job.name === "india-code-act") {
-      return withJobInstrumentation(
-        async () => {
-          const ingestor = new IndiaCodeIngestor();
-          await ingestor.processActAPI(job.data.actId);
-          return { success: true };
-        },
-        { source: "INDIA_CODE_API", jobId: job.id },
-      );
-    }
-
     if (job.name === "manual-sync") {
       const source = job.data.source as ScraperSource;
       return withJobInstrumentation(
@@ -86,62 +61,7 @@ const apiFetchWorker = new Worker(
   { connection: redisConnection as any, concurrency: 5 },
 );
 
-// ── 2. HTML Scraper Worker ───────────────────────────────────────────────────
-const scrapeHtmlWorker = new Worker(
-  "scrape-html",
-  async (job) => {
-    if (job.name === "adr-myneta") {
-      return withJobInstrumentation(
-        async () => {
-          const ingestor = new ADRIngestor();
-          await ingestor.processCandidatePage(job.data.url);
-          return { success: true };
-        },
-        { source: "ADR_MYNETA", jobId: job.id },
-      );
-    }
-
-    if (job.name === "eci-results") {
-      return withJobInstrumentation(
-        async () => {
-          const ingestor = new ECIIngestor();
-          await ingestor.processConstituencyResults(job.data.url, job.data.year, job.data.type);
-          return { success: true };
-        },
-        { source: "ECI_PORTAL", jobId: job.id },
-      );
-    }
-
-    throw new Error(`Unknown scrape-html job: ${job.name}`);
-  },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  { connection: redisConnection as any, concurrency: 2 },
-);
-
-// ── 3. PDF OCR Worker ────────────────────────────────────────────────────────
-const pdfOcrWorker = new Worker(
-  "pdf-ocr",
-  async (job) => {
-    if (job.name === "supreme-court-judgment") {
-      return withJobInstrumentation(
-        async () => {
-          const ingestor = new SupremeCourtIngestor();
-          await ingestor.processJudgmentPDF(
-            job.data.pdfUrl, job.data.caseName, job.data.year, job.data.citation,
-          );
-          return { success: true };
-        },
-        { source: "SUPREME_COURT", jobId: job.id },
-      );
-    }
-
-    throw new Error(`Unknown pdf-ocr job: ${job.name}`);
-  },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  { connection: redisConnection as any, concurrency: 1 },
-);
-
-// ── 4. Image Ingest Worker ───────────────────────────────────────────────────
+// ── 2. Image Ingest Worker ───────────────────────────────────────────────────
 const imageIngestWorker = new Worker(
   "image-ingest",
   async (job) => {
@@ -173,8 +93,13 @@ const imageIngestWorker = new Worker(
   { connection: redisConnection as any, concurrency: 3 },
 );
 
-// ── 5. Neo4j Sync Worker (PG → Neo4j, own DLQ: neo4j-sync-dlq) ────────────────
+// ── 3. Neo4j Sync Worker (PG → Neo4j, own DLQ: neo4j-sync-dlq) ────────────────
 const neo4jSyncWorker = startNeo4jSyncWorker();
+
+// ── 4. Source Sync Worker (data updater, one job per adapter run, Story 5.2) ──
+const sourceSyncWorker = startSourceSyncWorker();
+registerSourceSchedules(sourceSyncQueue, ADAPTERS)
+  .catch((e: Error) => log.error("Failed to register source-sync schedules", { error: e.message }));
 
 // ── Structured event logging + DLQ routing for all workers ───────────────────
 async function handleExhaustedJob(
@@ -217,18 +142,16 @@ async function handleExhaustedJob(
 
 for (const [worker, name] of [
   [apiFetchWorker,    "api-fetch"   ],
-  [scrapeHtmlWorker,  "scrape-html" ],
-  [pdfOcrWorker,      "pdf-ocr"     ],
   [imageIngestWorker, "image-ingest"],
+  [sourceSyncWorker,  "source-sync" ],
 ] as const) {
   const wlog = createLogger(`QUEUE:${name}`);
   worker.on("completed", (job) => wlog.info("Job completed", { jobId: job.id, jobName: job.name }));
   worker.on("stalled",   (jobId) => wlog.warn("Job stalled", { jobId }));
   worker.on("failed", (job, err) => {
     wlog.error("Job failed", { jobId: job?.id, jobName: job?.name, error: err.message });
-    // Route to DLQ only when all attempts are exhausted
-    const maxAttempts = job?.opts?.attempts ?? 3;
-    if ((job?.attemptsMade ?? 0) >= maxAttempts) {
+    // Route to DLQ only when the job will not run again (retries exhausted or unrecoverable)
+    if (deadLettered(job, err)) {
       handleExhaustedJob(name, job, err, wlog).catch(() => {});
     }
   });
@@ -240,9 +163,9 @@ async function shutdown() {
   log.info("Shutting down workers gracefully");
   await Promise.allSettled([
     apiFetchWorker.close(),
-    scrapeHtmlWorker.close(),
-    pdfOcrWorker.close(),
     imageIngestWorker.close(),
+    sourceSyncWorker.close(),
+    sourceSyncQueue.close(),
     neo4jSyncWorker.close(),
     neo4jSyncQueue.close(),
     neo4jSyncDlq.close(),

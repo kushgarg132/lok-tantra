@@ -21,7 +21,7 @@ const COUNTER_KEYS = SOURCES.flatMap((s) => [
 ]);
 const SourceSchema = z.enum(SOURCES);
 
-const VALID_QUEUES = new Set<QueueName>(["api-fetch", "scrape-html", "pdf-ocr", "image-ingest"]);
+const VALID_QUEUES = new Set<QueueName>(["api-fetch", "source-sync", "image-ingest"]);
 
 const RecoveryAction = z.enum(["requeue-all", "requeue", "drain"]);
 const RecoveryBody = z.object({

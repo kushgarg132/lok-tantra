@@ -64,24 +64,23 @@ async function checkElasticSearch(): Promise<DiagnosticCheck> {
 async function checkQueues(): Promise<DiagnosticCheck> {
   const t0 = Date.now();
   try {
-    const { apiFetchQueue, scrapeHtmlQueue, pdfOcrQueue, imageIngestQueue } = await import("@/lib/etl/queue");
-    const [api, scrape, pdf, img] = await Promise.all([
+    const { apiFetchQueue, sourceSyncQueue, imageIngestQueue } = await import("@/lib/etl/queue");
+    const [api, sync, img] = await Promise.all([
       apiFetchQueue.getJobCounts(),
-      scrapeHtmlQueue.getJobCounts(),
-      pdfOcrQueue.getJobCounts(),
+      sourceSyncQueue.getJobCounts(),
       imageIngestQueue.getJobCounts(),
     ]);
 
-    const totalFailed  = (api.failed  ?? 0) + (scrape.failed  ?? 0) + (pdf.failed  ?? 0) + (img.failed  ?? 0);
-    const totalWaiting = (api.waiting ?? 0) + (scrape.waiting ?? 0) + (pdf.waiting ?? 0) + (img.waiting ?? 0);
+    const totalFailed  = (api.failed  ?? 0) + (sync.failed  ?? 0) + (img.failed  ?? 0);
+    const totalWaiting = (api.waiting ?? 0) + (sync.waiting ?? 0) + (img.waiting ?? 0);
     const status: DiagnosticCheck["status"] = totalFailed > 100 ? "error" : totalFailed > 20 ? "warn" : "ok";
 
     return {
       name:      "BullMQ Queues",
       status,
-      message:   `${totalWaiting} waiting, ${totalFailed} failed across 4 queues`,
+      message:   `${totalWaiting} waiting, ${totalFailed} failed across 3 queues`,
       latencyMs: Date.now() - t0,
-      detail:    { "api-fetch": api, "scrape-html": scrape, "pdf-ocr": pdf, "image-ingest": img },
+      detail:    { "api-fetch": api, "source-sync": sync, "image-ingest": img },
     };
   } catch (err) {
     return { name: "BullMQ Queues", status: "error", message: `Queue check failed: ${(err as Error).message}` };

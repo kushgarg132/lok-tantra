@@ -24,11 +24,8 @@ const defaultQueueOptions: QueueOptions = {
 // Queue for simple API polling and JSON responses (PRS, India Code)
 export const apiFetchQueue = new Queue("api-fetch", defaultQueueOptions);
 
-// Queue for heavy DOM parsing and Cheerio/Puppeteer scraping (ECI, Rajya Sabha)
-export const scrapeHtmlQueue = new Queue("scrape-html", defaultQueueOptions);
-
-// Queue for extremely CPU-intensive PDF parsing and OCR (Supreme Court, Affidavits)
-export const pdfOcrQueue = new Queue("pdf-ocr", defaultQueueOptions);
+// Data updater: one job per adapter run (Story 5.2); 3 attempts with backoff, then the worker's dlq
+export const sourceSyncQueue = new Queue("source-sync", defaultQueueOptions);
 
 // Queue for media ingestion: image fetch, validate, process, and store
 export const imageIngestQueue = new Queue("image-ingest", {
@@ -47,7 +44,7 @@ export const imageIngestQueue = new Queue("image-ingest", {
  */
 export async function closeQueues() {
   // allSettled: one failing close must not skip the others or the connection.
-  await Promise.allSettled([apiFetchQueue, scrapeHtmlQueue, pdfOcrQueue, imageIngestQueue].map((q) => q.close()));
+  await Promise.allSettled([apiFetchQueue, sourceSyncQueue, imageIngestQueue].map((q) => q.close()));
   redisConnection.disconnect();
 }
 

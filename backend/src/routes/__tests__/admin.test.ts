@@ -21,8 +21,7 @@ const m = vi.hoisted(() => {
     disconnect:        vi.fn(),
     on:                vi.fn(),
     apiFetchQueue:     fakeQueue("api-fetch"),
-    scrapeHtmlQueue:   fakeQueue("scrape-html"),
-    pdfOcrQueue:       fakeQueue("pdf-ocr"),
+    sourceSyncQueue:   fakeQueue("source-sync"),
   };
 });
 
@@ -42,7 +41,7 @@ vi.mock("@/lib/observability/recovery", () => ({
 vi.mock("@/lib/observability/diagnostics", () => ({ runDiagnostics: m.runDiagnostics }));
 vi.mock("@/lib/etl/queue", () => {
   m.queueModuleLoads++;
-  return { apiFetchQueue: m.apiFetchQueue, scrapeHtmlQueue: m.scrapeHtmlQueue, pdfOcrQueue: m.pdfOcrQueue };
+  return { apiFetchQueue: m.apiFetchQueue, sourceSyncQueue: m.sourceSyncQueue };
 });
 vi.mock("ioredis", () => ({
   default: vi.fn().mockImplementation(() => ({ lrange: m.lrange, disconnect: m.disconnect, on: m.on })),
@@ -250,10 +249,10 @@ describe("POST /api/admin/observability/recovery", () => {
   });
 
   it("requeues one queue with the default limit", async () => {
-    m.requeueFailed.mockResolvedValue({ queue: "pdf-ocr", requeued: 1 });
-    const res = await post("/api/admin/observability/recovery", { action: "requeue", queue: "pdf-ocr" });
-    expect(res.json()).toEqual({ result: { queue: "pdf-ocr", requeued: 1 } });
-    expect(m.requeueFailed).toHaveBeenCalledWith("pdf-ocr", 50);
+    m.requeueFailed.mockResolvedValue({ queue: "source-sync", requeued: 1 });
+    const res = await post("/api/admin/observability/recovery", { action: "requeue", queue: "source-sync" });
+    expect(res.json()).toEqual({ result: { queue: "source-sync", requeued: 1 } });
+    expect(m.requeueFailed).toHaveBeenCalledWith("source-sync", 50);
   });
 
   it("drains a queue", async () => {
@@ -353,8 +352,8 @@ describe("Bull Board at /api/admin/queues", () => {
     expect(res.body).toContain("/api/admin/queues");
   });
 
-  it("knows the three ETL queues and not the image-ingest queue", async () => {
-    for (const name of ["api-fetch", "scrape-html", "pdf-ocr"]) {
+  it("knows the ETL and source-sync queues and not the image-ingest queue", async () => {
+    for (const name of ["api-fetch", "source-sync"]) {
       expect((await get(`/api/admin/queues/api/queues/${name}/job-data-schema`)).statusCode).toBe(200);
     }
     expect((await get("/api/admin/queues/api/queues/image-ingest/job-data-schema")).statusCode).toBe(404);
