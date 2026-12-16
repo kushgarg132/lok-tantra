@@ -1,6 +1,6 @@
 # Story 5.3: Review Queue & Alerts
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -142,6 +142,33 @@ Implements: FR-11. Closes the 5.1/5.2/5.4 deferrals listed under "Deferred items
     - `GET https://loktantra.161.118.167.148.nip.io/api/admin/updates` returns 401 without a cookie.
     - With Kush's admin session, `https://lok-tantra-iota.vercel.app/admin/updates` lists the 18 open items (13 `no_start,overlap`, 4 `overlap`, 1 `no_start`).
   - [x] 6.4 Do **not** approve or reject prod items on Kush's behalf. Those are editorial calls: the two open CJI and CEC terms on Wikidata are real data conflicts. Leave the queue to him and list what is in it in the completion notes.
+
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter, Acceptance Auditor) of `3f65974`.
+
+- [x] [Review][Patch] Undo of a candidate-matched person create deletes a person who already existed (the proposal is `create` with `entityId` = the picked person). `undoProposal` must refuse it, and the UI must hide Undo for it [backend/src/lib/updater/review.ts:pickCandidate, undoProposal]
+- [x] [Review][Patch] A reviewer note can forge the `undo of <id>` marker and block a real undo. Store reviewer notes as `note: <text>` [backend/src/lib/updater/review.ts:approve, reject, rejectRun]
+- [x] [Review][Patch] The edit allow-list uses `k in after`, so prototype keys (`constructor`, `toString`) pass. Use an own-key check [backend/src/lib/updater/review.ts:approve]
+- [x] [Review][Patch] An edit can change a value's type (number to string, boolean to "true"). Require the same type unless the old value is null, and the UI must not offer numbers as text [review.ts:approve, UpdateReview.tsx]
+- [x] [Review][Patch] If `applyProposals` throws after an edit, the edited `after` stays saved with no record. Restore it and reopen the row on any throw [backend/src/lib/updater/review.ts:applyReviewed]
+- [x] [Review][Patch] The original values of an edit are not saved in the same guarded update as the edit (Decision 3) [backend/src/lib/updater/review.ts:approve]
+- [x] [Review][Patch] A successful approve keeps an older failure reason in `reviewNote`. Always rewrite the note on success [backend/src/lib/updater/review.ts:approve]
+- [x] [Review][Patch] `pickCandidate` puts a person id into `entityId` of a proposal for another entity type. Allow it only for `entityType === "person"` [backend/src/lib/updater/review.ts:pickCandidate]
+- [x] [Review][Patch] A pick can give one person two QIDs from the same system (two real people merged). Refuse when the picked person already has a different id in that system [backend/src/lib/updater/review.ts:pickCandidate]
+- [x] [Review][Patch] A guard-held proposal that fails during approve-all is stuck: it appears only in the run card (no reason, no single actions), and the run and alert stay held. Mark it `apply_failed` so it moves to the review list, also when `applyProposals` throws partway [backend/src/lib/updater/review.ts:approveRun]
+- [x] [Review][Patch] A held run whose rows are all handled one by one through the API stays `held`, and its alert never resolves. Settle the run after a single approve or reject [backend/src/lib/updater/review.ts:approve, reject]
+- [x] [Review][Patch] `undoProposal` turns non-Prisma-coded errors (PrismaClientValidationError, TypeError) into a 422 that carries the raw message. Map only plain `Error` refusals [backend/src/lib/updater/review.ts:undoProposal]
+- [x] [Review][Patch] The undo and run POST routes accept any content type. Require `application/json` (415 otherwise), as the auth routes do, for cross-site request protection [backend/src/routes/admin-updates.ts]
+- [x] [Review][Patch] When the last items of a page are handled, the list shows "Nothing waiting for review" with no pager. Clamp the offset [frontend/src/components/admin/UpdateReview.tsx]
+- [x] [Review][Patch] Held runs past the first 20 are invisible. Show the total and the count not shown [frontend/src/components/admin/UpdateReview.tsx]
+- [x] [Review][Patch] The list is not refetched after a failed action, so a 409 item looks stale (Task 4.6) [frontend/src/components/admin/UpdateReview.tsx]
+- [x] [Review][Patch] Held-run rows have no source link (AC 2) [frontend/src/components/admin/UpdateReview.tsx:HeldRunCard]
+- [x] [Review][Patch] `admin.test.ts` does not mock the review service it now imports (Task 5.2) [backend/src/routes/__tests__/admin.test.ts]
+- [x] [Review][Defer] Two admins editing the same item at once can overwrite each other's edits (no optimistic version check) [backend/src/lib/updater/review.ts:approve] — deferred, single admin today
+- [x] [Review][Defer] `updater.held` / `updater.review-stale` use find-then-create with no unique key, so they can duplicate if worker concurrency grows past 1 [backend/src/worker/source-sync.ts, review.ts:raiseReviewAlerts] — deferred, same one-worker shortcut as run.ts
+- [x] [Review][Defer] `listProposals` / `listHeldRuns` have no automated test: fakePrisma has no `NOT` or relation filters. They were checked read-only against prod Postgres [backend/src/lib/updater/review.ts] — deferred, needs the real-Postgres test DB (open since 5.1)
+- [x] [Review][Defer] The backend route does not type its responses with `shared/src/types/updater.ts` (Task 4.8): the service returns Prisma `Date`s, while the wire types use ISO strings [backend/src/routes/admin-updates.ts] — deferred, would need response schemas
 
 ## Dev Notes
 
@@ -347,3 +374,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev. Ultimate context engine analysis completed - comprehensive developer guide created.
 - 2026-12-16: Implemented and deployed (`3f65974`). Status → review.
+- 2026-12-16: Code review (3 layers): 18 patches applied, 4 deferred, 7 dismissed. `npm test -w backend` 704 passed, 8 skipped. Status → done.

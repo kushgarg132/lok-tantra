@@ -143,3 +143,10 @@
 - `possible_duplicate` (same normalized name) applies to every adapter's person creates, not only Wikidata's: wanted behaviour, noted for the next person adapter (5.6).
 - A held `person_pending` tenure is re-checked only when its office's doc changes (hash skip); approving the person in 5.3 should re-run the adapter or clear the snapshot.
 - Year- or month-only end dates round to the period's last day, so the coverage report can show short overlaps (Balayogi, Speaker, ends "2002").
+
+## Deferred from: code review of 5-3-review-queue-alerts (2026-12-16)
+
+- Two admins editing the same review item at once can overwrite each other's edits; there is no optimistic version check (`backend/src/lib/updater/review.ts` `approve`). There is a single admin today.
+- `updater.held` and `updater.review-stale` are created with find-then-create and no unique key, so they can duplicate if worker concurrency grows past 1 (`worker/source-sync.ts`, `review.ts` `raiseReviewAlerts`). This is the same one-worker shortcut as `run.ts`.
+- `listProposals` and `listHeldRuns` have no automated test: fakePrisma has no `NOT` or relation filters. Run them against the real-Postgres test DB once it exists (open since 5.1).
+- The admin-updates routes do not type their responses with `shared/src/types/updater.ts`: Prisma `Date` vs ISO wire strings. This needs response schemas.
