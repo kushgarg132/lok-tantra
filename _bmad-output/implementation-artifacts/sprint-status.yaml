@@ -114,3 +114,89 @@ development_status:
   7-6-explain-this: done
   7-7-quality-gates-deploy-user-test: in-progress  # e2e/axe/Lighthouse + deploy + smoke done 2026-12-15; 5-user test pending (owner)
   epic-7-retrospective: optional
+
+  # Part II: Coverage Expansion (epics.md rev 2.1, 2026-12-16). Spikes S1-S4 gate 8.13, Epic 10, 11.2, 12.10.
+  # Exposure: COVERAGE_PUBLIC off until 13-10.
+  epic-8: backlog
+  8-1-migrations-baseline-ci-and-pre-migration-backups: backlog
+  8-2-contact-purge: backlog
+  8-3-jurisdictions-and-parliament-seats: backlog
+  8-4-sources-provenance-aliases-and-freshness: backlog
+  8-5-suppression-in-the-data-layer: backlog
+  8-6-admin-hide: backlog
+  8-7-adapter-contract-privacy-test-and-polite-fetch: backlog
+  8-8-manual-import-and-run-guards: backlog
+  8-9-coverage-query-and-admin-report: backlog
+  8-10-bulk-approve-with-spot-check: backlog
+  8-11-current-lok-sabha-members: backlog
+  8-12-lok-sabha-history: backlog
+  8-13-rajya-sabha-members: backlog
+  8-14-person-page: backlog
+  8-15-find-your-mp: backlog
+  8-16-mp-activity: backlog
+  epic-8-retrospective: optional
+
+  epic-9: backlog
+  9-1-office-catalogue: backlog
+  9-2-top-constitutional-offices: backlog
+  9-3-cms-and-governors: backlog
+  9-4-union-council-of-ministers: backlog
+  9-5-state-roster-engine-and-pilot-states: backlog
+  9-6-state-rosters-for-remaining-states: backlog
+  9-7-constitutional-bodies-and-union-secretaries: backlog
+  9-8-supreme-court-judges: backlog
+  9-9-high-court-judges: backlog
+  9-10-other-state-office-holders: backlog
+  9-11-office-page: backlog
+  9-12-state-page-and-time-travel: backlog
+  epic-9-retrospective: optional
+
+  epic-10: backlog
+  10-1-election-model-and-existing-election-data: backlog
+  10-2-assembly-constituencies-and-seats: backlog
+  10-3-candidate-records: backlog
+  10-4-affidavit-model-and-the-no-case-view: backlog
+  10-5-per-field-policy-and-election-mode: backlog
+  10-6-identity-matching-at-scale: backlog
+  10-7-election-results-feed: backlog
+  10-8-lok-sabha-results-history: backlog
+  10-9-assembly-results-history: backlog
+  10-10-affidavits-feed: backlog
+  10-11-find-your-mla-and-see-affidavits: backlog
+  10-12-members-of-legislative-councils: backlog
+  epic-10-retrospective: optional
+
+  epic-11: backlog
+  11-1-district-import-and-linking: backlog
+  11-2-district-to-constituency-mapping: backlog
+  11-3-district-audit-gate: backlog
+  11-4-district-officers-engine-and-pilot-states: backlog
+  11-5-district-officers-for-remaining-states: backlog
+  11-6-district-page: backlog
+  epic-11-retrospective: optional
+
+  epic-12: backlog
+  12-1-search-people-and-places: backlog
+  12-2-ask-router-and-the-office-holder-intent: backlog
+  12-3-more-intents-my-representatives-person-place: backlog
+  12-4-output-checker: backlog
+  12-5-llm-daily-cap: backlog
+  12-6-disambiguation-gaps-and-declines: backlog
+  12-7-fresh-answer-cards: backlog
+  12-8-group-pages-and-table-cards: backlog
+  12-9-csv-export: backlog
+  12-10-pin-code-helper: backlog
+  epic-12-retrospective: optional
+
+  epic-13: backlog
+  13-1-coverage-snapshots-and-page: backlog
+  13-2-monthly-accuracy-audit: backlog
+  13-3-feed-health-alerts: backlog
+  13-4-error-report-intake: backlog
+  13-5-report-an-error-ui: backlog
+  13-6-hand-entry-and-report-counts: backlog
+  13-7-legal-pages-and-notices: backlog
+  13-8-map-boundary-check: backlog
+  13-9-off-vm-backup-and-restore-drill: backlog
+  13-10-launch-gate-go-public: backlog
+  epic-13-retrospective: optional
