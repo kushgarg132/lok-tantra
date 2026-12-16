@@ -1,6 +1,6 @@
 # Story 3.4: Time-Rewind Motion & Focused-Anchor Rule
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Story 3.4 (UX-DR15, UX-DR16, UX-DR17), DESIGN.md "Elevation & Depth" (Focused anchor rule, motion budget, reduced motion), EXPERIENCE.md (time-rewind, state badge, reduced motion rows), decision-3-1-scrub-performance.md, Story 3.3 and its review, and a read of PowerExplorerGraph.tsx, powerExplorerStore.ts, graph-model.ts, scrub-model.ts, nodes/card.ts and graph.service.ts on 2026-12-16. -->
 
@@ -80,6 +80,19 @@ Vitest, node environment, no jsdom (`frontend/vitest.config.ts`). Components are
 ### Open questions
 
 1. Cross-fade of the photo: `background-image-opacity` fades all image layers (photo and chip) together. Fine for v1; a per-layer fade is a later polish.
+
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). 5 patch, 3 defer, 9 dismissed.
+
+- [x] [Review][Patch] A swap still fading out applied its older data on complete after a newer patch: unchanged full draws settle a pending swap first (`rewind.pending`) [frontend/src/components/power-explorer/PowerExplorerGraph.tsx]
+- [x] [Review][Patch] Same-ids rewind ignored a new rootId or base edges: full load when the root changes or a server edge is missing [frontend/src/store/powerExplorerStore.ts]
+- [x] [Review][Patch] Focused Person absent at the new date fell back to the root instead of their Office (Task 1.5): `rewindFocus` takes the previous nodes [frontend/src/components/power-explorer/scrub-model.ts]
+- [x] [Review][Patch] `lastFull` never pruned: removed nodes dropped, cleared on a full layout [frontend/src/components/power-explorer/PowerExplorerGraph.tsx]
+- [x] [Review][Patch] Tests: new root / new base edge fall back to a full load; Person-gone focus transfer [store and scrub-model tests]
+- [x] [Review][Defer] Failed rewind snaps the canvas back to the loaded date — deferred, Story 3.5 owns scrub edge states
+- [x] [Review][Defer] Swap after a reveal can take ~600 ms on one node (AC 7 budget is per transition) — deferred, rare (release reveal then server-changed occupant)
+- [x] [Review][Defer] Ghost fade (AC 2) unverified on live data: no node has establishedOn — deferred, already logged (Epic 9 data)
 
 ## Dev Agent Record
 

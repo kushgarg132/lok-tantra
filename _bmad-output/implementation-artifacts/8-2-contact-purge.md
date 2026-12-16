@@ -1,6 +1,6 @@
 # Story 8.2: Contact Purge
 
-Status: review
+Status: done
 
 ## Story
 
@@ -112,6 +112,14 @@ Vercel frontend builds on push; its build must pass before relying on the UI cha
 - [Source: _bmad-output/planning-artifacts/architecture.md Part II, D18, D13, decision order step 1]
 - [Source: _bmad-output/planning-artifacts/prds/prd-lok-tantra-2026-12-16/prd.md, CV-NFR-9]
 - [Source: _bmad-output/implementation-artifacts/8-1-migrations-baseline-ci-and-pre-migration-backups.md (baseline, backup script, CI)]
+
+### Review Findings
+
+Code review 2026-12-16. 1 patch, 1 defer, rest dismissed.
+
+- [x] [Review][Patch] Unrelated `migration_lock.toml` rewrite (comment + trailing newline) reverted [backend/prisma/migrations/migration_lock.toml]
+- [x] [Review][Defer] Copies of the old contact values remain in git history and pre-8.2 dumps in `~/backups/loktantra/` — deferred, retention is Kush's call (Dev Notes)
+- Dismissed: "no `/:id`/`?id=` no-contact test" (both tests assert the body with exact `toEqual`, which fails on any `contact` key); Task 0 backup is done (`loktantra-20261216-185138-pre-8-2-8-3.dump`, before the migration ran on the VM); Neo4j/ES/scripts never copied `contact` (grep).
 
 ## Dev Agent Record
 

@@ -1,6 +1,6 @@
 # Story 8.1: Migrations Baseline, CI and Pre-Migration Backups
 
-Status: review
+Status: done
 
 ## Story
 
@@ -101,6 +101,16 @@ Implements: D13, D37; CV-NFR-6 (local part). First story of Part II (Epic 8): ev
 - [Source: backend/Dockerfile, docker-compose.vm.yml]
 - [Source: /home/ubuntu/scripts/host-nightly.sh — pg_dump pattern]
 - Prisma docs: "Baselining a database" (`migrate diff --from-empty`, `migrate resolve --applied`), Prisma 5.x CLI reference for `migrate diff --exit-code`.
+
+### Review Findings
+
+Code review 2026-12-16. 1 patch, 3 defer, ~15 dismissed (CI `DATABASE_URL` is job-level; docs numbering; speculative extension/shadow-DB drift).
+
+- [x] [Review][Patch] `backup-db.sh` hardening: EXIT trap (an explicit `exit 1` or a signal left a `.dump.tmp` with emails and hashes), `umask 077`, label limited to `[A-Za-z0-9._-]`, env values read last-line without quotes/CR and a missing key reaches the friendly error, `grep -c` zero no longer aborts, refuses to overwrite [backend/scripts/backup-db.sh] — verified: dump mode 600, `../x` refused
+- [x] [Review][Defer] `db:migrate` (migrate dev) has no guard against a VM `DATABASE_URL` — deferred, docs-only rule for now
+- [x] [Review][Defer] Backup before a destructive migration is a documented step, not enforced by a deploy wrapper — deferred
+- [x] [Review][Defer] AC 3 proof in a freshly built image: closed by the 8.2/8.3 deploy, where `migrate deploy` ran in the built image (`_prisma_migrations` has all three) — no action
+- Note: Task 6.1 frontend build was skipped at dev time; it runs green in this review (2026-12-16).
 
 ## Dev Agent Record
 

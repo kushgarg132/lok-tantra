@@ -1,6 +1,6 @@
 # Story 8.3: Jurisdictions and Parliament Seats
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -156,6 +156,27 @@ source: { publisher, title, url, retrievedOn (YYYY-MM-DD), licenceNote }
 8. **Existing Constituency rows.** Count and `type` values on the live DB are unknown to this story (nothing in the repo writes them); dev records them before the backfill. If there are assembly-type rows, confirm leaving them unlinked until Epic 11.
 9. **Rajya Sabha seat counts.** The 233 total is from the epic; per-State values are to be transcribed from the Fourth Schedule (current as amended). The `rsSeats` in `prisma/seed.ts` sums to 233 but is unverified against the Schedule; discrepancies are fixed in the seed in this story.
 10. **8.11 graph shape.** With one Position per seat, a MP Tenure creates one Neo4j Position node per seat. Confirm in 8.11 whether the Power graph should group seats under the Institution.
+
+### Review Findings
+
+Code review 2026-12-16. 1 decision (resolved), 8 patch, 7 defer, rest dismissed. Live check (read-only): all three migrations applied, 797 Positions all under central Institutions, `Constituency` empty.
+
+- [x] [Review][Decision] PC and State lists cite Wikipedia, not an ECI file (AC 2) — Kush 2026-12-16: keep, label the source honestly, re-verify against ECI later (deferred)
+- [x] [Review][Patch] `seed.ts` Tenure lookup by title could hit a seat Position: `seatNo: null` [backend/prisma/seed.ts]
+- [x] [Review][Patch] `seed-external-ids.ts` office lookup `seatNo: null`, and throws when Jurisdiction IN is missing instead of creating an Office with no Jurisdiction [backend/prisma/seed-external-ids.ts]
+- [x] [Review][Patch] Office profile served seat Positions as empty Offices: `getOfficeProfile` reads `seatNo: null` only [backend/src/lib/data/profiles.ts]
+- [x] [Review][Patch] Seed count check ran after commit: now inside the transaction, a mismatch rolls back [backend/prisma/seed-jurisdictions.ts]
+- [x] [Review][Patch] `closeJurisdiction` silently moved an existing close: rejects an already-closed Jurisdiction [backend/src/lib/data/jurisdiction.ts]
+- [x] [Review][Patch] Tests: institution readers filter `seatNo: null`; `closeJurisdiction` (open, unknown, closed, before validFrom) [backend/src/lib/data/__tests__/jurisdiction-seats.test.ts]
+- [x] [Review][Patch] Integration: per-State 233 split equals the Fourth Schedule file; Offices have UNION/PARLIAMENT layer and Tier A [seed-jurisdictions.integration.test.ts] — run green on a scratch Postgres 16 (7/7)
+- [x] [Review][Patch] Note: the local Prisma client was stale (pre-8.2 `contact`); `prisma generate` fixed `db:seed` — no code change
+- [x] [Review][Defer] Source is Wikipedia (CC BY-SA, pinned revisions): re-verify names and reservation against ECI — deferred per decision
+- [x] [Review][Defer] `validFrom` never set (spec Decision 7: copy `StateUT.formedOn`) — deferred, no consumer yet
+- [x] [Review][Defer] Migration guard `level NOT IN ('central')` passes a NULL level — deferred, migration already applied (live has none)
+- [x] [Review][Defer] Constituency matching: number match not name-checked, duplicate PC link would abort the seed — deferred, table empty today
+- [x] [Review][Defer] English aliases only added, never follow a rename — deferred
+- [x] [Review][Defer] `tenure-sync` MATCHes Position nodes that seed-neo4j no longer creates for seats — deferred until seat Tenures exist (8.11)
+- [x] [Review][Defer] `elections.ts:49,59` `findMany` without `select` now returns `jurisdictionId` — deferred, harmless extra key
 
 ## Dev Agent Record
 

@@ -74,7 +74,7 @@ development_status:
   3-1-continuous-scrub-performance-spike: done
   3-2-client-side-tenure-resolver: done
   3-3-time-travel-scrubber-party-tag-palette: done
-  3-4-time-rewind-motion-focused-anchor-rule: review
+  3-4-time-rewind-motion-focused-anchor-rule: done
   3-5-scrub-in-progress-edge-states: backlog
   epic-3-retrospective: optional
 
@@ -118,9 +118,9 @@ development_status:
   # Part II: Coverage Expansion (epics.md rev 2.1, 2026-12-16). Spikes S1-S4 gate 8.13, Epic 10, 11.2, 12.10.
   # Exposure: COVERAGE_PUBLIC off until 13-10.
   epic-8: in-progress
-  8-1-migrations-baseline-ci-and-pre-migration-backups: review
-  8-2-contact-purge: review
-  8-3-jurisdictions-and-parliament-seats: review
+  8-1-migrations-baseline-ci-and-pre-migration-backups: done
+  8-2-contact-purge: done
+  8-3-jurisdictions-and-parliament-seats: done
   8-4-sources-provenance-aliases-and-freshness: ready-for-dev
   8-5-suppression-in-the-data-layer: backlog
   8-6-admin-hide: backlog

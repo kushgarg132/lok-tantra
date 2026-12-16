@@ -167,3 +167,19 @@
 ## Found during dev of 3-4-time-rewind-motion-focused-anchor-rule (2026-12-16)
 
 - No graph node has `establishedOn`/`abolishedOn` in the live data (0 of 20 at depth 2), so Offices and Institutions created after 1947 (e.g. NITI Aayog, 2015) never show the not-established ghost when scrubbed back. Needs the office catalogue dates (Epic 9, Story 9.1) or a seed fix.
+
+## Deferred from: code review of 3-4, 8-1, 8-2, 8-3 (2026-12-16)
+
+- 3.4: a failed rewind snaps the canvas back to the loaded date (Story 3.5 scope).
+- 3.4: a release reveal followed by a server-changed occupant can take ~600 ms on one node.
+- 8.1: `npm run db:migrate` (migrate dev) has no guard against a VM `DATABASE_URL`.
+- 8.1: the pre-migration backup is a documented deploy step, not enforced by a wrapper.
+- 8.2: old contact values still exist in git history and the pre-8.2 dumps in `~/backups/loktantra/` (retention: Kush).
+- 8.3: PC and State lists come from Wikipedia (CC BY-SA, pinned revisions); re-verify against ECI and keep the source label honest.
+- 8.3: `Jurisdiction.validFrom` never set (copy `StateUT.formedOn` per Decision 7).
+- 8.3: migration guard lets a NULL `Institution.level` through (already applied; live has none).
+- 8.3: Constituency linking matches by number without a name check; two rows on one PC abort the seed (table empty today).
+- 8.3: Jurisdiction English aliases do not follow a rename.
+- 8.3: `neo4j/tenure-sync.ts` MATCHes a Position node that seed-neo4j skips for seats; fix before seat Tenures (8.11).
+- 8.3: `routes/elections.ts:49,59` return `StateUT.jurisdictionId` (no `select`).
+
