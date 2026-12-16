@@ -1,6 +1,6 @@
 # Story 8.4: Sources, Provenance, Aliases and Freshness
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Part II (Story 8.4), architecture.md Part II (D11, D13, P1, P2, P8, P11, V8, II-6), CV-PRD CV-FR-16 / CV-NFR-12 / §6.3 / §6.4, CLAUDE.md, and a read of schema.prisma, lib/updater/*, lib/observability/*, and a repo-wide grep for DataSource / DataProvenance on 2026-12-16. Depends on Story 8.1 (migrations), 8.2 (Person.contact dropped) and 8.3 (Position.layer / tier / jurisdictionId). -->
 
@@ -22,36 +22,36 @@ so that I can trust it without cross-checking.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Source register migration (AC: 1)
-  - [ ] 1.1 Edit `backend/prisma/schema.prisma`: rename model `DataSource` to `Source` with `@@map("DataSource")` (keeps the table, rows and FK), add columns per "Schema" below, keep `name @unique`, `url`, `lastFetchedAt`, `status`, `fetchCount`. Keep the relation field `provenance DataProvenance[]`.
-  - [ ] 1.2 `cd backend && npx prisma migrate dev --create-only --name provenance_and_source`; REVIEW the SQL: it must be `ALTER TABLE ... ADD COLUMN` only, no `DROP`/`CREATE TABLE "Source"` (if Prisma emits a rename or drop, hand-edit it; a `@@map` rename must produce no SQL for the table). Append the seed `UPDATE`/`INSERT` of known Sources and the Tenure backfill (Task 4) to the same file.
-  - [ ] 1.3 Backup first: run `backend/scripts/backup-db.sh` (8.1) and verify before applying on prod. This migration adds nullable columns and updates rows, so it is not destructive, but the Tenure backfill rewrites rows: back up anyway (8.1 rule).
-  - [ ] 1.4 Update every consumer of the model name (see inventory): `prisma.dataSource` becomes `prisma.source` in 4 files.
-  - [ ] 1.5 Mark `DataProvenance` deprecated in a schema comment (see "Schema").
-- [ ] Task 2: Tenure + Person columns, PersonAlias (AC: 2, 3)
-  - [ ] 2.1 Add Tenure `sourceId`, `sourceUpdatedAt`, `lastCheckedAt` (+ relation, index) and Person `fieldProvenance Json?`.
-  - [ ] 2.2 Add `PersonAlias` model, migration SQL includes the unique and index below. No `pg_trgm` index here (D15 is a later story).
-  - [ ] 2.3 `Proposal` gets optional `aliases?: { name; lang; script }[]` (updater `types.ts`); `applyOne` writes them for person create/update (see Task 5).
-- [ ] Task 3: Shared types, freshness, copy (AC: 5)
-  - [ ] 3.1 `shared/src/types/provenance.ts` (P1), exported from `shared/src/types/index.ts`.
-  - [ ] 3.2 `shared/src/freshness.ts` with thresholds as exported constants and `freshness()`.
-  - [ ] 3.3 `shared/src/copy.ts` with the fixed strings.
-  - [ ] 3.4 Unit tests (vitest) beside them; check how `shared/` is tested today (see Project Structure Notes: it has no runtime deps and no test script, so decide: add a `test` script to `shared/package.json` using the backend's vitest, or place the tests in `backend/src/lib/data/__tests__/` importing `@/types/...`). Pick the first if `vitest` resolves from the root `node_modules` with no new dependency.
-- [ ] Task 4: Backfill wikidata-offices (AC: 4) in the migration SQL (see "Backfill")
-- [ ] Task 5: Applier and run changes (AC: 7, 3)
-  - [ ] 5.1 `apply/apply.ts`: resolve the Source with `tx.source.upsert` (unchanged behaviour: key `name = p.source`) and pass `sourceId` + `checkedAt` into the entity appliers; tenure create/update/close sets `sourceId`, `sourceUpdatedAt` (null for Wikidata, see Dev Notes), `lastCheckedAt = run start`. Keep the `DataProvenance` write for now (legacy, tests assert it).
-  - [ ] 5.2 `Source.lastFetchedAt` and `fetchCount` are never written today (verified by grep: only read by observability). Write them at the end of a successful `runAdapter` (see 5.4) so the admin freshness table and the `stale-data` alert become true.
-  - [ ] 5.3 Person applier: when `after` carries `photoUrl`, write `fieldProvenance.photo` (see JSON shape) and `fieldProvenance.name` / `dateOfBirth` source ids; add `fieldProvenance` handling to `FIELDS`/`load` without making it adapter-writable (it is set by the applier, so reject it in `after`).
-  - [ ] 5.4 `run.ts`: add the "touch unchanged" step (see "lastCheckedAt rule") and a new optional `SourceAdapter.checkedScope(doc)`; for `wikidata-offices` it returns the Tenure ids of the doc's Position that have a `wikidata-stmt` ExternalId.
-  - [ ] 5.5 Alias writes (create `PersonAlias` rows, dedupe by `(personId, name, lang)`), idempotent; undo of a person create deletes its aliases (`onDelete: Cascade` covers it).
-- [ ] Task 6: `lib/data/provenance.ts` (AC: 6)
-  - [ ] 6.1 `buildProvenance(row, source)` returns P1 `Provenance`; `provenanceFor(tenure)` selects `source` + position layer/tier, calls `freshness()`, returns `{ provenance, freshness }`.
-  - [ ] 6.2 Handle null `sourceId` (manual or seeded Tenures): see Open Questions 2.
-  - [ ] 6.3 Tests with the repo's fake-Prisma style.
-- [ ] Task 7: Existing tests and docs
-  - [ ] 7.1 Update `fake-prisma.ts` model names (`dataSource` to `source`), `updater.integration.test.ts` cleanup list and `run.test.ts` / `review.test.ts` only if they touch renamed names (their `dataProvenance` assertions stay).
-  - [ ] 7.2 New tests for AC 7 (see Testing), `docs/database-schema.md` rows for `Source`, `PersonAlias`, deprecation note; `docs/etl-pipelines.md` line 23 mention.
-  - [ ] 7.3 Definition of Done: lint, `tsc`, tests green in both workspaces; no new endpoint, so no `app.inject` test is owed by this story.
+- [x] Task 1: Source register migration (AC: 1)
+  - [x] 1.1 Edit `backend/prisma/schema.prisma`: rename model `DataSource` to `Source` with `@@map("DataSource")` (keeps the table, rows and FK), add columns per "Schema" below, keep `name @unique`, `url`, `lastFetchedAt`, `status`, `fetchCount`. Keep the relation field `provenance DataProvenance[]`.
+  - [x] 1.2 `cd backend && npx prisma migrate dev --create-only --name provenance_and_source`; REVIEW the SQL: it must be `ALTER TABLE ... ADD COLUMN` only, no `DROP`/`CREATE TABLE "Source"` (if Prisma emits a rename or drop, hand-edit it; a `@@map` rename must produce no SQL for the table). Append the seed `UPDATE`/`INSERT` of known Sources and the Tenure backfill (Task 4) to the same file.
+  - [x] 1.3 Backup first: run `backend/scripts/backup-db.sh` (8.1) and verify before applying on prod. This migration adds nullable columns and updates rows, so it is not destructive, but the Tenure backfill rewrites rows: back up anyway (8.1 rule).
+  - [x] 1.4 Update every consumer of the model name (see inventory): `prisma.dataSource` becomes `prisma.source` in 4 files.
+  - [x] 1.5 Mark `DataProvenance` deprecated in a schema comment (see "Schema").
+- [x] Task 2: Tenure + Person columns, PersonAlias (AC: 2, 3)
+  - [x] 2.1 Add Tenure `sourceId`, `sourceUpdatedAt`, `lastCheckedAt` (+ relation, index) and Person `fieldProvenance Json?`.
+  - [x] 2.2 Add `PersonAlias` model, migration SQL includes the unique and index below. No `pg_trgm` index here (D15 is a later story).
+  - [x] 2.3 `Proposal` gets optional `aliases?: { name; lang; script }[]` (updater `types.ts`); `applyOne` writes them for person create/update (see Task 5).
+- [x] Task 3: Shared types, freshness, copy (AC: 5)
+  - [x] 3.1 `shared/src/types/provenance.ts` (P1), exported from `shared/src/types/index.ts`.
+  - [x] 3.2 `shared/src/freshness.ts` with thresholds as exported constants and `freshness()`.
+  - [x] 3.3 `shared/src/copy.ts` with the fixed strings.
+  - [x] 3.4 Unit tests (vitest) beside them; check how `shared/` is tested today (see Project Structure Notes: it has no runtime deps and no test script, so decide: add a `test` script to `shared/package.json` using the backend's vitest, or place the tests in `backend/src/lib/data/__tests__/` importing `@/types/...`). Pick the first if `vitest` resolves from the root `node_modules` with no new dependency.
+- [x] Task 4: Backfill wikidata-offices (AC: 4) in the migration SQL (see "Backfill")
+- [x] Task 5: Applier and run changes (AC: 7, 3)
+  - [x] 5.1 `apply/apply.ts`: resolve the Source with `tx.source.upsert` (unchanged behaviour: key `name = p.source`) and pass `sourceId` + `checkedAt` into the entity appliers; tenure create/update/close sets `sourceId`, `sourceUpdatedAt` (null for Wikidata, see Dev Notes), `lastCheckedAt = run start`. Keep the `DataProvenance` write for now (legacy, tests assert it).
+  - [x] 5.2 `Source.lastFetchedAt` and `fetchCount` are never written today (verified by grep: only read by observability). Write them at the end of a successful `runAdapter` (see 5.4) so the admin freshness table and the `stale-data` alert become true.
+  - [x] 5.3 Person applier: when `after` carries `photoUrl`, write `fieldProvenance.photo` (see JSON shape) and `fieldProvenance.name` / `dateOfBirth` source ids; add `fieldProvenance` handling to `FIELDS`/`load` without making it adapter-writable (it is set by the applier, so reject it in `after`).
+  - [x] 5.4 `run.ts`: add the "touch unchanged" step (see "lastCheckedAt rule") and a new optional `SourceAdapter.checkedScope(doc)`; for `wikidata-offices` it returns the Tenure ids of the doc's Position that have a `wikidata-stmt` ExternalId.
+  - [x] 5.5 Alias writes (create `PersonAlias` rows, dedupe by `(personId, name, lang)`), idempotent; undo of a person create deletes its aliases (`onDelete: Cascade` covers it).
+- [x] Task 6: `lib/data/provenance.ts` (AC: 6)
+  - [x] 6.1 `buildProvenance(row, source)` returns P1 `Provenance`; `provenanceFor(tenure)` selects `source` + position layer/tier, calls `freshness()`, returns `{ provenance, freshness }`.
+  - [x] 6.2 Handle null `sourceId` (manual or seeded Tenures): see Open Questions 2.
+  - [x] 6.3 Tests with the repo's fake-Prisma style.
+- [x] Task 7: Existing tests and docs
+  - [x] 7.1 Update `fake-prisma.ts` model names (`dataSource` to `source`), `updater.integration.test.ts` cleanup list and `run.test.ts` / `review.test.ts` only if they touch renamed names (their `dataProvenance` assertions stay).
+  - [x] 7.2 New tests for AC 7 (see Testing), `docs/database-schema.md` rows for `Source`, `PersonAlias`, deprecation note; `docs/etl-pipelines.md` line 23 mention.
+  - [x] 7.3 Definition of Done: lint, `tsc`, tests green in both workspaces; no new endpoint, so no `app.inject` test is owed by this story.
 
 ## Dev Notes
 
@@ -261,8 +261,51 @@ Path `backend/src/lib/data/provenance.ts` (II-6.1). It is a data-layer reader (P
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5), 2026-12-16
+
 ### Debug Log References
+
+- Migration `20261216205757_provenance_and_source` generated with `migrate dev --create-only` on a scratch Postgres 16: only `ADD COLUMN`, `CREATE TABLE "PersonAlias"`, indexes and FKs (the `@@map("DataSource")` rename emits no table SQL). Seed `INSERT ... ON CONFLICT (name)` and the Tenure backfill appended to the same file. Prisma rewrote `migration_lock.toml` again; reverted.
+- Backup before prod: `~/backups/loktantra/loktantra-20261216-210152-pre-8-4.dump` (368K, 357 entries).
+- Rehearsal on that dump restored into a scratch DB: migration applied, the existing `wikidata-offices` row kept its id (its per-item `url` became `https://www.wikidata.org`), 153 Tenures backfilled = 153 `wikidata-stmt` ExternalIds, `lastCheckedAt` = last applied run (2026-12-16 18:16:40), `sourceUpdatedAt` all null, 299 `DataProvenance` rows still joined, `migrate diff --exit-code` 0, re-run of `migrate deploy` a no-op.
+- Integration tests on the scratch DB: `updater.integration.test.ts` + `seed-jurisdictions.integration.test.ts` 8/8.
 
 ### Completion Notes List
 
+- Open questions, taken as proposed in the story (Kush may revise): Q1 enum names from 8.3 (`PositionLayer` UNION/PARLIAMENT/STATE/DISTRICT/LOCAL_BODY, `PositionTier` A/B), re-declared as string unions in `shared/src/types/provenance.ts`; Q2 no Source or no check gives `provenance: null` (show `copy.notAvailable`) and `freshness` flagged; Q3 photo `licence: "unknown"`, `author: null`, `url` = Commons file page (no Commons fetch yet); Q4 `sourceUpdatedAt` null for Wikidata; Q5 no affidavit disclaimer in `copy.ts` (no approved wording exists in the PRD/UX spec; add it with Epic 10); Q6 a Tenure with an open proposal is not bumped (honest flag); Q7 `DataProvenance` still written; Q8 `@@map` rename kept.
+- `freshness()` boundaries: flagged when age > flag days (day 14 of Tier A is fresh), hidden when age > 180 (District). Never checked = flagged; future = age 0. `LOCAL_BODY` follows the Tier rule (out of scope per the story).
+- `lastCheckedAt` (AC 7): `runAdapter` calls `markChecked()` after apply for every fetched doc (all docs of an applied run, unchanged docs only of a held run, nothing on a failed run): `SourceAdapter.checkedScope(doc)` lists the rows a doc confirms with their matchKey; rows with an open (PENDING/NEEDS_REVIEW) proposal or a FAILED one of this run are skipped. It also sets `Source.lastFetchedAt` and `fetchCount + 1`, so the admin freshness table and the `stale-data` alert are true now. Its errors are logged, not run failures. Applied writes set `sourceId` + `lastCheckedAt = run start` in the same transaction; an undo (`reviewNote` "undo of ...") is not a check and leaves `lastCheckedAt` alone.
+- Fixed the bug-in-waiting: an unregistered Source is now created with its base URL (`origin(sourceUrl)`), not an item URL.
+- Aliases: `Proposal.after.aliases` (person applier `inputKeys`), validated (name 1-200, lang 2-3 lowercase letters, script ISO 15924 shape), deduped by `normalizeName` + lang, upserted on `(personId, name, lang)`. `match.ts` unchanged (aliases not in the JS candidate pool; D15 moves matching to SQL later).
+- `@shared/*` alias (backend/frontend tsconfig + vitest) for `shared/src/freshness.ts` and `copy.ts`; shared tests live in the backend (no new dependency or script).
+- No new endpoint, so no `app.inject` test. Backend has no lint script.
+- Deploy: migration applied on the VM with the direct-deploy command (backup above taken first).
+
 ### File List
+
+- backend/prisma/schema.prisma
+- backend/prisma/migrations/20261216205757_provenance_and_source/migration.sql (new)
+- backend/src/lib/data/provenance.ts (new)
+- backend/src/lib/data/__tests__/provenance.test.ts (new)
+- backend/src/lib/data/__tests__/freshness.test.ts (new)
+- backend/src/lib/observability/alert-engine.ts
+- backend/src/lib/observability/freshness.ts
+- backend/src/lib/updater/types.ts
+- backend/src/lib/updater/run.ts
+- backend/src/lib/updater/apply/apply.ts
+- backend/src/lib/updater/apply/types.ts
+- backend/src/lib/updater/apply/person.ts
+- backend/src/lib/updater/apply/tenure.ts
+- backend/src/lib/updater/adapters/wikidata-offices.ts
+- backend/src/lib/updater/adapters/__tests__/wikidata-offices.test.ts
+- backend/src/lib/updater/__tests__/provenance.test.ts (new)
+- backend/src/lib/updater/__tests__/fake-prisma.ts
+- backend/src/lib/updater/__tests__/run.test.ts
+- backend/src/lib/updater/__tests__/updater.integration.test.ts
+- backend/tsconfig.json, backend/vitest.config.ts, frontend/tsconfig.json, frontend/vitest.config.ts
+- shared/src/types/provenance.ts (new), shared/src/types/index.ts, shared/src/freshness.ts (new), shared/src/copy.ts (new)
+- docs/database-schema.md, docs/etl-pipelines.md
+
+## Change Log
+
+- 2026-12-16: Story 8.4 implemented: Source register, Tenure/Person provenance, PersonAlias, freshness and copy, lastCheckedAt rule, backfill of 153 Wikidata Tenures. Status review.
