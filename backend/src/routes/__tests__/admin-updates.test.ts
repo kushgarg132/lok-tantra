@@ -40,6 +40,17 @@ describe("guard", () => {
   });
 });
 
+describe("content type", () => {
+  it("refuses a POST that is not JSON (cross-site form defence), after the guard", async () => {
+    const res = await app.inject({ method: "POST", url: "/api/admin/updates/c1/undo", headers: { cookie: admin, "content-type": "text/plain" }, payload: "x" });
+    expect(res.statusCode).toBe(415);
+    expect((await app.inject({ method: "POST", url: "/api/admin/updates/runs/r1/approve", headers: { cookie: admin } })).statusCode).toBe(415);
+    expect(m.undoProposal).not.toHaveBeenCalled();
+    expect(m.approveRun).not.toHaveBeenCalled();
+    expect((await app.inject({ method: "POST", url: "/api/admin/updates/c1/undo", headers: { "content-type": "text/plain" }, payload: "x" })).statusCode).toBe(401);
+  });
+});
+
 describe("GET /api/admin/updates", () => {
   it("defaults to the review view, 50 per page", async () => {
     m.listProposals.mockResolvedValue({ data: [], total: 0, limit: 50, offset: 0, sources: [] });

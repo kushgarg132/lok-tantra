@@ -7,6 +7,8 @@ import type { HeldRun, HeldRunListResponse, ProposalListResponse, ReviewError, R
 // Review Queue (Story 5.3): held source changes, approve / edit / reject / match, held runs, undo of applied changes.
 
 const PAGE = 50;
+/** Held runs shown at once; the rest wait until these are handled (a count is shown). */
+const RUNS = 20;
 const ENTITY_TYPES = ["person", "tenure"];
 /** Identity and input keys: the API refuses edits to them. */
 const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "invalid"]);
@@ -17,8 +19,10 @@ const CHECK_LABELS: Record<string, string> = {
   person_pending: "Person not yet approved", exists: "Person already exists", possible_duplicate: "Same name as an existing person",
   unmatched: "No matching person", no_hint: "No source id for person", name_empty: "Empty name", dob_invalid: "Invalid date of birth",
   assets_invalid: "Assets data invalid", cases_invalid: "Criminal cases data invalid", after_invalid: "Unreadable source record",
-  op_not_allowed: "Operation not allowed",
+  op_not_allowed: "Operation not allowed", apply_failed: "Could not apply (reason in the note)",
 };
+/** A candidate pick of a person create: nothing was created, so there is nothing to undo. */
+const MATCHED_NOTE = "matched to existing person";
 
 type View = "review" | "applied";
 type Edits = Record<string, string | boolean | null>;
@@ -63,11 +67,14 @@ function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDo
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState<Edits>({});
-  const editable = Object.entries(p.after).filter(([k, v]) => !LOCKED.has(k) && (v === null || typeof v !== "object"));
+  // Same rule as the API: text, boolean or empty values only (numbers and objects are not editable here).
+  const editable = Object.entries(p.after).filter(([k, v]) => !LOCKED.has(k) && (v === null || typeof v === "string" || typeof v === "boolean"));
+  const matched = p.op === "create" && !!p.reviewNote?.startsWith(MATCHED_NOTE);
 
   async function run(fn: () => Promise<unknown>) {
     setBusy(true); setError(null);
-    try { await fn(); onDone(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+    // Refetch after a failure too: a 409 means someone else handled the item.
+    try { await fn(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); onDone(); }
   }
   const base = `/api/admin/updates/${encodeURIComponent(p.id)}`;
   const approve = () => run(() => post(`${base}/approve`, { ...(editing && Object.keys(edits).length ? { after: edits } : {}), ...(note ? { note } : {}) }));
@@ -150,6 +157,8 @@ function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDo
             </button>
             <button disabled={busy} onClick={reject} className="px-3 py-1.5 text-xs rounded-sm bg-red-900 hover:bg-red-800 text-red-200 disabled:opacity-50">Reject</button>
           </>
+        ) : matched ? (
+          <span className="text-xs text-slate-500">Matched to an existing person: nothing to undo</span>
         ) : (
           <button disabled={busy} onClick={undo} className="px-3 py-1.5 text-xs rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-200 disabled:opacity-50">Undo</button>
         )}
@@ -170,8 +179,7 @@ function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: () => void }) {
     try {
       const res = await post<{ failed?: string[] }>(`/api/admin/updates/runs/${encodeURIComponent(r.id)}/${kind}`);
       if (res.failed?.length) setError(`${res.failed.length} change(s) could not apply and are back in the review list.`);
-      onDone();
-    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); onDone(); }
   }
   return (
     <li className="rounded-xl border border-orange-800/60 bg-orange-950/20 p-4 space-y-2">
@@ -189,7 +197,10 @@ function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: () => void }) {
         <ul className="space-y-2">
           {r.proposals.map((p) => (
             <li key={p.id} className="border-t border-slate-800 pt-2">
-              <div className="text-xs font-mono text-slate-400 mb-1">{p.entityType}.{p.op} {p.matchKey}</div>
+              <div className="flex flex-wrap gap-3 text-xs mb-1">
+                <span className="font-mono text-slate-400">{p.entityType}.{p.op} {p.matchKey}</span>
+                <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline">Source ↗</a>
+              </div>
               <Diff before={p.before} after={p.after} />
             </li>
           ))}
@@ -211,6 +222,7 @@ export default function UpdateReview() {
   const [offset, setOffset] = useState(0);
   const [list, setList] = useState<ProposalListResponse | null>(null);
   const [runs, setRuns] = useState<HeldRun[]>([]);
+  const [runsTotal, setRunsTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -222,9 +234,11 @@ export default function UpdateReview() {
     try {
       const [l, r] = await Promise.all([
         apiFetch<ProposalListResponse>(`/api/admin/updates?${q}`),
-        view === "review" ? apiFetch<HeldRunListResponse>("/api/admin/updates/runs?limit=20") : Promise.resolve({ data: [] as HeldRun[] }),
+        view === "review" ? apiFetch<HeldRunListResponse>(`/api/admin/updates/runs?limit=${RUNS}`) : Promise.resolve({ data: [] as HeldRun[], total: 0 }),
       ]);
-      setList(l); setRuns(r.data);
+      // The last items of a page were handled: step back to the last page that has items.
+      if (offset > 0 && l.data.length === 0 && l.total > 0) { setOffset(Math.floor((l.total - 1) / PAGE) * PAGE); return; }
+      setList(l); setRuns(r.data); setRunsTotal(r.total);
     } catch (e) { setError(errorText(e)); } finally { setLoading(false); }
   }, [view, source, entityType, offset]);
 
@@ -260,6 +274,9 @@ export default function UpdateReview() {
 
       {view === "review" && runs.length > 0 && (
         <ul className="space-y-3">{runs.map((r) => <HeldRunCard key={r.id} r={r} onDone={load} />)}</ul>
+      )}
+      {view === "review" && runsTotal > runs.length && (
+        <p className="text-xs text-orange-300">{runsTotal - runs.length} more held run(s) appear once these are handled.</p>
       )}
 
       {loading && !list ? (

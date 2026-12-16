@@ -25,7 +25,12 @@ const m = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/lib/audit/service", () => ({ queryAuditLog: m.queryAuditLog, getAuditStats: m.getAuditStats }));
+vi.mock("@/lib/audit/service", () => ({ queryAuditLog: m.queryAuditLog, getAuditStats: m.getAuditStats, auditEvent: vi.fn() }));
+// admin.ts registers the review routes (Story 5.3); their service is tested in admin-updates.test.ts.
+vi.mock("@/lib/updater/review", () => ({
+  listProposals: vi.fn(), listHeldRuns: vi.fn(), approve: vi.fn(), reject: vi.fn(), pickCandidate: vi.fn(),
+  undoProposal: vi.fn(), approveRun: vi.fn(), rejectRun: vi.fn(),
+}));
 vi.mock("@/lib/observability/scraper-run", () => ({ getScraperHealth: m.getScraperHealth }));
 vi.mock("@/lib/observability/freshness", () => ({ getDataFreshness: m.getDataFreshness }));
 vi.mock("@/lib/observability/alert-engine", () => ({

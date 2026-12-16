@@ -44,7 +44,17 @@ async function act<T>(
   }
 }
 
+const JSON_CONTENT_TYPE = /^application\/json\s*(;|$)/i;
+
 export const adminUpdatesRoutes: FastifyPluginAsyncZod = async (app) => {
+  // A JSON content type cannot be sent by a cross-site form: the CSRF defence of the cookie, as on the auth routes.
+  // Runs after the parent's ADMIN guard, so unauthenticated requests still get 401.
+  app.addHook("onRequest", async (req, reply) => {
+    if (req.method === "POST" && !JSON_CONTENT_TYPE.test(req.headers["content-type"] ?? "")) {
+      return reply.code(415).send({ error: "Content-Type must be application/json." });
+    }
+  });
+
   app.get("/", {
     schema: { querystring: z.object({
       view:       z.enum(["review", "applied"]).default("review"),

@@ -1,5 +1,5 @@
 // In-memory stand-in for the Prisma calls the updater makes, with transaction rollback.
-// Test-only: it supports equality, `in`, `not`, `lt`, `isEmpty`, JSON `path`/`equals` and `OR` filters and
+// Test-only: it supports equality, `in`, `not`, `lt`, `isEmpty`, JSON `path`/`equals`, `OR` and `NOT` (same-row only, no relations) filters and
 // `select: { field: true }`, nothing else (orderBy, take and skip are ignored).
 
 import { Prisma } from "@prisma/client";
@@ -11,6 +11,7 @@ type Where = Record<string, unknown>;
 
 const matches = (r: Row, where: Where = {}): boolean => Object.entries(where).every(([k, v]) => {
   if (k === "OR") return (v as Where[]).some((w) => matches(r, w));
+  if (k === "NOT") return !matches(r, v as Where);
   if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
     if ("isEmpty" in v) return Array.isArray(r[k]) && ((r[k] as unknown[]).length === 0) === (v as { isEmpty: boolean }).isEmpty;
     if ("lt" in v) return r[k] != null && (r[k] as number) < ((v as { lt: unknown }).lt as number);

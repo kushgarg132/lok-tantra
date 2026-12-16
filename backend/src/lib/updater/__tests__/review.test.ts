@@ -72,16 +72,31 @@ describe("edit then approve", () => {
     expect(r.edited).toEqual({ startDate: null, startDateApproximate: false });
     expect(prop("c1")).toMatchObject({
       status: "APPROVED", after: expect.objectContaining({ startDate: "1999-04-01", startDateApproximate: true }),
-      reviewNote: 'edited: {"startDate":null,"startDateApproximate":false} | date from the gazette',
+      reviewNote: 'edited: {"startDate":null,"startDateApproximate":false} | note: date from the gazette',
     });
     expect(rows("tenure")[0]).toMatchObject({ startDate: new Date("1999-04-01T00:00:00Z"), startDateApproximate: true });
   });
 
-  it("refuses locked and unknown keys", async () => {
+  it("refuses locked, unknown and inherited keys, and type changes", async () => {
     seed({ changeProposal: [noStart()] });
     await expect(approve("c1", "admin-1", { personQid: "Q99" })).rejects.toBeInstanceOf(ReviewInvalid);
     await expect(approve("c1", "admin-1", { mechanism: "elected" })).rejects.toBeInstanceOf(ReviewInvalid);
+    await expect(approve("c1", "admin-1", { constructor: "x" })).rejects.toBeInstanceOf(ReviewInvalid);
+    await expect(approve("c1", "admin-1", { startDateApproximate: "true" })).rejects.toBeInstanceOf(ReviewInvalid);
     expect(prop("c1")).toMatchObject({ status: "NEEDS_REVIEW", after: expect.objectContaining({ personQid: "Q10" }) });
+  });
+
+  it("puts the original values back when the apply throws", async () => {
+    seed({ changeProposal: [noStart()] });
+    fake.current.hooks.failOn = (model, op) => { if (model === "tenure" && op === "create") throw Object.assign(new Error("connection lost"), { code: "P2028" }); };
+    await expect(approve("c1", "admin-1", { startDate: "1999-04-01" })).rejects.toThrow("connection lost");
+    expect(prop("c1")).toMatchObject({ status: "NEEDS_REVIEW", appliedAt: null, reviewNote: null, after: expect.objectContaining({ startDate: null }) });
+  });
+
+  it("clears an old failure reason from the note of an item approved later", async () => {
+    seed({ changeProposal: [proposal("c1", { reviewNote: "tenure: create needs startDate" })] });
+    await approve("c1", "admin-1");
+    expect(prop("c1")).toMatchObject({ status: "APPROVED", reviewNote: null });
   });
 
   it("puts the original values back when the edited change cannot apply", async () => {
@@ -95,7 +110,7 @@ describe("reject", () => {
   it("closes the item once; a second reject is a conflict", async () => {
     seed({ changeProposal: [proposal("c1")] });
     await reject("c1", "admin-1", "duplicate statement");
-    expect(prop("c1")).toMatchObject({ status: "REJECTED", reviewedBy: "admin-1", reviewNote: "duplicate statement" });
+    expect(prop("c1")).toMatchObject({ status: "REJECTED", reviewedBy: "admin-1", reviewNote: "note: duplicate statement" });
     await expect(reject("c1", "admin-1")).rejects.toBeInstanceOf(ReviewConflict);
     await expect(reject("nope", "admin-1")).rejects.toBeInstanceOf(ReviewNotFound);
     expect(rows("tenure")).toEqual([]);
@@ -134,14 +149,27 @@ describe("pickCandidate", () => {
 
   it("applies an unmatched update to the picked person", async () => {
     seed({ changeProposal: [dup({ op: "update", failedChecks: ["unmatched"], after: { photoUrl: "https://x/y.jpg" } })] });
-    const r = await pickCandidate("c1", "p1", "admin-1");
-    expect(r).toEqual({ fromCandidates: false });
-    expect(prop("c1")).toMatchObject({ status: "APPROVED", entityId: "p1" });
-    expect(rows("person").find((p) => p.id === "p1")!.photoUrl).toBe("https://x/y.jpg");
+    const r = await pickCandidate("c1", "p2", "admin-1");
+    expect(r).toEqual({ fromCandidates: true });
+    expect(prop("c1")).toMatchObject({ status: "APPROVED", entityId: "p2" });
+    expect(rows("person").find((p) => p.id === "p2")!.photoUrl).toBe("https://x/y.jpg");
   });
 
-  it("needs a person hint and an existing person", async () => {
-    seed({ changeProposal: [proposal("c1"), dup({ id: "c2" })] });
+  it("refuses to give a person a second id of the same system", async () => {
+    seed({ changeProposal: [dup()], externalId: [ext("person", "p2", "wikidata", "Q30")] });
+    await expect(pickCandidate("c1", "p2", "admin-1")).rejects.toThrow(/already has wikidata id Q30/);
+    expect(prop("c1").status).toBe("NEEDS_REVIEW");
+  });
+
+  it("a matched person create cannot be undone (it would delete the existing person)", async () => {
+    seed({ changeProposal: [dup()] });
+    await pickCandidate("c1", "p2", "admin-1");
+    await expect(undoProposal("c1", "admin-1")).rejects.toThrow(/nothing was created/);
+    expect(rows("person")).toHaveLength(2);
+  });
+
+  it("needs a person proposal with a hint, and an existing person", async () => {
+    seed({ changeProposal: [proposal("c1", { person: { system: "wikidata", value: "Q10", name: "Droupadi Murmu" } }), dup({ id: "c2" })] });
     await expect(pickCandidate("c1", "p2", "admin-1")).rejects.toBeInstanceOf(ReviewInvalid);
     await expect(pickCandidate("c2", "nope", "admin-1")).rejects.toBeInstanceOf(ReviewInvalid);
   });
@@ -170,14 +198,34 @@ describe("held runs", () => {
     await expect(approveRun("run-h", "admin-1")).rejects.toBeInstanceOf(ReviewConflict);
   });
 
-  it("approve-all keeps the run held when a proposal fails, and returns that one to review", async () => {
+  it("approve-all moves a proposal that fails to the review list as apply_failed, with its reason", async () => {
     heldSeed();
     prop("h2").after = { endDate: "2000-01-01" }; // before its start: the applier refuses
     const r = await approveRun("run-h", "admin-1");
     expect(r).toMatchObject({ applied: ["h1"], failed: ["h2"] });
-    expect(prop("h2")).toMatchObject({ status: "NEEDS_REVIEW", appliedAt: null });
+    expect(prop("h2")).toMatchObject({ status: "NEEDS_REVIEW", appliedAt: null, failedChecks: ["apply_failed"], reviewNote: expect.any(String) });
+    expect(rows("updateRun").find((x) => x.id === "run-h")!.status).toBe("applied");
+  });
+
+  it("approve-all returns proposals marked FAILED to review when the apply throws partway", async () => {
+    heldSeed();
+    prop("h2").after = { endDate: "2000-01-01" };
+    let calls = 0;
+    fake.current.hooks.failOn = (model, op) => { // claims h1, h2; marks h2 FAILED; the retry's claim dies on a DB error
+      if (model === "changeProposal" && op === "updateMany" && ++calls === 4) throw Object.assign(new Error("tx timeout"), { code: "P2028" });
+    };
+    await expect(approveRun("run-h", "admin-1")).rejects.toThrow("tx timeout");
+    fake.current.hooks.failOn = () => {};
+    expect(prop("h2")).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["apply_failed"] });
+  });
+
+  it("a held run whose proposals are all handled one by one is settled and its alert resolved", async () => {
+    heldSeed();
+    await reject("h1", "admin-1");
     expect(rows("updateRun").find((x) => x.id === "run-h")!.status).toBe("held");
-    expect(rows("alertEvent")[0].resolvedAt).toBeNull();
+    await approve("h2", "admin-1");
+    expect(rows("updateRun").find((x) => x.id === "run-h")!.status).toBe("applied");
+    expect(rows("alertEvent")[0].resolvedAt).toEqual(expect.any(Date));
   });
 
   it("reject-all rejects the guard-held proposals and marks the run rejected", async () => {
@@ -199,6 +247,20 @@ describe("undoProposal", () => {
     expect(prop(undoneBy)).toMatchObject({ op: "delete", status: "APPROVED", reviewNote: "undo of c1" });
     expect(rows("tenure")).toEqual([]);
     await expect(undoProposal("c1", "admin-1")).rejects.toBeInstanceOf(ReviewRejected);
+  });
+
+  it("a reviewer note cannot pose as an undo marker", async () => {
+    seed({ changeProposal: [proposal("c1"), proposal("c2", { matchKey: "x" })] });
+    await approve("c1", "admin-1");
+    await reject("c2", "admin-1", "undo of c1");
+    await expect(undoProposal("c1", "admin-1")).resolves.toMatchObject({ undoneBy: expect.any(String) });
+  });
+
+  it("keeps unexpected errors as errors, not refusals", async () => {
+    seed({ changeProposal: [proposal("c1", { status: "APPROVED", appliedAt: NOW, entityId: "t-x" })], tenure: [{ ...tenureRow("t-x", "2020-01-01") }] });
+    prop("c1").after = { startDate: "2020-01-01" };
+    fake.current.hooks.failOn = (model) => { if (model === "updateRun") throw new TypeError("boom"); };
+    await expect(undoProposal("c1", "admin-1")).rejects.toBeInstanceOf(TypeError);
   });
 });
 
