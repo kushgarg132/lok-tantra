@@ -4,7 +4,7 @@ import type { ScraperSource } from "@/types/observability";
 
 export type ProposalOp = "create" | "update" | "close" | "delete"; // "delete" only from undo of a create
 export type ProposalStatus = "PENDING" | "AUTO_APPLIED" | "NEEDS_REVIEW" | "APPROVED" | "REJECTED" | "FAILED";
-export type RunStatus = "running" | "applied" | "held" | "failed";
+export type RunStatus = "running" | "applied" | "held" | "failed" | "rejected"; // "rejected": a held run rejected in review (5.3)
 
 export interface RawDoc { key: string; url: string; body: string; contentType: string }
 

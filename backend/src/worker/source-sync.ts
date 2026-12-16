@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { withJobInstrumentation } from "@/lib/observability/instrumentation";
 import { createLogger } from "@/lib/observability/logger";
 import { ADAPTERS } from "@/lib/updater/adapters";
+import { HELD_RULE, raiseReviewAlerts } from "@/lib/updater/review";
 import { runAdapter, ZeroItemsError } from "@/lib/updater/run";
 import type { SourceAdapter } from "@/lib/updater/types";
 
@@ -16,7 +17,22 @@ export const ZERO_ITEMS = "zero-items:";
 
 const log = createLogger("QUEUE:source-sync");
 
-export interface SourceSyncDeps { adapters: readonly SourceAdapter[]; runAdapter: typeof runAdapter }
+export interface SourceSyncDeps { adapters: readonly SourceAdapter[]; runAdapter: typeof runAdapter; raiseReviewAlerts?: typeof raiseReviewAlerts }
+
+/** One open held-run alert per adapter (Story 5.3); review resolves it once the adapter has no held run left. */
+async function alertHeld(adapterId: string, runId: string, heldReason: string | null) {
+  try {
+    const open = await prisma.alertEvent.findFirst({
+      where: { rule: HELD_RULE, resolvedAt: null, context: { path: ["adapterId"], equals: adapterId } }, select: { id: true },
+    });
+    if (!open) await prisma.alertEvent.create({ data: {
+      rule: HELD_RULE, severity: "warning", message: `${adapterId} run held: ${heldReason ?? "unknown reason"}. Review it in /admin/updates.`,
+      context: { adapterId, runId },
+    } });
+  } catch (err) {
+    log.error("held-run alert not written", { adapterId, error: (err as Error).message });
+  }
+}
 
 export async function processSourceSync(
   job: Pick<Job, "id" | "data">,
@@ -27,9 +43,19 @@ export async function processSourceSync(
   if (!adapter) throw new UnrecoverableError(`unknown adapter: ${String(id)}`);
 
   try {
+    return await processRun(job, adapter, deps);
+  } finally {
+    // Every run checks the queue for items older than 7 days; an alert error never fails the job.
+    await (deps.raiseReviewAlerts ?? raiseReviewAlerts)().catch((err: Error) => log.error("review alert check failed", { error: err.message }));
+  }
+}
+
+async function processRun(job: Pick<Job, "id" | "data">, adapter: SourceAdapter, deps: SourceSyncDeps) {
+  try {
     return await withJobInstrumentation(
       async () => {
         const r = await deps.runAdapter(adapter);
+        if (r.status === "held") await alertHeld(adapter.id, r.runId, r.heldReason);
         return { ...r, recordsProcessed: r.counts.proposals };
       },
       { source: adapter.scraperSource, jobId: job.id },

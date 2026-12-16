@@ -1,0 +1,101 @@
+import { z } from "zod";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { auditEvent } from "@/lib/audit/service";
+import {
+  approve, approveRun, listHeldRuns, listProposals, pickCandidate, reject, rejectRun, undoProposal,
+} from "@/lib/updater/review";
+import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from "@/lib/updater/review-errors";
+
+// Review Queue API (Story 5.3). Registered inside adminRoutes with prefix "/updates": the ADMIN guard covers it.
+
+const Id = z.string().min(1).max(64);
+const Page = {
+  limit:  z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+};
+const Note = z.string().max(500).optional();
+
+/** The HTTP answer for a review outcome, or null for an unexpected error (500 via the central handler). */
+function outcome(e: unknown): [number, { error: string; reason?: string }] | null {
+  if (e instanceof ReviewNotFound) return [404, { error: "Not found" }];
+  if (e instanceof ReviewConflict) return [409, { error: "Already handled" }];
+  if (e instanceof ReviewRejected) return [422, { error: "Not applied", reason: e.message }];
+  if (e instanceof ReviewInvalid) return [400, { error: "Invalid request", reason: e.message }];
+  return null;
+}
+
+/** Runs one review action and writes its AuditLog row, success or failure (AC 5). */
+async function act<T>(
+  req: FastifyRequest, reply: FastifyReply,
+  audit: { action: string; resource: "ChangeProposal" | "UpdateRun"; resourceId: string; payload?: Record<string, unknown> },
+  fn: () => Promise<T>,
+) {
+  const base = { ...audit, userId: req.user!.id, ipAddress: req.ip };
+  try {
+    const result = await fn();
+    await auditEvent({ ...base, payload: { ...audit.payload, ...(result && typeof result === "object" ? { result } : {}) }, result: "success" });
+    return result ?? { ok: true };
+  } catch (e) {
+    const mapped = outcome(e);
+    await auditEvent({ ...base, result: "failure", reason: mapped ? mapped[1].reason ?? mapped[1].error : "Internal server error" });
+    if (!mapped) throw e;
+    return reply.code(mapped[0]).send(mapped[1]);
+  }
+}
+
+export const adminUpdatesRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get("/", {
+    schema: { querystring: z.object({
+      view:       z.enum(["review", "applied"]).default("review"),
+      source:     z.string().max(100).optional(),
+      entityType: z.string().max(50).optional(),
+      ...Page,
+    }) },
+  }, async (req) => listProposals(req.query));
+
+  app.get("/runs", { schema: { querystring: z.object(Page) } }, async (req) => listHeldRuns(req.query));
+
+  app.post("/:id/approve", {
+    schema: {
+      params: z.object({ id: Id }),
+      body: z.object({
+        after: z.record(z.string().max(100), z.union([z.string().max(2000), z.boolean(), z.null()])).optional(),
+        note:  Note,
+      }).default({}),
+    },
+  }, async (req, reply) => {
+    const { after, note } = req.body;
+    const edited = !!after && Object.keys(after).length > 0;
+    return act(req, reply, {
+      action: edited ? "updates.edit_approve" : "updates.approve", resource: "ChangeProposal", resourceId: req.params.id,
+      payload: { ...(edited ? { edits: after } : {}), ...(note ? { note } : {}) },
+    }, () => approve(req.params.id, req.user!.id, after ?? {}, note));
+  });
+
+  app.post("/:id/reject", {
+    schema: { params: z.object({ id: Id }), body: z.object({ note: Note }).default({}) },
+  }, async (req, reply) => act(req, reply, {
+    action: "updates.reject", resource: "ChangeProposal", resourceId: req.params.id, payload: req.body.note ? { note: req.body.note } : {},
+  }, () => reject(req.params.id, req.user!.id, req.body.note)));
+
+  app.post("/:id/candidate", {
+    schema: { params: z.object({ id: Id }), body: z.object({ personId: Id }) },
+  }, async (req, reply) => act(req, reply, {
+    action: "updates.pick_candidate", resource: "ChangeProposal", resourceId: req.params.id, payload: { personId: req.body.personId },
+  }, () => pickCandidate(req.params.id, req.body.personId, req.user!.id)));
+
+  app.post("/:id/undo", { schema: { params: z.object({ id: Id }) } }, async (req, reply) => act(req, reply, {
+    action: "updates.undo", resource: "ChangeProposal", resourceId: req.params.id,
+  }, () => undoProposal(req.params.id, req.user!.id)));
+
+  app.post("/runs/:runId/approve", { schema: { params: z.object({ runId: Id }) } }, async (req, reply) => act(req, reply, {
+    action: "updates.run_approve", resource: "UpdateRun", resourceId: req.params.runId,
+  }, () => approveRun(req.params.runId, req.user!.id)));
+
+  app.post("/runs/:runId/reject", {
+    schema: { params: z.object({ runId: Id }), body: z.object({ note: Note }).default({}) },
+  }, async (req, reply) => act(req, reply, {
+    action: "updates.run_reject", resource: "UpdateRun", resourceId: req.params.runId, payload: req.body.note ? { note: req.body.note } : {},
+  }, () => rejectRun(req.params.runId, req.user!.id, req.body.note)));
+};

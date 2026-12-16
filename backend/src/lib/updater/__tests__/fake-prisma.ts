@@ -1,5 +1,6 @@
 // In-memory stand-in for the Prisma calls the updater makes, with transaction rollback.
-// Test-only: it supports equality, `in` and `OR` filters and `select: { field: true }`, nothing else.
+// Test-only: it supports equality, `in`, `not`, `lt`, `isEmpty`, JSON `path`/`equals` and `OR` filters and
+// `select: { field: true }`, nothing else (orderBy, take and skip are ignored).
 
 import { Prisma } from "@prisma/client";
 
@@ -11,6 +12,12 @@ type Where = Record<string, unknown>;
 const matches = (r: Row, where: Where = {}): boolean => Object.entries(where).every(([k, v]) => {
   if (k === "OR") return (v as Where[]).some((w) => matches(r, w));
   if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
+    if ("isEmpty" in v) return Array.isArray(r[k]) && ((r[k] as unknown[]).length === 0) === (v as { isEmpty: boolean }).isEmpty;
+    if ("lt" in v) return r[k] != null && (r[k] as number) < ((v as { lt: unknown }).lt as number);
+    if ("path" in v && "equals" in v) {
+      const { path, equals } = v as { path: string[]; equals: unknown };
+      return path.reduce<unknown>((o, key) => (o && typeof o === "object" ? (o as Record<string, unknown>)[key] : undefined), r[k]) === equals;
+    }
     if ("in" in v) return (v as { in: unknown[] }).in.includes(r[k]);
     if ("not" in v) return r[k] !== (v as { not: unknown }).not && !(r[k] == null && (v as { not: unknown }).not == null);
     // compound unique key, e.g. { source_key: { source, key } }
@@ -24,6 +31,7 @@ const pick = (r: Row, select?: Record<string, boolean>) =>
 let seq = 0;
 const DEFAULTS: Record<string, () => Record<string, unknown>> = {
   changeProposal: () => ({ before: null, candidates: null, person: null, entityId: null, aiGenerated: false, aiPending: false, reviewedBy: null, reviewNote: null, appliedAt: null, createdAt: new Date() }),
+  alertEvent: () => ({ context: null, resolvedAt: null, createdAt: new Date() }),
   person: () => ({ dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }),
 };
 
@@ -66,7 +74,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     deleteMany: async (a: { where: Where }) => { const before = t(name).length; db[name] = t(name).filter((x) => !matches(x, a.where)); return { count: before - t(name).length }; },
   });
 
-  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "dataSource", "dataProvenance", "entityEvent"];
+  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "dataSource", "dataProvenance", "entityEvent", "alertEvent"];
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.$transaction = async (arg: unknown) => {
     const saved = structuredClone(db);

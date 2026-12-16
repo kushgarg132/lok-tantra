@@ -9,6 +9,7 @@ import { evaluateAlerts, getRecentAlerts, ALERT_RULES } from "@/lib/observabilit
 import { getMultiCounters } from "@/lib/observability/metrics";
 import type { QueueName } from "@/lib/observability/recovery";
 import { adminQueuesRoutes } from "@/routes/admin-queues";
+import { adminUpdatesRoutes } from "@/routes/admin-updates";
 import { lenientJson } from "@/lib/http/lenient-json";
 
 // lib/observability/recovery and lib/observability/diagnostics import lib/etl/queue, which opens
@@ -177,4 +178,5 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   await app.register(adminQueuesRoutes, { prefix: "/queues" });
+  await app.register(adminUpdatesRoutes, { prefix: "/updates" });
 };

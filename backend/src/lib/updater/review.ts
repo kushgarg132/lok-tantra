@@ -1,0 +1,221 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { applyProposals } from "./apply/apply";
+import { undo } from "./apply/undo";
+import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from "./review-errors";
+import type { PersonHint } from "./types";
+
+// Review Queue (Story 5.3): human decisions on held proposals. Domain rows are written only through applyProposals.
+
+/** Identity and input keys: an edit cannot point a proposal at another person, office or statement. */
+const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "invalid"]);
+const OPEN = { status: "NEEDS_REVIEW", appliedAt: null } as const;
+/** Clean proposals held by the run guard: reviewed as one item with their run (Decision 2). */
+const HELD_ROW = { ...OPEN, failedChecks: { isEmpty: true } } as const;
+export const STALE_RULE = "updater.review-stale";
+export const HELD_RULE = "updater.held";
+const STALE_DAYS = 7;
+
+const SELECT = {
+  id: true, runId: true, source: true, entityType: true, op: true, matchKey: true, entityId: true, before: true, after: true,
+  status: true, failedChecks: true, candidates: true, person: true, aiGenerated: true, sourceUrl: true, reviewedBy: true,
+  reviewNote: true, createdAt: true, appliedAt: true,
+} as const;
+
+export type Edits = Record<string, string | boolean | null>;
+
+export async function listProposals(q: { view: "review" | "applied"; source?: string; entityType?: string; limit: number; offset: number }) {
+  const where: Prisma.ChangeProposalWhereInput = {
+    ...(q.source ? { source: q.source } : {}),
+    ...(q.entityType ? { entityType: q.entityType } : {}),
+    ...(q.view === "review"
+      ? { ...OPEN, NOT: { failedChecks: { isEmpty: true }, run: { status: "held" } } }
+      : { status: { in: ["AUTO_APPLIED", "APPROVED"] }, appliedAt: { not: null } }),
+  };
+  const [data, total, sources] = await prisma.$transaction([
+    prisma.changeProposal.findMany({
+      where, select: SELECT, take: q.limit, skip: q.offset,
+      orderBy: q.view === "review" ? [{ createdAt: "asc" }, { id: "asc" }] : [{ appliedAt: "desc" }, { id: "desc" }],
+    }),
+    prisma.changeProposal.count({ where }),
+    prisma.changeProposal.findMany({ distinct: ["source"], select: { source: true }, orderBy: { source: "asc" } }),
+  ]);
+  return { data, total, limit: q.limit, offset: q.offset, sources: sources.map((s) => s.source) };
+}
+
+export async function listHeldRuns(q: { limit: number; offset: number }) {
+  const where = { status: "held" };
+  const [runs, total] = await prisma.$transaction([
+    prisma.updateRun.findMany({
+      where, take: q.limit, skip: q.offset, orderBy: { startedAt: "desc" },
+      select: {
+        id: true, source: true, heldReason: true, startedAt: true,
+        proposals: { where: HELD_ROW, take: 20, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: { id: true, entityType: true, op: true, matchKey: true, before: true, after: true, sourceUrl: true } },
+      },
+    }),
+    prisma.updateRun.count({ where }),
+  ]);
+  const counts = runs.length ? await prisma.changeProposal.groupBy({
+    by: ["runId", "op"], where: { runId: { in: runs.map((r) => r.id) }, ...HELD_ROW }, _count: { _all: true }, orderBy: { runId: "asc" },
+  }) : [];
+  const data = runs.map((r) => ({
+    ...r,
+    counts: Object.fromEntries(counts.filter((c) => c.runId === r.id).map((c) => [c.op, (c._count as { _all: number })._all])),
+  }));
+  return { data, total, limit: q.limit, offset: q.offset };
+}
+
+async function openProposal(id: string) {
+  const p = await prisma.changeProposal.findUnique({ where: { id }, select: { id: true, status: true, appliedAt: true, after: true, entityType: true, op: true, person: true, source: true, candidates: true } });
+  if (!p) throw new ReviewNotFound(`proposal ${id} not found`);
+  if (p.status !== "NEEDS_REVIEW" || p.appliedAt) throw new ReviewConflict(`proposal ${id} is ${p.status}`);
+  return p;
+}
+
+/** Applies one reviewed proposal. A failure returns it to the queue with the reason (Decision 4), `restore` puts back an edited `after`. */
+async function applyReviewed(id: string, reviewer: string, restore?: Prisma.InputJsonValue) {
+  const r = await applyProposals([id], { status: "APPROVED", reviewedBy: reviewer });
+  if (r.applied.length) return;
+  if (r.failed.length) {
+    const reason = (await prisma.changeProposal.findUnique({ where: { id }, select: { reviewNote: true } }))?.reviewNote ?? "not applied";
+    await prisma.changeProposal.updateMany({ where: { id, status: "FAILED", appliedAt: null }, data: { status: "NEEDS_REVIEW", ...(restore ? { after: restore } : {}) } });
+    throw new ReviewRejected(reason);
+  }
+  throw new ReviewConflict(`proposal ${id} already handled`);
+}
+
+/** The next run re-parses every doc of the source, so held tenures waiting on a person are re-checked (Decision 6). */
+// shortcut: clears every doc of the source, per-doc keys when a source has hundreds of docs.
+export async function refreshSource(source: string) {
+  await prisma.sourceSnapshot.deleteMany({ where: { source } });
+}
+
+/** Approve, or edit then approve. Rules are not re-run: approving is the human override; the applier keeps the hard invariants. */
+export async function approve(id: string, reviewer: string, edits: Edits = {}, note?: string) {
+  const p = await openProposal(id);
+  const after = p.after as Record<string, unknown>;
+  const keys = Object.keys(edits);
+  let original: Record<string, unknown> | undefined;
+  if (keys.length) {
+    const bad = keys.filter((k) => LOCKED.has(k) || !(k in after) || (after[k] !== null && typeof after[k] === "object"));
+    if (bad.length) throw new ReviewInvalid(`not editable: ${bad.join(", ")}`);
+    original = Object.fromEntries(keys.map((k) => [k, after[k]]));
+    const n = await prisma.changeProposal.updateMany({ where: { id, ...OPEN }, data: { after: { ...after, ...edits } as Prisma.InputJsonValue } });
+    if (!n.count) throw new ReviewConflict(`proposal ${id} already handled`);
+  }
+  await applyReviewed(id, reviewer, original ? (after as Prisma.InputJsonValue) : undefined);
+  const reviewNote = [original ? `edited: ${JSON.stringify(original)}` : "", note ?? ""].filter(Boolean).join(" | ");
+  if (reviewNote) await prisma.changeProposal.update({ where: { id }, data: { reviewNote } });
+  if (p.entityType === "person") await refreshSource(p.source);
+  return { edited: original ?? null };
+}
+
+export async function reject(id: string, reviewer: string, note?: string) {
+  const n = await prisma.changeProposal.updateMany({ where: { id, ...OPEN }, data: { status: "REJECTED", reviewedBy: reviewer, reviewNote: note ?? null } });
+  if (n.count) return;
+  if (!(await prisma.changeProposal.findUnique({ where: { id }, select: { id: true } }))) throw new ReviewNotFound(`proposal ${id} not found`);
+  throw new ReviewConflict(`proposal ${id} already handled`);
+}
+
+/**
+ * Says which existing person the proposal's source record is, and saves the ExternalId so rule 1 matches next time.
+ * A person create becomes APPROVED with no new row; any other proposal is then applied to that person.
+ */
+export async function pickCandidate(id: string, personId: string, reviewer: string) {
+  const p = await openProposal(id);
+  const hint = p.person as PersonHint | null;
+  if (!hint) throw new ReviewInvalid("proposal has no person to match");
+  if (!(await prisma.person.findUnique({ where: { id: personId }, select: { id: true } }))) throw new ReviewInvalid(`person ${personId} not found`);
+  const isCreate = p.entityType === "person" && p.op === "create";
+
+  await prisma.$transaction(async (tx) => {
+    const ext = await tx.externalId.findUnique({ where: { system_value: { system: hint.system, value: hint.value } }, select: { id: true, entityType: true, entityId: true } });
+    if (ext && !(ext.entityType === "person" && ext.entityId === personId)) {
+      // A mapping to a person deleted outside the updater may be re-pointed (5.1 deferral); any other mapping stands.
+      const gone = ext.entityType === "person" && !(await tx.person.findUnique({ where: { id: ext.entityId }, select: { id: true } }));
+      if (!gone) throw new ReviewRejected(`ExternalId ${hint.system}:${hint.value} already maps to ${ext.entityType} ${ext.entityId}`);
+      await tx.externalId.update({ where: { id: ext.id }, data: { entityId: personId } });
+    } else if (!ext) {
+      await tx.externalId.create({ data: { entityType: "person", entityId: personId, system: hint.system, value: hint.value } });
+    }
+    const n = await tx.changeProposal.updateMany({ where: { id, ...OPEN }, data: isCreate
+      ? { status: "APPROVED", entityId: personId, appliedAt: new Date(), reviewedBy: reviewer, reviewNote: `matched to existing person ${personId}` }
+      : { entityId: personId } });
+    if (!n.count) throw new ReviewConflict(`proposal ${id} already handled`);
+  });
+
+  if (!isCreate) await applyReviewed(id, reviewer);
+  await refreshSource(p.source);
+  const candidates = (p.candidates ?? []) as { personId: string }[];
+  return { fromCandidates: Array.isArray(candidates) && candidates.some((c) => c.personId === personId) };
+}
+
+/** Undo through apply/undo.ts. Its refusals are readable messages (422); Prisma errors other than "not found" stay 500. */
+export async function undoProposal(id: string, reviewer: string) {
+  try {
+    return { undoneBy: await undo(id, reviewer) };
+  } catch (e) {
+    const code = (e as { code?: string })?.code;
+    if (code === "P2025") throw new ReviewNotFound(`proposal ${id} not found`);
+    if (code || !(e instanceof Error)) throw e;
+    throw new ReviewRejected(e.message);
+  }
+}
+
+async function heldRun(runId: string) {
+  const run = await prisma.updateRun.findUnique({ where: { id: runId }, select: { id: true, status: true, source: true } });
+  if (!run) throw new ReviewNotFound(`run ${runId} not found`);
+  if (run.status !== "held") throw new ReviewConflict(`run ${runId} is ${run.status}`);
+  return run;
+}
+
+/** Closes the source's held-run alert once it has no held run left. */
+async function resolveHeldAlert(source: string) {
+  if (await prisma.updateRun.count({ where: { source, status: "held" } })) return;
+  await prisma.alertEvent.updateMany({ where: { rule: HELD_RULE, resolvedAt: null, context: { path: ["adapterId"], equals: source } }, data: { resolvedAt: new Date() } });
+}
+
+/** Applies the guard-held proposals of a run. Proposals with their own failed checks stay in review. */
+export async function approveRun(runId: string, reviewer: string) {
+  const run = await heldRun(runId);
+  const rows = await prisma.changeProposal.findMany({ where: { runId, ...HELD_ROW }, select: { id: true, entityType: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  // Person creates first: the tenures of the same run resolve their holder through the ExternalId these write.
+  const ids = [...rows.filter((r) => r.entityType === "person"), ...rows.filter((r) => r.entityType !== "person")].map((r) => r.id);
+  const res = await applyProposals(ids, { status: "APPROVED", reviewedBy: reviewer });
+  if (res.failed.length) {
+    await prisma.changeProposal.updateMany({ where: { id: { in: res.failed }, status: "FAILED", appliedAt: null }, data: { status: "NEEDS_REVIEW" } });
+  }
+  if (!(await prisma.changeProposal.count({ where: { runId, ...HELD_ROW } }))) {
+    await prisma.updateRun.updateMany({ where: { id: runId, status: "held" }, data: { status: "applied" } });
+    await resolveHeldAlert(run.source);
+  }
+  if (res.applied.length && rows.some((r) => r.entityType === "person")) await refreshSource(run.source);
+  return res;
+}
+
+export async function rejectRun(runId: string, reviewer: string, note?: string) {
+  const run = await heldRun(runId);
+  const n = await prisma.changeProposal.updateMany({ where: { runId, ...HELD_ROW }, data: { status: "REJECTED", reviewedBy: reviewer, reviewNote: note ?? null } });
+  await prisma.updateRun.updateMany({ where: { id: runId, status: "held" }, data: { status: "rejected" } });
+  await resolveHeldAlert(run.source);
+  return { rejected: n.count };
+}
+
+/** One open `updater.review-stale` alert while any review item is older than 7 days; resolved once none is. */
+export async function raiseReviewAlerts(now = new Date()) {
+  const where = { ...OPEN, createdAt: { lt: new Date(now.getTime() - STALE_DAYS * 86_400_000) } };
+  const [count, oldest, open] = await Promise.all([
+    prisma.changeProposal.count({ where }),
+    prisma.changeProposal.findFirst({ where, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+    prisma.alertEvent.findFirst({ where: { rule: STALE_RULE, resolvedAt: null }, select: { id: true } }),
+  ]);
+  if (count && !open) {
+    await prisma.alertEvent.create({ data: {
+      rule: STALE_RULE, severity: "warning", message: `${count} review item(s) older than ${STALE_DAYS} days`,
+      context: { count, oldest: oldest?.createdAt.toISOString() ?? null },
+    } });
+  } else if (!count && open) {
+    await prisma.alertEvent.updateMany({ where: { rule: STALE_RULE, resolvedAt: null }, data: { resolvedAt: now } });
+  }
+}

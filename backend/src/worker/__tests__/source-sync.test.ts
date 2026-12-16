@@ -66,6 +66,30 @@ describe("processSourceSync", () => {
     expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, err)).toBe(true);
   });
 
+  it("raises one held-run alert when the run is held, and checks review alerts after every run", async () => {
+    const run = vi.fn().mockResolvedValue({ ...result, status: "held", heldReason: "close 5 > max(3, 10% of 9)" });
+    const review = vi.fn().mockResolvedValue(undefined);
+    await processSourceSync({ id: "j6", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never, raiseReviewAlerts: review });
+    expect(alertCreate).toHaveBeenCalledTimes(1);
+    expect(alertCreate.mock.calls[0][0].data).toMatchObject({ rule: "updater.held", severity: "warning", context: { adapterId: "alpha", runId: "r1" } });
+    expect(review).toHaveBeenCalledTimes(1);
+    alertFind.mockResolvedValue({ id: "al-1" });
+    await processSourceSync({ id: "j7", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never, raiseReviewAlerts: review });
+    expect(alertCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not fail the job when the review alert check or the held alert fails", async () => {
+    alertCreate.mockRejectedValue(new Error("db down"));
+    const run = vi.fn().mockResolvedValue({ ...result, status: "held", heldReason: "x" });
+    const review = vi.fn().mockRejectedValue(new Error("db down"));
+    await expect(processSourceSync({ id: "j8", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never, raiseReviewAlerts: review }))
+      .resolves.toMatchObject({ runId: "r1" });
+    const failing = vi.fn().mockRejectedValue(new Error("ECONNRESET"));
+    await expect(processSourceSync({ id: "j9", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: failing as never, raiseReviewAlerts: review }))
+      .rejects.toThrow("ECONNRESET");
+    expect(review).toHaveBeenCalledTimes(2);
+  });
+
   it("rethrows other errors unchanged so BullMQ retries them", async () => {
     const boom = new Error("ECONNRESET");
     const run = vi.fn().mockRejectedValue(boom);

@@ -11,6 +11,13 @@ const CARDS = [
     color: "border-red-700/50 hover:border-red-600",
   },
   {
+    href:  "/admin/updates",
+    title: "Data updates",
+    desc:  "Review held source changes, approve or reject, undo applied ones.",
+    icon:  "🗂",
+    color: "border-amber-700/50 hover:border-amber-600",
+  },
+  {
     href:  "/admin/observability",
     title: "Observability",
     desc:  "Scraper health, ETL runs, queue depths, alerts, logs, and data freshness monitoring.",
@@ -85,6 +92,9 @@ export default function AdminPage() {
             <li>PATCH /api/moderation/queue — resolve flag</li>
             <li>POST /api/moderation/flag — submit a flag (any user)</li>
             <li>GET  /api/admin/audit — query audit log (requires ADMIN)</li>
+            <li>GET  /api/admin/updates — review queue (view=review|applied), /runs — held runs</li>
+            <li>POST /api/admin/updates/:id/approve|reject|candidate|undo — review actions</li>
+            <li>POST /api/admin/updates/runs/:runId/approve|reject — held run actions</li>
             <li>GET  /api/sources/verify?url= — verify source credibility</li>
           </ul>
         </div>

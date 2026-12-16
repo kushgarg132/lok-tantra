@@ -1,0 +1,234 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fakePrisma } from "./fake-prisma";
+
+const fake = vi.hoisted(() => ({ current: null as unknown as ReturnType<typeof import("./fake-prisma").fakePrisma> }));
+vi.mock("@/lib/db", () => ({ get prisma() { return fake.current.prisma; } }));
+vi.mock("@/lib/neo4j/sync-queue", () => ({ publishTenureSync: vi.fn() }));
+vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
+
+import { approve, approveRun, pickCandidate, raiseReviewAlerts, refreshSource, reject, rejectRun, undoProposal, HELD_RULE, STALE_RULE } from "../review";
+import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from "../review-errors";
+
+const SRC = "wikidata-offices";
+const URL = "https://www.wikidata.org/wiki/Q1";
+const NOW = new Date("2026-12-16T12:00:00Z");
+const person = (id: string, name: string) => ({ id, name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
+const run = (id: string, status = "applied") => ({ id, source: SRC, status, heldReason: status === "held" ? "close 5 > max(3, 10% of 9)" : null, startedAt: NOW, finishedAt: NOW });
+type P = Record<string, unknown>;
+const proposal = (id: string, o: P = {}): P => ({
+  id, runId: "run-1", source: SRC, entityType: "tenure", op: "create", matchKey: `stmt:${id}`, entityId: null, before: null,
+  after: { personQid: "Q10", positionId: "pos-1", startDate: "2020-01-01", endDate: null, startDateApproximate: false, statementId: `S-${id}` },
+  status: "NEEDS_REVIEW", failedChecks: ["overlap"], candidates: null, person: null, aiGenerated: false, aiPending: false,
+  sourceUrl: URL, reviewedBy: null, reviewNote: null, createdAt: NOW, appliedAt: null, ...o,
+});
+const tenureRow = (id: string, start: string, end: string | null = null) =>
+  ({ id, personId: "p1", positionId: "pos-1", startDate: new Date(`${start}T00:00:00Z`), endDate: end ? new Date(`${end}T00:00:00Z`) : null, startDateApproximate: false, mechanism: null });
+
+function seed(extra: Record<string, P[]> = {}) {
+  fake.current = fakePrisma({
+    person: [person("p1", "Droupadi Murmu"), person("p2", "Ram Nath Kovind")],
+    externalId: [ext("person", "p1", "wikidata", "Q10")],
+    updateRun: [run("run-1")],
+    ...extra,
+  } as never);
+}
+const rows = (n: string) => fake.current.rows(n);
+const prop = (id: string) => rows("changeProposal").find((r) => r.id === id)!;
+
+beforeEach(() => seed());
+
+describe("approve", () => {
+  it("applies a held tenure create as APPROVED, with provenance", async () => {
+    seed({ changeProposal: [proposal("c1")] });
+    await approve("c1", "admin-1");
+    expect(prop("c1")).toMatchObject({ status: "APPROVED", reviewedBy: "admin-1", entityId: expect.any(String), appliedAt: expect.any(Date) });
+    expect(rows("tenure")).toEqual([expect.objectContaining({ personId: "p1", positionId: "pos-1", endDate: null })]);
+    expect(rows("dataProvenance")).toHaveLength(1);
+  });
+
+  it("returns a proposal that cannot apply to the queue with the reason", async () => {
+    seed({ changeProposal: [proposal("c1", { failedChecks: ["no_start"], after: { personQid: "Q10", positionId: "pos-1", startDate: null, endDate: null, statementId: "S" } })] });
+    const err = await approve("c1", "admin-1").catch((e) => e);
+    expect(err).toBeInstanceOf(ReviewRejected);
+    expect(err.message).toMatch(/startDate/);
+    expect(prop("c1")).toMatchObject({ status: "NEEDS_REVIEW", appliedAt: null, reviewNote: expect.stringMatching(/startDate/) });
+    expect(rows("tenure")).toEqual([]);
+  });
+
+  it("refuses an item that is no longer in review, and an unknown id", async () => {
+    seed({ changeProposal: [proposal("c1", { status: "REJECTED" })] });
+    await expect(approve("c1", "admin-1")).rejects.toBeInstanceOf(ReviewConflict);
+    await expect(approve("nope", "admin-1")).rejects.toBeInstanceOf(ReviewNotFound);
+  });
+});
+
+describe("edit then approve", () => {
+  const noStart = () => proposal("c1", { failedChecks: ["no_start"], after: { personQid: "Q10", positionId: "pos-1", startDate: null, endDate: null, startDateApproximate: false, statementId: "S" } });
+
+  it("writes the edited fields, applies them and keeps the original in the note", async () => {
+    seed({ changeProposal: [noStart()] });
+    const r = await approve("c1", "admin-1", { startDate: "1999-04-01", startDateApproximate: true }, "date from the gazette");
+    expect(r.edited).toEqual({ startDate: null, startDateApproximate: false });
+    expect(prop("c1")).toMatchObject({
+      status: "APPROVED", after: expect.objectContaining({ startDate: "1999-04-01", startDateApproximate: true }),
+      reviewNote: 'edited: {"startDate":null,"startDateApproximate":false} | date from the gazette',
+    });
+    expect(rows("tenure")[0]).toMatchObject({ startDate: new Date("1999-04-01T00:00:00Z"), startDateApproximate: true });
+  });
+
+  it("refuses locked and unknown keys", async () => {
+    seed({ changeProposal: [noStart()] });
+    await expect(approve("c1", "admin-1", { personQid: "Q99" })).rejects.toBeInstanceOf(ReviewInvalid);
+    await expect(approve("c1", "admin-1", { mechanism: "elected" })).rejects.toBeInstanceOf(ReviewInvalid);
+    expect(prop("c1")).toMatchObject({ status: "NEEDS_REVIEW", after: expect.objectContaining({ personQid: "Q10" }) });
+  });
+
+  it("puts the original values back when the edited change cannot apply", async () => {
+    seed({ changeProposal: [noStart()], tenure: [] });
+    await expect(approve("c1", "admin-1", { startDate: "not a date" })).rejects.toBeInstanceOf(ReviewRejected);
+    expect(prop("c1")).toMatchObject({ status: "NEEDS_REVIEW", after: expect.objectContaining({ startDate: null }) });
+  });
+});
+
+describe("reject", () => {
+  it("closes the item once; a second reject is a conflict", async () => {
+    seed({ changeProposal: [proposal("c1")] });
+    await reject("c1", "admin-1", "duplicate statement");
+    expect(prop("c1")).toMatchObject({ status: "REJECTED", reviewedBy: "admin-1", reviewNote: "duplicate statement" });
+    await expect(reject("c1", "admin-1")).rejects.toBeInstanceOf(ReviewConflict);
+    await expect(reject("nope", "admin-1")).rejects.toBeInstanceOf(ReviewNotFound);
+    expect(rows("tenure")).toEqual([]);
+  });
+});
+
+describe("pickCandidate", () => {
+  const dup = (o: P = {}) => proposal("c1", {
+    entityType: "person", op: "create", matchKey: "wikidata:Q20", failedChecks: ["possible_duplicate"],
+    after: { name: "Ram Nath Kovind" }, person: { system: "wikidata", value: "Q20", name: "Ram Nath Kovind" },
+    candidates: [{ personId: "p2", name: "Ram Nath Kovind", score: 1 }], ...o,
+  });
+
+  it("maps a person create to the picked person: ExternalId saved, no new row, snapshots cleared", async () => {
+    seed({ changeProposal: [dup()], sourceSnapshot: [{ id: "s1", source: SRC, key: "Q1", url: URL, contentHash: "h", itemCount: 3, fetchedAt: NOW }] });
+    const r = await pickCandidate("c1", "p2", "admin-1");
+    expect(r).toEqual({ fromCandidates: true });
+    expect(rows("externalId")).toContainEqual(expect.objectContaining({ entityType: "person", entityId: "p2", system: "wikidata", value: "Q20" }));
+    expect(prop("c1")).toMatchObject({ status: "APPROVED", entityId: "p2", appliedAt: expect.any(Date), reviewedBy: "admin-1" });
+    expect(rows("person")).toHaveLength(2);
+    expect(rows("sourceSnapshot")).toEqual([]);
+  });
+
+  it("refuses when the ExternalId already maps to another existing person, and writes nothing", async () => {
+    seed({ changeProposal: [dup()], externalId: [ext("person", "p1", "wikidata", "Q20")] });
+    await expect(pickCandidate("c1", "p2", "admin-1")).rejects.toThrow(/already maps to person p1/);
+    expect(prop("c1").status).toBe("NEEDS_REVIEW");
+    expect(rows("externalId")).toEqual([ext("person", "p1", "wikidata", "Q20")]);
+  });
+
+  it("re-points an ExternalId whose person was deleted", async () => {
+    seed({ changeProposal: [dup()], externalId: [ext("person", "gone", "wikidata", "Q20")] });
+    await pickCandidate("c1", "p2", "admin-1");
+    expect(rows("externalId")).toEqual([expect.objectContaining({ entityId: "p2", value: "Q20" })]);
+  });
+
+  it("applies an unmatched update to the picked person", async () => {
+    seed({ changeProposal: [dup({ op: "update", failedChecks: ["unmatched"], after: { photoUrl: "https://x/y.jpg" } })] });
+    const r = await pickCandidate("c1", "p1", "admin-1");
+    expect(r).toEqual({ fromCandidates: false });
+    expect(prop("c1")).toMatchObject({ status: "APPROVED", entityId: "p1" });
+    expect(rows("person").find((p) => p.id === "p1")!.photoUrl).toBe("https://x/y.jpg");
+  });
+
+  it("needs a person hint and an existing person", async () => {
+    seed({ changeProposal: [proposal("c1"), dup({ id: "c2" })] });
+    await expect(pickCandidate("c1", "p2", "admin-1")).rejects.toBeInstanceOf(ReviewInvalid);
+    await expect(pickCandidate("c2", "nope", "admin-1")).rejects.toBeInstanceOf(ReviewInvalid);
+  });
+});
+
+describe("held runs", () => {
+  const heldSeed = () => seed({
+    updateRun: [run("run-1"), run("run-h", "held")],
+    tenure: [tenureRow("t1", "2010-01-01"), tenureRow("t2", "2011-01-01")],
+    changeProposal: [
+      proposal("h1", { runId: "run-h", op: "close", entityId: "t1", after: { endDate: "2015-01-01" }, failedChecks: [] }),
+      proposal("h2", { runId: "run-h", op: "close", entityId: "t2", after: { endDate: "2016-01-01" }, failedChecks: [] }),
+      proposal("h3", { runId: "run-h", failedChecks: ["no_start"] }),
+    ],
+    alertEvent: [{ id: "al-1", rule: HELD_RULE, severity: "warning", message: "held", context: { adapterId: SRC, runId: "run-h" }, resolvedAt: null, createdAt: NOW }],
+  });
+
+  it("approve-all applies the guard-held proposals, leaves the ones with their own checks, and resolves the alert", async () => {
+    heldSeed();
+    const r = await approveRun("run-h", "admin-1");
+    expect(r).toMatchObject({ applied: ["h1", "h2"], failed: [] });
+    expect([prop("h1").status, prop("h2").status, prop("h3").status]).toEqual(["APPROVED", "APPROVED", "NEEDS_REVIEW"]);
+    expect(rows("tenure").map((t) => t.endDate)).toEqual([new Date("2015-01-01T00:00:00Z"), new Date("2016-01-01T00:00:00Z")]);
+    expect(rows("updateRun").find((x) => x.id === "run-h")!.status).toBe("applied");
+    expect(rows("alertEvent")[0].resolvedAt).toEqual(expect.any(Date));
+    await expect(approveRun("run-h", "admin-1")).rejects.toBeInstanceOf(ReviewConflict);
+  });
+
+  it("approve-all keeps the run held when a proposal fails, and returns that one to review", async () => {
+    heldSeed();
+    prop("h2").after = { endDate: "2000-01-01" }; // before its start: the applier refuses
+    const r = await approveRun("run-h", "admin-1");
+    expect(r).toMatchObject({ applied: ["h1"], failed: ["h2"] });
+    expect(prop("h2")).toMatchObject({ status: "NEEDS_REVIEW", appliedAt: null });
+    expect(rows("updateRun").find((x) => x.id === "run-h")!.status).toBe("held");
+    expect(rows("alertEvent")[0].resolvedAt).toBeNull();
+  });
+
+  it("reject-all rejects the guard-held proposals and marks the run rejected", async () => {
+    heldSeed();
+    expect(await rejectRun("run-h", "admin-1", "source page broken")).toEqual({ rejected: 2 });
+    expect([prop("h1").status, prop("h2").status, prop("h3").status]).toEqual(["REJECTED", "REJECTED", "NEEDS_REVIEW"]);
+    expect(rows("updateRun").find((x) => x.id === "run-h")!.status).toBe("rejected");
+    expect(rows("tenure").every((t) => t.endDate === null)).toBe(true);
+    expect(rows("alertEvent")[0].resolvedAt).toEqual(expect.any(Date));
+    await expect(rejectRun("nope", "admin-1")).rejects.toBeInstanceOf(ReviewNotFound);
+  });
+});
+
+describe("undoProposal", () => {
+  it("undoes an approved tenure create and turns refusals into ReviewRejected", async () => {
+    seed({ changeProposal: [proposal("c1")] });
+    await approve("c1", "admin-1");
+    const { undoneBy } = await undoProposal("c1", "admin-1");
+    expect(prop(undoneBy)).toMatchObject({ op: "delete", status: "APPROVED", reviewNote: "undo of c1" });
+    expect(rows("tenure")).toEqual([]);
+    await expect(undoProposal("c1", "admin-1")).rejects.toBeInstanceOf(ReviewRejected);
+  });
+});
+
+describe("raiseReviewAlerts", () => {
+  const old = new Date(NOW.getTime() - 8 * 86_400_000);
+
+  it("raises one alert for items older than 7 days, does not repeat it, and resolves it when they are gone", async () => {
+    seed({ changeProposal: [proposal("c1", { createdAt: old }), proposal("c2")] });
+    await raiseReviewAlerts(NOW);
+    await raiseReviewAlerts(NOW);
+    expect(rows("alertEvent")).toEqual([expect.objectContaining({ rule: STALE_RULE, severity: "warning", message: "1 review item(s) older than 7 days" })]);
+    await reject("c1", "admin-1");
+    await raiseReviewAlerts(NOW);
+    expect(rows("alertEvent")[0].resolvedAt).toEqual(NOW);
+  });
+
+  it("raises nothing when every item is recent", async () => {
+    seed({ changeProposal: [proposal("c1")] });
+    await raiseReviewAlerts(NOW);
+    expect(rows("alertEvent")).toEqual([]);
+  });
+});
+
+describe("refreshSource", () => {
+  it("deletes only the source's snapshots", async () => {
+    seed({ sourceSnapshot: [
+      { id: "s1", source: SRC, key: "a", url: URL, contentHash: "h", itemCount: 1, fetchedAt: NOW },
+      { id: "s2", source: "other", key: "a", url: URL, contentHash: "h", itemCount: 1, fetchedAt: NOW },
+    ] });
+    await refreshSource(SRC);
+    expect(rows("sourceSnapshot").map((s) => s.id)).toEqual(["s2"]);
+  });
+});

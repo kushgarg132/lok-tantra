@@ -1,0 +1,286 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { apiFetch, ApiError } from "@/lib/api/client";
+import type { HeldRun, HeldRunListResponse, ProposalListResponse, ReviewError, ReviewProposal } from "@/types/updater";
+
+// Review Queue (Story 5.3): held source changes, approve / edit / reject / match, held runs, undo of applied changes.
+
+const PAGE = 50;
+const ENTITY_TYPES = ["person", "tenure"];
+/** Identity and input keys: the API refuses edits to them. */
+const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "invalid"]);
+
+const CHECK_LABELS: Record<string, string> = {
+  no_start: "No start date", start_future: "Start in the future", close_without_end: "Close without end date",
+  end_invalid: "Invalid end date", end_before_start: "Ends before it starts", overlap: "Office already has an open holder",
+  person_pending: "Person not yet approved", exists: "Person already exists", possible_duplicate: "Same name as an existing person",
+  unmatched: "No matching person", no_hint: "No source id for person", name_empty: "Empty name", dob_invalid: "Invalid date of birth",
+  assets_invalid: "Assets data invalid", cases_invalid: "Criminal cases data invalid", after_invalid: "Unreadable source record",
+  op_not_allowed: "Operation not allowed",
+};
+
+type View = "review" | "applied";
+type Edits = Record<string, string | boolean | null>;
+
+const show = (v: unknown) => (v === undefined ? "" : v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
+const errorText = (e: unknown) => {
+  if (e instanceof ApiError) {
+    const b = e.body as ReviewError | null;
+    return b?.reason ? `${b.error}: ${b.reason}` : b?.error ?? e.message;
+  }
+  return e instanceof Error ? e.message : "Request failed";
+};
+const post = <T,>(path: string, body: unknown = {}) =>
+  apiFetch<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+function Diff({ before, after }: { before: Record<string, unknown> | null; after: Record<string, unknown> }) {
+  const keys = Array.from(new Set([...Object.keys(before ?? {}), ...Object.keys(after)]));
+  return (
+    <table className="w-full text-xs">
+      <thead className="text-slate-500">
+        <tr><th className="text-left font-normal py-1 pr-3">Field</th><th className="text-left font-normal py-1 pr-3">Before</th><th className="text-left font-normal py-1">After</th></tr>
+      </thead>
+      <tbody>
+        {keys.map((k) => {
+          const changed = k in after && show(before?.[k]) !== show(after[k]);
+          return (
+            <tr key={k} className={changed ? "bg-amber-950/30" : ""}>
+              <td className="py-1 pr-3 font-mono text-slate-400">{k}</td>
+              <td className="py-1 pr-3 text-slate-500 break-all">{before ? show(before[k]) : ""}</td>
+              <td className={`py-1 break-all ${changed ? "text-amber-200" : "text-slate-400"}`}>{show(after[k])}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [edits, setEdits] = useState<Edits>({});
+  const editable = Object.entries(p.after).filter(([k, v]) => !LOCKED.has(k) && (v === null || typeof v !== "object"));
+
+  async function run(fn: () => Promise<unknown>) {
+    setBusy(true); setError(null);
+    try { await fn(); onDone(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  }
+  const base = `/api/admin/updates/${encodeURIComponent(p.id)}`;
+  const approve = () => run(() => post(`${base}/approve`, { ...(editing && Object.keys(edits).length ? { after: edits } : {}), ...(note ? { note } : {}) }));
+  const reject = () => run(() => post(`${base}/reject`, note ? { note } : {}));
+  const pick = (personId: string) => run(() => post(`${base}/candidate`, { personId }));
+  const undo = () => {
+    if (window.confirm(`Undo this ${p.op} of ${p.entityType}? A created row is deleted.`)) run(() => post(`${base}/undo`));
+  };
+
+  return (
+    <li className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-3">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-mono text-slate-300">{p.entityType}.{p.op}</span>
+        <span className="text-slate-500">{p.source}</span>
+        <span className="font-mono text-slate-600 truncate max-w-[16rem]" title={p.matchKey}>{p.matchKey}</span>
+        {p.aiGenerated && <span className="px-1.5 py-0.5 rounded-sm border border-violet-700 bg-violet-950/40 text-violet-300">AI-generated</span>}
+        <span className="ml-auto text-slate-500">
+          {view === "applied" && p.appliedAt ? `applied ${new Date(p.appliedAt).toLocaleString()}` : new Date(p.createdAt).toLocaleString()}
+        </span>
+      </div>
+
+      {p.failedChecks.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {p.failedChecks.map((c) => (
+            <span key={c} title={c} className="px-1.5 py-0.5 rounded-sm border border-amber-700 bg-amber-950/40 text-amber-300 text-xs">{CHECK_LABELS[c] ?? c}</span>
+          ))}
+        </div>
+      )}
+
+      <Diff before={p.before} after={editing ? { ...p.after, ...edits } : p.after} />
+
+      <div className="flex flex-wrap gap-3 text-xs">
+        <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline break-all">Source ↗</a>
+        {p.reviewNote && <span className="text-slate-500">Note: {p.reviewNote}</span>}
+        {view === "applied" && p.reviewedBy && <span className="text-slate-500">by {p.reviewedBy}</span>}
+      </div>
+
+      {view === "review" && p.candidates && p.candidates.length > 0 && (
+        <div className="flex flex-wrap gap-2 items-center text-xs">
+          <span className="text-slate-500">Same as an existing person?</span>
+          {p.candidates.map((c) => (
+            <button key={c.personId} disabled={busy} onClick={() => pick(c.personId)}
+              className="px-2 py-1 rounded-sm border border-sky-800 text-sky-300 hover:bg-sky-950/50 disabled:opacity-50">
+              This is {c.name} ({c.score})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {view === "review" && editing && (
+        <div className="grid sm:grid-cols-2 gap-2">
+          {editable.map(([k, v]) => {
+            const cur = k in edits ? edits[k] : v;
+            return typeof v === "boolean" ? (
+              <label key={k} className="flex items-center gap-2 text-xs text-slate-400">
+                <input type="checkbox" checked={cur === true} onChange={(e) => setEdits({ ...edits, [k]: e.target.checked })} /> {k}
+              </label>
+            ) : (
+              <label key={k} className="text-xs text-slate-400 space-y-1">
+                <span className="font-mono">{k}</span>
+                <input value={cur === null ? "" : String(cur)} onChange={(e) => setEdits({ ...edits, [k]: e.target.value === "" ? null : e.target.value })}
+                  className="w-full bg-slate-800 border border-slate-700 text-slate-200 rounded-sm px-2 py-1" />
+              </label>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2 items-center">
+        {view === "review" ? (
+          <>
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Review note (optional)…"
+              className="flex-1 min-w-[12rem] bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5" />
+            {editable.length > 0 && (
+              <button disabled={busy} onClick={() => { setEditing(!editing); setEdits({}); }}
+                className="px-3 py-1.5 text-xs rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-200 disabled:opacity-50">{editing ? "Cancel edit" : "Edit"}</button>
+            )}
+            <button disabled={busy} onClick={approve} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">
+              {editing && Object.keys(edits).length ? "Save and approve" : "Approve"}
+            </button>
+            <button disabled={busy} onClick={reject} className="px-3 py-1.5 text-xs rounded-sm bg-red-900 hover:bg-red-800 text-red-200 disabled:opacity-50">Reject</button>
+          </>
+        ) : (
+          <button disabled={busy} onClick={undo} className="px-3 py-1.5 text-xs rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-200 disabled:opacity-50">Undo</button>
+        )}
+      </div>
+      {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+    </li>
+  );
+}
+
+function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
+  async function act(kind: "approve" | "reject") {
+    if (!window.confirm(`${kind === "approve" ? "Apply" : "Reject"} all ${total} held change(s) of this run?`)) return;
+    setBusy(true); setError(null);
+    try {
+      const res = await post<{ failed?: string[] }>(`/api/admin/updates/runs/${encodeURIComponent(r.id)}/${kind}`);
+      if (res.failed?.length) setError(`${res.failed.length} change(s) could not apply and are back in the review list.`);
+      onDone();
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <li className="rounded-xl border border-orange-800/60 bg-orange-950/20 p-4 space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-semibold text-orange-200">Held run</span>
+        <span className="text-slate-400">{r.source}</span>
+        <span className="text-slate-500">{new Date(r.startedAt).toLocaleString()}</span>
+        <span className="ml-auto text-slate-400">{Object.entries(r.counts).map(([op, n]) => `${n} ${op}`).join(", ")}</span>
+      </div>
+      <p className="text-xs text-orange-300">{r.heldReason}</p>
+      <button onClick={() => setOpen(!open)} className="text-xs text-slate-400 hover:text-slate-200">
+        {open ? "Hide" : "Show"} changes{total > r.proposals.length ? ` (first ${r.proposals.length} of ${total})` : ""}
+      </button>
+      {open && (
+        <ul className="space-y-2">
+          {r.proposals.map((p) => (
+            <li key={p.id} className="border-t border-slate-800 pt-2">
+              <div className="text-xs font-mono text-slate-400 mb-1">{p.entityType}.{p.op} {p.matchKey}</div>
+              <Diff before={p.before} after={p.after} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <button disabled={busy} onClick={() => act("approve")} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">Approve all</button>
+        <button disabled={busy} onClick={() => act("reject")} className="px-3 py-1.5 text-xs rounded-sm bg-red-900 hover:bg-red-800 text-red-200 disabled:opacity-50">Reject all</button>
+      </div>
+      {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+    </li>
+  );
+}
+
+export default function UpdateReview() {
+  const [view, setView] = useState<View>("review");
+  const [source, setSource] = useState("");
+  const [entityType, setEntityType] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [list, setList] = useState<ProposalListResponse | null>(null);
+  const [runs, setRuns] = useState<HeldRun[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError(null);
+    const q = new URLSearchParams({ view, limit: String(PAGE), offset: String(offset) });
+    if (source) q.set("source", source);
+    if (entityType) q.set("entityType", entityType);
+    try {
+      const [l, r] = await Promise.all([
+        apiFetch<ProposalListResponse>(`/api/admin/updates?${q}`),
+        view === "review" ? apiFetch<HeldRunListResponse>("/api/admin/updates/runs?limit=20") : Promise.resolve({ data: [] as HeldRun[] }),
+      ]);
+      setList(l); setRuns(r.data);
+    } catch (e) { setError(errorText(e)); } finally { setLoading(false); }
+  }, [view, source, entityType, offset]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const sources = Array.from(new Set(["wikidata-offices", ...(list?.sources ?? [])]));
+  const total = list?.total ?? 0;
+  const select = "bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="tablist" className="flex rounded-lg border border-slate-700 overflow-hidden text-xs">
+          {(["review", "applied"] as const).map((v) => (
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => { setView(v); setOffset(0); }}
+              className={`px-3 py-1.5 ${view === v ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800"}`}>
+              {v === "review" ? "Review" : "Applied"}
+            </button>
+          ))}
+        </div>
+        <select aria-label="Source" value={source} onChange={(e) => { setSource(e.target.value); setOffset(0); }} className={select}>
+          <option value="">All sources</option>
+          {sources.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select aria-label="Entity type" value={entityType} onChange={(e) => { setEntityType(e.target.value); setOffset(0); }} className={select}>
+          <option value="">All types</option>
+          {ENTITY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <span className="ml-auto text-xs text-slate-500">{total} item(s)</span>
+      </div>
+
+      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+
+      {view === "review" && runs.length > 0 && (
+        <ul className="space-y-3">{runs.map((r) => <HeldRunCard key={r.id} r={r} onDone={load} />)}</ul>
+      )}
+
+      {loading && !list ? (
+        <div className="text-center py-12 text-slate-500 text-sm animate-pulse">Loading…</div>
+      ) : (list?.data.length ?? 0) === 0 ? (
+        <div className="text-center py-12 text-slate-500 text-sm rounded-xl border border-slate-800">
+          {view === "review" ? "✓ Nothing waiting for review" : "No applied changes"}
+        </div>
+      ) : (
+        <ul className={`space-y-3 ${loading ? "opacity-60" : ""}`}>
+          {list!.data.map((p) => <ProposalCard key={p.id} p={p} view={view} onDone={load} />)}
+        </ul>
+      )}
+
+      {total > PAGE && (
+        <div className="flex items-center justify-between text-xs text-slate-400">
+          <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="px-3 py-1.5 rounded-sm border border-slate-700 disabled:opacity-40">← Previous</button>
+          <span>{offset + 1}–{Math.min(offset + PAGE, total)} of {total}</span>
+          <button disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} className="px-3 py-1.5 rounded-sm border border-slate-700 disabled:opacity-40">Next →</button>
+        </div>
+      )}
+    </div>
+  );
+}

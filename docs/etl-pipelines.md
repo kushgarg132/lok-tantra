@@ -66,6 +66,25 @@ Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the adm
 
 ---
 
+## 4a. Review Queue (Story 5.3)
+
+`/admin/updates` (ADMIN) lists `NEEDS_REVIEW` proposals. The service is `lib/updater/review.ts` and the API is `/api/admin/updates` (`routes/admin-updates.ts`). Every action writes an `AuditLog` row (`updates.*`), whether it succeeds or fails.
+
+- **Approve** applies the proposal through `applyProposals` as `APPROVED`. The rules are not re-run, because approving is the human override. The applier still refuses bad rows; when it does, the item goes back to review with the reason (HTTP 422).
+- **Edit then approve** may only change keys already in `after`, with text, boolean or null values. The identity keys `personQid`, `personId`, `positionId` and `statementId` are locked. The original values are kept in `reviewNote` (`edited: {...}`).
+- **Reject** sets the item to `REJECTED`. Rejection is not sticky: the next changed doc can propose the same change again.
+- **Pick a candidate** saves the `ExternalId` for the person hint. A person create becomes `APPROVED` against the picked person, with no new row. Any other proposal is then applied to that person. An ExternalId that points at a deleted person can be re-pointed.
+- **Undo** (Applied tab) calls `apply/undo.ts`.
+- **Held runs** appear as one card each. Approve all applies the run's guard-held proposals, which are the ones with no failed checks. Proposals with their own failed checks stay in the list. Reject all rejects the guard-held ones and marks the run `rejected`.
+- Resolving a person clears that source's `SourceSnapshot` rows. The next scheduled run then re-parses every doc, and held `overlap`/`person_pending` tenures are re-checked.
+
+Alerts appear in `/admin/observability` → Alerts:
+
+| Rule | When | Resolved |
+|---|---|---|
+| `updater.held` (warning) | a run is held, one open alert per adapter | when that adapter has no held run left |
+| `updater.review-stale` (warning) | any review item is older than 7 days; checked after every `source-sync` job | when none is |
+
 ## 5. Adding an adapter
 
 1. Implement `SourceAdapter` (`backend/src/lib/updater/types.ts`) in `backend/src/lib/updater/adapters/<id>.ts`: `fetch()` (use `httpGet` from `fetch.ts`), `parse(doc)` returning proposals, `recordCounts()` for the run guard, a cron `schedule`, `expectsItems`.
