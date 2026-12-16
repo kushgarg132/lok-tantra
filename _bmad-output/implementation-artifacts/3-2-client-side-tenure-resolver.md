@@ -75,7 +75,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - One fixture, in TypeScript, at `frontend/src/lib/power-explorer/__fixtures__/tenure-test-data.ts`, with 18 cases. The 13 cases of the old `temporal-parity.json` moved into it (the JSON is deleted). The 5 new ones cover approximate starts, a far-future open end, and the day before a handover.
 - Parity: `backend/src/lib/data/__tests__/temporal-parity.test.ts` runs each case through `buildTemporalGraph` (the `/api/graph/temporal` path) and through the client resolver, and checks that they agree.
 - Benchmark: 400 tenures over 80 positions, one `performance.now()` measurement after a warm-up. It passes ≤ 2 ms. Parsing and grouping happen once per cached array (a WeakMap).
-- Prod payload on 2026-12-16: 20 nodes and 134 tenures, about 22 KB in the old shape (about 30 KB with the new fields). `SUBGRAPH_TENURES_CYPHER` returns every tenure of the loaded Offices (its only filter is `startDate IS NOT NULL`).
+- Prod payload after the deploy (2026-12-16): 20 nodes and 134 tenures. The tenures array is 48 KB of compact JSON, within the ~50 KB of AC 3. The whole `/api/graph/temporal` response is 66 KB and is served without gzip, so `gzip on` for `application/json` in the Nginx site would cut it about 5×. The row count will grow with Epics 8–13. `SUBGRAPH_TENURES_CYPHER` returns every tenure of the loaded Offices (its only filter is `startDate IS NOT NULL`).
 - Checks: backend 709 passed (8 skipped), frontend 152 passed, both typechecks clean, `check:boundaries` ok.
 
 ### File List
