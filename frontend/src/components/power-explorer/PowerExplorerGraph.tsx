@@ -171,6 +171,7 @@ export function PowerExplorerGraph() {
           placeAround(cy!, cy!.add(fresh).nodes());
         });
         applyClasses(cy);
+        if (usePowerExplorerStore.getState().scrubDate) patchScrub(cy);
         belowRef.current = null;
         cy.emit("zoom");
         followFocus(cy);
@@ -179,6 +180,7 @@ export function PowerExplorerGraph() {
       layoutBaseRef.current = baseNodeIds;
       cy.elements().remove();
       cy.add(elements);
+      if (usePowerExplorerStore.getState().scrubDate) patchScrub(cy);
       const roots = rootId && cy.$id(rootId).nonempty() ? [rootId] : undefined;
       cy.layout({ name: "breadthfirst", roots, directed: false, spacingFactor: 1.15, avoidOverlap: true, animate: false } as cytoscape.LayoutOptions).run();
       cy.fit(undefined, 32);
@@ -224,12 +226,12 @@ export function PowerExplorerGraph() {
 
   // Time Travel (Story 3.3): patch each node's data and state in place at the scrub date, no relayout. While lite,
   // only nodes whose holder, state or party slot changed are touched; at a pause or the end, every card is redrawn.
-  useEffect(() => {
-    const cy = cyRef.current;
-    if (!cy || cy.nodes().empty()) return;
+  // The data effect calls this too, so a redraw during a scrub (an expand, a load landing mid-drag) keeps the scrub date.
+  const patchScrub = (cy: cytoscape.Core) => {
+    if (cy.nodes().empty()) return;
     const s = usePowerExplorerStore.getState();
-    const date = scrubDate ?? s.loadedDate ?? s.activeDate;
-    const list = scrubDate ? resolveGraphAt(s.nodes, s.tenureCache, scrubDate) : s.nodes;
+    const date = s.scrubDate ?? s.loadedDate ?? s.activeDate;
+    const list = s.scrubDate ? resolveGraphAt(s.nodes, s.tenureCache, s.scrubDate) : s.nodes;
     const graph = { nodes: list, edges: s.edges, rootId: s.rootId, resolvedDate: date, tenures: s.tenureCache };
     cy.batch(() => {
       for (const el of toElements(graph, date, themeRef.current, s.focusedNodeId)) {
@@ -237,16 +239,18 @@ export function PowerExplorerGraph() {
         const n = cy.$id(el.data.id);
         if (n.empty()) continue;
         const same = n.data("state") === el.data.state && n.data("personId") === el.data.personId && n.data("partyTagSlot") === el.data.partyTagSlot;
-        if (scrubLite && same) continue;
+        if (s.scrubLite && same) continue;
         n.data(el.data);
         n.removeClass(STATES).addClass(el.data.state);
       }
+      cy.elements().toggleClass("scrubbing", s.scrubLite);
     });
-  }, [scrubDate, scrubLite]);
+  };
 
   useEffect(() => {
-    cyRef.current?.elements().toggleClass("scrubbing", scrubLite);
-  }, [scrubLite]);
+    if (cyRef.current) patchScrub(cyRef.current); // reads the store
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrubDate, scrubLite]);
 
   useEffect(() => () => { cyRef.current?.destroy(); cyRef.current = null; setCyReady(null); }, []);
 

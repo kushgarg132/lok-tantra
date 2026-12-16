@@ -155,3 +155,11 @@
 
 - `/api/graph/temporal` is about 66 KB with no gzip (48 KB of it is tenures). Add `gzip on; gzip_types application/json;` to the LokTantra Nginx site (see /home/ubuntu/docs/host/nginx-tls.md). The tenure count grows with Epics 8–13.
 - Story 3.3: build scrub query dates with `atDay("YYYY-MM-DD")` from `tenure-resolver.ts` (UTC midnight, the same as the server). `new Date(y, m, d)` is local time and shifts boundary days.
+
+## Deferred from: code review of 3-3-time-travel-scrubber-party-tag-palette (2026-12-16)
+
+- Preload holder photos around the scrubbed date (decision-3-1 follow-up); full cards at the 150 ms pause load images lazily today.
+- Person nodes and their edges are not resolved at the scrub date (`resolveGraphAt` skips `person`); matters once person nodes are drawn in the graph.
+- Scrub anchors come only from the loaded graph's tenures, so `max` and keyboard step size change after a commit or expand.
+- Canvas height uses `calc(100dvh-…)` with fixed chrome estimates; under ~480 px tall or without `dvh` the scrubber can sit under the Ask bar.
+- After a failed scrub commit, Retry reloads the previously loaded date, not the scrubbed one.

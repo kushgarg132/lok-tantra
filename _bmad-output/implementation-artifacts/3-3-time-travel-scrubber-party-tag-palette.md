@@ -1,6 +1,6 @@
 # Story 3.3: Time Travel Scrubber & Party-Tag Palette
 
-Status: review
+Status: done
 
 ## Story
 
@@ -52,6 +52,20 @@ Implements: FR-7, UX-DR1, UX-DR7. Mode: **anchored** with a **lite drag render**
   - typecheck, `check:boundaries`, a build
   - frontend only, so Vercel builds on push
 
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter, Acceptance Auditor).
+
+- [x] [Review][Patch] A redraw during a scrub drops the scrub date: the data effect re-runs on `nodes`/`tenureCache`/`activeDate` (an expand, or a load landing during a new drag) and draws at `activeDate`, while the patch effect only re-runs on `[scrubDate, scrubLite]`; new elements also miss the `scrubbing` class [frontend/src/components/power-explorer/PowerExplorerGraph.tsx:~222]
+- [x] [Review][Patch] Commit runs only on pointerup or a step-key keyup: a value change from assistive tech, voice control or a lost pointerup never commits, so `scrubDate` sticks, overlays stay hidden and no server graph loads [frontend/src/components/power-explorer/TimeTravelScrubber.tsx:~44]
+- [x] [Review][Patch] Scrub state survives an unmount: cleanup clears the timers but not `scrubDate`/`scrubLite` in the global store [frontend/src/components/power-explorer/TimeTravelScrubber.tsx:~27]
+- [x] [Review][Patch] `<output>` is an implicit live region, so screen readers hear each step twice (with `aria-valuetext`) [frontend/src/components/power-explorer/TimeTravelScrubber.tsx:~72]
+- [x] [Review][Defer] Photos are not preloaded around the scrubbed date (decision record follow-up, not a story task) — deferred
+- [x] [Review][Defer] Person nodes and edges keep present-day data during a scrub [frontend/src/components/power-explorer/scrub-model.ts] — deferred
+- [x] [Review][Defer] Anchors come only from the loaded graph's tenures, so the track changes after a commit or expand — deferred, matches decision record "known transitions"
+- [x] [Review][Defer] Canvas height uses fixed chrome estimates; short landscape viewports and no-`dvh` browsers can cover the scrubber [frontend/src/components/power-explorer/PowerExplorer.tsx] — deferred
+- [x] [Review][Defer] After a failed commit, Retry reloads the old date, not the scrubbed one — deferred
+
 ## Dev Notes
 
 - The palette (AC 7–9) already exists:
@@ -95,3 +109,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-16: Implemented. Status → review.
+- 2026-12-16: Code review (3 layers): 4 patches applied (scrub date kept through redraws, settle commit for non-pointer changes plus blur, scrub reset on unmount, no live region on the readout), 5 deferred. Status → done.
