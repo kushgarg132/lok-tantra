@@ -61,6 +61,7 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 | A schedule cannot be registered | the other adapters still register; `AlertEvent` `updater.schedule` |
 | A proposal does not match its adapter's strict `schema` (Story 8.7) | run failed, nothing stored, ordinary retry then `dlq`; the error names the field path, never the value |
 | robots.txt disallows the URL, or cannot be read (5xx, 403, network) | `RobotsDisallowedError` before the request, run failed, ordinary retry; a 404 robots.txt allows all |
+| URL is a listed API exception (`ROBOTS_API_EXCEPTIONS` in `fetch.ts`; today only `query.wikidata.org/sparql`, owner decision 2026-12-16: no robots-allowed Wikidata route answers "who held office X") | fetched despite robots.txt, still 1 req/s and identified; add an exception only with the owner's sign-off |
 | A rule fails, a person is unmatched, or the run guard holds the run | proposals go to the Review Queue (`NEEDS_REVIEW`, Story 5.3) |
 
 Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the admin observability dashboard

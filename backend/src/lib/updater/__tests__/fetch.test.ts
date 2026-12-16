@@ -52,6 +52,14 @@ describe("httpGet politeness", () => {
     await expect(httpGet("https://a.test/private/x")).resolves.toBeTruthy();
   });
 
+  it("only the listed API exception bypasses a robots disallow, and it is still rate limited", async () => {
+    robots = { status: 200, body: "User-agent: *\nDisallow: /sparql\nDisallow: /bigdata" };
+    await expect(httpGet("https://query.wikidata.org/sparql?query=x")).resolves.toBeTruthy();
+    await expect(httpGet("https://query.wikidata.org/bigdata/x")).rejects.toBeInstanceOf(RobotsDisallowedError);
+    await expect(httpGet("https://other.test/sparql")).rejects.toBeInstanceOf(RobotsDisallowedError);
+    expect(data().map((c) => c.at)).toEqual([1000]);
+  });
+
   it("fails closed on a robots 5xx", async () => {
     robots = { status: 503 };
     await expect(httpGet("https://a.test/1")).rejects.toBeInstanceOf(RobotsDisallowedError);

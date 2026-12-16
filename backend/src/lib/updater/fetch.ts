@@ -123,11 +123,25 @@ async function loadRobots(u: URL): Promise<Robots> {
   }
 }
 
-/** The only way adapters reach the network: robots.txt honoured, 1 request/s per host, identifying User-Agent, 30 s timeout, 20 MB cap, throws on non-2xx. */
+/**
+ * Documented public query APIs that robots.txt (written for crawlers) disallows. Each entry is a decision with its reason;
+ * rate limit and User-Agent still apply. Add one only with the owner's sign-off.
+ */
+export const ROBOTS_API_EXCEPTIONS: { host: string; path: string; reason: string }[] = [
+  {
+    host: "query.wikidata.org", path: "/sparql",
+    // Owner decision 2026-12-16 (Story 8.7): no robots-allowed Wikidata route answers "who held office X" (/w/, /api/,
+    // /wiki/Special: are all disallowed; only the 100+ GB dumps are allowed).
+    reason: "Wikidata Query Service, Wikimedia's documented public SPARQL API for programmatic clients (User-Agent policy honoured)",
+  },
+];
+const robotsException = (u: URL) => ROBOTS_API_EXCEPTIONS.some((e) => e.host === u.host && u.pathname === e.path);
+
+/** The only way adapters reach the network: robots.txt honoured (except ROBOTS_API_EXCEPTIONS), 1 request/s per host, identifying User-Agent, 30 s timeout, 20 MB cap, throws on non-2xx. */
 export async function httpGet(url: string, accept = "*/*"): Promise<RawDoc & { status: number }> {
   const u = new URL(url);
   const robots = await robotsFor(u);
-  if (!robotsAllows(robots.rules, u.pathname + u.search)) throw new RobotsDisallowedError(url);
+  if (!robotsException(u) && !robotsAllows(robots.rules, u.pathname + u.search)) throw new RobotsDisallowedError(url);
   const res = await rawGet(url, accept);
   if (!res.ok) {
     const retryAfterSec = Number(res.headers.get("retry-after")) || undefined;
