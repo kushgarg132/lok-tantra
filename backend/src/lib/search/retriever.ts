@@ -159,7 +159,7 @@ function fuseFallback(q: string, limit: number): SearchHit[] {
 // ── Suppression (Story 8.5) ───────────────────────────────────────────────────
 // Doc id prefixes of DB rows (indexers/*); other docs come from static explainers. Filtering hits here means a hide
 // applies before the next reindex, and the RAG answer (rag-pipeline) never sees a hidden Fact.
-const HIT_ENTITY: [string, FactEntity][] = [
+export const HIT_ENTITY: [string, FactEntity][] = [
   ["person-", "Person"], ["inst-db-", "Institution"], ["ministry-", "Ministry"], ["case-", "LandmarkCase"],
   ["election-summary-", "ElectionSummary"], ["party-result-", "PartyElectionResult"],
 ];

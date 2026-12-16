@@ -11,6 +11,12 @@ export function apiBaseUrl(): string {
   return (process.env.API_BASE_URL ?? process.env.BACKEND_URL ?? "http://localhost:4000").replace(/\/+$/, "");
 }
 
+/**
+ * Cache time of every page that shows Facts (CV-FR-20, Story 8.6): a hidden Fact leaves cached pages within 10 minutes.
+ * Not a clamp inside apiGet: editorial pages may cache longer. A test fails if a Fact page sets more.
+ */
+export const FACT_REVALIDATE = 600;
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly path: string) {
     super(`GET ${path} answered ${status}`);

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { apiGetOr } from "@/lib/api/server";
+import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
 import type { BureaucracyView } from "@/types/views/bureaucracy";
 import { BureaucracyDashboard } from "@/components/bureaucracy/BureaucracyDashboard";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default async function BureaucracyPage() {
   // Static reference data: cached for a day.
-  const { levels, services, ministryCount } = await apiGetOr("/api/views/bureaucracy", EMPTY, { revalidate: 86400 });
+  const { levels, services, ministryCount } = await apiGetOr("/api/views/bureaucracy", EMPTY, { revalidate: FACT_REVALIDATE });
 
   return (
     <div className="min-h-screen">

@@ -232,6 +232,7 @@ const NOT_FACT: Record<string, string> = {
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
   "jurisdiction.closeJurisdiction": "a write, not a reader",
   "suppression.*": "the suppression layer itself",
+  "suppression-admin.*": "writer / admin API (Story 8.6): returns Suppression rows and an entityFound flag, no Fact",
 };
 
 const DATA_DIR = join(__dirname, "..");

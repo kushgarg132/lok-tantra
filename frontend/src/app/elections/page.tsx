@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { apiGetOr } from "@/lib/api/server";
+import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
 import { ElectionDashboard } from "@/components/elections/ElectionDashboard";
 import type { ElectionsView } from "@/types/views/elections";
 
@@ -16,7 +16,7 @@ const EMPTY: ElectionsView = {
 
 export default async function ElectionsPage() {
   const { currentResults, electionHistory, partyHistory, stateElectionResults, assemblyElections, latestYear } =
-    await apiGetOr<ElectionsView>("/api/views/elections", EMPTY, { revalidate: 3600 });
+    await apiGetOr<ElectionsView>("/api/views/elections", EMPTY, { revalidate: FACT_REVALIDATE });
 
   return (
     <div className="min-h-screen">

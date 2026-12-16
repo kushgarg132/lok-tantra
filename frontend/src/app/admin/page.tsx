@@ -18,6 +18,13 @@ const CARDS = [
     color: "border-amber-700/50 hover:border-amber-600",
   },
   {
+    href:  "/admin/suppressions",
+    title: "Hidden facts",
+    desc:  "Hide a fact everywhere on a notice, list hidden facts, unhide them.",
+    icon:  "🙈",
+    color: "border-rose-700/50 hover:border-rose-600",
+  },
+  {
     href:  "/admin/observability",
     title: "Observability",
     desc:  "Scraper health, ETL runs, queue depths, alerts, logs, and data freshness monitoring.",

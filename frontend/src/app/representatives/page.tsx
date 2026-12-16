@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { apiGetOr } from "@/lib/api/server";
+import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
 import { RepresentativeDiscovery } from "@/components/representatives/RepresentativeDiscovery";
 import type { RepresentativesView } from "@/types/views/representatives";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default async function RepresentativesPage() {
   // Only the state names; representatives load on search. Refreshes at most every hour.
   const { states: stateNames } = await apiGetOr<RepresentativesView>(
-    "/api/views/representatives", { states: [] }, { revalidate: 3600 },
+    "/api/views/representatives", { states: [] }, { revalidate: FACT_REVALIDATE },
   );
 
   return (

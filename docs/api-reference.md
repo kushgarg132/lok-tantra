@@ -343,6 +343,16 @@ Returns system diagnostics (database connectivity, Redis ping, Elasticsearch sta
 
 ---
 
+### `GET /api/admin/suppressions` · `POST /api/admin/suppressions` · `DELETE /api/admin/suppressions/:id`
+
+Admin Hide (Story 8.6). Hides a Fact everywhere: every `lib/data` reader leaves it out at once, Fact pages drop it
+within 10 minutes (`FACT_REVALIDATE`), and its search document is deleted when Elasticsearch is configured.
+
+- `GET` query: `entityType` (optional, a Fact entity), `limit` (1-100, default 50), `offset`. Returns `{ data, total, limit, offset }`, newest first; each row has `ref`.
+- `POST` body (JSON only, else 415): `ref` (`Entity.field#id`, P5; field `*` hides the whole row, e.g. `Person.photoUrl#clx123`, `Tenure.*#clx456`), `reason` (1-500), `noticeRef` (optional, max 200). 201 with the row plus `entityFound` (false when no row has that id yet: the hide still applies if it appears). 400 `{ error, reason }` for a non-Fact entity, an unknown or relation field or a malformed reference; 409 if already hidden. Hiding `id`, `name`, `title` or a Tenure's dates or ends hides the whole row; `photoUrl` also hides `thumbnailUrl`.
+- `DELETE` is the undo; 404 if missing.
+- Each create and delete writes an `AuditLog` row (`suppression.create` / `suppression.delete`, failures too) and an `EntityEvent` on the Fact (`suppression.created` / `suppression.deleted`, source `admin`); neither carries the Fact's content.
+
 ## Moderation APIs
 
 ### `GET /api/moderation/queue`

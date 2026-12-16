@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { apiGetOr } from "@/lib/api/server";
+import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
 import type { PartiesView } from "@/types/views/parties";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default async function PartiesPage() {
   // Party data (seats, ideology) changes at most every hour
   const { parties, ideologySpectrum } = await apiGetOr<PartiesView>(
-    "/api/views/parties", { parties: [], ideologySpectrum: [] }, { revalidate: 3600 },
+    "/api/views/parties", { parties: [], ideologySpectrum: [] }, { revalidate: FACT_REVALIDATE },
   );
 
   return (

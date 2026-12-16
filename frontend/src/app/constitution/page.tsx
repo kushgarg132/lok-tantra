@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { apiGetOr } from "@/lib/api/server";
+import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
 import type { ConstitutionView } from "@/types/views/constitution";
 import { ConstitutionExplorer } from "@/components/constitution/ConstitutionExplorer";
 
@@ -20,7 +20,7 @@ export default async function ConstitutionPage({ searchParams }: { searchParams:
   const { articles, amendments, cases } = await apiGetOr<ConstitutionView>(
     "/api/views/constitution",
     { articles: [], amendments: [], cases: [] },
-    { revalidate: 86400 }, // Constitution text changes at most once per day
+    { revalidate: FACT_REVALIDATE },
   );
 
   return (

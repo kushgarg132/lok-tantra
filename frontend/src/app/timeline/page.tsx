@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { apiGetOr } from "@/lib/api/server";
+import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
 import type { TimelineView } from "@/types/views/timeline";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ const categoryColors: Record<string, { bg: string; text: string; dot: string }> 
 
 export default async function TimelinePage() {
   // Historical timeline data is static: cached for a day.
-  const { events } = await apiGetOr<TimelineView>("/api/views/timeline", { events: [] }, { revalidate: 86400 });
+  const { events } = await apiGetOr<TimelineView>("/api/views/timeline", { events: [] }, { revalidate: FACT_REVALIDATE });
 
   return (
     <div className="min-h-screen">

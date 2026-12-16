@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { apiGetOr } from "@/lib/api/server";
+import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
 import type { JudiciaryView } from "@/types/views/judiciary";
 import { JudiciaryDashboard } from "@/components/judiciary/JudiciaryDashboard";
 
@@ -15,7 +15,7 @@ export default async function JudiciaryPage() {
   const { courts, cases, writs } = await apiGetOr<JudiciaryView>(
     "/api/views/judiciary",
     { courts: [], cases: [], writs: [] },
-    { revalidate: 86400 }, // Court and case data rarely changes
+    { revalidate: FACT_REVALIDATE },
   );
 
   return (
