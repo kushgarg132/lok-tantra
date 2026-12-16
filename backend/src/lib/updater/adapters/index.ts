@@ -1,3 +1,4 @@
+import { checkAdapter } from "../contract";
 import type { SourceAdapter } from "../types";
 import { wikidataOffices } from "./wikidata-offices";
 
@@ -5,3 +6,4 @@ import { wikidataOffices } from "./wikidata-offices";
 export const ADAPTERS: readonly SourceAdapter[] = [wikidataOffices];
 
 if (new Set(ADAPTERS.map((a) => a.id)).size !== ADAPTERS.length) throw new Error("duplicate SourceAdapter id in ADAPTERS");
+ADAPTERS.forEach(checkAdapter);

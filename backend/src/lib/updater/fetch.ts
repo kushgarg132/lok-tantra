@@ -25,12 +25,114 @@ export async function saveSnapshots(source: string, docs: RawDoc[], fetchedAt: D
 }
 
 const MAX_BYTES = 20 * 1024 * 1024;
-const USER_AGENT = "LokTantraUpdater/1.0 (+https://loktantra.161.118.167.148.nip.io)";
+const ROBOTS_MAX_BYTES = 512 * 1024;
+const MIN_GAP_MS = 1000;
+const MAX_GAP_MS = 30_000;
+const ROBOTS_TTL_MS = 24 * 3600_000;
+const ROBOTS_FAIL_TTL_MS = 5 * 60_000;
+/** Project name and URL only (no personal data). */
+export const USER_AGENT = "LokTantraUpdater/1.0 (+https://loktantra.161.118.167.148.nip.io)";
+const UA_TOKEN = "loktantraupdater";
 
-/** GET for adapters: 30 s timeout, 20 MB cap, throws on a non-2xx status. */
-export async function httpGet(url: string, accept = "*/*"): Promise<RawDoc & { status: number }> {
+/** Tests replace the clock; production never touches it. */
+export const clock = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) };
+
+export class RobotsDisallowedError extends Error {
+  constructor(readonly url: string, reason = "disallowed by robots.txt") { super(`GET ${url}: ${reason}`); this.name = "RobotsDisallowedError"; }
+}
+
+interface HostState { tail: Promise<void>; last: number; gap: number }
+interface Robots { rules: { allow: boolean; path: string }[]; delayMs: number; expires: number }
+const hosts = new Map<string, HostState>();
+const robotsCache = new Map<string, Robots>();
+const robotsPending = new Map<string, Promise<Robots>>();
+
+export function resetFetchState() { hosts.clear(); robotsCache.clear(); robotsPending.clear(); }
+
+/** Queues callers per host: each request starts at least `gap` ms after the previous one started. */
+function gate(host: string): Promise<void> {
+  const h = hosts.get(host) ?? { tail: Promise.resolve(), last: -Infinity, gap: MIN_GAP_MS };
+  hosts.set(host, h);
+  const turn = h.tail.then(async () => {
+    const wait = h.last + h.gap - clock.now();
+    if (wait > 0) await clock.sleep(wait);
+    h.last = clock.now();
+  });
+  h.tail = turn.catch(() => {});
+  return turn;
+}
+
+async function rawGet(url: string, accept: string) {
+  await gate(new URL(url).host);
   const res = await fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: accept }, signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) throw Object.assign(new Error(`GET ${url} failed: HTTP ${res.status}`), { httpStatus: res.status });
+  return res;
+}
+
+/** Longest-match Allow/Disallow for our token, else `*`; only the directives we honour. */
+export function parseRobots(text: string): Pick<Robots, "rules" | "delayMs"> {
+  const groups: { agents: string[]; rules: Robots["rules"]; delay: number }[] = [];
+  let cur: (typeof groups)[number] | null = null, inAgents = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const m = raw.replace(/#.*/, "").match(/^\s*([A-Za-z-]+)\s*:\s*(.*?)\s*$/);
+    if (!m) continue;
+    const k = m[1].toLowerCase(), v = m[2];
+    if (k === "user-agent") {
+      if (!inAgents) { cur = { agents: [], rules: [], delay: 0 }; groups.push(cur); }
+      cur!.agents.push(v.toLowerCase()); inAgents = true; continue;
+    }
+    inAgents = false;
+    if (!cur) continue;
+    if (k === "allow" || k === "disallow") { if (v) cur.rules.push({ allow: k === "allow", path: v }); } // empty Disallow = allow all
+    else if (k === "crawl-delay") cur.delay = Math.max(0, Number(v) || 0);
+  }
+  const g = groups.find((x) => x.agents.some((a) => a !== "*" && UA_TOKEN.includes(a))) ?? groups.find((x) => x.agents.includes("*"));
+  return { rules: g?.rules ?? [], delayMs: Math.min(MAX_GAP_MS, (g?.delay ?? 0) * 1000) };
+}
+
+const rulePattern = (path: string) => new RegExp("^" + path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\\$$/, "$"));
+
+export function robotsAllows(rules: Robots["rules"], pathAndQuery: string): boolean {
+  let best: { allow: boolean; len: number } | null = null;
+  for (const r of rules) {
+    if (rulePattern(r.path).test(pathAndQuery) && (!best || r.path.length > best.len || (r.path.length === best.len && r.allow))) best = { allow: r.allow, len: r.path.length };
+  }
+  return best?.allow ?? true;
+}
+
+/** robots.txt once per host, cached 24 h: 404/410 allow all; 401/403 and errors (cached 5 min) disallow all. */
+function robotsFor(u: URL): Promise<Robots> {
+  const hit = robotsCache.get(u.host);
+  if (hit && hit.expires > clock.now()) return Promise.resolve(hit);
+  let p = robotsPending.get(u.host); // concurrent first callers share one fetch
+  if (!p) { p = loadRobots(u).finally(() => robotsPending.delete(u.host)); robotsPending.set(u.host, p); }
+  return p;
+}
+
+async function loadRobots(u: URL): Promise<Robots> {
+  const set = (r: Omit<Robots, "expires">, ttl: number) => { const v = { ...r, expires: clock.now() + ttl }; robotsCache.set(u.host, v); return v; };
+  try {
+    const res = await rawGet(`${u.origin}/robots.txt`, "text/plain");
+    if (res.status === 404 || res.status === 410) return set({ rules: [], delayMs: 0 }, ROBOTS_TTL_MS);
+    if (!res.ok) return set({ rules: [{ allow: false, path: "/" }], delayMs: 0 }, res.status === 401 || res.status === 403 ? ROBOTS_TTL_MS : ROBOTS_FAIL_TTL_MS);
+    const parsed = parseRobots((await res.text()).slice(0, ROBOTS_MAX_BYTES));
+    const h = hosts.get(u.host);
+    if (h) h.gap = Math.max(MIN_GAP_MS, parsed.delayMs);
+    return set(parsed, ROBOTS_TTL_MS);
+  } catch {
+    return set({ rules: [{ allow: false, path: "/" }], delayMs: 0 }, ROBOTS_FAIL_TTL_MS);
+  }
+}
+
+/** The only way adapters reach the network: robots.txt honoured, 1 request/s per host, identifying User-Agent, 30 s timeout, 20 MB cap, throws on non-2xx. */
+export async function httpGet(url: string, accept = "*/*"): Promise<RawDoc & { status: number }> {
+  const u = new URL(url);
+  const robots = await robotsFor(u);
+  if (!robotsAllows(robots.rules, u.pathname + u.search)) throw new RobotsDisallowedError(url);
+  const res = await rawGet(url, accept);
+  if (!res.ok) {
+    const retryAfterSec = Number(res.headers.get("retry-after")) || undefined;
+    throw Object.assign(new Error(`GET ${url} failed: HTTP ${res.status}${retryAfterSec ? ` (retry-after ${retryAfterSec}s)` : ""}`), { httpStatus: res.status, retryAfterSec });
+  }
   if (Number(res.headers.get("content-length") ?? 0) > MAX_BYTES) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);
   const body = await res.text();
   if (body.length > MAX_BYTES) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);

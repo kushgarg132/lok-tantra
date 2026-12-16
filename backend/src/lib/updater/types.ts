@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import type { ScraperSource } from "@/types/observability";
 
 // Staged change pipeline (Architecture Decision 8, Story 5.1).
@@ -44,7 +45,11 @@ export interface SourceAdapter {
   id: string;
   scraperSource: ScraperSource;
   /** Cron pattern (registered by Story 5.2). */
-  schedule: string;
+  cadence: string;
+  /** Strict Zod schema of what parse() returns; the runner rejects any proposal outside it (Story 8.7, D17). */
+  schema: z.ZodTypeAny;
+  /** Top-level `after` keys holding free text: not scanned by the privacy test, always passed through redactPII() (Story 8.7). */
+  freeTextFields?: readonly string[];
   /** Zero parsed items is a failure when the previous run had items (checked by Story 5.2). */
   expectsItems: boolean;
   /** HTTP only; no DB writes, no AI. */

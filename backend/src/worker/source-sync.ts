@@ -97,7 +97,7 @@ export async function registerSourceSchedules(
   };
   for (const a of adapters) {
     const key = `${SCHEDULER_PREFIX}${a.id}`;
-    await attempt(key, () => queue.upsertJobScheduler(key, { pattern: a.schedule }, { name: "run", data: { adapterId: a.id } }));
+    await attempt(key, () => queue.upsertJobScheduler(key, { pattern: a.cadence }, { name: "run", data: { adapterId: a.id } }));
   }
   const wanted = new Set(adapters.map((a) => `${SCHEDULER_PREFIX}${a.id}`));
   await attempt("list", async () => {
