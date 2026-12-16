@@ -165,8 +165,8 @@ Claude Opus 5.5 (dev-story, worktree story-8-3)
 
 ### Debug Log References
 
-- Migration `20261217000000_jurisdiction_spine`: generated with `prisma migrate diff --script` (migrate dev is interactive), hand-edited so `layer`/`tier` are added nullable, backfilled, then `SET NOT NULL`. Tested on a throwaway Postgres seeded with the old schema's rows (36 StateUT, 9 Positions): all 9 got layer/tier A/India. `migrate diff --exit-code` = 0.
-- Timestamp 20261217000000 is a placeholder chosen to sort after Story 8.2's `drop_person_contact`; the lead may rename the folder to sit right after it.
+- Migration `20261216190000_jurisdiction_spine`: generated with `prisma migrate diff --script` (migrate dev is interactive), hand-edited so `layer`/`tier` are added nullable, backfilled, then `SET NOT NULL`. Tested on a throwaway Postgres seeded with the old schema's rows (36 StateUT, 9 Positions): all 9 got layer/tier A/India. `migrate diff --exit-code` = 0.
+- Timestamp renamed by the lead to 20261216190000 (after drop_person_contact).
 
 ### Completion Notes List
 
@@ -185,7 +185,7 @@ Claude Opus 5.5 (dev-story, worktree story-8-3)
 
 ### File List
 
-- backend/prisma/schema.prisma, backend/prisma/migrations/20261217000000_jurisdiction_spine/migration.sql
+- backend/prisma/schema.prisma, backend/prisma/migrations/20261216190000_jurisdiction_spine/migration.sql
 - backend/prisma/data/eci/{index.ts,states-uts.json,lok-sabha-pcs.json,rajya-sabha-seats.json}
 - backend/prisma/seed-jurisdictions.ts, backend/prisma/seed-external-ids.ts
 - backend/prisma/data/__tests__/{eci-files.test.ts,seed-jurisdictions.integration.test.ts}
