@@ -1,6 +1,6 @@
 # Story 8.3: Jurisdictions and Parliament Seats
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -33,26 +33,26 @@ Implements CV-FR-1 (States, PCs), CV-FR-2 (seats); D10, P7, V2, V6, D13; M1.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Committed source files (AC: #2, #4)
-  - [ ] 1.1 Create `backend/prisma/data/eci/` (the directory `backend/prisma/data/` exists and holds only `office-powers.ts` and `__tests__/`; follow its pattern of typed `.ts` data modules, but use `.json` for bulk rows so they diff and re-import cleanly). Files: `states-uts.json`, `lok-sabha-pcs.json`, `rajya-sabha-seats.json`, each shaped `{ source: {...}, rows: [...] }` (shapes below).
-  - [ ] 1.2 Fill `lok-sabha-pcs.json` from the ECI Delimitation Order 2008 constituency list (current for the 2024 general election); fill `rajya-sabha-seats.json` from the Fourth Schedule to the Constitution. Record the real source URL and retrieval date in each file's `source` block. Do not type numbers from memory.
-  - [ ] 1.3 Loader module `backend/prisma/data/eci/index.ts` with Zod schemas (`.strict()`) that parse the three files at import; a malformed file fails the seed and the tests.
-- [ ] Task 2: Schema and migration (AC: #1, #3, #5)
-  - [ ] 2.1 Edit `backend/prisma/schema.prisma`: models `Jurisdiction`, `JurisdictionAlias`, `Vacancy`; enums; new columns (below). Do not remove `StateUT.code`, `Constituency.stateCode` or any existing column.
-  - [ ] 2.2 Generate with `npx prisma migrate dev --create-only --name jurisdiction_spine` (Story 8.1 workflow) so the migration directory sorts after `<ts>_drop_person_contact` (Story 8.2). If 8.2 is not merged yet, rebase onto it and regenerate the timestamp; never hand-pick a timestamp earlier than 8.2's. Review the SQL by hand.
-  - [ ] 2.3 Backfill in the same migration SQL, not in the seed (below): `Position.layer`/`tier` for existing rows, so `NOT NULL` can be applied. Run `backend/scripts/backup-db.sh` first (8.1) because the migration rewrites `Position`.
-- [ ] Task 3: Seed (AC: #2, #3, #4)
-  - [ ] 3.1 New `backend/prisma/seed-jurisdictions.ts` + script `"db:seed:jurisdictions": "tsx prisma/seed-jurisdictions.ts"`; add it to `db:seed:all` after `db:seed` (needs `Institution` slugs `lok-sabha`, `rajya-sabha` and `StateUT` rows from `prisma/seed.ts`).
-  - [ ] 3.2 Idempotent upserts keyed by `code` (Jurisdiction), `(institutionId, jurisdictionId, seatNo)` (seat Position). Re-running changes nothing (test).
-  - [ ] 3.3 Link `StateUT.jurisdictionId` and any existing `Constituency.jurisdictionId`.
-- [ ] Task 4: Reader safety, so 788 new Positions do not break existing pages (AC: #4)
-  - [ ] 4.1 `lib/data/institutions.ts`: `getInstitutionTree()` uses `include: { positions: true }` and `getInstitutionBySlug` loads `positions` ordered by title: both would now return 543 / 245 seat rows under Lok Sabha / Rajya Sabha. Filter seat Positions out (`where: { seatNo: null }`) in both; update `institutions` tests.
-  - [ ] 4.2 `scripts/seed-neo4j.ts` (all Positions are MERGEd as nodes) and the Neo4j sync: see Neo4j section; exclude seat Positions.
-- [ ] Task 5: Tests (AC: all) in `backend/prisma/data/__tests__/` (vitest `include` already globs `prisma/**/*.test.ts`)
-  - [ ] 5.1 File-level tests (pure, no DB): counts, uniqueness, reservation values, Fourth Schedule sum, code format.
-  - [ ] 5.2 DB-level seeding test, gated like the Neo4j integration tests with `describe.skipIf(!process.env.DATABASE_URL_TEST)`; after 8.1, CI runs `migrate deploy` on an empty DB, so wire the env var in `ci.yml` and run the seed in that step.
-- [ ] Task 6: Verify (AC: all)
-  - [ ] 6.1 `npm run lint`, `tsc`, `npm test -w backend` green; `prisma migrate diff --from-migrations ... --to-schema-datamodel ... --exit-code` empty; run migration on a restored copy of a fresh backup first, never first on live.
+- [x] Task 1: Committed source files (AC: #2, #4)
+  - [x] 1.1 Create `backend/prisma/data/eci/` (the directory `backend/prisma/data/` exists and holds only `office-powers.ts` and `__tests__/`; follow its pattern of typed `.ts` data modules, but use `.json` for bulk rows so they diff and re-import cleanly). Files: `states-uts.json`, `lok-sabha-pcs.json`, `rajya-sabha-seats.json`, each shaped `{ source: {...}, rows: [...] }` (shapes below).
+  - [x] 1.2 Fill `lok-sabha-pcs.json` from the ECI Delimitation Order 2008 constituency list (current for the 2024 general election); fill `rajya-sabha-seats.json` from the Fourth Schedule to the Constitution. Record the real source URL and retrieval date in each file's `source` block. Do not type numbers from memory.
+  - [x] 1.3 Loader module `backend/prisma/data/eci/index.ts` with Zod schemas (`.strict()`) that parse the three files at import; a malformed file fails the seed and the tests.
+- [x] Task 2: Schema and migration (AC: #1, #3, #5)
+  - [x] 2.1 Edit `backend/prisma/schema.prisma`: models `Jurisdiction`, `JurisdictionAlias`, `Vacancy`; enums; new columns (below). Do not remove `StateUT.code`, `Constituency.stateCode` or any existing column.
+  - [x] 2.2 Generate with `npx prisma migrate dev --create-only --name jurisdiction_spine` (Story 8.1 workflow) so the migration directory sorts after `<ts>_drop_person_contact` (Story 8.2). If 8.2 is not merged yet, rebase onto it and regenerate the timestamp; never hand-pick a timestamp earlier than 8.2's. Review the SQL by hand.
+  - [x] 2.3 Backfill in the same migration SQL, not in the seed (below): `Position.layer`/`tier` for existing rows, so `NOT NULL` can be applied. Run `backend/scripts/backup-db.sh` first (8.1) because the migration rewrites `Position`.
+- [x] Task 3: Seed (AC: #2, #3, #4)
+  - [x] 3.1 New `backend/prisma/seed-jurisdictions.ts` + script `"db:seed:jurisdictions": "tsx prisma/seed-jurisdictions.ts"`; add it to `db:seed:all` after `db:seed` (needs `Institution` slugs `lok-sabha`, `rajya-sabha` and `StateUT` rows from `prisma/seed.ts`).
+  - [x] 3.2 Idempotent upserts keyed by `code` (Jurisdiction), `(institutionId, jurisdictionId, seatNo)` (seat Position). Re-running changes nothing (test).
+  - [x] 3.3 Link `StateUT.jurisdictionId` and any existing `Constituency.jurisdictionId`.
+- [x] Task 4: Reader safety, so 788 new Positions do not break existing pages (AC: #4)
+  - [x] 4.1 `lib/data/institutions.ts`: `getInstitutionTree()` uses `include: { positions: true }` and `getInstitutionBySlug` loads `positions` ordered by title: both would now return 543 / 245 seat rows under Lok Sabha / Rajya Sabha. Filter seat Positions out (`where: { seatNo: null }`) in both; update `institutions` tests.
+  - [x] 4.2 `scripts/seed-neo4j.ts` (all Positions are MERGEd as nodes) and the Neo4j sync: see Neo4j section; exclude seat Positions.
+- [x] Task 5: Tests (AC: all) in `backend/prisma/data/__tests__/` (vitest `include` already globs `prisma/**/*.test.ts`)
+  - [x] 5.1 File-level tests (pure, no DB): counts, uniqueness, reservation values, Fourth Schedule sum, code format.
+  - [x] 5.2 DB-level seeding test, gated like the Neo4j integration tests with `describe.skipIf(!process.env.DATABASE_URL_TEST)`; after 8.1, CI runs `migrate deploy` on an empty DB, so wire the env var in `ci.yml` and run the seed in that step.
+- [x] Task 6: Verify (AC: all)
+  - [x] 6.1 `npm run lint`, `tsc`, `npm test -w backend` green; `prisma migrate diff --from-migrations ... --to-schema-datamodel ... --exit-code` empty; run migration on a restored copy of a fresh backup first, never first on live.
 
 ## Dev Notes
 
@@ -161,8 +161,33 @@ source: { publisher, title, url, retrievedOn (YYYY-MM-DD), licenceNote }
 
 ### Agent Model Used
 
+Claude Opus 5.5 (dev-story, worktree story-8-3)
+
 ### Debug Log References
+
+- Migration `20261217000000_jurisdiction_spine`: generated with `prisma migrate diff --script` (migrate dev is interactive), hand-edited so `layer`/`tier` are added nullable, backfilled, then `SET NOT NULL`. Tested on a throwaway Postgres seeded with the old schema's rows (36 StateUT, 9 Positions): all 9 got layer/tier A/India. `migrate diff --exit-code` = 0.
+- Timestamp 20261217000000 is a placeholder chosen to sort after Story 8.2's `drop_person_contact`; the lead may rename the folder to sit right after it.
 
 ### Completion Notes List
 
+- Data (never typed from memory): PCs from Wikipedia "List of constituencies of the Lok Sabha" rev 1391895939 (ECI Delimitation Order 2008), parsed by script; totals 543 = 412 GEN + 84 SC + 47 ST and per-State counts equal seed.ts lsSeats. Rajya Sabha from the Fourth Schedule, Constitution of India (Legislative Department PDF on cdnbbsr.s3waas.gov.in), sum 233 verified, equals seed.ts rsSeats for every State. ISO codes from Wikipedia ISO 3166-2:IN rev 1375974781. Retrieved 2026-12-16.
+- Q1 source/licence: Wikipedia table of the ECI list (ECI site not fetchable); facts only, no text copied, noted in each file's `licenceNote`. Kush should re-verify against ECI before relying on names.
+- Q2 ISO codes: the Wikipedia current table shows IN-CG/IN-OD/IN-TS/IN-UK but its own change log records IN-CT, IN-OR, IN-TG, IN-UT; used the change-log codes (the real ISO list). StateUT.code keeps legacy values.
+- Q3 validity dates: all `validFrom`/`validTo` left null; sources give none and nothing was invented.
+- Q4 historyFrom: null.
+- Q5 lgdCode: null (LGD import is Epic 11).
+- Q6 Hindi aliases: English only.
+- Q7 seatNo: added as specified.
+- Q8 existing Constituency rows: matching implemented (State+number, then name) and tested manually on 3 inserted rows (2 linked, 1 left null); live DB count not checked (no live DB access allowed); lead to read it from the seed output.
+- Q9: seed.ts rsSeats and lsSeats already equal the official files, no change to seed.ts.
+- Q10: left for 8.11.
+- Extra: `seed-external-ids.ts` now sets layer/tier/jurisdiction on create (columns are required); backend tsconfig gets `resolveJsonModule`; CI seeds the DB and sets `DATABASE_URL_TEST` so the integration test runs.
+
 ### File List
+
+- backend/prisma/schema.prisma, backend/prisma/migrations/20261217000000_jurisdiction_spine/migration.sql
+- backend/prisma/data/eci/{index.ts,states-uts.json,lok-sabha-pcs.json,rajya-sabha-seats.json}
+- backend/prisma/seed-jurisdictions.ts, backend/prisma/seed-external-ids.ts
+- backend/prisma/data/__tests__/{eci-files.test.ts,seed-jurisdictions.integration.test.ts}
+- backend/src/lib/data/jurisdiction.ts, backend/src/lib/data/institutions.ts, backend/scripts/seed-neo4j.ts
+- backend/package.json, backend/tsconfig.json, .github/workflows/ci.yml

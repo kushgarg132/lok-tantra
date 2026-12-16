@@ -1,0 +1,136 @@
+{
+ "source": {
+  "publisher": "Legislative Department, Ministry of Law and Justice, Government of India",
+  "title": "The Constitution of India (as on May 2022, incl. 105th Amendment), Fourth Schedule, Allocation of seats in the Council of States, p. 273-275; Total [233]",
+  "url": "https://cdnbbsr.s3waas.gov.in/s380537a945c7aaa788ccfcdf1b99b5d8f/uploads/2023/05/2023050195.pdf",
+  "retrievedOn": "2026-12-16",
+  "licenceNote": "Text of the Constitution, Government of India publication. Later amendments to the Schedule: none known after the J&K Reorganisation Act 2019 and Andhra Pradesh Reorganisation Act 2014 entries it lists"
+ },
+ "states": [
+  {
+   "stateIso": "IN-AP",
+   "seats": 11
+  },
+  {
+   "stateIso": "IN-TG",
+   "seats": 7
+  },
+  {
+   "stateIso": "IN-AS",
+   "seats": 7
+  },
+  {
+   "stateIso": "IN-BR",
+   "seats": 16
+  },
+  {
+   "stateIso": "IN-JH",
+   "seats": 6
+  },
+  {
+   "stateIso": "IN-GA",
+   "seats": 1
+  },
+  {
+   "stateIso": "IN-GJ",
+   "seats": 11
+  },
+  {
+   "stateIso": "IN-HR",
+   "seats": 5
+  },
+  {
+   "stateIso": "IN-KL",
+   "seats": 9
+  },
+  {
+   "stateIso": "IN-MP",
+   "seats": 11
+  },
+  {
+   "stateIso": "IN-CT",
+   "seats": 5
+  },
+  {
+   "stateIso": "IN-TN",
+   "seats": 18
+  },
+  {
+   "stateIso": "IN-MH",
+   "seats": 19
+  },
+  {
+   "stateIso": "IN-KA",
+   "seats": 12
+  },
+  {
+   "stateIso": "IN-OR",
+   "seats": 10
+  },
+  {
+   "stateIso": "IN-PB",
+   "seats": 7
+  },
+  {
+   "stateIso": "IN-RJ",
+   "seats": 10
+  },
+  {
+   "stateIso": "IN-UP",
+   "seats": 31
+  },
+  {
+   "stateIso": "IN-UT",
+   "seats": 3
+  },
+  {
+   "stateIso": "IN-WB",
+   "seats": 16
+  },
+  {
+   "stateIso": "IN-NL",
+   "seats": 1
+  },
+  {
+   "stateIso": "IN-HP",
+   "seats": 3
+  },
+  {
+   "stateIso": "IN-MN",
+   "seats": 1
+  },
+  {
+   "stateIso": "IN-TR",
+   "seats": 1
+  },
+  {
+   "stateIso": "IN-ML",
+   "seats": 1
+  },
+  {
+   "stateIso": "IN-SK",
+   "seats": 1
+  },
+  {
+   "stateIso": "IN-MZ",
+   "seats": 1
+  },
+  {
+   "stateIso": "IN-AR",
+   "seats": 1
+  },
+  {
+   "stateIso": "IN-DL",
+   "seats": 3
+  },
+  {
+   "stateIso": "IN-PY",
+   "seats": 1
+  },
+  {
+   "stateIso": "IN-JK",
+   "seats": 4
+  }
+ ],
+ "nominated": 12
+}

@@ -25,7 +25,8 @@ export async function getInstitutionBySlug(slug: string, { childrenLimit = 20, p
     include: {
       children:  { take: childrenLimit, orderBy: { name: "asc" } },
       parent:    true,
-      positions: { take: positionsLimit, orderBy: { title: "asc" } },
+      // Offices only: seat Positions (seatNo set, Story 8.3) are 788 rows that belong to the constituency views.
+      positions: { where: { seatNo: null }, take: positionsLimit, orderBy: { title: "asc" } },
     },
   });
 
@@ -43,7 +44,7 @@ export async function getInstitutionBySlug(slug: string, { childrenLimit = 20, p
 export async function getInstitutionTree() {
   const all = await prisma.institution.findMany({
     include: {
-      positions: true,
+      positions: { where: { seatNo: null } },
     },
     orderBy: { name: "asc" },
   });

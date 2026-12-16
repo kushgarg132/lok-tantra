@@ -1,0 +1,3269 @@
+{
+ "source": {
+  "publisher": "Election Commission of India Delimitation Order 2008 constituencies, as tabulated on Wikipedia (revision 1391895939); J&K 5 and Ladakh 1 as in force for the 2024 general election",
+  "title": "List of constituencies of the Lok Sabha",
+  "url": "https://en.wikipedia.org/wiki/List_of_constituencies_of_the_Lok_Sabha",
+  "retrievedOn": "2026-12-16",
+  "licenceNote": "Constituency numbers, names and reservation are public electoral facts; the page's totals (412 general, 84 SC, 47 ST, 543) match ECI. Page text CC BY-SA 4.0, not copied"
+ },
+ "rows": [
+  {
+   "stateIso": "IN-AN",
+   "number": 1,
+   "name": "Andaman and Nicobar Islands",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 1,
+   "name": "Araku",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 2,
+   "name": "Srikakulam",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 3,
+   "name": "Vizianagaram",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 4,
+   "name": "Visakhapatnam",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 5,
+   "name": "Anakapalli",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 6,
+   "name": "Kakinada",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 7,
+   "name": "Amalapuram",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 8,
+   "name": "Rajahmundry",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 9,
+   "name": "Narasapuram",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 10,
+   "name": "Eluru",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 11,
+   "name": "Machilipatnam",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 12,
+   "name": "Vijayawada",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 13,
+   "name": "Guntur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 14,
+   "name": "Narasaraopet",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 15,
+   "name": "Bapatla",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 16,
+   "name": "Ongole",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 17,
+   "name": "Nandyal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 18,
+   "name": "Kurnool",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 19,
+   "name": "Anantapur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 20,
+   "name": "Hindupur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 21,
+   "name": "Kadapa",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 22,
+   "name": "Nellore",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 23,
+   "name": "Tirupati",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 24,
+   "name": "Rajampet",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AP",
+   "number": 25,
+   "name": "Chittoor",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-AR",
+   "number": 1,
+   "name": "Arunachal West",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AR",
+   "number": 2,
+   "name": "Arunachal East",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 1,
+   "name": "Kokrajhar",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 2,
+   "name": "Dhubri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 3,
+   "name": "Barpeta",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 4,
+   "name": "Darrang-Udalguri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 5,
+   "name": "Guwahati",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 6,
+   "name": "Diphu",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 7,
+   "name": "Karimganj",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 8,
+   "name": "Silchar",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 9,
+   "name": "Nagaon",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 10,
+   "name": "Kaziranga",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 11,
+   "name": "Sonitpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 12,
+   "name": "Lakhimpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 13,
+   "name": "Dibrugarh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-AS",
+   "number": 14,
+   "name": "Jorhat",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 1,
+   "name": "Valmiki Nagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 2,
+   "name": "Paschim Champaran",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 3,
+   "name": "Purvi Champaran",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 4,
+   "name": "Sheohar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 5,
+   "name": "Sitamarhi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 6,
+   "name": "Madhubani",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 7,
+   "name": "Jhanjharpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 8,
+   "name": "Supaul",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 9,
+   "name": "Araria",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 10,
+   "name": "Kishanganj",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 11,
+   "name": "Katihar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 12,
+   "name": "Purnia",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 13,
+   "name": "Madhepura",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 14,
+   "name": "Darbhanga",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 15,
+   "name": "Muzaffarpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 16,
+   "name": "Vaishali",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 17,
+   "name": "Gopalganj",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 18,
+   "name": "Siwan",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 19,
+   "name": "Maharajganj",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 20,
+   "name": "Saran",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 21,
+   "name": "Hajipur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 22,
+   "name": "Ujiarpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 23,
+   "name": "Samastipur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 24,
+   "name": "Begusarai",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 25,
+   "name": "Khagaria",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 26,
+   "name": "Bhagalpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 27,
+   "name": "Banka",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 28,
+   "name": "Munger",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 29,
+   "name": "Nalanda",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 30,
+   "name": "Patna Sahib",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 31,
+   "name": "Pataliputra",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 32,
+   "name": "Arrah",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 33,
+   "name": "Buxar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 34,
+   "name": "Sasaram",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 35,
+   "name": "Karakat",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 36,
+   "name": "Jahanabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 37,
+   "name": "Aurangabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 38,
+   "name": "Gaya",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 39,
+   "name": "Nawada",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-BR",
+   "number": 40,
+   "name": "Jamui",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-CH",
+   "number": 1,
+   "name": "Chandigarh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 1,
+   "name": "Sarguja",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 2,
+   "name": "Raigarh",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 3,
+   "name": "Janjgir–Champa",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 4,
+   "name": "Korba",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 5,
+   "name": "Bilaspur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 6,
+   "name": "Rajnandgaon",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 7,
+   "name": "Durg",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 8,
+   "name": "Raipur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 9,
+   "name": "Mahasamund",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 10,
+   "name": "Bastar",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-CT",
+   "number": 11,
+   "name": "Kanker",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-DH",
+   "number": 1,
+   "name": "Daman and Diu",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-DH",
+   "number": 2,
+   "name": "Dadra and Nagar Haveli",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-DL",
+   "number": 1,
+   "name": "Chandni Chowk",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-DL",
+   "number": 2,
+   "name": "North East Delhi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-DL",
+   "number": 3,
+   "name": "East Delhi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-DL",
+   "number": 4,
+   "name": "New Delhi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-DL",
+   "number": 5,
+   "name": "North West Delhi",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-DL",
+   "number": 6,
+   "name": "West Delhi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-DL",
+   "number": 7,
+   "name": "South Delhi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GA",
+   "number": 1,
+   "name": "North Goa",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GA",
+   "number": 2,
+   "name": "South Goa",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 1,
+   "name": "Kachchh",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 2,
+   "name": "Banaskantha",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 3,
+   "name": "Patan",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 4,
+   "name": "Mahesana",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 5,
+   "name": "Sabarkantha",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 6,
+   "name": "Gandhinagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 7,
+   "name": "Ahmedabad East",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 8,
+   "name": "Ahmedabad West",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 9,
+   "name": "Surendranagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 10,
+   "name": "Rajkot",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 11,
+   "name": "Porbandar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 12,
+   "name": "Jamnagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 13,
+   "name": "Junagadh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 14,
+   "name": "Amreli",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 15,
+   "name": "Bhavnagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 16,
+   "name": "Anand",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 17,
+   "name": "Kheda",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 18,
+   "name": "Panchmahal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 19,
+   "name": "Dahod",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 20,
+   "name": "Vadodara",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 21,
+   "name": "Chhota Udaipur",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 22,
+   "name": "Bharuch",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 23,
+   "name": "Bardoli",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 24,
+   "name": "Surat",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 25,
+   "name": "Navsari",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-GJ",
+   "number": 26,
+   "name": "Valsad",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-HR",
+   "number": 1,
+   "name": "Ambala",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-HR",
+   "number": 2,
+   "name": "Kurukshetra",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HR",
+   "number": 3,
+   "name": "Sirsa",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-HR",
+   "number": 4,
+   "name": "Hisar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HR",
+   "number": 5,
+   "name": "Karnal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HR",
+   "number": 6,
+   "name": "Sonipat",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HR",
+   "number": 7,
+   "name": "Rohtak",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HR",
+   "number": 8,
+   "name": "Bhiwani–Mahendragarh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HR",
+   "number": 9,
+   "name": "Gurgaon",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HR",
+   "number": 10,
+   "name": "Faridabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HP",
+   "number": 1,
+   "name": "Kangra",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HP",
+   "number": 2,
+   "name": "Mandi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HP",
+   "number": 3,
+   "name": "Hamirpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-HP",
+   "number": 4,
+   "name": "Shimla",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-JK",
+   "number": 1,
+   "name": "Baramulla",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JK",
+   "number": 2,
+   "name": "Srinagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JK",
+   "number": 3,
+   "name": "Anantnag–Rajouri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JK",
+   "number": 4,
+   "name": "Udhampur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JK",
+   "number": 5,
+   "name": "Jammu",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 1,
+   "name": "Rajmahal",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 2,
+   "name": "Dumka",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 3,
+   "name": "Godda",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 4,
+   "name": "Chatra",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 5,
+   "name": "Koderma",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 6,
+   "name": "Giridih",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 7,
+   "name": "Dhanbad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 8,
+   "name": "Ranchi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 9,
+   "name": "Jamshedpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 10,
+   "name": "Singhbhum",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 11,
+   "name": "Khunti",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 12,
+   "name": "Lohardaga",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 13,
+   "name": "Palamu",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-JH",
+   "number": 14,
+   "name": "Hazaribagh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 1,
+   "name": "Chikkodi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 2,
+   "name": "Belgaum",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 3,
+   "name": "Bagalkot",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 4,
+   "name": "Bijapur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 5,
+   "name": "Gulbarga",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 6,
+   "name": "Raichur",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 7,
+   "name": "Bidar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 8,
+   "name": "Koppal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 9,
+   "name": "Bellary",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 10,
+   "name": "Haveri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 11,
+   "name": "Dharwad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 12,
+   "name": "Uttara Kannada",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 13,
+   "name": "Davanagere",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 14,
+   "name": "Shimoga",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 15,
+   "name": "Udupi Chikmagalur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 16,
+   "name": "Hassan",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 17,
+   "name": "Dakshina Kannada",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 18,
+   "name": "Chitradurga",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 19,
+   "name": "Tumkur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 20,
+   "name": "Mandya",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 21,
+   "name": "Mysore",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 22,
+   "name": "Chamarajanagar",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 23,
+   "name": "Bangalore Rural",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 24,
+   "name": "Bangalore North",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 25,
+   "name": "Bangalore Central",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 26,
+   "name": "Bangalore South",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 27,
+   "name": "Chikballapur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KA",
+   "number": 28,
+   "name": "Kolar",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 1,
+   "name": "Kasaragod",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 2,
+   "name": "Kannur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 3,
+   "name": "Vatakara",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 4,
+   "name": "Wayanad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 5,
+   "name": "Kozhikode",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 6,
+   "name": "Malappuram",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 7,
+   "name": "Ponnani",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 8,
+   "name": "Palakkad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 9,
+   "name": "Alathur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 10,
+   "name": "Thrissur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 11,
+   "name": "Chalakudy",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 12,
+   "name": "Ernakulam",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 13,
+   "name": "Idukki",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 14,
+   "name": "Kottayam",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 15,
+   "name": "Alappuzha",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 16,
+   "name": "Mavelikara",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 17,
+   "name": "Pathanamthitta",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 18,
+   "name": "Kollam",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 19,
+   "name": "Attingal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-KL",
+   "number": 20,
+   "name": "Thiruvananthapuram",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-LA",
+   "number": 1,
+   "name": "Ladakh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-LD",
+   "number": 1,
+   "name": "Lakshadweep",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 1,
+   "name": "Morena",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 2,
+   "name": "Bhind",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 3,
+   "name": "Gwalior",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 4,
+   "name": "Guna",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 5,
+   "name": "Sagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 6,
+   "name": "Tikamgarh",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 7,
+   "name": "Damoh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 8,
+   "name": "Khajuraho",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 9,
+   "name": "Satna",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 10,
+   "name": "Rewa",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 11,
+   "name": "Sidhi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 12,
+   "name": "Shahdol",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 13,
+   "name": "Jabalpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 14,
+   "name": "Mandla",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 15,
+   "name": "Balaghat",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 16,
+   "name": "Chhindwara",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 17,
+   "name": "Hoshangabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 18,
+   "name": "Vidisha",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 19,
+   "name": "Bhopal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 20,
+   "name": "Rajgarh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 21,
+   "name": "Dewas",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 22,
+   "name": "Ujjain",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 23,
+   "name": "Mandsaur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 24,
+   "name": "Ratlam",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 25,
+   "name": "Dhar",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 26,
+   "name": "Indore",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 27,
+   "name": "Khargone",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 28,
+   "name": "Khandwa",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MP",
+   "number": 29,
+   "name": "Betul",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 1,
+   "name": "Nandurbar",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 2,
+   "name": "Dhule",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 3,
+   "name": "Jalgaon",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 4,
+   "name": "Raver",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 5,
+   "name": "Buldhana",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 6,
+   "name": "Akola",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 7,
+   "name": "Amravati",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 8,
+   "name": "Wardha",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 9,
+   "name": "Ramtek",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 10,
+   "name": "Nagpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 11,
+   "name": "Bhandara–Gondiya",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 12,
+   "name": "Gadchiroli–Chimur",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 13,
+   "name": "Chandrapur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 14,
+   "name": "Yavatmal–Washim",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 15,
+   "name": "Hingoli",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 16,
+   "name": "Nanded",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 17,
+   "name": "Parbhani",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 18,
+   "name": "Jalna",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 19,
+   "name": "Aurangabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 20,
+   "name": "Dindori",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 21,
+   "name": "Nashik",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 22,
+   "name": "Palghar",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 23,
+   "name": "Bhiwandi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 24,
+   "name": "Kalyan",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 25,
+   "name": "Thane",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 26,
+   "name": "Mumbai North",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 27,
+   "name": "Mumbai North West",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 28,
+   "name": "Mumbai North East",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 29,
+   "name": "Mumbai North Central",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 30,
+   "name": "Mumbai South Central",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 31,
+   "name": "Mumbai South",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 32,
+   "name": "Raigad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 33,
+   "name": "Maval",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 34,
+   "name": "Pune",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 35,
+   "name": "Baramati",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 36,
+   "name": "Shirur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 37,
+   "name": "Ahmednagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 38,
+   "name": "Shirdi",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 39,
+   "name": "Beed",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 40,
+   "name": "Osmanabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 41,
+   "name": "Latur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 42,
+   "name": "Solapur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 43,
+   "name": "Madha",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 44,
+   "name": "Sangli",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 45,
+   "name": "Satara",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 46,
+   "name": "Ratnagiri–Sindhudurg",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 47,
+   "name": "Kolhapur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MH",
+   "number": 48,
+   "name": "Hatkanangle",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MN",
+   "number": 1,
+   "name": "Inner Manipur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-MN",
+   "number": 2,
+   "name": "Outer Manipur",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-ML",
+   "number": 1,
+   "name": "Shillong",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-ML",
+   "number": 2,
+   "name": "Tura",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-MZ",
+   "number": 1,
+   "name": "Mizoram",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-NL",
+   "number": 1,
+   "name": "Nagaland",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 1,
+   "name": "Bargarh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 2,
+   "name": "Sundargarh",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 3,
+   "name": "Sambalpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 4,
+   "name": "Keonjhar",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 5,
+   "name": "Mayurbhanj",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 6,
+   "name": "Balasore",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 7,
+   "name": "Bhadrak",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 8,
+   "name": "Jajpur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 9,
+   "name": "Dhenkanal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 10,
+   "name": "Bolangir",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 11,
+   "name": "Kalahandi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 12,
+   "name": "Nabarangpur",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 13,
+   "name": "Kandhamal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 14,
+   "name": "Cuttack",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 15,
+   "name": "Kendrapara",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 16,
+   "name": "Jagatsinghpur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 17,
+   "name": "Puri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 18,
+   "name": "Bhubaneswar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 19,
+   "name": "Aska",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 20,
+   "name": "Berhampur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-OR",
+   "number": 21,
+   "name": "Koraput",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-PY",
+   "number": 1,
+   "name": "Puducherry",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 1,
+   "name": "Gurdaspur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 2,
+   "name": "Amritsar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 3,
+   "name": "Khadoor Sahib",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 4,
+   "name": "Jalandhar",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 5,
+   "name": "Hoshiarpur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 6,
+   "name": "Anandpur Sahib",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 7,
+   "name": "Ludhiana",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 8,
+   "name": "Fatehgarh Sahib",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 9,
+   "name": "Faridkot",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 10,
+   "name": "Firozpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 11,
+   "name": "Bathinda",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 12,
+   "name": "Sangrur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-PB",
+   "number": 13,
+   "name": "Patiala",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 1,
+   "name": "Ganganagar",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 2,
+   "name": "Bikaner",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 3,
+   "name": "Churu",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 4,
+   "name": "Jhunjhunu",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 5,
+   "name": "Sikar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 6,
+   "name": "Jaipur Rural",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 7,
+   "name": "Jaipur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 8,
+   "name": "Alwar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 9,
+   "name": "Bharatpur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 10,
+   "name": "Karauli–Dholpur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 11,
+   "name": "Dausa",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 12,
+   "name": "Tonk–Sawai Madhopur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 13,
+   "name": "Ajmer",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 14,
+   "name": "Nagaur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 15,
+   "name": "Pali",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 16,
+   "name": "Jodhpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 17,
+   "name": "Barmer",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 18,
+   "name": "Jalore",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 19,
+   "name": "Udaipur",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 20,
+   "name": "Banswara",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 21,
+   "name": "Chittorgarh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 22,
+   "name": "Rajsamand",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 23,
+   "name": "Bhilwara",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 24,
+   "name": "Kota",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-RJ",
+   "number": 25,
+   "name": "Jhalawar–Baran",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-SK",
+   "number": 1,
+   "name": "Sikkim",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 1,
+   "name": "Thiruvallur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 2,
+   "name": "Chennai North",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 3,
+   "name": "Chennai South",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 4,
+   "name": "Chennai Central",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 5,
+   "name": "Sriperumbudur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 6,
+   "name": "Kancheepuram",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 7,
+   "name": "Arakkonam",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 8,
+   "name": "Vellore",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 9,
+   "name": "Krishnagiri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 10,
+   "name": "Dharmapuri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 11,
+   "name": "Tiruvannamalai",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 12,
+   "name": "Arani",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 13,
+   "name": "Villupuram",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 14,
+   "name": "Kallakurichi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 15,
+   "name": "Salem",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 16,
+   "name": "Namakkal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 17,
+   "name": "Erode",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 18,
+   "name": "Tiruppur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 19,
+   "name": "Nilgiris",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 20,
+   "name": "Coimbatore",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 21,
+   "name": "Pollachi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 22,
+   "name": "Dindigul",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 23,
+   "name": "Karur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 24,
+   "name": "Tiruchirappalli",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 25,
+   "name": "Perambalur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 26,
+   "name": "Cuddalore",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 27,
+   "name": "Chidambaram",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 28,
+   "name": "Mayiladuthurai",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 29,
+   "name": "Nagapattinam",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 30,
+   "name": "Thanjavur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 31,
+   "name": "Sivaganga",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 32,
+   "name": "Madurai",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 33,
+   "name": "Theni",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 34,
+   "name": "Virudhunagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 35,
+   "name": "Ramanathapuram",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 36,
+   "name": "Thoothukkudi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 37,
+   "name": "Tenkasi",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 38,
+   "name": "Tirunelveli",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TN",
+   "number": 39,
+   "name": "Kanniyakumari",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 1,
+   "name": "Adilabad",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 2,
+   "name": "Peddapalle",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 3,
+   "name": "Karimnagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 4,
+   "name": "Nizamabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 5,
+   "name": "Zahirabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 6,
+   "name": "Medak",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 7,
+   "name": "Malkajgiri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 8,
+   "name": "Secunderabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 9,
+   "name": "Hyderabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 10,
+   "name": "Chevella",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 11,
+   "name": "Mahbubnagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 12,
+   "name": "Nagarkurnool",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 13,
+   "name": "Nalgonda",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 14,
+   "name": "Bhongir",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 15,
+   "name": "Warangal",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 16,
+   "name": "Mahabubabad",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-TG",
+   "number": 17,
+   "name": "Khammam",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TR",
+   "number": 1,
+   "name": "Tripura West",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-TR",
+   "number": 2,
+   "name": "Tripura East",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 1,
+   "name": "Saharanpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 2,
+   "name": "Kairana",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 3,
+   "name": "Muzaffarnagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 4,
+   "name": "Bijnor",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 5,
+   "name": "Nagina",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 6,
+   "name": "Moradabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 7,
+   "name": "Rampur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 8,
+   "name": "Sambhal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 9,
+   "name": "Amroha",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 10,
+   "name": "Meerut",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 11,
+   "name": "Baghpat",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 12,
+   "name": "Ghaziabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 13,
+   "name": "Gautam Buddha Nagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 14,
+   "name": "Bulandshahr",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 15,
+   "name": "Aligarh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 16,
+   "name": "Hathras",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 17,
+   "name": "Mathura",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 18,
+   "name": "Agra",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 19,
+   "name": "Fatehpur Sikri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 20,
+   "name": "Firozabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 21,
+   "name": "Mainpuri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 22,
+   "name": "Etah",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 23,
+   "name": "Badaun",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 24,
+   "name": "Aonla",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 25,
+   "name": "Bareilly",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 26,
+   "name": "Pilibhit",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 27,
+   "name": "Shahjahanpur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 28,
+   "name": "Kheri",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 29,
+   "name": "Dhaurahra",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 30,
+   "name": "Sitapur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 31,
+   "name": "Hardoi",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 32,
+   "name": "Misrikh",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 33,
+   "name": "Unnao",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 34,
+   "name": "Mohanlalganj",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 35,
+   "name": "Lucknow",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 36,
+   "name": "Rae Bareli",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 37,
+   "name": "Amethi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 38,
+   "name": "Sultanpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 39,
+   "name": "Pratapgarh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 40,
+   "name": "Farrukhabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 41,
+   "name": "Etawah",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 42,
+   "name": "Kannauj",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 43,
+   "name": "Kanpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 44,
+   "name": "Akbarpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 45,
+   "name": "Jalaun",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 46,
+   "name": "Jhansi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 47,
+   "name": "Hamirpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 48,
+   "name": "Banda",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 49,
+   "name": "Fatehpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 50,
+   "name": "Kaushambi",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 51,
+   "name": "Phulpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 52,
+   "name": "Allahabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 53,
+   "name": "Barabanki",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 54,
+   "name": "Faizabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 55,
+   "name": "Ambedkar Nagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 56,
+   "name": "Bahraich",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 57,
+   "name": "Kaiserganj",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 58,
+   "name": "Shrawasti",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 59,
+   "name": "Gonda",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 60,
+   "name": "Domariyaganj",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 61,
+   "name": "Basti",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 62,
+   "name": "Sant Kabir Nagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 63,
+   "name": "Maharajganj",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 64,
+   "name": "Gorakhpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 65,
+   "name": "Kushi Nagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 66,
+   "name": "Deoria",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 67,
+   "name": "Bansgaon",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 68,
+   "name": "Lalganj",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 69,
+   "name": "Azamgarh",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 70,
+   "name": "Ghosi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 71,
+   "name": "Salempur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 72,
+   "name": "Ballia",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 73,
+   "name": "Jaunpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 74,
+   "name": "Machhlishahr",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 75,
+   "name": "Ghazipur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 76,
+   "name": "Chandauli",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 77,
+   "name": "Varanasi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 78,
+   "name": "Bhadohi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 79,
+   "name": "Mirzapur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UP",
+   "number": 80,
+   "name": "Robertsganj",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UT",
+   "number": 1,
+   "name": "Tehri Garhwal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UT",
+   "number": 2,
+   "name": "Garhwal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UT",
+   "number": 3,
+   "name": "Almora",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-UT",
+   "number": 4,
+   "name": "Nainital–Udhamsingh Nagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-UT",
+   "number": 5,
+   "name": "Haridwar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 1,
+   "name": "Cooch Behar",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 2,
+   "name": "Alipurduars",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 3,
+   "name": "Jalpaiguri",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 4,
+   "name": "Darjeeling",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 5,
+   "name": "Raiganj",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 6,
+   "name": "Balurghat",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 7,
+   "name": "Maldaha Uttar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 8,
+   "name": "Maldaha Dakshin",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 9,
+   "name": "Jangipur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 10,
+   "name": "Baharampur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 11,
+   "name": "Murshidabad",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 12,
+   "name": "Krishnanagar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 13,
+   "name": "Ranaghat",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 14,
+   "name": "Bangaon",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 15,
+   "name": "Barrackpore",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 16,
+   "name": "Dum Dum",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 17,
+   "name": "Barasat",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 18,
+   "name": "Basirhat",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 19,
+   "name": "Jaynagar",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 20,
+   "name": "Mathurapur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 21,
+   "name": "Diamond Harbour",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 22,
+   "name": "Jadavpur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 23,
+   "name": "Kolkata Dakshin",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 24,
+   "name": "Kolkata Uttar",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 25,
+   "name": "Howrah",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 26,
+   "name": "Uluberia",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 27,
+   "name": "Srerampur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 28,
+   "name": "Hooghly",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 29,
+   "name": "Arambagh",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 30,
+   "name": "Tamluk",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 31,
+   "name": "Kanthi",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 32,
+   "name": "Ghatal",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 33,
+   "name": "Jhargram",
+   "reservation": "ST"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 34,
+   "name": "Medinipur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 35,
+   "name": "Purulia",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 36,
+   "name": "Bankura",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 37,
+   "name": "Bishnupur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 38,
+   "name": "Bardhaman Purba",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 39,
+   "name": "Bardhaman–Durgapur",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 40,
+   "name": "Asansol",
+   "reservation": "GEN"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 41,
+   "name": "Bolpur",
+   "reservation": "SC"
+  },
+  {
+   "stateIso": "IN-WB",
+   "number": 42,
+   "name": "Birbhum",
+   "reservation": "GEN"
+  }
+ ]
+}

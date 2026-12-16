@@ -37,19 +37,19 @@ enum FlagStatus {
 // ─── AUTH (backend-owned since Story 6.3; Session/VerificationToken unused) ───────────────────────────────
 
 model User {
-  id            String    @id @default(cuid())
+  id            String        @id @default(cuid())
   name          String?
-  email         String    @unique
+  email         String        @unique
   emailVerified DateTime?
   image         String?
-  password      String?   // bcryptjs hash — null for OAuth-only users
-  role          UserRole  @default(USER)
+  password      String? // bcryptjs hash — null for OAuth-only users
+  role          UserRole      @default(USER)
   accounts      Account[]
   sessions      Session[]
   flags         ContentFlag[]
   auditLogs     AuditLog[]
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   @@index([email])
   @@index([role])
@@ -60,16 +60,16 @@ model Account {
   type              String
   provider          String
   providerAccountId String
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
+  refresh_token     String?  @db.Text
+  access_token      String?  @db.Text
   expires_at        Int?
   token_type        String?
   scope             String?
-  id_token          String? @db.Text
+  id_token          String?  @db.Text
   session_state     String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
-  user              User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([provider, providerAccountId])
   @@index([userId])
@@ -98,20 +98,20 @@ model VerificationToken {
 // ─── MODERATION ───────────────────────────────────────────────
 
 model ContentFlag {
-  id          String     @id @default(cuid())
-  contentType String     // "ai-response" | "article" | "representative" | "search-result"
-  contentId   String     // ID or hash of flagged content
-  reason      FlagReason
-  details     String?
-  status      FlagStatus @default(PENDING)
-  userId      String?
-  user        User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
-  reviewedBy  String?
-  reviewNote  String?
-  ipAddress   String?
+  id             String     @id @default(cuid())
+  contentType    String // "ai-response" | "article" | "representative" | "search-result"
+  contentId      String // ID or hash of flagged content
+  reason         FlagReason
+  details        String?
+  status         FlagStatus @default(PENDING)
+  userId         String?
+  user           User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reviewedBy     String?
+  reviewNote     String?
+  ipAddress      String?
   contentSnippet String? // First 500 chars of flagged content (for review)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
 
   @@index([contentType, contentId])
   @@index([status, createdAt])
@@ -123,16 +123,16 @@ model ContentFlag {
 
 model AuditLog {
   id         String   @id @default(cuid())
-  action     String   // e.g., "auth.signin", "admin.update", "flag.create"
-  resource   String?  // resource type (e.g., "User", "ContentFlag")
+  action     String // e.g., "auth.signin", "admin.update", "flag.create"
+  resource   String? // resource type (e.g., "User", "ContentFlag")
   resourceId String?
   userId     String?
   user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   ipAddress  String?
   userAgent  String?
-  payload    Json?    // sanitized request context
-  result     String   // "success" | "failure" | "blocked"
-  reason     String?  // why blocked/failed
+  payload    Json? // sanitized request context
+  result     String // "success" | "failure" | "blocked"
+  reason     String? // why blocked/failed
   createdAt  DateTime @default(now())
 
   @@index([action, createdAt])
@@ -144,29 +144,29 @@ model AuditLog {
 // ─── MEDIA ASSETS ───────────────────────────────────────────
 
 model MediaAsset {
-  id            String    @id @default(cuid())
-  entityType    String    // "person" | "party" | "institution" | "ministry" | "court" | "constituency"
-  entityId      String
-  mediaType     String    // "profile" | "thumbnail" | "logo" | "banner" | "map" | "portrait" | "symbol"
+  id         String @id @default(cuid())
+  entityType String // "person" | "party" | "institution" | "ministry" | "court" | "constituency"
+  entityId   String
+  mediaType  String // "profile" | "thumbnail" | "logo" | "banner" | "map" | "portrait" | "symbol"
 
-  storageKey    String
-  publicUrl     String?
-  localPath     String?
+  storageKey String
+  publicUrl  String?
+  localPath  String?
 
-  width         Int?
-  height        Int?
-  format        String?
-  fileSize      Int?
-  checksum      String?
+  width    Int?
+  height   Int?
+  format   String?
+  fileSize Int?
+  checksum String?
 
-  variants      Json?     // { thumb, avatar, card, original } — all CDN URLs
+  variants Json? // { thumb, avatar, card, original } — all CDN URLs
 
-  sourceUrl     String?
-  sourceDomain  String?
-  sourceTrust   String?   // "official_govt" | "official_party" | "official_institution" | "trusted_fallback"
+  sourceUrl    String?
+  sourceDomain String?
+  sourceTrust  String? // "official_govt" | "official_party" | "official_institution" | "trusted_fallback"
 
-  isVerified    Boolean   @default(false)
-  isActive      Boolean   @default(true)
+  isVerified Boolean @default(false)
+  isActive   Boolean @default(true)
 
   fetchedAt     DateTime?
   verifiedAt    DateTime?
@@ -183,40 +183,40 @@ model MediaAsset {
 // ─── AUDIT, PROVENANCE & EVENT SOURCING [NEW] ───────────────
 
 model DataSource {
-  id            String   @id @default(cuid())
-  name          String   @unique
+  id            String           @id @default(cuid())
+  name          String           @unique
   url           String
   lastFetchedAt DateTime?
-  status        String   @default("active")
-  fetchCount    Int      @default(0)
+  status        String           @default("active")
+  fetchCount    Int              @default(0)
   provenance    DataProvenance[]
 }
 
 model DataProvenance {
-  id            String     @id @default(cuid())
-  entityType    String
-  entityId      String
-  sourceId      String
-  source        DataSource @relation(fields: [sourceId], references: [id])
-  fetchedAt     DateTime
-  confidence    Float      @default(1.0)
-  verificationStatus String @default("PENDING") // [NEW] PENDING, VERIFIED, REJECTED
-  version       Int        @default(1)
-  rawData       Json?
-  createdAt     DateTime   @default(now())
+  id                 String     @id @default(cuid())
+  entityType         String
+  entityId           String
+  sourceId           String
+  source             DataSource @relation(fields: [sourceId], references: [id])
+  fetchedAt          DateTime
+  confidence         Float      @default(1.0)
+  verificationStatus String     @default("PENDING") // [NEW] PENDING, VERIFIED, REJECTED
+  version            Int        @default(1)
+  rawData            Json?
+  createdAt          DateTime   @default(now())
 
   @@index([entityType, entityId])
   @@index([sourceId])
 }
 
 model EntityEvent {
-  id          String   @id @default(cuid())
-  entityType  String
-  entityId    String
-  eventType   String
-  payload     Json
-  source      String
-  timestamp   DateTime @default(now())
+  id         String   @id @default(cuid())
+  entityType String
+  entityId   String
+  eventType  String
+  payload    Json
+  source     String
+  timestamp  DateTime @default(now())
 
   @@index([entityType, entityId])
   @@index([timestamp])
@@ -246,8 +246,8 @@ model ConstitutionArticle {
   relatedArticles String[]
   amendments      Amendment[]      @relation("ArticleAmendments")
   cases           LandmarkCase[]   @relation("ArticleCases")
-  validFrom       DateTime?        // [NEW] Temporal
-  validTo         DateTime?        // [NEW] Temporal
+  validFrom       DateTime? // [NEW] Temporal
+  validTo         DateTime? // [NEW] Temporal
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
@@ -295,13 +295,13 @@ model Institution {
   logoUrl             String?
   mediaUpdatedAt      DateTime?
   established         String?
-  establishedOn       DateTime?     // [NEW] Temporal
-  abolishedOn         DateTime?     // [NEW] Temporal
+  establishedOn       DateTime? // [NEW] Temporal
+  abolishedOn         DateTime? // [NEW] Temporal
   appointedBy         String?
   removableBy         String?
   reportsTo           String?
   positions           Position[]
-  roles               PersonRole[]  // [NEW] Temporal Link
+  roles               PersonRole[] // [NEW] Temporal Link
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
@@ -311,21 +311,104 @@ model Institution {
 }
 
 model Position {
-  id                   String       @id @default(cuid())
-  title                String
-  institutionId        String
-  institution          Institution  @relation(fields: [institutionId], references: [id])
-  constitutionalBasis  String?
-  appointedBy          String?
-  removableBy          String?
-  tenure               String?
-  powers               String[]
-  powerStatements      Json         @default("[]") // PowerStatement[] (Story 2.3)
-  tenures              Tenure[]
-  createdAt            DateTime     @default(now())
-  updatedAt            DateTime     @updatedAt
+  id                  String        @id @default(cuid())
+  title               String
+  institutionId       String
+  institution         Institution   @relation(fields: [institutionId], references: [id])
+  constitutionalBasis String?
+  appointedBy         String?
+  removableBy         String?
+  tenure              String?
+  powers              String[]
+  powerStatements     Json          @default("[]") // PowerStatement[] (Story 2.3)
+  tenures             Tenure[]
+  jurisdictionId      String?
+  jurisdiction        Jurisdiction? @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
+  layer               PositionLayer
+  tier                PositionTier
+  historyFrom         Int? // year; null = history start not yet recorded (Story 8.12)
+  // Seat Positions (Story 8.3) only: 1 per Lok Sabha constituency; 1..n per State for Rajya Sabha (a slot, not a member identity).
+  // Null for Offices. NULLs are distinct in Postgres, so Offices are not constrained.
+  seatNo              Int?
+  vacancies           Vacancy[]
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
+  @@unique([institutionId, jurisdictionId, seatNo])
   @@index([institutionId])
+  @@index([jurisdictionId])
+}
+
+enum PositionLayer {
+  UNION
+  PARLIAMENT
+  STATE
+  DISTRICT
+  LOCAL_BODY
+}
+
+enum PositionTier {
+  A
+  B
+}
+
+enum JurisdictionKind {
+  INDIA
+  STATE
+  DISTRICT
+  AC
+  PC
+  LOCAL
+}
+
+model Jurisdiction {
+  id           String              @id @default(cuid())
+  kind         JurisdictionKind
+  code         String              @unique // P7: IN, IN-RJ, PC-IN-RJ-<no>
+  name         String
+  parentId     String?
+  parent       Jurisdiction?       @relation("JurisdictionTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Jurisdiction[]      @relation("JurisdictionTree")
+  validFrom    DateTime?
+  validTo      DateTime? // closing sets validTo; nothing deletes a Jurisdiction
+  reservation  String? // PC only: GEN | SC | ST
+  aliases      JurisdictionAlias[]
+  positions    Position[]
+  stateUT      StateUT?
+  constituency Constituency?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@index([parentId])
+  @@index([kind])
+}
+
+model JurisdictionAlias {
+  id             String       @id @default(cuid())
+  jurisdictionId String
+  jurisdiction   Jurisdiction @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
+  name           String
+  lang           String
+  script         String
+
+  @@unique([jurisdictionId, name, lang])
+  @@index([name])
+}
+
+// A seat Position with no sitting member over [startsOn, endsOn). No rows yet; Coverage reads it in Story 8.9.
+// sourceId has no FK until the Source register (Story 8.4) adds it.
+model Vacancy {
+  id              String    @id @default(cuid())
+  positionId      String
+  position        Position  @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  startsOn        DateTime  @map("from_date")
+  endsOn          DateTime? @map("to_date")
+  sourceId        String?
+  sourceUpdatedAt DateTime?
+  lastCheckedAt   DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([positionId, startsOn, endsOn])
 }
 
 model Tenure {
@@ -335,16 +418,16 @@ model Tenure {
   startDate            DateTime
   endDate              DateTime?
   startDateApproximate Boolean   @default(false)
-  mechanism            String?   // "elected", "appointed", "succeeded", "reshuffled"
+  mechanism            String? // "elected", "appointed", "succeeded", "reshuffled"
 
-  person               Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
-  position             Position  @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  position Position @relation(fields: [positionId], references: [id], onDelete: Restrict)
 
+  @@unique([personId, positionId, startDate])
   @@index([personId])
   @@index([positionId])
   @@index([positionId, startDate, endDate])
   @@index([personId, startDate])
-  @@unique([personId, positionId, startDate])
 }
 
 // ─── PEOPLE & TEMPORAL ROLES ─────────────────────────────────
@@ -363,7 +446,7 @@ model Person {
   partyId         String?
   party           PoliticalParty?      @relation(fields: [partyId], references: [id])
   partyHistory    PersonPartyHistory[] // [NEW] Temporal Link
-  roles           PersonRole[]         // [NEW] Temporal Link
+  roles           PersonRole[] // [NEW] Temporal Link
   tenures         Tenure[]
   stateCode       String?
   state           String?
@@ -371,11 +454,11 @@ model Person {
   chamber         String?
   level           String?
   profile         Json?
-  socialLinks     Json?                // [NEW] Facebook, Twitter, Instagram, Website
-  assets          Json?                // [NEW] Declared assets, liabilities
-  criminalCases   Json?                // [NEW] Declared criminal cases
+  socialLinks     Json? // [NEW] Facebook, Twitter, Instagram, Website
+  assets          Json? // [NEW] Declared assets, liabilities
+  criminalCases   Json? // [NEW] Declared criminal cases
   electionResults ElectionResult[]     @relation("ElectionWinner")
-  elections       ElectionCandidate[]  // [NEW] Candidate Link
+  elections       ElectionCandidate[] // [NEW] Candidate Link
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
@@ -419,31 +502,31 @@ model PersonRole {
 // ─── POLITICAL PARTIES ───────────────────────────────────────
 
 model PoliticalParty {
-  id           String               @id @default(cuid())
-  name         String               @unique
-  abbreviation String               @unique
-  founded      Int?
-  foundedOn    DateTime?            // [NEW] Temporal
-  disbandedOn  DateTime?            // [NEW] Temporal
-  ideology     String[]
-  president    String?
-  headquarters String?
-  color        String
-  type         String
-  symbol       String?
-  logoUrl      String?
-  bannerUrl    String?
+  id             String               @id @default(cuid())
+  name           String               @unique
+  abbreviation   String               @unique
+  founded        Int?
+  foundedOn      DateTime? // [NEW] Temporal
+  disbandedOn    DateTime? // [NEW] Temporal
+  ideology       String[]
+  president      String?
+  headquarters   String?
+  color          String
+  type           String
+  symbol         String?
+  logoUrl        String?
+  bannerUrl      String?
   mediaUpdatedAt DateTime?
-  website      String?
-  members      Person[]
-  memberships  PersonPartyHistory[] // [NEW] Temporal Link
-  alliances    String[]
-  currentSeats Json?
-  history      String?
-  states       String[]
-  candidates   ElectionCandidate[]  // [NEW] Candidate Link
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
+  website        String?
+  members        Person[]
+  memberships    PersonPartyHistory[] // [NEW] Temporal Link
+  alliances      String[]
+  currentSeats   Json?
+  history        String?
+  states         String[]
+  candidates     ElectionCandidate[] // [NEW] Candidate Link
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
 }
 
 // ─── ELECTIONS & GEOGRAPHY ───────────────────────────────────
@@ -459,10 +542,12 @@ model StateUT {
   assemblySeats  Int
   reservedSC     Int            @default(0)
   reservedST     Int            @default(0)
-  formedOn       DateTime?      // [NEW] Temporal
-  abolishedOn    DateTime?      // [NEW] Temporal
-  districts      District[]     // [NEW] Relation
+  formedOn       DateTime? // [NEW] Temporal
+  abolishedOn    DateTime? // [NEW] Temporal
+  districts      District[] // [NEW] Relation
   constituencies Constituency[] // [NEW] Relation
+  jurisdictionId String?        @unique
+  jurisdiction   Jurisdiction?  @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
   createdAt      DateTime       @default(now())
 }
 
@@ -489,13 +574,15 @@ model Constituency {
   state           StateUT?            @relation(fields: [stateCode], references: [code]) // [NEW] Relation
   reservedFor     String?
   totalVoters     Int?
-  delimitation    Int?                // [NEW] Temporal
-  validFrom       DateTime?           // [NEW] Temporal
-  validTo         DateTime?           // [NEW] Temporal
+  delimitation    Int? // [NEW] Temporal
+  validFrom       DateTime? // [NEW] Temporal
+  validTo         DateTime? // [NEW] Temporal
   // geom         Unsupported("geometry")? // PostGIS — enable in prod with postgis/postgis image
   pinCodes        PinCode[]
   electionResults ElectionResult[]
   elections       ElectionCandidate[] // [NEW] Candidate Link
+  jurisdictionId  String?             @unique
+  jurisdiction    Jurisdiction?       @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
@@ -559,20 +646,20 @@ model PartyElectionResult {
 
 // State-wise election results per year
 model StateElectionResult {
-  id          String  @id @default(cuid())
-  year        Int
-  type        String  // "lok_sabha" | "assembly"
-  state       String
-  code        String
-  seats       Int
-  dominant    String
+  id            String @id @default(cuid())
+  year          Int
+  type          String // "lok_sabha" | "assembly"
+  state         String
+  code          String
+  seats         Int
+  dominant      String
   dominantColor String
   dominantSeats Int
-  alliance    String  // "NDA" | "INDIA" | "Other"
-  turnout     Float
-  ndaSeats    Int     @default(0)
-  indiaSeats  Int     @default(0)
-  otherSeats  Int     @default(0)
+  alliance      String // "NDA" | "INDIA" | "Other"
+  turnout       Float
+  ndaSeats      Int    @default(0)
+  indiaSeats    Int    @default(0)
+  otherSeats    Int    @default(0)
 
   @@unique([year, type, state])
   @@index([year, type])
@@ -597,13 +684,13 @@ model StateAssemblyElection {
 
 // [NEW] PIN Code Mapping
 model PinCode {
-  id             String       @id @default(cuid())
-  code           String       @unique
+  id             String        @id @default(cuid())
+  code           String        @unique
   districtId     String?
-  district       District?    @relation(fields: [districtId], references: [id])
+  district       District?     @relation(fields: [districtId], references: [id])
   constituencyId String?
   constituency   Constituency? @relation(fields: [constituencyId], references: [id])
-  
+
   @@index([code])
 }
 
@@ -658,8 +745,8 @@ model Court {
   logoUrl        String?
   mediaUpdatedAt DateTime?
   // Hierarchy fields
-  courtCount     String?        // "1", "25", etc.
-  courtChildren  String[]       // slugs of child court types
+  courtCount     String? // "1", "25", etc.
+  courtChildren  String[] // slugs of child court types
   // High court specific
   city           String?
   states         String[]
@@ -676,7 +763,7 @@ model LandmarkCase {
   name                String
   citation            String?
   year                Int
-  dateDecided         DateTime?             // [NEW] Temporal
+  dateDecided         DateTime? // [NEW] Temporal
   courtId             String
   court               Court                 @relation(fields: [courtId], references: [id], onDelete: Restrict)
   summary             String
@@ -722,15 +809,15 @@ model Act {
 // ─── MINISTRIES, COMMITTEES & BUREAUCRACY ────────────────────
 
 model Ministry {
-  id            String       @id @default(cuid())
-  name          String       @unique
-  department    String       // Legacy string
-  departments   Department[] // [NEW] Relation
-  logoUrl       String?
+  id             String       @id @default(cuid())
+  name           String       @unique
+  department     String // Legacy string
+  departments    Department[] // [NEW] Relation
+  logoUrl        String?
   mediaUpdatedAt DateTime?
-  establishedOn DateTime?    // [NEW] Temporal
-  abolishedOn   DateTime?    // [NEW] Temporal
-  createdAt     DateTime     @default(now())
+  establishedOn  DateTime? // [NEW] Temporal
+  abolishedOn    DateTime? // [NEW] Temporal
+  createdAt      DateTime     @default(now())
 }
 
 model Department {
@@ -892,9 +979,9 @@ model IdeologyPosition {
 
 model ScraperRun {
   id               String    @id @default(cuid())
-  source           String    // "ADR_MYNETA" | "ECI_PORTAL" | "PRS_INDIA" | "SUPREME_COURT" | "INDIA_CODE_API" | "IMAGE_INGEST"
+  source           String // "ADR_MYNETA" | "ECI_PORTAL" | "PRS_INDIA" | "SUPREME_COURT" | "INDIA_CODE_API" | "IMAGE_INGEST"
   jobId            String?
-  status           String    // "running" | "success" | "failed" | "timeout"
+  status           String // "running" | "success" | "failed" | "timeout"
   startedAt        DateTime
   finishedAt       DateTime?
   durationMs       Int?
@@ -911,8 +998,8 @@ model ScraperRun {
 
 model ObservabilityLog {
   id         String   @id @default(cuid())
-  level      String   // "debug" | "info" | "warn" | "error"
-  source     String   // e.g., "ETL:ADR", "QUEUE:api-fetch"
+  level      String // "debug" | "info" | "warn" | "error"
+  source     String // e.g., "ETL:ADR", "QUEUE:api-fetch"
   message    String
   context    Json?
   traceId    String?
@@ -928,7 +1015,7 @@ model ObservabilityLog {
 model AlertEvent {
   id         String    @id @default(cuid())
   rule       String
-  severity   String    // "critical" | "warning" | "info"
+  severity   String // "critical" | "warning" | "info"
   message    String
   context    Json?
   resolvedAt DateTime?
@@ -956,10 +1043,10 @@ model AnswerCard {
 model SourceSnapshot {
   id          String   @id @default(cuid())
   source      String
-  key         String   // stable document key, e.g. Wikidata office QID
+  key         String // stable document key, e.g. Wikidata office QID
   url         String
   contentHash String
-  itemCount   Int?     // valid items parsed from this doc when stored (Story 5.2 zero-items check)
+  itemCount   Int? // valid items parsed from this doc when stored (Story 5.2 zero-items check)
   fetchedAt   DateTime
 
   @@unique([source, key])
@@ -979,7 +1066,7 @@ model ExternalId {
 model UpdateRun {
   id         String           @id @default(cuid())
   source     String
-  status     String           // "running" | "applied" | "held" | "failed"
+  status     String // "running" | "applied" | "held" | "failed"
   heldReason String?
   startedAt  DateTime
   finishedAt DateTime?
@@ -994,15 +1081,15 @@ model ChangeProposal {
   run          UpdateRun @relation(fields: [runId], references: [id], onDelete: Cascade)
   source       String
   entityType   String
-  op           String    // "create" | "update" | "close" | "delete" (delete only from undo of a create)
-  matchKey     String    // adapter's natural key for the record
-  entityId     String?   // set once matched or created
+  op           String // "create" | "update" | "close" | "delete" (delete only from undo of a create)
+  matchKey     String // adapter's natural key for the record
+  entityId     String? // set once matched or created
   before       Json?
   after        Json
-  status       String    // PENDING | AUTO_APPLIED | NEEDS_REVIEW | APPROVED | REJECTED | FAILED
+  status       String // PENDING | AUTO_APPLIED | NEEDS_REVIEW | APPROVED | REJECTED | FAILED
   failedChecks String[]
-  candidates   Json?     // top 3 match candidates when matching failed
-  person       Json?     // PersonHint to match the target person
+  candidates   Json? // top 3 match candidates when matching failed
+  person       Json? // PersonHint to match the target person
   aiGenerated  Boolean   @default(false)
   aiPending    Boolean   @default(false) // AI field still to be filled
   sourceUrl    String

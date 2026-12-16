@@ -70,6 +70,7 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL:   postgresql://loktantra:loktantra_test@localhost:5432/loktantra_test
+      DATABASE_URL_TEST: postgresql://loktantra:loktantra_test@localhost:5432/loktantra_test
       REDIS_URL:      redis://localhost:6379
       AUTH_JWT_SECRET: ci-test-secret-that-is-at-least-32-bytes
     steps:
@@ -93,6 +94,9 @@ jobs:
       - name: Schema matches migrations
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
         working-directory: backend
+
+      - name: Seed jurisdictions (Story 8.3 DB test)
+        run: npm run db:seed -w backend && npm run db:seed:jurisdictions -w backend
 
       - name: Run tests
         run: npm test -w backend -- --reporter=verbose && npm test -w frontend

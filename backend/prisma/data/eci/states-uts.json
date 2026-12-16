@@ -1,0 +1,263 @@
+{
+ "source": {
+  "publisher": "Wikipedia (citing ISO 3166 Maintenance Agency); State/UT names and legacyCode from prisma/seed.ts",
+  "title": "ISO 3166-2:IN (revision 1375974781), codes IN-CT, IN-OR, IN-TG, IN-UT per the page's own change history (the current-codes table on that revision shows IN-CG, IN-OD, IN-TS, IN-UK, which contradict the change log and ISO's published list)",
+  "url": "https://en.wikipedia.org/wiki/ISO_3166-2:IN",
+  "retrievedOn": "2026-12-16",
+  "licenceNote": "ISO code values are facts; Wikipedia text CC BY-SA 4.0, not copied"
+ },
+ "rows": [
+  {
+   "name": "Andhra Pradesh",
+   "kind": "state",
+   "isoCode": "IN-AP",
+   "legacyCode": "AP",
+   "lgdCode": null
+  },
+  {
+   "name": "Arunachal Pradesh",
+   "kind": "state",
+   "isoCode": "IN-AR",
+   "legacyCode": "AR",
+   "lgdCode": null
+  },
+  {
+   "name": "Assam",
+   "kind": "state",
+   "isoCode": "IN-AS",
+   "legacyCode": "AS",
+   "lgdCode": null
+  },
+  {
+   "name": "Bihar",
+   "kind": "state",
+   "isoCode": "IN-BR",
+   "legacyCode": "BR",
+   "lgdCode": null
+  },
+  {
+   "name": "Chhattisgarh",
+   "kind": "state",
+   "isoCode": "IN-CT",
+   "legacyCode": "CG",
+   "lgdCode": null
+  },
+  {
+   "name": "Goa",
+   "kind": "state",
+   "isoCode": "IN-GA",
+   "legacyCode": "GA",
+   "lgdCode": null
+  },
+  {
+   "name": "Gujarat",
+   "kind": "state",
+   "isoCode": "IN-GJ",
+   "legacyCode": "GJ",
+   "lgdCode": null
+  },
+  {
+   "name": "Haryana",
+   "kind": "state",
+   "isoCode": "IN-HR",
+   "legacyCode": "HR",
+   "lgdCode": null
+  },
+  {
+   "name": "Himachal Pradesh",
+   "kind": "state",
+   "isoCode": "IN-HP",
+   "legacyCode": "HP",
+   "lgdCode": null
+  },
+  {
+   "name": "Jharkhand",
+   "kind": "state",
+   "isoCode": "IN-JH",
+   "legacyCode": "JH",
+   "lgdCode": null
+  },
+  {
+   "name": "Karnataka",
+   "kind": "state",
+   "isoCode": "IN-KA",
+   "legacyCode": "KA",
+   "lgdCode": null
+  },
+  {
+   "name": "Kerala",
+   "kind": "state",
+   "isoCode": "IN-KL",
+   "legacyCode": "KL",
+   "lgdCode": null
+  },
+  {
+   "name": "Madhya Pradesh",
+   "kind": "state",
+   "isoCode": "IN-MP",
+   "legacyCode": "MP",
+   "lgdCode": null
+  },
+  {
+   "name": "Maharashtra",
+   "kind": "state",
+   "isoCode": "IN-MH",
+   "legacyCode": "MH",
+   "lgdCode": null
+  },
+  {
+   "name": "Manipur",
+   "kind": "state",
+   "isoCode": "IN-MN",
+   "legacyCode": "MN",
+   "lgdCode": null
+  },
+  {
+   "name": "Meghalaya",
+   "kind": "state",
+   "isoCode": "IN-ML",
+   "legacyCode": "ML",
+   "lgdCode": null
+  },
+  {
+   "name": "Mizoram",
+   "kind": "state",
+   "isoCode": "IN-MZ",
+   "legacyCode": "MZ",
+   "lgdCode": null
+  },
+  {
+   "name": "Nagaland",
+   "kind": "state",
+   "isoCode": "IN-NL",
+   "legacyCode": "NL",
+   "lgdCode": null
+  },
+  {
+   "name": "Odisha",
+   "kind": "state",
+   "isoCode": "IN-OR",
+   "legacyCode": "OD",
+   "lgdCode": null
+  },
+  {
+   "name": "Punjab",
+   "kind": "state",
+   "isoCode": "IN-PB",
+   "legacyCode": "PB",
+   "lgdCode": null
+  },
+  {
+   "name": "Rajasthan",
+   "kind": "state",
+   "isoCode": "IN-RJ",
+   "legacyCode": "RJ",
+   "lgdCode": null
+  },
+  {
+   "name": "Sikkim",
+   "kind": "state",
+   "isoCode": "IN-SK",
+   "legacyCode": "SK",
+   "lgdCode": null
+  },
+  {
+   "name": "Tamil Nadu",
+   "kind": "state",
+   "isoCode": "IN-TN",
+   "legacyCode": "TN",
+   "lgdCode": null
+  },
+  {
+   "name": "Telangana",
+   "kind": "state",
+   "isoCode": "IN-TG",
+   "legacyCode": "TS",
+   "lgdCode": null
+  },
+  {
+   "name": "Tripura",
+   "kind": "state",
+   "isoCode": "IN-TR",
+   "legacyCode": "TR",
+   "lgdCode": null
+  },
+  {
+   "name": "Uttar Pradesh",
+   "kind": "state",
+   "isoCode": "IN-UP",
+   "legacyCode": "UP",
+   "lgdCode": null
+  },
+  {
+   "name": "Uttarakhand",
+   "kind": "state",
+   "isoCode": "IN-UT",
+   "legacyCode": "UK",
+   "lgdCode": null
+  },
+  {
+   "name": "West Bengal",
+   "kind": "state",
+   "isoCode": "IN-WB",
+   "legacyCode": "WB",
+   "lgdCode": null
+  },
+  {
+   "name": "Delhi",
+   "kind": "ut",
+   "isoCode": "IN-DL",
+   "legacyCode": "DL",
+   "lgdCode": null
+  },
+  {
+   "name": "Jammu & Kashmir",
+   "kind": "ut",
+   "isoCode": "IN-JK",
+   "legacyCode": "JK",
+   "lgdCode": null
+  },
+  {
+   "name": "Puducherry",
+   "kind": "ut",
+   "isoCode": "IN-PY",
+   "legacyCode": "PY",
+   "lgdCode": null
+  },
+  {
+   "name": "Chandigarh",
+   "kind": "ut",
+   "isoCode": "IN-CH",
+   "legacyCode": "CH",
+   "lgdCode": null
+  },
+  {
+   "name": "Andaman & Nicobar",
+   "kind": "ut",
+   "isoCode": "IN-AN",
+   "legacyCode": "AN",
+   "lgdCode": null
+  },
+  {
+   "name": "Dadra Nagar Haveli & Daman Diu",
+   "kind": "ut",
+   "isoCode": "IN-DH",
+   "legacyCode": "DD",
+   "lgdCode": null
+  },
+  {
+   "name": "Lakshadweep",
+   "kind": "ut",
+   "isoCode": "IN-LD",
+   "legacyCode": "LD",
+   "lgdCode": null
+  },
+  {
+   "name": "Ladakh",
+   "kind": "ut",
+   "isoCode": "IN-LA",
+   "legacyCode": "LA",
+   "lgdCode": null
+  }
+ ]
+}

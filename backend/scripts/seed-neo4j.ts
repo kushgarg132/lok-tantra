@@ -218,7 +218,8 @@ async function main() {
 
   // Position nodes, linked to their Institution
   console.log("[Neo4j] Seeding Position nodes...");
-  const positions = await prisma.position.findMany({ select: { id: true, title: true, constitutionalBasis: true, institutionId: true } });
+  // Seat Positions (seatNo set, Story 8.3) are 788 empty slots; they reach Neo4j only through a Tenure.
+  const positions = await prisma.position.findMany({ where: { seatNo: null }, select: { id: true, title: true, constitutionalBasis: true, institutionId: true } });
   for (const pos of positions) {
     await run(driver, `
       MERGE (pos:Position {id: $id})
