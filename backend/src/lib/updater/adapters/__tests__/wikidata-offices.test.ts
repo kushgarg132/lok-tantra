@@ -164,4 +164,14 @@ describe("tenure rules (validate)", () => {
     expect(validate(t({ startDate: "2020-01-01", endDate: "2019-01-01", positionId: "x" }), { now })).toEqual(["end_before_start"]);
     expect(validate(t({ endDate: null }, "close"), { now })).toEqual(["close_without_end"]);
   });
+
+  it("a statement with no dates is missing data, not an open term: it does not make real open terms overlap", async () => {
+    const { prepareRules, validate } = await import("../../rules");
+    const t = (k: string, startDate: string | null): Proposal =>
+      ({ entityType: "tenure", op: "create", matchKey: k, sourceUrl: "u", after: { personQid: "Q19901232", positionId: "pos-x", startDate, endDate: null } });
+    const ps = [t("a", "2020-01-01"), t("b", null), t("c", null)];
+    const extra = await prepareRules(ps);
+    const now = new Date("2026-12-16T00:00:00Z");
+    expect(ps.map((p) => validate(p, { now, extra }))).toEqual([[], ["no_start"], ["no_start"]]);
+  });
 });

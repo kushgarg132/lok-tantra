@@ -34,7 +34,7 @@ export const tenureRules: Rule[] = [
   // shortcut: every Position is one seat today; add a seat count to Position when a multi-holder office is seeded.
   (p, ctx) => {
     const d = data(ctx);
-    if (!d || p.op !== "create" || p.after.endDate != null) return null;
+    if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate)) return null; // no start: already no_start
     return (d.openByPosition.get(pos(p))?.length ?? 0) > 0 || (d.openCreates.get(pos(p)) ?? 0) > 1 ? "overlap" : null;
   },
   (p, ctx) => {
@@ -54,7 +54,8 @@ export async function prepareTenureRules(all: Proposal[]): Promise<TenureRuleDat
   const openByPosition = new Map<string, string[]>();
   for (const t of open) if (!closing.has(t.id)) openByPosition.set(t.positionId, [...(openByPosition.get(t.positionId) ?? []), t.id]);
   const openCreates = new Map<string, number>();
-  for (const p of tenures) if (p.op === "create" && p.after.endDate == null) openCreates.set(pos(p), (openCreates.get(pos(p)) ?? 0) + 1);
+  // A statement without start or end is not an open term, just missing data (no_start).
+  for (const p of tenures) if (p.op === "create" && p.after.endDate == null && day(p.after.startDate)) openCreates.set(pos(p), (openCreates.get(pos(p)) ?? 0) + 1);
 
   // A person create applies only when its QID is unmapped and no existing person has the same normalized name (run.ts `possible_duplicate`).
   const qids = Array.from(new Set(tenures.map((p) => p.after.personQid).filter((q): q is string => typeof q === "string")));
