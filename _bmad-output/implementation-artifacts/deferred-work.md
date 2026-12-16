@@ -117,3 +117,11 @@
 - `ymd()` in `profiles.ts` formats in UTC: a "Last updated" date written 00:00–05:30 IST shows the previous day.
 - `affidavitYear` future check uses the server's UTC year: an affidavit dated 1 January IST fails validation for a few hours.
 - `/representatives` (`RepresentativeDiscovery.tsx`) still colours the criminal-cases StatBox red/green by value and the assets box green: outside the Power Explorer, left as is by Story 2.4 Task 2.2. Neutral colours when that page is redesigned.
+
+## Deferred from: code review of 5-1-updater-core-pipeline-data-model (2026-12-16)
+
+- One transaction per run with a full retry per failed proposal (O(n²)) can hit the 60 s timeout on large runs (`backend/src/lib/updater/apply/apply.ts`): fine at current sizes; batch when an adapter proposes thousands.
+- Every run with a hint loads the whole Person table (`backend/src/lib/updater/run.ts`): shortcut noted in Decision 4; pg_trgm when Persons pass ~50k.
+- Two runs of the same adapter can overlap (`backend/src/lib/updater/run.ts`): Story 5.2 owns scheduling: one job per adapter, concurrency 1.
+- An ExternalId pointing at a Person deleted outside the updater makes that record FAIL on every run (no FK) (`backend/prisma/schema.prisma`): rare; 5.3 review can re-pick the match.
+- Over ~16k hints in one run exceeds the Postgres bind-parameter limit in the ExternalId query (`backend/src/lib/updater/run.ts`): no source is near that size.

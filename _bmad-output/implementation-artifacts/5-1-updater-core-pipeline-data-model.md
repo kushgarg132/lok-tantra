@@ -4,7 +4,7 @@ baseline_commit: 1737d72
 
 # Story 5.1: Updater Core Pipeline & Data Model
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Epic 5 (Story 5.1, AR-11, AR-12, NFR-7), architecture.md Decision 8, §5.4 (Neo4j sync contract), §6.1 (updater layout), docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md (§3 components, §6 errors, §7 testing), the Story 1.1/1.2 tenure service and sync queue, the Story 2.4 accountability shapes (Story 5.6 writes them through this pipeline), and the live DB (57 Persons, 0 Tenures, pg_trgm available on shared-postgres but not needed). -->
 
@@ -84,6 +84,38 @@ so that every feed shares one set of checks, one audit trail and one undo path.
 - [x] **Task 8: Deploy** (AC: 1)
   - [x] 8.1 Prod: DB dump to `~/backups/loktantra/pre-5.1-<stamp>.dump`; in `/home/ubuntu/deploys/lok-tantra` after `git pull --ff-only`: rebuild backend + worker (`export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker`), then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (plan must show only the four new tables). Check `/api/health` and one existing route. Nothing runs an adapter in prod yet.
 
+### Review Findings
+
+- [x] [Review][Patch] A crashed run leaves its proposals PENDING; dedupe then hides the re-parsed ones forever (high) [backend/src/lib/updater/run.ts]
+- [x] [Review][Patch] applyProposals applies any status (REJECTED, FAILED, already applied); no claim against concurrent approvals (high) [backend/src/lib/updater/apply/apply.ts]
+- [x] [Review][Patch] An adapter can emit op `delete`: not guarded, auto-applied (high) [backend/src/lib/updater/run.ts]
+- [x] [Review][Patch] Non-Latin names normalize to an empty string, so rule 2 can match unrelated people (high) [backend/src/lib/updater/match.ts]
+- [x] [Review][Patch] Rule 2 matches even when another set field contradicts (e.g. state agrees, DOB differs) [backend/src/lib/updater/match.ts]
+- [x] [Review][Patch] Person `create` is checked only against ExternalId: rule-2 namesakes, two creates with one hint in a run, and creates without a hint make duplicate Persons [backend/src/lib/updater/run.ts]
+- [x] [Review][Patch] Identical proposals inside one run are not deduplicated [backend/src/lib/updater/run.ts]
+- [x] [Review][Patch] ExternalId upsert with `update: {}` silently keeps a mapping to another entity [backend/src/lib/updater/apply/apply.ts]
+- [x] [Review][Patch] Person `close` silently runs as a field update [backend/src/lib/updater/apply/person.ts]
+- [x] [Review][Patch] Undo of a create/delete loses the ExternalId (reverse proposal carries no person hint) [backend/src/lib/updater/apply/undo.ts]
+- [x] [Review][Patch] Undo can run twice and overwrites newer values of the same fields [backend/src/lib/updater/apply/undo.ts]
+- [x] [Review][Patch] Undo leaves its UpdateRun `running` when apply throws; error drops the cause [backend/src/lib/updater/apply/undo.ts]
+- [x] [Review][Patch] A throwing afterCommit hook marks a committed run failed [backend/src/lib/updater/apply/apply.ts]
+- [x] [Review][Patch] Transaction timeout or closed transaction is blamed on the current proposal (marked FAILED) [backend/src/lib/updater/apply/apply.ts]
+- [x] [Review][Patch] Person delete refuses only on Tenures/ElectionCandidate; PersonPartyHistory and PersonRole cascade, ElectionResult winner raises a raw FK error [backend/src/lib/updater/apply/person.ts]
+- [x] [Review][Patch] No-op updates (after equals current values) are applied and count toward the 25% guard [backend/src/lib/updater/run.ts]
+- [x] [Review][Patch] guardRun never holds when recordCounts returns NaN or negative numbers [backend/src/lib/updater/guard.ts]
+- [x] [Review][Patch] `after` that is null or not an object throws a TypeError in the rules and fails the whole run [backend/src/lib/updater/rules/index.ts]
+- [x] [Review][Patch] DOB rule accepts implausible years (0000, 1800) [backend/src/lib/updater/rules/person.ts]
+- [x] [Review][Patch] ExternalId lookup ignores entityType and keys on `system:value` (`:` collisions) [backend/src/lib/updater/run.ts]
+- [x] [Review][Patch] Accent-strip regex holds literal combining characters [backend/src/lib/updater/match.ts]
+- [x] [Review][Patch] httpGet buffers any response size [backend/src/lib/updater/fetch.ts]
+- [x] [Review][Patch] UpdateRun read once per proposal inside the apply transaction [backend/src/lib/updater/apply/apply.ts]
+- [x] [Review][Patch] Integration test wipes whole shared tables with no check that the DB is a test DB; fake `delete` removes the last row when nothing matches [backend/src/lib/updater/__tests__/updater.integration.test.ts]
+- [x] [Review][Defer] One transaction per run with a full retry per failed proposal (O(n²)) can hit the 60 s timeout on large runs [backend/src/lib/updater/apply/apply.ts] — deferred, fine at current sizes; batch when an adapter proposes thousands
+- [x] [Review][Defer] Every run with a hint loads the whole Person table [backend/src/lib/updater/run.ts] — deferred, shortcut noted in Decision 4; pg_trgm when Persons pass ~50k
+- [x] [Review][Defer] Two runs of the same adapter can overlap [backend/src/lib/updater/run.ts] — deferred, Story 5.2 owns scheduling: one job per adapter, concurrency 1
+- [x] [Review][Defer] An ExternalId pointing at a Person deleted outside the updater makes that record FAIL on every run (no FK) [backend/prisma/schema.prisma] — deferred, rare; 5.3 review can re-pick the match
+- [x] [Review][Defer] Over ~16k hints in one run exceeds the Postgres bind-parameter limit in the ExternalId query [backend/src/lib/updater/run.ts] — deferred, no source is near that size
+
 ## Dev Notes
 
 ### What already exists (reuse, don't rebuild)
@@ -151,6 +183,8 @@ Claude Opus 5.5 (claude-opus-5-5)
 - Prod (2026-12-16): dump `~/backups/loktantra/pre-5.1-20261216-1049.dump`; backend + worker built at abadbd6; `prisma db push` created `SourceSnapshot`, `ExternalId`, `UpdateRun`, `ChangeProposal` (57 Persons intact); `/api/health` ok, person profile route 200, no errors in backend/worker logs. Nothing runs an adapter yet (Story 5.2).
 - The code commit abadbd6 was pushed without `[skip ci]`: `cd.yml` (fully commented out) failed at once and deployed nothing; the CI run was cancelled.
 
+- Code review 2026-12-16: 24 patches applied. Changed behaviour: person creates need a hint and go to review (`exists`) when rule 1, rule 2 or an earlier create in the run already names the person (`no_hint` without a hint); adapter `delete` and non-object `after` go to review; rule 2 needs an agreeing field and no conflicting one, and never matches an empty normalized name (Indic letters are kept); no-op updates and in-run repeats are dropped (`unchanged`, `duplicates` counts); a failed run closes its PENDING proposals as FAILED; `applyProposals` skips anything not PENDING/NEEDS_REVIEW/APPROVED or already applied (returns `skipped`) and claims each row inside the transaction; a P2028 transaction error fails the attempt, not a proposal; afterCommit hooks are isolated; an ExternalId that maps elsewhere fails the proposal; person `close` is refused and delete also checks election wins, party history and roles; undo refuses a second undo or fields changed since, carries the person hint (ExternalId restored on re-create) and closes its run on failure; guard holds on invalid counts; DOB year >= 1850; `httpGet` 20 MB cap. Integration test refuses a DB not named `*_test`; passed again against a throwaway DB. Backend: 615 passed, 8 skipped; typecheck clean.
+
 ### File List
 
 - backend/prisma/schema.prisma
@@ -159,6 +193,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - backend/src/lib/updater/match.ts
 - backend/src/lib/updater/guard.ts
 - backend/src/lib/updater/run.ts
+- backend/src/lib/updater/json.ts
 - backend/src/lib/updater/index.ts
 - backend/src/lib/updater/rules/index.ts
 - backend/src/lib/updater/rules/person.ts
@@ -179,3 +214,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-16: Implemented and deployed (dev-story). Status → review.
+- 2026-12-16: Code review (3 layers): 24 patches applied, 5 deferred, 3 dismissed. Status → done.
