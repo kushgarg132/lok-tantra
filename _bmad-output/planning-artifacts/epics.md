@@ -1090,25 +1090,25 @@ A user can ask any question about how India is governed and get a short, sourced
 
 - CV-FR-1: Epic 8 (States, PCs: 8.3), Epic 10 (ACs: 10.2), Epic 11 (Districts: 11.1)
 - CV-FR-2: Epic 8 (seats: 8.3), Epic 9 (Office catalogue, portfolios: 9.1, 9.11)
-- CV-FR-3: Epic 8 (picker: 8.13), Epic 10 (AC picker: 10.11), Epic 11 (District picker: 11.6), Epic 12 (search, PIN: 12.1, 12.10)
+- CV-FR-3: Epic 8 (picker: 8.15), Epic 10 (AC picker: 10.11), Epic 11 (District picker: 11.6), Epic 12 (search, PIN: 12.1, 12.10)
 - CV-FR-4: Epic 9 (9.2, 9.4, 9.7, 9.8), Epic 13 (breaking-change hand entry: 13.6)
-- CV-FR-5: Epic 8 (8.9, 8.10, 8.11, 8.13), Epic 10 (bye-elections: 10.7)
+- CV-FR-5: Epic 8 (8.11, 8.12, 8.13, 8.15), Epic 10 (bye-elections: 10.7)
 - CV-FR-6: Epic 9 (9.3, 9.5, 9.6, 9.9, 9.10), Epic 10 (MLAs, MLCs: 10.7, 10.9, 10.12)
 - CV-FR-7: Epic 11 (11.2–11.6)
-- CV-FR-8: Epic 8 (LS history: 8.10), Epic 9 (9.3, 9.11, 9.12), Epic 10 (10.8, 10.9), Epic 11 (11.6)
-- CV-FR-9: Epic 8 (Person page, photos: 8.12), Epic 10 (Candidate Records on the Person page: 10.11)
+- CV-FR-8: Epic 8 (LS history: 8.12), Epic 9 (9.3, 9.11, 9.12), Epic 10 (10.8, 10.9), Epic 11 (11.6)
+- CV-FR-9: Epic 8 (Person page, photos: 8.14), Epic 10 (Candidate Records on the Person page: 10.11)
 - CV-FR-10: Epic 10 (10.3, 10.4, 10.10, 10.11)
-- CV-FR-11: Epic 8 (8.14)
-- CV-FR-12: Epic 8 (basic: 8.9), Epic 10 (at scale, merge log: 10.6)
+- CV-FR-11: Epic 8 (8.16)
+- CV-FR-12: Epic 8 (basic: 8.11), Epic 10 (at scale, merge log: 10.6)
 - CV-FR-13: Epic 12 (12.2–12.5)
 - CV-FR-14: Epic 12 (12.6, incl. Gap counts view)
 - CV-FR-15: Epic 12 (12.8, 12.9)
-- CV-FR-16: Epic 8 (8.4, 8.12)
-- CV-FR-17: Epic 8 (computation: 8.7), Epic 13 (page: 13.1)
-- CV-FR-18: Epic 8 (row-count hold, queue pause: 8.6), Epic 10 (election mode: 10.5), Epic 13 (alerts: 13.3)
+- CV-FR-16: Epic 8 (8.4, 8.14)
+- CV-FR-17: Epic 8 (computation: 8.9), Epic 13 (page: 13.1)
+- CV-FR-18: Epic 8 (row-count hold, queue pause: 8.8), Epic 10 (election mode: 10.5), Epic 13 (alerts: 13.3)
 - CV-FR-19: Epic 13 (13.4, 13.5, 13.6)
 - CV-FR-20: Epic 8 (Suppression mechanism: 8.5), Epic 13 (legal pages, notices: 13.7)
-- CV-FR-21: Epic 8 (hide: 8.5; bulk approve: 8.8), Epic 10 (per-field policy: 10.5), Epic 13 (hand entry: 13.6)
+- CV-FR-21: Epic 8 (hide: 8.6; bulk approve: 8.10), Epic 10 (per-field policy: 10.5), Epic 13 (hand entry: 13.6)
 - CV-FR-22: Epic 13 (13.8)
 
 ## II Epic List
@@ -1117,7 +1117,7 @@ A user can ask any question about how India is governed and get a short, sourced
 Aman or Neha picks a State and Lok Sabha Constituency and sees their current MP; all Rajya Sabha members are listed; each Person page shows Tenures, party history and Activity Data with an always-visible Source and Last Checked. Carries the Part II foundation: migrations with backups, contact purge, Jurisdiction spine with seat Positions, Source register, provenance and aliases, Suppression with admin hide, the adapter harness with run guards, the Coverage query, and bulk approve with spot-check.
 **FRs covered:** CV-FR-1 (States, PCs), CV-FR-2 (seats), CV-FR-3 (picker), CV-FR-5, CV-FR-9, CV-FR-11, CV-FR-12 (basic), CV-FR-16, CV-FR-17 (computation), CV-FR-18 (holds), CV-FR-20 (mechanism), CV-FR-21 (hide, bulk approve)
 **Adapters:** `sansad-ls`, `rajya-sabha`, `activity`
-**Prerequisite:** spike S1 (Rajya Sabha) before 8.11.
+**Prerequisite:** spike S1 (Rajya Sabha) before 8.13.
 
 ### Epic 9: Who governs India and every State
 Anyone sees the Union government (top constitutional offices within 48 h, ministers with dated portfolios, heads of constitutional bodies, secretaries, Supreme Court) and every State's Governor, CM, ministers, Speaker, High Court, Chief Secretary, DGP and SEC; Office pages; Time Travel for States.
@@ -1145,7 +1145,7 @@ Ask answers people-and-office questions from stored Facts only, with `holder` an
 Readers see Coverage and freshness, report errors and read legal pages; Kush has coverage snapshots, the monthly accuracy audit, feed alerts, hand entry, the boundary check, and off-VM backup with a restore drill. 13.10 turns on public people pages.
 **FRs covered:** CV-FR-17 (page), CV-FR-18 (alerts), CV-FR-19, CV-FR-20 (legal), CV-FR-21 (hand entry), CV-FR-22
 
-**Dependencies:** each Epic builds only on earlier ones. 9 and 10 build on 8, not on each other (10.10's review budget uses 8.8). 11 builds on 8 and on 10.2 (AC Jurisdictions for the mapping). 12 builds on 8–11. 13 builds on all; 13.1 needs 9.1 (full Office catalogue); 13.10 is the launch gate. Within Epic 10, identity matching (10.6) comes before every bulk load (10.7–10.10).
+**Dependencies:** each Epic builds only on earlier ones. 9 and 10 build on 8, not on each other (10.10's review budget uses 8.10). 11 builds on 8 and on 10.2 (AC Jurisdictions for the mapping). 12 builds on 8–11. 13 builds on all; 13.1 needs 9.1 (full Office catalogue); 13.10 is the launch gate. Within Epic 10, identity matching (10.6) comes before every bulk load (10.7–10.10).
 
 ## II Stories
 
@@ -1155,13 +1155,13 @@ Readers see Coverage and freshness, report errors and read legal pages; Kush has
 
 **Definition of Done (every Part II story):** lint, `tsc` and tests green in both workspaces; every new endpoint follows the project API rules (Zod, error envelope, pagination ≤ 100, selective `select`, `app.inject` test); every new page passes the redesign §10 performance and axe gates; every new Fact reader or endpoint is added to the suppression test (P3); schema changes ship as migrations (from 8.1 on).
 
-**Exposure rule (M18):** new people and place pages (`/p`, `/o`, `/place`, `/me`, `/groups`) are behind the frontend flag `COVERAGE_PUBLIC`. While it is off they return 404 except for an ADMIN session, and send `noindex`. Story 13.10 turns it on.
+**Exposure rule (M18, N1):** one flag, `COVERAGE_PUBLIC`, set in both `backend/.env` and the Vercel project, built in Story 8.14. While it is off: the new pages (`/p`, `/o`, `/place`, `/me`, `/groups`) return 404 except for an ADMIN session and send `noindex`; the new backend surfaces (`/api/views/person|office|jurisdiction`, `/api/groups`, the `people` result type of `/api/search`, `/api/places/lookup`, and the new Ask intents) return 404 or omit the data for non-ADMIN callers. Story 13.10 turns it on.
 
-**Pre-epic spikes** (decisions recorded in the epic intro before the dependent story starts): S1 Rajya Sabha reachability (before 8.11); S2 ECI results and affidavit reachability plus the ADR permission request (before Epic 10); S3 PIN-to-Constituency source (before 12.10); S4 District-to-Constituency mapping source (before 11.2).
+**Pre-epic spikes** (decisions recorded in the epic intro before the dependent story starts): S1 Rajya Sabha reachability (before 8.13); S2 ECI results and affidavit reachability plus the ADR permission request (before Epic 10); S3 PIN-to-Constituency source (before 12.10); S4 District-to-Constituency mapping source (before 11.2).
 
 ### Epic 8: Find your MPs
 
-Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the first user-visible pages are 8.12–8.14.
+Stories 8.1–8.10 are brownfield foundations the rest of Part II stands on; the first user-visible pages are 8.14–8.16.
 
 #### Story 8.1 — Migrations Baseline, CI and Pre-Migration Backups
 **As** Kush, **I want** every schema change to be a reviewed migration with a backup in front of it, **so that** a deploy never silently drops live data.
@@ -1197,56 +1197,70 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 ##### Acceptance Criteria
 1. The existing `DataSource` table is extended into the `Source` register (publisher, URL pattern, licence, attribution text, permission status, fallback) by migration, keeping its rows; `DataProvenance` stays for entity-level legacy data and is marked deprecated in the schema comment; its consumers (`data/accountability.ts`, updater apply) are listed in the story file.
 2. `Tenure` gains `sourceId`, `sourceUpdatedAt`, `lastCheckedAt`; `Person` gains `fieldProvenance` (JSON, incl. `photo: { licence, author, url }`, V8).
-3. `PersonAlias` (personId, name, lang, script, sourceId) by migration; the adapter contract (8.6) lets adapters emit aliases.
+3. `PersonAlias` (personId, name, lang, script, sourceId) by migration; the adapter contract (8.7) lets adapters emit aliases.
 4. Existing `wikidata-offices` Tenures are backfilled with the Wikidata Source and their last run time as `lastCheckedAt`.
 5. `shared/src/types/provenance.ts` (P1), `shared/src/freshness.ts` (P2, `freshness(layer, tier, lastChecked, now)` with the CV-PRD §6.3 thresholds) and `shared/src/copy.ts` (P11), each unit-tested.
 6. `lib/data/provenance.ts` builds `Provenance` objects and applies `freshness()` using the Position's Layer and Tier (8.3).
 7. The applier sets `lastCheckedAt` only after a fetch-and-compare; unchanged Facts bump it without a `ChangeProposal`.
 
-#### Story 8.5 — Suppression and Admin Hide
-**As** Kush, **I want** to hide any Fact everywhere in one action, **so that** a legal notice or a serious error can be taken down at once.
-**Implements:** CV-FR-20 (mechanism), CV-FR-21 (hide), CV-NFR-11; D14, P3; C4, M18.
+#### Story 8.5 — Suppression in the Data Layer
+**As** Kush, **I want** a hidden Fact to vanish from every reader, **so that** a legal notice or a serious error never leaks through a side route.
+**Implements:** CV-FR-20 (mechanism), CV-NFR-11; D14, P3; C4.
 ##### Acceptance Criteria
 1. `Suppression` table (entityType, entityId, field or `*`, reason, noticeRef, createdBy, createdAt) by migration.
-2. `withSuppression()` (`lib/data/suppression.ts`) wraps every Fact-returning reader in `lib/data/` (at least `profiles`, `representatives`, `tenure`, `institutions`, `elections`, `parties`, `judiciary`, `timeline`, `accountability`, `power-statements`); routes that query Fact tables with Prisma directly (`representatives`, `elections`, `judiciary`, `search`) are moved onto `lib/data` readers.
-3. A CI test enumerates every `lib/data/*` export that returns Facts and asserts a suppressed fixture Fact is absent; existing view endpoints and `/api/ask` are covered now; later stories extend it (Definition of Done).
-4. ADMIN `POST /api/admin/suppressions` and `DELETE /api/admin/suppressions/:id` with a minimal admin screen; each writes `auditEvent` and an `EntityEvent`; deleting is the undo.
+2. `withSuppression()` (`lib/data/suppression.ts`) wraps every Fact-returning reader in `lib/data/` (at least `profiles`, `representatives`, `tenure`, `institutions`, `elections`, `parties`, `judiciary`, `timeline`, `accountability`, `power-statements`).
+3. Routes that query Fact tables with Prisma directly (`representatives`, `elections`, `judiciary`, `search`) are moved onto `lib/data` readers; their existing tests stay green.
+4. A CI test enumerates every `lib/data/*` export that returns Facts and asserts a suppressed fixture Fact is absent; existing view endpoints and `/api/ask` are covered now; later stories extend it (Definition of Done).
 
-#### Story 8.6 — Adapter Harness and Run Guards
-**As** Kush, **I want** every Source to pass through one safe, polite, privacy-checked path with run guards, **so that** no personal data leaks in and no bad run lands.
-**Implements:** CV-NFR-9, CV-NFR-13, CV-NFR-14, CV-FR-18 (holds); D17, D34 (fetch, import), P4, V5; M3, M7.
+#### Story 8.6 — Admin Hide
+**As** Kush, **I want** to hide any Fact everywhere in one action, **so that** I can act on a notice at once.
+**Implements:** CV-FR-21 (hide); D14; M18.
 ##### Acceptance Criteria
-1. Adapter contract per P4 (`id`, `cadence`, `.strict()` Zod `schema`, `fetch`, `parse`, optional `aliases`, optional `freeTextFields`); `wikidata-offices` migrated with its existing tests unchanged and green.
-2. `privacy-allowlist.test.ts` runs every adapter's `parse()` on its fixtures and fails on structured keys or values matching phone, email, postal address, Aadhaar or PAN; fields listed in `freeTextFields` instead pass through `redactPII()`, tested with a PII fixture that must come out masked.
-3. `fetch.ts`: ≤ 1 request/s per host, cached robots.txt, identifying `User-Agent`; tests with a fake host.
-4. Manual import: ADMIN `POST /api/admin/imports` (multipart, ≤ 20 MB, MIME csv, json, html, pdf, xlsx) runs the named adapter's `parse()`; malformed file → 400, too large → 413; each import writes `auditEvent` and a `Source` retrieval record.
-5. Guard: a run returning < 80% of the previous run's rows for the same query is held; adapters marked `expansion` (new State or District configs) are paused while the Review Queue has ≥ 50 open items (`REVIEW_QUEUE_PAUSE_AT`, default 50).
+1. ADMIN `POST /api/admin/suppressions` and `DELETE /api/admin/suppressions/:id` (Zod; 401/403 per `requireRole`); deleting is the undo.
+2. Each action writes `auditEvent` and an `EntityEvent`.
+3. A minimal admin screen lists Suppressions and creates one from a Fact reference `Entity.field#id`.
 
-#### Story 8.7 — Coverage Query and Admin Report
+#### Story 8.7 — Adapter Contract, Privacy Test and Polite Fetch
+**As** Kush, **I want** every Source to pass through one safe, polite, privacy-checked path, **so that** no personal data leaks in and no site is hammered.
+**Implements:** CV-NFR-9, CV-NFR-13; D17, D34 (fetch), P4; M3.
+##### Acceptance Criteria
+1. Adapter contract per P4 (`id`, `cadence`, `.strict()` Zod `schema`, `fetch`, `parse`, optional `aliases`, optional `freeTextFields`) in `lib/updater/`; `wikidata-offices` migrated with its existing tests unchanged and green.
+2. `privacy-allowlist.test.ts` runs every adapter's `parse()` on its fixtures and fails on structured keys or values matching phone, email, postal address, Aadhaar or PAN; fields listed in `freeTextFields` instead pass through `redactPII()`, tested with a PII fixture that must come out masked.
+3. `lib/updater/fetch.ts`: ≤ 1 request/s per host, cached robots.txt, identifying `User-Agent`; tests with a fake host.
+
+#### Story 8.8 — Manual Import and Run Guards
+**As** Kush, **I want** to load a file by hand and have bad runs held, **so that** unreachable Sources still get in and no bad run lands.
+**Implements:** CV-NFR-14, CV-FR-18 (holds); D34 (import), V5; M3, M7.
+##### Acceptance Criteria
+1. Manual import: ADMIN `POST /api/admin/imports` (multipart, ≤ 20 MB, MIME csv, json, html, pdf, xlsx) runs the named adapter's `parse()`; malformed file → 400, too large → 413; each import writes `auditEvent` and a `Source` retrieval record.
+2. Guard (`lib/updater/guard.ts`): a run returning < 80% of the previous run's rows for the same query is held.
+3. Adapters marked `expansion` (new State or District configs) are paused while the Review Queue has ≥ 50 open items (`REVIEW_QUEUE_PAUSE_AT`, default 50).
+
+#### Story 8.9 — Coverage Query and Admin Report
 **As** Kush, **I want** Coverage computed from day one, **so that** every feed's target can be checked as it lands.
 **Implements:** CV-FR-17 (computation); C1.
 ##### Acceptance Criteria
-1. `lib/data/coverage.ts` computes Coverage = Positions with a sourced open Tenure ÷ (Positions − open Vacancies), per Layer, Tier and State, plus the oldest `lastCheckedAt` per Layer.
+1. `lib/data/coverage.ts` (new; the existing `lib/updater/coverage.ts` gap helper for `report:tenures` stays) computes Coverage = Positions with a sourced open Tenure ÷ (Positions − open Vacancies), per Layer, Tier and State, plus the oldest `lastCheckedAt` per Layer.
 2. ADMIN `GET /api/admin/coverage` returns it; fixture tests cover vacancies, closed Tenures and missing Sources.
 
-#### Story 8.8 — Bulk Approve with Spot-Check
+#### Story 8.10 — Bulk Approve with Spot-Check
 **As** Kush, **I want** to approve a large reviewed batch safely, **so that** first imports do not take weeks.
 **Implements:** CV-FR-21 (bulk approve); M8, M19.
 ##### Acceptance Criteria
 1. In the Review Queue, Kush can bulk-approve one run's group (e.g. one State, one election) only after a spot-check: the system draws 10 random proposals from the group (all if fewer), Kush approves each individually, and any rejection blocks the bulk action.
 2. Bulk-applied proposals go through the applier, are undoable as one batch, and write one `auditEvent` listing the count.
 
-#### Story 8.9 — Current Lok Sabha Members
+#### Story 8.11 — Current Lok Sabha Members
 **As** Neha, **I want** every sitting Lok Sabha member on record, **so that** I can see my MP.
 **Implements:** CV-FR-5 (18th LS), CV-FR-12 (basic); D34 `sansad-ls`; M4.
 ##### Acceptance Criteria
 1. Adapter `sansad-ls` reads `https://sansad.in/api_ls/member` and proposes Persons, aliases (Hindi name fields where present), Tenures (seat, party, Lok Sabha number) and `ExternalId`s; matching runs ExternalId → normalised name + Constituency → review candidates.
 2. Persons already in the database from `seed-political` match by ExternalId or name + Constituency; a test query asserts zero duplicate Persons for the 18th Lok Sabha after the run.
 3. Phone, address and email are absent from the adapter schema (fixture test).
-4. 18th Lok Sabha Coverage (8.7) ≥ 99%; vacant seats have `Vacancy` rows with a Source.
-5. Runs daily; unchanged members only bump `lastCheckedAt`. The first import may be bulk-approved (8.8).
+4. 18th Lok Sabha Coverage (8.9) ≥ 99%; vacant seats have `Vacancy` rows with a Source.
+5. Runs daily; unchanged members only bump `lastCheckedAt`. The first import may be bulk-approved (8.10).
 
-#### Story 8.10 — Lok Sabha History
+#### Story 8.12 — Lok Sabha History
 **As** Priya, **I want** every Lok Sabha since the 1st on record, **so that** I can show how Parliament changed.
 **Implements:** CV-FR-5 (history), CV-FR-8 (LS depth); M4.
 ##### Acceptance Criteria
@@ -1254,26 +1268,27 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 2. Constituencies that no longer exist (pre-2008 delimitation) become closed PC Jurisdictions and seat Positions with `validTo`.
 3. Each PC seat Position's `historyFrom` is the earliest Lok Sabha loaded for it; a duplicate-Person query stays at zero.
 
-#### Story 8.11 — Rajya Sabha Members
+#### Story 8.13 — Rajya Sabha Members
 **As** Aman, **I want** my State's Rajya Sabha members listed, **so that** I know who represents my State in the upper house.
 **Implements:** CV-FR-5 (RS); D34 `rajya-sabha`.
 ##### Acceptance Criteria
 1. Uses spike S1's decision: either adapter `rajya-sabha` (weekly) or a seeded 245-row roster loaded through manual import with its Source marked "seeded".
 2. Members link to the 245 seat Positions from 8.3; nominated members sit under India.
-3. Rajya Sabha Coverage (8.7) ≥ 99%.
+3. Rajya Sabha Coverage (8.9) ≥ 99%.
 
-#### Story 8.12 — Person Page
+#### Story 8.14 — Person Page
 **As** Aman, **I want** one clear page per Person, **so that** I see their offices and party history with sources.
 **Implements:** CV-FR-9, CV-NFR-1, CV-NFR-3, CV-NFR-8; UX-DR26, UX-DR27, UX-DR28; V8; C4.
 ##### Acceptance Criteria
 1. `GET /api/views/person/:id` returns Person, aliases, Tenures, party history and `provenance` per Fact via `lib/data/person.ts`.
-2. Route `/p/[slug]` where `slug` = `<id>-<name>` (the id is parsed from the slug; a wrong name part redirects to the canonical slug).
+2. Route `/p/[slug]` (supersedes D29's `/p/[id]-[slug]`, same URLs) where `slug` = `<id>-<name>` (the id is parsed from the slug; a wrong name part redirects to the canonical slug).
 3. `PersonTemplate` (one layout per Office rank), `ProvenanceLine` on every Fact block without a tap, and `BetaBadge` and `StaleFlag` driven by `freshness()`.
 4. A photo shows only when `fieldProvenance.photo` has a licence, with author and licence shown beside it; otherwise a neutral placeholder.
 5. Hindi aliases render with `lang="hi"`; missing sections show the "not available" copy.
-6. Behind `COVERAGE_PUBLIC` (exposure rule); suppression test extended.
+6. Builds the `COVERAGE_PUBLIC` flag: `shared/src/flags.ts` reads it on both sides; a backend `requireCoveragePublic` pre-handler (ADMIN bypass) and a frontend page guard; tests for flag off (non-admin 404, admin 200, `noindex` header) and flag on.
+7. Suppression test extended.
 
-#### Story 8.13 — Find Your MP
+#### Story 8.15 — Find Your MP
 **As** Neha, **I want** to pick my State and Lok Sabha Constituency, **so that** I see my MP and my State's Rajya Sabha members.
 **Implements:** CV-FR-3 (picker), CV-FR-5; UX-DR32 (picker); M21.
 ##### Acceptance Criteria
@@ -1283,7 +1298,7 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 4. `/representatives` redirects to `/me` once `COVERAGE_PUBLIC` is on (until then it is unchanged); navigation links follow the same flag; the `RepresentativeDiscovery` tests are migrated or retired with the page.
 5. Behind `COVERAGE_PUBLIC`; suppression test extended.
 
-#### Story 8.14 — MP Activity
+#### Story 8.16 — MP Activity
 **As** Ravi, **I want** each MP's attendance, questions, debates and private member bills, **so that** I can report on their work from the record.
 **Implements:** CV-FR-11; D34 `activity`.
 ##### Acceptance Criteria
@@ -1300,7 +1315,7 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 1. `backend/prisma/data/office-catalogue.json` enumerates every Union and State Office in CV-FR-2 (per State/UT where applicable), each with Layer, Tier and Constitutional Citation where one exists.
 2. A seed step creates the Positions from it, idempotently; a test asserts the per-Layer and per-Tier counts in the file.
 3. `Portfolio` (tenureId, ministry name, from, to, provenance columns) by migration.
-4. The 8.7 admin report includes the new Positions.
+4. The 8.9 admin report includes the new Positions.
 
 #### Story 9.2 — Top Constitutional Offices
 **As** Aman, **I want** the President, Vice President, PM, presiding officers and Leaders of Opposition current within two days, **so that** the most-asked answers are always right.
@@ -1316,7 +1331,7 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 ##### Acceptance Criteria
 1. `wikidata-offices` covers the 36 CM and 36 Governor/LG Positions with full history, every 6 h.
 2. An open-ended Wikidata statement is never treated as current on its own: if a later holder is already recorded, the proposal goes to review.
-3. CM and Governor Coverage (8.7) ≥ 98% per State.
+3. CM and Governor Coverage (8.9) ≥ 98% per State.
 
 #### Story 9.4 — Union Council of Ministers
 **As** Ravi, **I want** every Union Minister and Minister of State with dated portfolios, **so that** I can see a reshuffle as it happened.
@@ -1331,7 +1346,7 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 ##### Acceptance Criteria
 1. `state-rosters` is one generic HTML-table scraper driven by `adapters/state-rosters/<IN-xx>.json` selector configs.
 2. Three pilot States (chosen from those reachable in spike S1/S2 notes) have configs and fixture tests and load ministers with portfolios.
-3. Configs are `expansion` adapters, so the queue-size pause (8.6) applies.
+3. Configs are `expansion` adapters, so the queue-size pause (8.8) applies.
 
 #### Story 9.6 — State Rosters for Remaining States
 **As** Ravi, **I want** every State's ministers, **so that** no State is missing.
@@ -1339,7 +1354,7 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 ##### Acceptance Criteria
 1. Remaining States are added in batches of up to 8, each batch a checklist with one config and fixture per State.
 2. A State whose site cannot be scraped is loaded by manual import and listed as such in the story file.
-3. State Minister Coverage per State appears in the 8.7 report (Tier B, no target).
+3. State Minister Coverage per State appears in the 8.9 report (Tier B, no target).
 
 #### Story 9.7 — Constitutional Bodies and Union Secretaries
 **As** Aman, **I want** the heads of constitutional and key statutory bodies and the senior civil service named, **so that** I know who runs the institutions.
@@ -1368,7 +1383,7 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 **Implements:** CV-FR-6 (Speaker, Deputy Speaker, Chief Secretary, DGP, SEC).
 ##### Acceptance Criteria
 1. Holders arrive via `state-rosters` configs or manual import, each with a Source.
-2. Tier B; Offices without a holder or Vacancy are reported as a coverage shortfall in the 8.7 report and show "not available".
+2. Tier B; Offices without a holder or Vacancy are reported as a coverage shortfall in the 8.9 report and show "not available".
 
 #### Story 9.11 — Office Page
 **As** Aman, **I want** a page per Office, **so that** I see what it does and who has held it.
@@ -1422,24 +1437,24 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 ##### Acceptance Criteria
 1. A verified backup (8.1) is taken first. Migration adds `Affidavit` and `AffidavitCase` with provenance columns.
 2. `Person.assets` and `Person.criminalCases` move into them where Source and election are known; the rest is exported to a CSV in `~/backups/loktantra/` (path in the story file) and both columns are dropped.
-3. Every consumer moves to `lib/data/affidavit.ts`: `lib/data/profiles.ts`, `lib/data/accountability.ts`, `services/discovery.service.ts`, `updater/apply/person.ts`, `updater/rules/person.ts`, `AffidavitPanel.tsx`, `RepresentativeDiscovery.tsx`, `accountability-model.ts`, plus any other `grep` hit.
+3. Every consumer moves to `lib/data/affidavit.ts`: `lib/data/profiles.ts`, `lib/data/accountability.ts`, `services/discovery.service.ts`, `lib/updater/apply/person.ts`, `lib/updater/rules/person.ts`, `AffidavitPanel.tsx`, `RepresentativeDiscovery.tsx`, `accountability-model.ts`, plus any other `grep` hit.
 4. A group database view exposes holder and candidate fields with no case columns; a P6 test fails if any group, table, CSV or Answer Card column key refers to cases.
 
 #### Story 10.5 — Per-Field Policy and Election Mode
 **As** Kush, **I want** results weeks handled by rules, **so that** I review only what needs a human.
 **Implements:** CV-FR-21 (policy); D20, D35, P5.
 ##### Acceptance Criteria
-1. `updater/rules/policy.ts` maps `Entity.field` keys to `auto | review`; `AffidavitCase.*` and Affidavit asset fields are `review` on first import per election; identical re-fetches only bump `lastCheckedAt`.
+1. `lib/updater/rules/policy.ts` maps `Entity.field` keys to `auto | review`; `AffidavitCase.*` and Affidavit asset fields are `review` on first import per election; identical re-fetches only bump `lastCheckedAt`.
 2. While a State's `Election.status` is `counting` or `declared`, the guard's expected turnover is that State's seat count; the run is held only for zero items or more proposals than seats.
 
 #### Story 10.6 — Identity Matching at Scale
 **As** Kush, **I want** one Person per human across all Sources before bulk imports, **so that** pages never split or merge people wrongly.
 **Implements:** CV-FR-12; D15 (matching); C3, C5.
 ##### Acceptance Criteria
-1. Migration enables `pg_trgm` and adds a GIN index on `PersonAlias.name` (table from 8.4); `match.ts` scoring runs in SQL with the same thresholds; existing match tests green.
+1. Migration enables `pg_trgm` and adds a GIN index on `PersonAlias.name` (table from 8.4); `lib/updater/match.ts` scoring runs in SQL with the same thresholds; existing match tests green.
 2. `MergeLog` by migration; Kush can undo a merge from the Review Queue with no data loss.
 3. Matching uses public fields only (name, Constituency, party, election year, declared age); a relative's name is never a key.
-4. A duplicate-rate query (same normalised name + birth year or same ExternalId on two Persons) is added to the 8.7 admin report.
+4. A duplicate-rate query (same normalised name + birth year or same ExternalId on two Persons) is added to the 8.9 admin report.
 
 #### Story 10.7 — Election Results Feed
 **As** Neha, **I want** results and new MLAs and MPs to appear as declared, **so that** the record is current on results day.
@@ -1449,22 +1464,23 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 2. It proposes `CandidateRecord`s and winner Tenures; a winner's Tenure closes the predecessor's Tenure on the result date.
 3. Edge cases with fixtures: NOTA is stored as a result row, not a Person; withdrawn and rejected nominations are recorded as such; a tie follows the declared result; a re-poll supersedes the earlier count.
 4. A source outage mid-count fails the run with no partial apply.
-5. Matched sitting members auto-apply; new Persons go to review grouped by Constituency and may be bulk-approved (8.8).
+5. Matched sitting members auto-apply; new Persons go to review grouped by Constituency and may be bulk-approved (8.10).
 
 #### Story 10.8 — Lok Sabha Results History
 **As** Priya, **I want** every Lok Sabha election's results, **so that** history has votes, not just winners.
 **Implements:** CV-FR-8, CV-FR-10 (results); C5.
 ##### Acceptance Criteria
-1. All Lok Sabha general election results load from ECI statistical reports through manual import, matched with 10.6.
-2. A 30-row sample is checked against the source and recorded; the duplicate-rate query does not rise.
+1. Adapter `eci-stats` (manual import only) parses the ECI statistical report formats (constituency-wise detailed results, xlsx and PDF tables; the format per year is listed in the story file) with one fixture per format; candidate names and parties go through the allow-list and privacy test.
+2. All Lok Sabha general election results load through it, matched with 10.6.
+3. A 30-row sample is checked against the source and recorded; the duplicate-rate query does not rise.
 
 #### Story 10.9 — Assembly Results History
 **As** Priya, **I want** Assembly results and MLAs since 2004, **so that** Time Travel works for assemblies.
 **Implements:** CV-FR-6 (MLAs), CV-FR-8; C5.
 ##### Acceptance Criteria
-1. Assembly results from 2004 load from ECI statistical reports through manual import, one batch per State, matched with 10.6.
+1. Assembly results from 2004 load through `eci-stats` (10.8), matched with 10.6, in batches of up to 8 States; each batch is a checklist in the story file and may be its own dev session.
 2. Each batch records a 30-row sample check and a duplicate-rate check; winners become MLA Tenures; each seat's `historyFrom` is set.
-3. MLA Coverage (8.7) ≥ 98% per State after its latest election is loaded.
+3. MLA Coverage (8.9) ≥ 98% per State after its latest election is loaded.
 
 #### Story 10.10 — Affidavits Feed
 **As** Neha, **I want** each candidate's declared assets, education and cases, **so that** I can check before I vote.
@@ -1472,7 +1488,7 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 ##### Acceptance Criteria
 1. Parse path: structured MyNeta data only once ADR permission is recorded in the `Source` register, else structured ECI fields; scanned PDFs are not OCR'd and come in by manual import only.
 2. Case text is a `freeTextFields` entry passed through `redactPII()`; a PII fixture (phone, PAN, address, a relative's name) must come out masked; ADR's "serious" tag is not stored.
-3. Review budget per election: 30 random first-import affidavits are reviewed individually, the rest bulk-approved via 8.8; the queue-size pause applies.
+3. Review budget per election: 30 random first-import affidavits are reviewed individually, the rest bulk-approved via 8.10; the queue-size pause applies.
 
 #### Story 10.11 — Find Your MLA and See Affidavits
 **As** Neha, **I want** my MLA, the candidates, their results and affidavits, **so that** I know who I am voting for.
@@ -1487,7 +1503,7 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 **Implements:** CV-FR-6 (MLCs); M1.
 ##### Acceptance Criteria
 1. Council seat Positions for the six States with Legislative Councils, counts asserted.
-2. Current members via State sites or manual import, with Source; MLC Coverage (8.7) ≥ 98% per such State.
+2. Current members via State sites or manual import, with Source; MLC Coverage (8.9) ≥ 98% per such State.
 
 ### Epic 11: Districts (beta)
 
@@ -1529,7 +1545,7 @@ Stories 8.1–8.8 are brownfield foundations the rest of Part II stands on; the 
 **Implements:** CV-FR-7 (data); M6.
 ##### Acceptance Criteria
 1. Remaining States in batches of up to 8, one config and fixture per State; unscrapable States listed and loaded by manual import where possible.
-2. District Coverage per State appears in the 8.7 report.
+2. District Coverage per State appears in the 8.9 report.
 
 #### Story 11.6 — District Page
 **As** Aman, **I want** a District page that is honest about freshness, **so that** I know how far to trust it.
@@ -1560,7 +1576,8 @@ Builds on Epics 8–11. **Prerequisite for 12.10:** spike S3 (PIN source).
 2. `intents/office-holder.ts` end to end: query, template, `holder` block (with `beta: true` for District Facts), `sources[]` with `sourceUpdated` and `lastChecked`.
 3. The frontend Answer Card renders the `holder` block with `ProvenanceLine`.
 4. Backward compatibility: stored cards without the new fields still render; Part I Ask tests stay green; Constitution and civics questions keep the RAG path.
-5. Suppression test extended to the new intent.
+5. While `COVERAGE_PUBLIC` is off, people-and-office intents serve non-ADMIN callers from the existing RAG path only.
+6. Suppression test extended to the new intent.
 
 #### Story 12.3 — More Intents: My Representatives, Person, Place
 **As** Neha, **I want** "Who is my MLA?" and "Tell me about {Person}" answered, **so that** Ask covers the common questions.
@@ -1622,7 +1639,7 @@ Builds on Epics 8–11. **Prerequisite for 12.10:** spike S3 (PIN source).
 **As** Neha, **I want** to type my PIN code, **so that** I find my constituencies faster.
 **Implements:** CV-FR-3 (PIN); UX-DR32 (PIN helper); M14.
 ##### Acceptance Criteria
-1. Spike S3's source is in the `Source` register. Migration adds `PinCodeConstituency` (many-to-many) and moves data off `PinCode.constituencyId`, whose consumers are migrated; `PinCode` stays as the PIN entity.
+1. Spike S3's source is in the `Source` register. A verified backup (8.1) is taken first. Migration adds `PinCodeConstituency` (many-to-many) and moves data off `PinCode.constituencyId`, whose consumers are migrated; `PinCode` stays as the PIN entity.
 2. `GET /api/places/lookup?pin=` returns candidate Districts and Constituencies marked approximate; a malformed PIN → 400; an unknown PIN → empty result with a message.
 3. `/me` PIN helper shows the candidates and the Source name; the user confirms one.
 
@@ -1634,7 +1651,7 @@ Depends on all earlier epics. 13.10 is the launch gate.
 **As** Aman, **I want** to see how complete and fresh the record is, **so that** I know what LokTantra can and cannot tell me.
 **Implements:** CV-FR-17; D36; UX-DR33.
 ##### Acceptance Criteria
-1. Daily worker job writes `CoverageSnapshot` from `lib/data/coverage.ts` (8.7).
+1. Daily worker job writes `CoverageSnapshot` from `lib/data/coverage.ts` (8.9).
 2. `GET /api/coverage` (revalidate 3,600 s) and `/coverage`: every Tier and District with equal prominence; Local Body "not covered"; the page shows its refresh time.
 
 #### Story 13.2 — Monthly Accuracy Audit
@@ -1655,7 +1672,7 @@ Depends on all earlier epics. 13.10 is the launch gate.
 **As** a reader, **I want** my error report to reach the reviewer reliably, **so that** it gets fixed.
 **Implements:** CV-FR-19 (backend); D19; M17.
 ##### Acceptance Criteria
-1. Migration: `ChangeProposal` gains `kind` (`source | error_report | hand_entry`); error reports attach to a daily synthetic `UpdateRun` named `error-reports`.
+1. Migration: `ChangeProposal` gains `kind` (`source | error_report | hand_entry`, default `source` for existing rows); error reports attach to a daily synthetic `UpdateRun` named `error-reports`.
 2. Fact reference format `Entity.field#id` (P5), validated by Zod.
 3. `POST /api/reports`: JSON only, rate class `report` (5/min/IP), honeypot (filled → 204, dropped), the 21st open report on one Fact → 409; no email or IP stored; status token stored hashed; `GET /api/reports/:token`.
 
@@ -1678,7 +1695,7 @@ Depends on all earlier epics. 13.10 is the launch gate.
 **Implements:** CV-FR-20; D22, V3; CV-NFR-10, CV-NFR-11.
 ##### Acceptance Criteria
 1. `/terms`, `/privacy` (DPDP notice, grievance contact, removal requests from Persons who never held office) and `/takedown`, linked from every page footer.
-2. A legal notice is entered as a `Suppression` with `noticeRef` (8.5); the takedown page states that cached pages clear within 10 minutes.
+2. A legal notice is entered as a `Suppression` with `noticeRef` (8.6); the takedown page states that cached pages clear within 10 minutes.
 3. A header test asserts `s-maxage` plus `stale-while-revalidate` ≤ 600 s on people and place pages.
 
 #### Story 13.8 — Map Boundary Check
@@ -1699,5 +1716,5 @@ Depends on all earlier epics. 13.10 is the launch gate.
 **As** Kush, **I want** people pages public only when the launch gates pass, **so that** LokTantra launches safely.
 **Implements:** CV-PRD §8.1 launch gates; M18.
 ##### Acceptance Criteria
-1. Checklist recorded in the story file: Tier A Coverage meets CV-SM-1 (8.7 report); written legal sign-off recorded (13.7); District shown only for States that passed 11.3.
+1. Checklist recorded in the story file: Tier A Coverage meets CV-SM-1 (8.9 report); written legal sign-off recorded (13.7); District shown only for States that passed 11.3.
 2. Then `COVERAGE_PUBLIC` is turned on, `noindex` removed from the new pages, navigation links shown, and `/representatives` redirects to `/me`.
