@@ -123,7 +123,7 @@ development_status:
   8-3-jurisdictions-and-parliament-seats: done
   8-4-sources-provenance-aliases-and-freshness: done
   8-5-suppression-in-the-data-layer: done
-  8-6-admin-hide: backlog
+  8-6-admin-hide: review
   8-7-adapter-contract-privacy-test-and-polite-fetch: done
   8-8-manual-import-and-run-guards: backlog
   8-9-coverage-query-and-admin-report: backlog

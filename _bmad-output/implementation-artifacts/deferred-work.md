@@ -201,6 +201,7 @@
 - `Suppression.entityType`/`field` are free text; 8.6's admin API must validate against FACT_ENTITIES and model fields.
 - An Institution PART_OF a hidden Institution stays in the Power Explorer graph (only Offices follow their owner).
 - Next views revalidate every 1-24 h vs CV-FR-20's 10 minutes; 8.6 on-demand revalidation.
+- Resolved in 8.6: ES docs are dropped on hide (`lib/search/drop.ts`); the admin API validates entity and field (`parseFactRef`); Fact views revalidate every 600 s (`FACT_REVALIDATE`, decision B instead of on-demand revalidation). Still open: value probing through a hidden field, per-request memo, transitive Institution hide.
 
 ## Deferred from: code review of 8-7-adapter-contract-privacy-test-and-polite-fetch (2026-12-16)
 
