@@ -187,9 +187,9 @@ export function ProfileSheet() {
                             <button
                               key={a}
                               type="button"
-                              aria-label={t("profile.citationOf", { name: p.text, refs: referenceList([a], office.constitutionalBasisText) })}
+                              aria-label={t("profile.citationOf", { name: p.text, refs: referenceList([a], null) })}
                               onClick={(ev) => openCitation({
-                                articles: p.articles, text: office.constitutionalBasisText,
+                                articles: [a], text: null,
                                 label: t("profile.powerCitation", { office: office.title, power: p.text }), from: "office", opener: ev.currentTarget,
                               })}
                               className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center rounded-chip ${focusRing}`}
@@ -199,7 +199,7 @@ export function ProfileSheet() {
                           ))}
                         </span>
                       ) : (
-                        <span className={`block ${muted}`}>{basisLabel(p.basis)} · {t("profile.powerSource", { source: p.source ?? "" })}</span>
+                        <span className={`block ${muted}`}>{t("profile.powerSource", { label: basisLabel(p.basis) ?? "", source: p.source ?? "" })}</span>
                       )}
                     </li>
                   ))}

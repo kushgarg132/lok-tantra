@@ -11,6 +11,8 @@ const SLUGS = [
   "niti-aayog", "panchayat-raj", "parliament", "people", "pm", "president", "rajya-sabha", "supreme-court", "upsc",
   "vice-president",
 ];
+// Copy of partsData numbers in prisma/seed-constitution.ts (declared inside main(), not importable).
+const PARTS = [1, 2, 3, 4, 4.1, 5, 6, 8, 9, 9.1, 10, 11, 12, 13, 14, 14.1, 15, 16, 17, 18, 19, 20, 21, 22];
 // Value words the content rules ban (story Decision 3); "Supreme Court" is a name, not a value word.
 const BANNED = /\b(guardian|pivot|first citizen|most powerful|powerful|supreme(?! court))\b/i;
 
@@ -36,8 +38,9 @@ describe("office power statements (seed data)", () => {
     expect(new Set(have).size).toBe(have.length);
   });
 
-  it("the added Articles sit in parts seed-constitution creates", () => {
-    const parts = new Set([5, 6, 9, 9.1, 11, 14]); // subset of partsData in prisma/seed-constitution.ts
-    for (const a of POWER_ARTICLES) expect(parts.has(a.partNum), a.number).toBe(true);
+  it("every Article sits in a part seed-constitution creates", () => {
+    const parts = new Set(PARTS); // partsData in prisma/seed-constitution.ts
+    expect(POWER_ARTICLES.length).toBeGreaterThan(0);
+    for (const a of ARTICLES_DATA) expect(parts.has(a.partNum), a.number).toBe(true);
   });
 });

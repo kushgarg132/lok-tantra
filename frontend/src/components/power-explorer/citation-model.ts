@@ -14,6 +14,11 @@ export function articleReference(article: string, basisText: string | null): str
   return `Article ${article}${sub ?? ""}`;
 }
 
+/** An Office's whole basis in words: "Art. 74-75" → "Articles 74 to 75", "Art. 75(1)" → "Article 75(1)"; other text unchanged. */
+export const basisReference = (text: string): string =>
+  text.replace(/\bArt\.\s*(\d[\dA-Z]*(?:\([^)]*\))*(?:\s*(?:[-–,]|and|to)\s*\d[\dA-Z]*(?:\([^)]*\))*)*)/g,
+    (_, g: string) => `${/[-–,]|and|to/.test(g) ? "Articles" : "Article"} ${g.replace(/\s*[-–]\s*/g, " to ")}`);
+
 /** Short chip text on the Office card: "Art. 75", or "Art. 74 +1" when it cites more. */
 export const chipText = (articles: string[]) =>
   `Art. ${articles[0]}${articles.length > 1 ? ` +${articles.length - 1}` : ""}`;

@@ -82,6 +82,9 @@ describe("getOfficeProfile", () => {
     expect(await getOfficeProfile("inst-p", "2015-01-01")).toMatchObject({ id: "inst-p" }); // abolition day still shown
     // No constitutional article: the provenance doesn't claim the Constitution.
     expect(await getOfficeProfile("inst-p", "2015-01-01")).toMatchObject({ source: "LokTantra records" });
+    // Basis "Preamble" names no Article, but a power that cites one credits the Constitution.
+    prisma.institution.findUnique.mockResolvedValue({ ...inst, constitutionalBasis: "Preamble", powerStatements: [heads] });
+    expect(await getOfficeProfile("inst-p", "2015-01-01")).toMatchObject({ source: "Constitution of India; LokTantra records" });
   });
 
   it("returns null when neither exists", async () => {

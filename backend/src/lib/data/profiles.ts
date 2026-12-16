@@ -2,11 +2,12 @@ import { prisma } from "@/lib/db";
 import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import { articlesOf } from "@/lib/services/temporal-graph";
 import { parseStatements } from "@/lib/data/power-statements";
-import type { OfficeProfile, PersonProfile } from "@/types/power-explorer";
+import type { OfficeProfile, PersonProfile, PowerStatement } from "@/types/power-explorer";
 
 const PERSON_SOURCE = "LokTantra records";
-// An Office with no constitutional article doesn't cite the Constitution; its powers name their own sources.
-const officeSource = (basisText: string | null) => (articlesOf(basisText).length > 0 ? "Constitution of India; LokTantra records" : PERSON_SOURCE);
+// An Office cites the Constitution when its basis or any of its powers names an Article; otherwise its powers name their own sources.
+const officeSource = (basisText: string | null, powers: PowerStatement[]) =>
+  articlesOf(basisText).length > 0 || powers.some((p) => p.articles.length > 0) ? "Constitution of India; LokTantra records" : PERSON_SOURCE;
 const ACCOUNTABILITY_SOURCE = "ADR/MyNeta";
 const ELECTIONS_SOURCE = "Election Commission of India";
 
@@ -46,16 +47,17 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
       { establishedOn: inst.establishedOn, abolishedOn: inst.abolishedOn },
     );
     if (state === "not-established" || state === "discontinued") return state;
+    const powers = parseStatements(position.powerStatements, position.id);
     return {
       id: position.id, kind: "office", title: position.title, institutionName: inst.name,
-      ...basis(position.constitutionalBasis), powers: parseStatements(position.powerStatements, position.id),
+      ...basis(position.constitutionalBasis), powers,
       appointedBy: position.appointedBy, removableBy: position.removableBy,
       holder: tenure && {
         personId: tenure.person.id, name: tenure.person.name, photoUrl: tenure.person.photoUrl,
         partyAbbreviation: tenure.person.party?.abbreviation ?? null,
         tenureStartDate: ymd(tenure.startDate), startDateApproximate: tenure.startDateApproximate,
       },
-      source: officeSource(position.constitutionalBasis),
+      source: officeSource(position.constitutionalBasis, powers),
     };
   }
 
@@ -70,10 +72,11 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
   if (!inst) return null;
   const absent = windowState(inst, at);
   if (absent) return absent;
+  const powers = parseStatements(inst.powerStatements, inst.id);
   return {
     id: inst.id, kind: "institution", title: inst.name, institutionName: null,
-    ...basis(inst.constitutionalBasis), powers: parseStatements(inst.powerStatements, inst.id),
-    appointedBy: inst.appointedBy, removableBy: inst.removableBy, holder: null, source: officeSource(inst.constitutionalBasis),
+    ...basis(inst.constitutionalBasis), powers,
+    appointedBy: inst.appointedBy, removableBy: inst.removableBy, holder: null, source: officeSource(inst.constitutionalBasis, powers),
   };
 }
 

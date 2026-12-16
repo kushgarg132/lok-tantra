@@ -49,7 +49,7 @@
   "profile.noOffice": "Holds no office on {date}.",
   "profile.basis.convention": "Convention, not codified",
   "profile.basis.statute": "Statutory, not in the Constitution",
-  "profile.powerSource": "Source: {source}",
+  "profile.powerSource": "{label} · Source: {source}",
   "profile.powerCitation": "{office}: {power}",
   "profile.appointedBy": "Appointed by",
   "profile.removableBy": "Removable by",

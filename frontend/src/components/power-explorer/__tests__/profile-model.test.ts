@@ -106,8 +106,13 @@ describe("career path (Story 2.2)", () => {
     expect(basisLabel("statute")).toBe("Statutory, not in the Constitution");
     expect(basisLabel("convention")).toBe("Convention, not codified");
   });
-  it("primaryBasis: first Article with its sub-clause, else the powers' basis, else null", () => {
-    expect(primaryBasis({ constitutionalArticles: ["75", "74"], constitutionalBasisText: "Art. 75(1)", powers: [] })).toBe("Article 75(1)");
+  it("primaryBasis: the whole basis, else the powers' basis, else the basis text, else null", () => {
+    expect(primaryBasis({ constitutionalArticles: ["75"], constitutionalBasisText: "Art. 75(1)", powers: [] })).toBe("Article 75(1)");
+    expect(primaryBasis({ constitutionalArticles: ["74", "75"], constitutionalBasisText: "Art. 74-75", powers: [] })).toBe("Articles 74 to 75");
+    expect(primaryBasis({ constitutionalArticles: ["81", "82", "331"], constitutionalBasisText: "Art. 81-82, 331", powers: [] })).toBe("Articles 81 to 82, 331");
+    expect(primaryBasis({ constitutionalArticles: ["243", "243O"], constitutionalBasisText: "Art. 243-243O (73rd Amendment)", powers: [] })).toBe("Articles 243 to 243O (73rd Amendment)");
+    expect(primaryBasis({ constitutionalArticles: ["1", "395"], constitutionalBasisText: "Preamble, Art. 1-395", powers: [] })).toBe("Preamble, Articles 1 to 395");
+    expect(primaryBasis({ constitutionalArticles: [], constitutionalBasisText: "Preamble", powers: [power("constitution")] })).toBe("Preamble");
     expect(primaryBasis({ constitutionalArticles: [], constitutionalBasisText: null, powers: [power("statute")] })).toBe("Statutory, not in the Constitution");
     expect(primaryBasis({ constitutionalArticles: [], constitutionalBasisText: null, powers: [] })).toBeNull();
   });

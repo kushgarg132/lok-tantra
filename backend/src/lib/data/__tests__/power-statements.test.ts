@@ -16,14 +16,19 @@ describe("parseStatements", () => {
       { ...statute, articles: ["75"] },                 // articles on a statute
       { ...ok, articles: ["Art. 75"] },                 // not a bare number
       { ...ok, text: " " },
+      { ...ok, articles: ["75", "75"] },                // an Article twice
       "Appoints the PM",
     ];
     expect(parseStatements([ok, ...bad], "inst-1")).toEqual([ok]);
     expect(log).toHaveBeenCalledTimes(1);
     log.mockRestore();
   });
-  it("non-array JSON gives no statements", () => {
+  it("non-array JSON gives no statements, and logs unless the column is null", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(parseStatements(null, "x")).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
     expect(parseStatements({}, "x")).toEqual([]);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
   });
 });
