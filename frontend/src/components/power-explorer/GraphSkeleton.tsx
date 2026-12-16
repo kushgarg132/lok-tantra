@@ -9,7 +9,7 @@ export function GraphSkeleton() {
   const rows = [1, 3, 4];
   return (
     <div
-      className="flex h-full min-h-[480px] w-full flex-col items-center justify-center gap-10 p-4 md:p-8"
+      className="flex h-full min-h-[260px] w-full flex-col items-center justify-center gap-10 p-4 md:p-8"
       style={{ backgroundColor: CANVAS_BG[theme] }}
       aria-busy="true"
     >

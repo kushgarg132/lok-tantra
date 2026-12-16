@@ -62,6 +62,13 @@ interface PowerExplorerState {
   setActiveDate: (date: string) => Promise<void>;
   /** Load the graph at `date`, then focus the Office node, or keep the root and set `notice` when it is not in the view. */
   focusOffice: (date: string, positionId: string, title: string) => Promise<void>;
+  /** Time Travel (Story 3.3): the date the scrubber shows while it is dragged (client-resolved), null otherwise. */
+  scrubDate: string | null;
+  /** While dragging (no 150 ms pause yet): the graph draws lite cards (decision-3-1-scrub-performance.md). */
+  scrubLite: boolean;
+  setScrub: (date: string, lite: boolean) => void;
+  /** Release: load the graph at `date` from the server (validated), then leave scrub mode, also when the load fails. */
+  commitScrub: (date: string) => Promise<void>;
   /** Message for the live region and date bar (e.g. an Office not in the national view); cleared by the next load. `seq` re-announces the same text. */
   notice: { text: string; seq: number } | null;
 }
@@ -93,6 +100,19 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   loadedDate: null,
   profile: null,
   notice: null,
+  scrubDate: null,
+  scrubLite: false,
+
+  setScrub: (date, lite) => set({ scrubDate: date, scrubLite: lite }),
+  commitScrub: async (date) => {
+    set({ scrubLite: false });
+    try {
+      await get().setActiveDate(date);
+    } finally {
+      // A newer drag started meanwhile keeps its own date.
+      if (get().scrubDate === date) set({ scrubDate: null });
+    }
+  },
 
   openCitation: (c) => set((s) => ({ citation: { ...c, date: s.activeDate, seq: (s.citation?.seq ?? 0) + 1 } })),
   closeCitation: () => set({ citation: null }),

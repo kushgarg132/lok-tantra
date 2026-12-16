@@ -12,10 +12,12 @@ import { CollapseButtons } from "./CollapseButtons";
 import { CitationTargets } from "./CitationTargets";
 import { AccessibilityCompanionList } from "./AccessibilityCompanionList";
 import { profileTarget } from "./profile-model";
+import { resolveGraphAt } from "./scrub-model";
 
 const EDGE: Record<Theme, string> = { light: "#64748b", dark: "#94a3b8" };
 const MIN_READABLE_ZOOM = 0.85;
 const TRAVERSE_MS = 400;
+const STATES = "occupied vacant not-established discontinued";
 
 /** graph-traverse (UX-DR14): one ~400ms camera move onto the node; an instant cut under reduced motion. */
 function traverse(cy: cytoscape.Core, node: cytoscape.NodeSingular) {
@@ -85,6 +87,10 @@ function stylesheet(theme: Theme): cytoscape.StylesheetJson {
     },
     // Citation-bearing edge: a chakra-400 dot mid-edge (Story 1.6 makes it tappable).
     { selector: "edge.cited", style: { "mid-target-arrow-shape": "circle", "mid-target-arrow-color": "#34d399", "mid-target-arrow-fill": "filled" } },
+    // Time Travel drag (Story 3.3): lite cards, no label or image layers; shape, border and state treatment stay.
+    // Last, so it wins over the card styles (decision-3-1-scrub-performance.md).
+    { selector: "node.scrubbing", style: { label: "", "background-image": "none" } },
+    { selector: "edge.scrubbing", style: { label: "" } },
   ];
 }
 
@@ -93,7 +99,7 @@ export function PowerExplorerGraph() {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
   const { theme: themeSetting } = useTheme();
-  const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, baseNodeIds, expansions, expandingNodeIds, collapse } = usePowerExplorerStore();
+  const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, baseNodeIds, expansions, expandingNodeIds, collapse, scrubDate, scrubLite } = usePowerExplorerStore();
   // The base graph of the last full layout; any other change is an incremental update (expand/collapse).
   const layoutBaseRef = useRef<string[] | null>(null);
   // The node the camera is on (set by a full layout or a traverse).
@@ -216,24 +222,51 @@ export function PowerExplorerGraph() {
     if (cyRef.current) applyClasses(cyRef.current);
   }, [focusedNodeId, nodes, edges, expandingNodeIds]);
 
+  // Time Travel (Story 3.3): patch each node's data and state in place at the scrub date, no relayout. While lite,
+  // only nodes whose holder, state or party slot changed are touched; at a pause or the end, every card is redrawn.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy || cy.nodes().empty()) return;
+    const s = usePowerExplorerStore.getState();
+    const date = scrubDate ?? s.loadedDate ?? s.activeDate;
+    const list = scrubDate ? resolveGraphAt(s.nodes, s.tenureCache, scrubDate) : s.nodes;
+    const graph = { nodes: list, edges: s.edges, rootId: s.rootId, resolvedDate: date, tenures: s.tenureCache };
+    cy.batch(() => {
+      for (const el of toElements(graph, date, themeRef.current, s.focusedNodeId)) {
+        if (el.group !== "nodes") continue;
+        const n = cy.$id(el.data.id);
+        if (n.empty()) continue;
+        const same = n.data("state") === el.data.state && n.data("personId") === el.data.personId && n.data("partyTagSlot") === el.data.partyTagSlot;
+        if (scrubLite && same) continue;
+        n.data(el.data);
+        n.removeClass(STATES).addClass(el.data.state);
+      }
+    });
+  }, [scrubDate, scrubLite]);
+
+  useEffect(() => {
+    cyRef.current?.elements().toggleClass("scrubbing", scrubLite);
+  }, [scrubLite]);
+
   useEffect(() => () => { cyRef.current?.destroy(); cyRef.current = null; setCyReady(null); }, []);
 
   const labels = new Map(nodes.map((n) => [n.id, n.label]));
   return (
-    <div className="relative h-full min-h-[480px] w-full overflow-hidden">
+    <div className="relative h-full min-h-[260px] w-full overflow-hidden">
       <div
         ref={containerRef}
         role="img"
         data-sheet-return
         tabIndex={-1}
         aria-label="Power graph of India's national government, centred on the Prime Minister"
-        className="h-full min-h-[480px] w-full touch-none"
+        className="h-full min-h-[260px] w-full touch-none"
         style={{ backgroundColor: CANVAS[theme] }}
       />
       {/* Tab order after the canvas: the connections list, then the overlays (Story 1.7 AC 6). */}
       <AccessibilityCompanionList />
-      {cyReady && <CitationTargets cy={cyReady} />}
-      {cyReady && (
+      {/* Overlays track node positions every frame: hidden while scrubbing (decision-3-1). */}
+      {cyReady && !scrubDate && <CitationTargets cy={cyReady} />}
+      {cyReady && !scrubDate && (
         <CollapseButtons
           cy={cyReady}
           items={Object.entries(expansions).filter(([, e]) => e.nodeIds.length > 0).map(([id]) => ({ id, label: labels.get(id) ?? id }))}

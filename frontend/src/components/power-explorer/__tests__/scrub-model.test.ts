@@ -1,0 +1,62 @@
+import { describe, it, expect } from "vitest";
+import type { GraphNodeData, TenureSummary } from "@/types/power-explorer";
+import { SCRUB_START, anchorIndexAt, nextDay, resolveGraphAt, scrubAnchors, scrubLabel } from "@/components/power-explorer/scrub-model";
+import { assignPartySlots } from "@/components/power-explorer/graph-model";
+
+const office = (id: string, extra: Partial<GraphNodeData> = {}): GraphNodeData => ({
+  id, type: "office", label: id, state: "occupied",
+  personId: "now", occupantName: "Now", photoUrl: null, partyAbbreviation: "NOW", partyTagSlot: null,
+  positionId: id, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
+  tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null,
+  establishedOn: null, abolishedOn: null, ...extra,
+});
+const t = (positionId: string, personId: string, startDate: string, endDate: string | null, party: string | null = null, approx = false): TenureSummary => ({
+  positionId, personId, personName: `P ${personId}`, photoUrl: null, partyAbbreviation: party,
+  startDate, endDate, startDateApproximate: approx, mechanism: null,
+});
+
+const tenures = [
+  t("pm", "a", "1947-08-15", "1964-05-27", "INC"),
+  t("pm", "b", "1964-06-09", null, "BJP"),
+  t("vp", "c", "1952-01-01", null, "INC", true),
+  t("old", "z", "1900-01-01", "1940-01-01"), // before the track: ignored
+];
+const nodes = [office("pm"), office("vp"), office("cec", { establishedOn: "1950-01-25", abolishedOn: "1999-12-31" })];
+
+describe("scrubAnchors", () => {
+  const anchors = scrubAnchors(nodes, tenures, "2026-12-16");
+  it("collects transitions in range, sorted and unique, with the ≈ flag", () => {
+    expect(anchors.map((a) => a.date)).toEqual([
+      SCRUB_START, "1950-01-25", "1952-01-01", "1964-05-28", "1964-06-09", "2000-01-01", "2026-12-16",
+    ]);
+    expect(anchors.find((a) => a.date === "1952-01-01")!.approximate).toBe(true);
+    expect(anchors[0].approximate).toBe(false);
+  });
+  it("snaps a date between transitions to the prior one", () => {
+    expect(anchors[anchorIndexAt(anchors, "1964-06-01")].date).toBe("1964-05-28");
+    expect(anchorIndexAt(anchors, "2026-12-16")).toBe(anchors.length - 1);
+    expect(anchorIndexAt(anchors, "1900-01-01")).toBe(0);
+  });
+  it("labels approximate dates with ≈ and the year", () => {
+    expect(scrubLabel({ date: "1952-01-01", approximate: true })).toBe("≈ 1952");
+    expect(scrubLabel({ date: "1964-06-09", approximate: false })).toBe("1964-06-09");
+  });
+  it("nextDay crosses month and leap-year ends", () => {
+    expect(nextDay("1964-05-31")).toBe("1964-06-01");
+    expect(nextDay("2000-02-28")).toBe("2000-02-29");
+  });
+});
+
+describe("resolveGraphAt", () => {
+  it("replaces holders and states, and party slots follow the visible parties (AC 9)", () => {
+    const at1950 = resolveGraphAt(nodes, tenures, "1950-06-01");
+    expect(at1950.map((n) => [n.id, n.state, n.occupantName])).toEqual([
+      ["pm", "occupied", "P a"], ["vp", "not-established", null], ["cec", "vacant", null],
+    ]);
+    expect(Array.from(assignPartySlots(at1950).keys())).toEqual(["INC"]);
+    const at1964gap = resolveGraphAt(nodes, tenures, "1964-06-01");
+    expect(at1964gap[0]).toMatchObject({ state: "vacant", personId: null, partyAbbreviation: null });
+    expect(Array.from(assignPartySlots(resolveGraphAt(nodes, tenures, "2000-06-01")).keys())).toEqual(["BJP", "INC"]);
+    expect(resolveGraphAt(nodes, tenures, "2000-06-01")[2].state).toBe("discontinued");
+  });
+});

@@ -44,6 +44,33 @@ describe("usePowerExplorerStore", () => {
     });
   });
 
+  it("commitScrub loads the released date (validated) and leaves scrub mode", async () => {
+    apiFetch.mockResolvedValue({ data: graph });
+    const s = usePowerExplorerStore.getState();
+    s.setScrub("1990-01-01", true);
+    expect(usePowerExplorerStore.getState()).toMatchObject({ scrubDate: "1990-01-01", scrubLite: true });
+    await s.commitScrub("1990-01-01");
+    expect(apiFetch).toHaveBeenCalledWith("/api/graph/temporal?date=1990-01-01&depth=2");
+    expect(usePowerExplorerStore.getState()).toMatchObject({ activeDate: "1990-01-01", loadedDate: "1990-01-01", scrubDate: null, scrubLite: false });
+  });
+
+  it("a failed commit still leaves scrub mode; a newer drag keeps its date", async () => {
+    apiFetch.mockRejectedValueOnce(new Error("GET answered 500"));
+    const s = usePowerExplorerStore.getState();
+    s.setScrub("1990-01-01", false);
+    await s.commitScrub("1990-01-01");
+    expect(usePowerExplorerStore.getState()).toMatchObject({ scrubDate: null, error: expect.any(String) });
+
+    let resolve!: (v: unknown) => void;
+    apiFetch.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    s.setScrub("1980-01-01", false);
+    const p = s.commitScrub("1980-01-01");
+    s.setScrub("1970-01-01", true); // the user grabbed the thumb again
+    resolve({ data: graph });
+    await p;
+    expect(usePowerExplorerStore.getState().scrubDate).toBe("1970-01-01");
+  });
+
   it("is loading while the fetch is pending", async () => {
     let resolve!: (v: unknown) => void;
     apiFetch.mockReturnValue(new Promise((r) => { resolve = r; }));

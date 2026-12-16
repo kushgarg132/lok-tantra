@@ -86,5 +86,7 @@
   "explorer.notInView": "{office} is not in the national view for {date}.",
   "explorer.dateLine": "Graph for {date}",
   "explorer.returnToday": "Return to today",
-  "explorer.subtitle": "India's national power structure on the date shown below. Pinch or scroll to zoom, drag to pan."
+  "explorer.subtitle": "India's national power structure on the date shown below. Pinch or scroll to zoom, drag to pan.",
+  "explorer.scrubLabel": "Time Travel",
+  "explorer.scrubApprox": "about {year}"
 }

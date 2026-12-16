@@ -1,0 +1,71 @@
+import type { GraphNodeData, TenureSummary } from "@/types/power-explorer";
+import { atDay, resolveNodeStatesAtDate } from "@/lib/power-explorer/tenure-resolver";
+
+// Time Travel scrubber model (Story 3.3): anchored to transition dates (decision-3-1-scrub-performance.md).
+
+/** First date on the track (Independence). */
+export const SCRUB_START = "1947-08-15";
+
+export interface Anchor { date: string; approximate: boolean }
+
+/** The day after a YYYY-MM-DD date, in UTC like the resolver. */
+export function nextDay(ymd: string): string {
+  const d = atDay(ymd);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Dates where some Office or Institution on the canvas changes state, from SCRUB_START to `today`, ascending. */
+export function scrubAnchors(nodes: GraphNodeData[], tenures: TenureSummary[], today: string): Anchor[] {
+  const approx = new Map<string, boolean>();
+  const add = (d: string | null | undefined, approximate = false) => {
+    if (!d || d < SCRUB_START || d > today) return;
+    approx.set(d, (approx.get(d) ?? false) || approximate);
+  };
+  add(SCRUB_START);
+  add(today);
+  for (const t of tenures) {
+    add(t.startDate, t.startDateApproximate);
+    if (t.endDate) add(nextDay(t.endDate));
+  }
+  for (const n of nodes) {
+    add(n.establishedOn);
+    if (n.abolishedOn) add(nextDay(n.abolishedOn));
+  }
+  return Array.from(approx, ([date, approximate]) => ({ date, approximate })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Index of the last anchor on or before `date` (a date between transitions shows the prior state); 0 if none. */
+export function anchorIndexAt(anchors: Anchor[], date: string): number {
+  let lo = 0, hi = anchors.length - 1, best = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (anchors[mid].date <= date) { best = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  return best;
+}
+
+/** Readout text: "≈ 1950" for a year-only (approximate) date, else the date. */
+export const scrubLabel = (a: Anchor) => (a.approximate ? `≈ ${a.date.slice(0, 4)}` : a.date);
+
+/** The graph's nodes as the client resolves them at `date`: state and holder fields of Offices and Institutions replaced. */
+export function resolveGraphAt(nodes: GraphNodeData[], tenures: TenureSummary[], date: string): GraphNodeData[] {
+  const states = resolveNodeStatesAtDate(nodes, tenures, atDay(date));
+  return nodes.map((n) => {
+    const r = states.get(n.id);
+    if (!r) return n;
+    const t = r.tenure;
+    return {
+      ...n,
+      state: r.state,
+      personId: t?.personId ?? null,
+      occupantName: t?.personName ?? null,
+      photoUrl: t?.photoUrl ?? null,
+      partyAbbreviation: t?.partyAbbreviation ?? null,
+      tenureStartDate: t?.startDate ?? null,
+      tenureEndDate: t?.endDate ?? null,
+      tenureMechanism: t?.mechanism ?? null,
+      startDateApproximate: t ? t.startDateApproximate : null,
+    };
+  });
+}

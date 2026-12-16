@@ -10,6 +10,7 @@ import { useTheme } from "@/components/providers/ThemeProvider";
 import { GraphSkeleton } from "./GraphSkeleton";
 import { SheetStack } from "@/components/ui/sheet-stack";
 import { CANVAS_BG, canvasTheme } from "./graph-model";
+import { TimeTravelScrubber } from "./TimeTravelScrubber";
 
 // The profile sheet and citation panel (and motion with them) load on first use, not with the page.
 const ProfileSheet = dynamic(() => import("./ProfileSheet").then((m) => m.ProfileSheet), { ssr: false });
@@ -82,11 +83,11 @@ export function PowerExplorer() {
       </>
     );
   } else if (error) {
-    body = <div className="flex h-full min-h-[480px] items-center justify-center p-4" style={bg}><LoadNotice onRetry={retry} busy={isLoading} /></div>;
+    body = <div className="flex h-full min-h-[260px] items-center justify-center p-4" style={bg}><LoadNotice onRetry={retry} busy={isLoading} /></div>;
   } else if (isLoading || !requested) {
     body = <GraphSkeleton />;
   } else {
-    body = <p className="flex h-full min-h-[480px] items-center justify-center p-4 text-slate-400" style={bg}>No graph data yet.</p>;
+    body = <p className="flex h-full min-h-[260px] items-center justify-center p-4 text-slate-400" style={bg}>No graph data yet.</p>;
   }
 
   return (
@@ -100,12 +101,15 @@ export function PowerExplorer() {
           <Button variant="secondary" className="ml-auto shrink-0 whitespace-nowrap" onClick={() => void setActiveDate(todayInIndia())}>{t("explorer.returnToday")}</Button>
         )}
       </div>
-      <div className="relative h-[calc(100vh-12rem)] min-h-[480px] w-full">
+      {/* Canvas + scrubber (3.5rem) fit the viewport, so the scrubber is never under fixed chrome: below md, ~11.5rem
+          above plus the fixed Ask bar and bottom nav (7.5rem, as main's padding) and the safe area; from md, ~14rem above. */}
+      <div className="relative h-[calc(100dvh-22.5rem-env(safe-area-inset-bottom))] min-h-[260px] w-full md:h-[calc(100dvh-17.5rem)]">
         {body}
         {/* Before the citation: a citation opened from the profile stacks on top of it. */}
         {profile && <ProfileSheet />}
         {citation && <CitationPanel />}
       </div>
+      {nodes.length > 0 && <TimeTravelScrubber />}
     </SheetStack>
   );
 }
