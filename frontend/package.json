@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit -p .",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "e2e": "playwright test",
-    "lhci": "lhci autorun"
+    "lhci": "lhci autorun",
+    "spike:scrub": "node spikes/scrub-perf/run.mjs"
   },
   "dependencies": {
     "@loktantra/shared": "*",
