@@ -6,19 +6,24 @@
 set -euo pipefail
 
 ENV_FILE="${SHARED_DB_ENV:-/home/ubuntu/shared-db/.env}"
-LOKTANTRA_USER="$(grep -E '^LOKTANTRA_USER=' "$ENV_FILE" | cut -d= -f2-)"
-LOKTANTRA_DB="$(grep -E '^LOKTANTRA_DB=' "$ENV_FILE" | cut -d= -f2-)"
+# Last matching line, value without surrounding quotes or CR; a missing key gives "" (the check below reports it).
+env_get() { { grep -E "^$1=" "$ENV_FILE" || true; } | tail -1 | cut -d= -f2- | tr -d '\r"'"'"; }
+LOKTANTRA_USER="$(env_get LOKTANTRA_USER)"
+LOKTANTRA_DB="$(env_get LOKTANTRA_DB)"
 [[ -n "$LOKTANTRA_USER" && -n "$LOKTANTRA_DB" ]] || { echo "LOKTANTRA_USER/LOKTANTRA_DB missing in $ENV_FILE" >&2; exit 1; }
 
+[[ -z "${1:-}" || "$1" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "label may only use A-Z a-z 0-9 . _ -" >&2; exit 1; }
+umask 077
 DIR="${BACKUP_DIR:-$HOME/backups/loktantra}"
 mkdir -p "$DIR" && chmod 700 "$DIR"
 label="${1:+-$1}"
 out="$DIR/loktantra-$(date -u +%Y%m%d-%H%M%S)${label}.dump"
+[[ ! -e "$out" ]] || { echo "$out exists" >&2; exit 1; }
 tmp="$out.tmp"
-trap 'rm -f "$tmp"' ERR
+trap 'rm -f "$tmp"' EXIT # after the mv the .tmp is gone; on any failure or signal the partial dump goes
 
 docker exec shared-postgres pg_dump -Fc -U "$LOKTANTRA_USER" -d "$LOKTANTRA_DB" > "$tmp"
-entries="$(docker exec -i shared-postgres pg_restore --list < "$tmp" | grep -vc '^;')"
+entries="$(docker exec -i shared-postgres pg_restore --list < "$tmp" | { grep -vc '^;' || true; })"
 [[ "$entries" -gt 0 ]] || { echo "pg_restore --list found no entries" >&2; exit 1; }
 mv "$tmp" "$out"
 echo "$out ($(du -h "$out" | cut -f1), $entries entries)"
