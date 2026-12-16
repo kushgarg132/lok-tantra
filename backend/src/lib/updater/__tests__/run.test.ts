@@ -93,6 +93,55 @@ describe("runAdapter", () => {
     expect(fake.current.rows("changeProposal")).toHaveLength(1);
   });
 
+  it("closes the PENDING proposals of a failed run, so the next run re-proposes and applies them", async () => {
+    const a = testAdapter([doc("a", [{ ...upd("1", "x", { photoUrl: "https://img/1" }), entityId: "p1" }])], { active: 0, total: 100 });
+    const counts = a.recordCounts;
+    a.recordCounts = async () => { throw new Error("boom"); };
+    await expect(runAdapter(a)).rejects.toThrow("boom");
+    expect(fake.current.rows("changeProposal")[0]).toMatchObject({ status: "FAILED", reviewNote: "run failed: boom" });
+    a.recordCounts = counts;
+    const r = await runAdapter(a);
+    expect(r.counts).toMatchObject({ duplicates: 0, applied: 1 });
+    expect(fake.current.rows("person")[0].photoUrl).toBe("https://img/1");
+  });
+
+  it("drops repeats inside one run and updates that change nothing", async () => {
+    const p = { ...upd("1", "x", { photoUrl: "https://img/1" }), entityId: "p1" };
+    const r = await runAdapter(testAdapter([doc("a", [p, p]), doc("b", [{ ...p, after: { photoUrl: null }, matchKey: "k2" }])], { active: 0, total: 4 }));
+    expect(r.counts).toMatchObject({ proposals: 3, duplicates: 1, unchanged: 1, applied: 1 });
+  });
+
+  it("an adapter delete and a non-object after go to review", async () => {
+    const r = await runAdapter(testAdapter([doc("a", [
+      { ...upd("1", "x", {}), op: "delete", entityId: "p1" },
+      { ...upd("2", "y", {}), after: null as never },
+    ])]));
+    expect(r.counts).toMatchObject({ applied: 0, review: 2 });
+    expect(fake.current.rows("changeProposal").map((p) => p.failedChecks)).toEqual([["op_not_allowed"], ["after_invalid"]]);
+    expect(fake.current.rows("person")).toHaveLength(2);
+  });
+
+  it("a person close is refused, not run as an update", async () => {
+    const r = await runAdapter(testAdapter([doc("a", [{ ...upd("1", "x", { photoUrl: "https://img/1" }), op: "close", entityId: "p1" }])], { active: 100, total: 100 }));
+    expect(r.counts.failed).toBe(1);
+    expect(fake.current.rows("changeProposal")[0].reviewNote).toMatch(/op close not supported/);
+  });
+
+  it("refuses creates that duplicate a person: rule-2 namesake, repeated hint, missing hint", async () => {
+    await runAdapter(testAdapter([doc("a", [
+      { entityType: "person", op: "create", matchKey: "c1", person: { system: "myneta", value: "5", name: "Narendra Modi", stateCode: "GJ" }, after: { name: "Narendra Modi" }, sourceUrl: URL },
+      { entityType: "person", op: "create", matchKey: "c2", person: { system: "myneta", value: "6", name: "New One" }, after: { name: "New One" }, sourceUrl: URL },
+      { entityType: "person", op: "create", matchKey: "c3", person: { system: "myneta", value: "6", name: "New One" }, after: { name: "New One", photoUrl: "https://i" }, sourceUrl: URL },
+      { entityType: "person", op: "create", matchKey: "c4", after: { name: "No Hint" }, sourceUrl: URL },
+    ])]));
+    const rows = fake.current.rows("changeProposal");
+    expect(rows.map((p) => [p.matchKey, p.status, p.failedChecks])).toEqual([
+      ["c1", "NEEDS_REVIEW", ["exists"]], ["c2", "AUTO_APPLIED", []], ["c3", "NEEDS_REVIEW", ["exists"]], ["c4", "NEEDS_REVIEW", ["no_hint"]],
+    ]);
+    expect(rows[0].candidates).toEqual([{ personId: "p1", name: "Narendra Modi", score: 1 }]);
+    expect(fake.current.rows("person")).toHaveLength(3);
+  });
+
   it("refuses a create whose ExternalId already exists", async () => {
     fake.current.rows("externalId").push({ id: "e1", entityType: "person", entityId: "p2", system: "myneta", value: "9" });
     await runAdapter(testAdapter([doc("a", [{ ...upd("9", "Rahul Gandhi", { name: "Rahul Gandhi" }), op: "create" }])]));
@@ -125,7 +174,39 @@ describe("applyProposals", () => {
   });
 
   it("returns nothing for no ids", async () => {
-    expect(await applyProposals([], { status: "APPROVED" })).toEqual({ applied: [], failed: [] });
+    expect(await applyProposals([], { status: "APPROVED" })).toEqual({ applied: [], failed: [], skipped: [] });
+  });
+
+  it("skips proposals that are applied, rejected or failed, and never re-applies", async () => {
+    await runAdapter(testAdapter([doc("a", [{ ...upd("1", "x", { photoUrl: "https://img/1" }), entityId: "p1" }])], { active: 0, total: 100 }));
+    const [p] = fake.current.rows("changeProposal");
+    fake.current.rows("changeProposal").push({ ...p, id: "rej", status: "REJECTED", appliedAt: null });
+    const r = await applyProposals([p.id, "rej", "missing"], { status: "APPROVED" });
+    expect(r).toEqual({ applied: [], failed: [], skipped: [p.id, "rej", "missing"] });
+    expect(fake.current.rows("entityEvent")).toHaveLength(1);
+  });
+
+  it("an ExternalId already mapped to another person fails the proposal instead of being kept silently", async () => {
+    fake.current.rows("externalId").push({ id: "e1", entityType: "person", entityId: "p2", system: "myneta", value: "1" });
+    const r = await runAdapter(testAdapter([doc("a", [{ ...upd("1", "x", { photoUrl: "https://img/1" }), entityId: "p1" }])], { active: 0, total: 100 }));
+    expect(r.counts.failed).toBe(1);
+    expect(fake.current.rows("changeProposal")[0].reviewNote).toMatch(/already maps to person p2/);
+  });
+
+  it("a hook that throws after commit does not fail the run", async () => {
+    const { personApplier } = await import("../apply/person");
+    const orig = personApplier.apply;
+    personApplier.apply = async (tx, p) => ({ ...(await orig(tx, p)), afterCommit: () => { throw new Error("publish failed"); } });
+    try {
+      const r = await runAdapter(testAdapter([doc("a", [{ ...upd("1", "x", { photoUrl: "https://img/1" }), entityId: "p1" }])], { active: 0, total: 100 }));
+      expect(r).toMatchObject({ status: "applied", counts: { applied: 1 } });
+    } finally { personApplier.apply = orig; }
+  });
+
+  it("a transaction error is not blamed on a proposal", async () => {
+    fake.current.hooks.failOn = (model, op) => { if (model === "entityEvent" && op === "create") throw Object.assign(new Error("Transaction already closed"), { code: "P2028" }); };
+    await expect(runAdapter(testAdapter([doc("a", [{ ...upd("1", "x", { photoUrl: "https://img/1" }), entityId: "p1" }])], { active: 0, total: 100 }))).rejects.toThrow("Transaction already closed");
+    expect(fake.current.rows("changeProposal")[0]).toMatchObject({ status: "FAILED", reviewNote: "run failed: Transaction already closed" });
   });
 });
 
@@ -153,15 +234,32 @@ describe("undo", () => {
     expect(fake.current.rows("externalId")).toHaveLength(0);
     await undo(u, "admin-1");
     expect(fake.current.rows("person").map((p) => p.name)).toContain("New Person");
+    const recreated = fake.current.rows("person").find((p) => p.name === "New Person")!;
+    expect(fake.current.rows("externalId")).toEqual([expect.objectContaining({ system: "myneta", value: "7", entityId: recreated.id })]);
   });
 
   it("refuses a proposal that is not applied, and a delete of a person with tenures fails", async () => {
     await runAdapter(testAdapter([doc("a", [upd("1", "Nobody", { assets: ASSETS })])]));
     await expect(undo(fake.current.rows("changeProposal")[0].id, "a")).rejects.toThrow(/NEEDS_REVIEW, not applied/);
-    await runAdapter(testAdapter([doc("b", [{ entityType: "person", op: "create", matchKey: "m:8", after: { name: "Z" }, sourceUrl: URL }])]));
+    await runAdapter(testAdapter([doc("b", [{ entityType: "person", op: "create", matchKey: "m:8", person: { system: "m", value: "8", name: "Z" }, after: { name: "Z" }, sourceUrl: URL }])]));
     const created = fake.current.rows("changeProposal")[1];
     fake.current.rows("tenure").push({ id: "t1", personId: created.entityId as string });
-    await expect(undo(created.id, "a")).rejects.toThrow(/undo of/);
-    expect(fake.current.rows("changeProposal").at(-1)).toMatchObject({ status: "FAILED", reviewNote: expect.stringMatching(/1 tenures/) });
+    await expect(undo(created.id, "a")).rejects.toThrow(/undo of .* failed: person: not deleted, it has 1 tenures/);
+    expect(fake.current.rows("changeProposal").at(-1)).toMatchObject({ status: "FAILED" });
+    expect(fake.current.rows("updateRun").at(-1)).toMatchObject({ status: "failed", finishedAt: expect.any(Date) });
+    fake.current.rows("tenure").length = 0;
+    fake.current.rows("personRole").push({ id: "r1", personId: created.entityId as string });
+    await expect(undo(created.id, "a")).rejects.toThrow(/1 roles/);
+  });
+
+  it("refuses a second undo, and an undo after a newer change to the same fields", async () => {
+    await runAdapter(testAdapter([doc("a", [{ ...upd("1", "x", { photoUrl: "https://img/1" }), entityId: "p1" }])], { active: 0, total: 100 }));
+    const first = fake.current.rows("changeProposal")[0].id;
+    await runAdapter(testAdapter([doc("b", [{ ...upd("1", "x", { photoUrl: "https://img/2" }), entityId: "p1" }])], { active: 0, total: 100 }));
+    await expect(undo(first, "a")).rejects.toThrow(/changed since \(photoUrl\)/);
+    const second = fake.current.rows("changeProposal")[1].id;
+    await undo(second, "a");
+    await expect(undo(second, "a")).rejects.toThrow(/already undone/);
+    expect(fake.current.rows("person")[0].photoUrl).toBe("https://img/1");
   });
 });

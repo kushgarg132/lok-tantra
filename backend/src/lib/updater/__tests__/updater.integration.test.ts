@@ -7,6 +7,9 @@ const url = process.env.UPDATER_TEST_DATABASE_URL;
 const ASSETS = { total: 950000, affidavitYear: 2024, sourceUrl: "https://myneta.info/x", fetchedAt: "2026-12-01" };
 const SRC = "https://example.org/it";
 
+// Wipes updater, provenance and event tables: refuse anything but a database named *_test.
+if (url && !/\/[^/?]+_test(\?|$)/.test(url)) throw new Error("UPDATER_TEST_DATABASE_URL must name a database ending in _test");
+
 describe.skipIf(!url)("updater against a real Postgres", () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let prisma: any, runAdapter: typeof import("../run").runAdapter, undo: typeof import("../apply/undo").undo;

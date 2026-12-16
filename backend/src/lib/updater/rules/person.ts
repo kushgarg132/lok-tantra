@@ -1,10 +1,13 @@
 import { assetsSchema, casesSchema } from "@/lib/data/accountability";
 import type { Rule } from "../types";
 
+// Earliest plausible birth year for anyone who held office since 1947 (Nehru: 1889).
+const MIN_BIRTH_YEAR = 1850;
+
 const validYmd = (s: unknown) => {
   if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
-  return !isNaN(d.getTime()) && d.toISOString().startsWith(s);
+  return !isNaN(d.getTime()) && d.toISOString().startsWith(s) && d.getUTCFullYear() >= MIN_BIRTH_YEAR;
 };
 
 export const personRules: Rule[] = [

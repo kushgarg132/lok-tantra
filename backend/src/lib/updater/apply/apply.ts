@@ -3,17 +3,34 @@ import { prisma } from "@/lib/db";
 import { createLogger } from "@/lib/observability/logger";
 import type { PersonHint } from "../types";
 import { applierFor } from "./index";
-import type { Fields, Tx } from "./types";
+import type { Tx } from "./types";
 
 const log = createLogger("UPDATER");
+
+/** Statuses a proposal may be applied from; anything else (applied, REJECTED, FAILED) is skipped. */
+const APPLICABLE = ["PENDING", "NEEDS_REVIEW", "APPROVED"];
 
 class ProposalError extends Error {
   constructor(readonly proposalId: string, cause: unknown) {
     super(cause instanceof Error ? cause.message : String(cause));
   }
 }
+/** The proposal was applied or closed by someone else meanwhile: leave it as it is. */
+class AlreadyHandled extends Error {
+  constructor(readonly proposalId: string) { super(`proposal ${proposalId} already handled`); }
+}
+// Prisma "Transaction API error" (timeout, closed transaction): the whole attempt failed, not one proposal.
+const isTxError = (e: unknown) => (e as { code?: string })?.code === "P2028";
 
-async function applyOne(tx: Tx, p: ChangeProposal, status: "AUTO_APPLIED" | "APPROVED", reviewedBy: string | undefined, sourceIds: Map<string, string>) {
+interface Ctx { status: "AUTO_APPLIED" | "APPROVED"; reviewedBy?: string; sourceIds: Map<string, string>; runStarts: Map<string, Date> }
+
+async function applyOne(tx: Tx, p: ChangeProposal, ctx: Ctx) {
+  // Claim the row first: a concurrent approval of the same proposal finds nothing to claim.
+  const claimed = await tx.changeProposal.updateMany({
+    where: { id: p.id, appliedAt: null, status: { in: APPLICABLE } }, data: { appliedAt: new Date() },
+  });
+  if (claimed.count === 0) throw new AlreadyHandled(p.id);
+
   const applier = applierFor(p.entityType);
   const before = p.entityId ? await applier.load(tx, p.entityId) : null;
   if (p.entityId && before === null) throw new Error(`${p.entityType} ${p.entityId} not found`);
@@ -23,20 +40,26 @@ async function applyOne(tx: Tx, p: ChangeProposal, status: "AUTO_APPLIED" | "APP
   const hint = p.person as PersonHint | null;
   if (hint && p.entityType === "person" && p.op !== "delete") {
     // A rule-2 match, a candidate picked in review, or a new person: rule 1 matches it next time.
-    await tx.externalId.upsert({
-      where: { system_value: { system: hint.system, value: hint.value } },
-      create: { entityType: "person", entityId, system: hint.system, value: hint.value }, update: {},
-    });
+    const key = { system_value: { system: hint.system, value: hint.value } };
+    const ext = await tx.externalId.findUnique({ where: key, select: { entityType: true, entityId: true } });
+    if (ext && (ext.entityType !== "person" || ext.entityId !== entityId)) {
+      throw new Error(`ExternalId ${hint.system}:${hint.value} already maps to ${ext.entityType} ${ext.entityId}`);
+    }
+    if (!ext) await tx.externalId.create({ data: { entityType: "person", entityId, system: hint.system, value: hint.value } });
   }
 
-  let sourceId = sourceIds.get(p.source);
+  let sourceId = ctx.sourceIds.get(p.source);
   if (!sourceId) {
     sourceId = (await tx.dataSource.upsert({ where: { name: p.source }, create: { name: p.source, url: p.sourceUrl }, update: {}, select: { id: true } })).id;
-    sourceIds.set(p.source, sourceId);
+    ctx.sourceIds.set(p.source, sourceId);
   }
-  const run = await tx.updateRun.findUniqueOrThrow({ where: { id: p.runId }, select: { startedAt: true } });
+  let startedAt = ctx.runStarts.get(p.runId);
+  if (!startedAt) {
+    startedAt = (await tx.updateRun.findUniqueOrThrow({ where: { id: p.runId }, select: { startedAt: true } })).startedAt;
+    ctx.runStarts.set(p.runId, startedAt);
+  }
   await tx.dataProvenance.create({ data: {
-    entityType: p.entityType, entityId, sourceId, fetchedAt: run.startedAt, confidence: 1.0, verificationStatus: "VERIFIED",
+    entityType: p.entityType, entityId, sourceId, fetchedAt: startedAt, confidence: 1.0, verificationStatus: "VERIFIED",
     rawData: { sourceUrl: p.sourceUrl, proposalId: p.id },
   } });
   await tx.entityEvent.create({ data: {
@@ -44,7 +67,7 @@ async function applyOne(tx: Tx, p: ChangeProposal, status: "AUTO_APPLIED" | "APP
     payload: { before: before as Prisma.InputJsonValue, after: p.after as Prisma.InputJsonValue, proposalId: p.id, runId: p.runId } as Prisma.InputJsonObject,
   } });
   await tx.changeProposal.update({ where: { id: p.id }, data: {
-    status, entityId, appliedAt: new Date(), reviewedBy: reviewedBy ?? p.reviewedBy,
+    status: ctx.status, entityId, reviewedBy: ctx.reviewedBy ?? p.reviewedBy,
     before: before === null ? undefined : (before as Prisma.InputJsonValue),
   } });
   return afterCommit;
@@ -53,34 +76,53 @@ async function applyOne(tx: Tx, p: ChangeProposal, status: "AUTO_APPLIED" | "APP
 /**
  * Applies the proposals in one transaction. A proposal that throws is marked FAILED and the
  * transaction is re-run without it (Postgres aborts the whole transaction on the first error).
+ * Proposals not in an applicable state, or claimed meanwhile, are skipped untouched.
  */
 export async function applyProposals(ids: string[], opts: { status: "AUTO_APPLIED" | "APPROVED"; reviewedBy?: string }) {
-  if (ids.length === 0) return { applied: [] as string[], failed: [] as string[] };
+  const result = { applied: [] as string[], failed: [] as string[], skipped: [] as string[] };
+  if (ids.length === 0) return result;
   const rows = await prisma.changeProposal.findMany({ where: { id: { in: ids } } });
-  let pending = ids.map((id) => rows.find((r) => r.id === id)).filter((r): r is ChangeProposal => !!r);
-  const failed: string[] = [];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  let pending: ChangeProposal[] = [];
+  for (const id of ids) {
+    const r = byId.get(id);
+    if (r && r.appliedAt === null && APPLICABLE.includes(r.status)) pending.push(r); else result.skipped.push(id);
+  }
 
   while (pending.length) {
     const hooks: (() => void)[] = [];
     try {
+      const ctx: Ctx = { status: opts.status, reviewedBy: opts.reviewedBy, sourceIds: new Map(), runStarts: new Map() };
       await prisma.$transaction(async (tx) => {
-        const sourceIds = new Map<string, string>();
         for (const p of pending) {
           try {
-            const hook = await applyOne(tx, p, opts.status, opts.reviewedBy, sourceIds);
+            const hook = await applyOne(tx, p, ctx);
             if (hook) hooks.push(hook);
-          } catch (e) { throw new ProposalError(p.id, e); }
+          } catch (e) {
+            if (e instanceof AlreadyHandled || isTxError(e)) throw e;
+            throw new ProposalError(p.id, e);
+          }
         }
       }, { timeout: 60_000 });
-      for (const h of hooks) h();
-      return { applied: pending.map((p) => p.id), failed };
     } catch (e) {
+      if (e instanceof AlreadyHandled) {
+        result.skipped.push(e.proposalId);
+        pending = pending.filter((p) => p.id !== e.proposalId);
+        continue;
+      }
       if (!(e instanceof ProposalError)) throw e;
       log.warn("proposal failed to apply", { proposalId: e.proposalId, error: e.message });
-      await prisma.changeProposal.update({ where: { id: e.proposalId }, data: { status: "FAILED", reviewNote: e.message } });
-      failed.push(e.proposalId);
+      await prisma.changeProposal.updateMany({ where: { id: e.proposalId, appliedAt: null }, data: { status: "FAILED", reviewNote: e.message } });
+      result.failed.push(e.proposalId);
       pending = pending.filter((p) => p.id !== e.proposalId);
+      continue;
     }
+    // Committed: a failing hook (e.g. a Neo4j publish) must not turn the run into a failure.
+    for (const h of hooks) {
+      try { h(); } catch (err) { log.error("afterCommit hook failed", { error: err instanceof Error ? err.message : String(err) }); }
+    }
+    result.applied.push(...pending.map((p) => p.id));
+    break;
   }
-  return { applied: [] as string[], failed };
+  return result;
 }

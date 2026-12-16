@@ -22,11 +22,15 @@ export async function saveSnapshots(source: string, docs: RawDoc[], fetchedAt: D
   }));
 }
 
+const MAX_BYTES = 20 * 1024 * 1024;
 const USER_AGENT = "LokTantraUpdater/1.0 (+https://loktantra.161.118.167.148.nip.io)";
 
-/** GET for adapters: 30 s timeout, throws on a non-2xx status. */
+/** GET for adapters: 30 s timeout, 20 MB cap, throws on a non-2xx status. */
 export async function httpGet(url: string, accept = "*/*"): Promise<RawDoc & { status: number }> {
   const res = await fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: accept }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw Object.assign(new Error(`GET ${url} failed: HTTP ${res.status}`), { httpStatus: res.status });
-  return { key: url, url, body: await res.text(), contentType: res.headers.get("content-type") ?? "", status: res.status };
+  if (Number(res.headers.get("content-length") ?? 0) > MAX_BYTES) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);
+  const body = await res.text();
+  if (body.length > MAX_BYTES) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);
+  return { key: url, url, body, contentType: res.headers.get("content-type") ?? "", status: res.status };
 }

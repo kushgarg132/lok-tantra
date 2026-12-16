@@ -31,13 +31,19 @@ export const personApplier: EntityApplier = {
     }
     if (!p.entityId) throw new Error(`person: ${p.op} needs an entityId`);
     if (p.op === "delete") {
-      const [tenures, elections] = await Promise.all([
-        tx.tenure.count({ where: { personId: p.entityId } }), tx.electionCandidate.count({ where: { personId: p.entityId } }),
+      const id = p.entityId;
+      const linked = await Promise.all([
+        tx.tenure.count({ where: { personId: id } }), tx.electionCandidate.count({ where: { personId: id } }),
+        tx.electionResult.count({ where: { winnerId: id } }), tx.personPartyHistory.count({ where: { personId: id } }),
+        tx.personRole.count({ where: { personId: id } }),
       ]);
-      if (tenures || elections) throw new Error(`person: not deleted, it has ${tenures} tenures and ${elections} election rows`);
+      const names = ["tenures", "election rows", "election wins", "party history rows", "roles"];
+      const found = linked.map((n, i) => (n ? `${n} ${names[i]}` : "")).filter(Boolean);
+      if (found.length) throw new Error(`person: not deleted, it has ${found.join(", ")}`);
       await tx.person.delete({ where: { id: p.entityId } });
       return { entityId: p.entityId };
     }
+    if (p.op !== "update") throw new Error(`person: op ${p.op} not supported`);
     await tx.person.update({ where: { id: p.entityId }, data: toData(after) });
     return { entityId: p.entityId };
   },

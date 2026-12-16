@@ -16,6 +16,14 @@ describe("person rules", () => {
     expect(validate(prop({ name: " ", dateOfBirth: "2027-01-01", assets: { total: -1 }, criminalCases: [{ count: 1 }] }), { now }))
       .toEqual(["name_empty", "dob_invalid", "assets_invalid", "cases_invalid"]);
     expect(validate(prop({ dateOfBirth: "1950-02-30" }), { now })).toEqual(["dob_invalid"]);
+    expect(validate(prop({ dateOfBirth: "1800-01-01" }), { now })).toEqual(["dob_invalid"]);
+    expect(validate(prop({ dateOfBirth: "1889-11-14" }), { now })).toEqual([]);
+  });
+
+  it("rejects a non-object after and an adapter delete", () => {
+    expect(validate({ ...prop({}), after: null as never }, { now })).toEqual(["after_invalid"]);
+    expect(validate({ ...prop({}), after: [] as never }, { now })).toEqual(["after_invalid"]);
+    expect(validate({ ...prop({}), op: "delete" }, { now })).toEqual(["op_not_allowed"]);
   });
 
   it("unknown entity types have no rules", () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchPerson, normalizeName, trigramSimilarity, type PersonRow } from "../match";
+import { extKey, matchPerson, normalizeName, trigramSimilarity, type PersonRow } from "../match";
 
 const row = (id: string, name: string, extra: Partial<PersonRow> = {}): PersonRow =>
   ({ id, name, dateOfBirth: null, stateCode: null, constituency: null, ...extra });
@@ -19,6 +19,12 @@ describe("normalizeName", () => {
     expect(normalizeName("Smt. Droupadi Murmu")).toBe("droupadi murmu");
     expect(normalizeName("Late Shri A.B. Vajpayee")).toBe("a b vajpayee");
     expect(normalizeName("José")).toBe("jose");
+    expect(normalizeName("श्री नरेन्द्र मोदी")).toBe("श्री नरेन्द्र मोदी"); // Indic letters and vowel signs kept
+    expect(normalizeName("...")).toBe("");
+  });
+
+  it("extKey cannot collide on ':'", () => {
+    expect(extKey("a:b", "c")).not.toBe(extKey("a", "b:c"));
   });
 });
 
@@ -32,7 +38,7 @@ describe("trigramSimilarity", () => {
 
 describe("matchPerson", () => {
   it("rule 1: an ExternalId wins, no new mapping", () => {
-    const ext = new Map([["myneta:42", "p2"]]);
+    const ext = new Map([[extKey("myneta", "42"), "p2"]]);
     expect(matchPerson({ system: "myneta", value: "42", name: "Someone Else" }, people, ext)).toEqual({ personId: "p2", saveExternalId: false });
   });
 
@@ -51,6 +57,14 @@ describe("matchPerson", () => {
     expect(wrongDob).toMatchObject({ failed: "unmatched" });
     const twoHits = matchPerson({ system: "x", value: "1", name: "Amit Shah", stateCode: "GJ", constituency: "Gandhinagar" }, [...people, row("p6", "Amit Shah", { constituency: "Gandhinagar" })], none);
     expect(twoHits).toMatchObject({ failed: "unmatched" });
+    // a conflicting field blocks rule 2 even when another field agrees
+    const conflict = matchPerson({ system: "x", value: "1", name: "Narendra Modi", stateCode: "GJ", dateOfBirth: "1951-01-01" }, people, none);
+    expect(conflict).toMatchObject({ failed: "unmatched" });
+    // two names that normalize to "" never match each other
+    expect(matchPerson({ system: "x", value: "1", name: "...", stateCode: "GJ" }, [row("z", "!!", { stateCode: "GJ" })], none)).toMatchObject({ failed: "unmatched" });
+    // non-Latin names match exactly
+    expect(matchPerson({ system: "x", value: "1", name: "नरेन्द्र मोदी", stateCode: "GJ" }, [row("h", "नरेन्द्र मोदी", { stateCode: "GJ" }), row("k", "राहुल गांधी", { stateCode: "GJ" })], none))
+      .toEqual({ personId: "h", saveExternalId: true });
     if (!("failed" in nameOnly)) throw new Error("expected unmatched");
     expect(nameOnly.candidates).toHaveLength(3);
     expect(nameOnly.candidates[0]).toEqual({ personId: "p1", name: "Narendra Modi", score: 1 });

@@ -5,6 +5,8 @@ export const MAX_UPDATE_RATIO = 0.25;
 
 /** The held reason, or null when the run may apply. Counts the proposals that passed their rules. */
 export function guardRun(proposals: { op: string }[], counts: { active: number; total: number }): string | null {
+  const ok = (n: number) => Number.isFinite(n) && n >= 0;
+  if (!ok(counts.active) || !ok(counts.total)) return `counts_invalid (active ${counts.active}, total ${counts.total})`;
   const closes = proposals.filter((p) => p.op === "close").length;
   const updates = proposals.filter((p) => p.op === "update").length;
   const closeLimit = Math.max(MAX_CLOSE_MIN, MAX_CLOSE_RATIO * counts.active);

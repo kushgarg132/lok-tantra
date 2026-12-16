@@ -12,6 +12,7 @@ const matches = (r: Row, where: Where = {}): boolean => Object.entries(where).ev
   if (k === "OR") return (v as Where[]).some((w) => matches(r, w));
   if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
     if ("in" in v) return (v as { in: unknown[] }).in.includes(r[k]);
+    if ("not" in v) return r[k] !== (v as { not: unknown }).not && !(r[k] == null && (v as { not: unknown }).not == null);
     // compound unique key, e.g. { source_key: { source, key } }
     return matches(r, v as Where);
   }
@@ -33,6 +34,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
 
   const model = (name: string) => ({
     findMany: async (a: { where?: Where; select?: Record<string, boolean> } = {}) => t(name).filter((r) => matches(r, a.where)).map((r) => pick(r, a.select)),
+    findFirst: async (a: { where?: Where; select?: Record<string, boolean> } = {}) => { const r = t(name).find((x) => matches(x, a.where)); return r ? pick(r, a.select) : null; },
     findUnique: async (a: { where: Where; select?: Record<string, boolean> }) => { const r = t(name).find((x) => matches(x, a.where)); return r ? pick(r, a.select) : null; },
     findUniqueOrThrow: async (a: { where: Where; select?: Record<string, boolean> }) => {
       const r = t(name).find((x) => matches(x, a.where)); if (!r) throw new Error(`${name} not found`); return pick(r, a.select);
@@ -48,18 +50,23 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
       Object.assign(r, db0(Object.fromEntries(Object.entries(a.data).filter(([, v]) => v !== undefined)))); return { ...r };
     },
     updateMany: async (a: { where: Where; data: Record<string, unknown> }) => {
-      const rs = t(name).filter((x) => matches(x, a.where)); rs.forEach((r) => Object.assign(r, a.data)); return { count: rs.length };
+      hooks.failOn(name, "updateMany", a);
+      const rs = t(name).filter((x) => matches(x, a.where)); rs.forEach((r) => Object.assign(r, db0(a.data))); return { count: rs.length };
     },
     upsert: async (a: { where: Where; create: Record<string, unknown>; update: Record<string, unknown>; select?: Record<string, boolean> }) => {
       const r = t(name).find((x) => matches(x, a.where));
-      if (r) { Object.assign(r, a.update); return pick(r, a.select); }
-      const n = { id: `${name}-${++seq}`, ...a.create } as Row; t(name).push(n); return pick(n, a.select);
+      hooks.failOn(name, "upsert", a);
+      if (r) { Object.assign(r, db0(a.update)); return pick(r, a.select); }
+      const n = { ...(DEFAULTS[name]?.() ?? {}), id: `${name}-${++seq}`, ...db0(a.create) } as Row; t(name).push(n); return pick(n, a.select);
     },
-    delete: async (a: { where: Where }) => { const i = t(name).findIndex((x) => matches(x, a.where)); const [r] = t(name).splice(i, 1); return r; },
+    delete: async (a: { where: Where }) => {
+      const i = t(name).findIndex((x) => matches(x, a.where)); if (i < 0) throw new Error(`${name} to delete not found`);
+      const [r] = t(name).splice(i, 1); return r;
+    },
     deleteMany: async (a: { where: Where }) => { const before = t(name).length; db[name] = t(name).filter((x) => !matches(x, a.where)); return { count: before - t(name).length }; },
   });
 
-  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "dataSource", "dataProvenance", "entityEvent"];
+  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "dataSource", "dataProvenance", "entityEvent"];
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.$transaction = async (arg: unknown) => {
     const saved = structuredClone(db);

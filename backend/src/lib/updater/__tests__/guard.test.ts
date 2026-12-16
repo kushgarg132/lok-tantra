@@ -20,6 +20,11 @@ describe("guardRun", () => {
     expect(guardRun(ops("update", 1), { active: 0, total: 0 })).toMatch(/^update 1/);
   });
 
+  it("holds on invalid counts", () => {
+    expect(guardRun(ops("update", 1), { active: NaN, total: 100 })).toMatch(/^counts_invalid/);
+    expect(guardRun(ops("close", 1), { active: -1, total: 100 })).toMatch(/^counts_invalid/);
+  });
+
   it("ignores creates", () => {
     expect(guardRun(ops("create", 500), { active: 0, total: 0 })).toBeNull();
   });

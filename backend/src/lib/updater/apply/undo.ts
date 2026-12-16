@@ -1,32 +1,52 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { stableJson } from "../json";
 import { applyProposals } from "./apply";
-import type { Fields } from "./types";
+import { applierFor } from "./index";
+import type { Fields, Tx } from "./types";
 
 /**
  * Undo an applied proposal through the same path (Decision 8): a new APPROVED proposal whose `after`
- * is the original `before`. Undo of a create deletes the row; undo of that delete re-creates it.
+ * is the original `before`. Undo of a create deletes the row; undo of that delete re-creates it (new id).
+ * Refused when already undone, or when the fields changed since (a newer change must be undone first).
  */
 export async function undo(proposalId: string, reviewedBy: string) {
   const p = await prisma.changeProposal.findUniqueOrThrow({ where: { id: proposalId } });
   if (p.status !== "AUTO_APPLIED" && p.status !== "APPROVED") throw new Error(`proposal ${proposalId} is ${p.status}, not applied`);
   if (!p.entityId) throw new Error(`proposal ${proposalId} has no entityId`);
+  const done = await prisma.changeProposal.findFirst({ where: { reviewNote: `undo of ${p.id}`, appliedAt: { not: null } }, select: { id: true } });
+  if (done) throw new Error(`proposal ${proposalId} already undone by ${done.id}`);
+
+  const after = p.after as Fields;
+  const current = p.op === "delete" ? null : await applierFor(p.entityType).load(prisma as unknown as Tx, p.entityId);
+  if (p.op !== "delete") {
+    if (!current) throw new Error(`${p.entityType} ${p.entityId} no longer exists`);
+    const changed = Object.keys(after).filter((k) => stableJson(current[k] ?? null) !== stableJson(after[k] ?? null));
+    if (changed.length) throw new Error(`${p.entityType} ${p.entityId} changed since (${changed.join(", ")}); undo the newer change first`);
+  }
 
   const before = (p.before ?? {}) as Fields;
   const reverse =
     p.op === "create" ? { op: "delete", entityId: p.entityId, after: {} }
     : p.op === "delete" ? { op: "create", entityId: null, after: before }
-    : { op: "update", entityId: p.entityId, after: Object.fromEntries(Object.keys(p.after as Fields).map((k) => [k, before[k] ?? null])) };
+    : { op: "update", entityId: p.entityId, after: Object.fromEntries(Object.keys(after).map((k) => [k, before[k] ?? null])) };
 
-  const now = new Date();
-  const run = await prisma.updateRun.create({ data: { source: p.source, status: "running", startedAt: now } });
-  const r = await prisma.changeProposal.create({ data: {
-    runId: run.id, source: p.source, entityType: p.entityType, op: reverse.op, matchKey: p.matchKey, entityId: reverse.entityId,
-    after: reverse.after as Prisma.InputJsonValue, status: "APPROVED", failedChecks: [], sourceUrl: p.sourceUrl,
-    reviewedBy, reviewNote: `undo of ${p.id}`,
-  } });
-  const res = await applyProposals([r.id], { status: "APPROVED", reviewedBy });
-  await prisma.updateRun.update({ where: { id: run.id }, data: { status: res.failed.length ? "failed" : "applied", finishedAt: new Date() } });
-  if (res.failed.length) throw new Error(`undo of ${p.id} failed`);
-  return r.id;
+  const run = await prisma.updateRun.create({ data: { source: p.source, status: "running", startedAt: new Date() } });
+  try {
+    const r = await prisma.changeProposal.create({ data: {
+      runId: run.id, source: p.source, entityType: p.entityType, op: reverse.op, matchKey: p.matchKey, entityId: reverse.entityId,
+      after: reverse.after as Prisma.InputJsonValue, person: (p.person ?? undefined) as Prisma.InputJsonValue | undefined,
+      status: "APPROVED", failedChecks: [], sourceUrl: p.sourceUrl, reviewedBy, reviewNote: `undo of ${p.id}`,
+    } });
+    const res = await applyProposals([r.id], { status: "APPROVED", reviewedBy });
+    if (res.applied.length !== 1) {
+      const why = (await prisma.changeProposal.findUnique({ where: { id: r.id }, select: { reviewNote: true } }))?.reviewNote;
+      throw new Error(`undo of ${p.id} failed: ${why ?? "not applied"}`);
+    }
+    await prisma.updateRun.update({ where: { id: run.id }, data: { status: "applied", finishedAt: new Date() } });
+    return r.id;
+  } catch (e) {
+    await prisma.updateRun.update({ where: { id: run.id }, data: { status: "failed", finishedAt: new Date() } }).catch(() => {});
+    throw e;
+  }
 }

@@ -3,10 +3,16 @@ import type { MatchCandidate, PersonHint } from "./types";
 // Person matching, no AI (Decision 8): ExternalId → exact normalized name + one agreeing field → review with candidates.
 
 const HONORIFICS = new Set(["shri", "sri", "smt", "shrimati", "kumari", "km", "dr", "prof", "adv", "mr", "mrs", "ms", "late"]);
+// Latin combining accents only (U+0300–U+036F): Indic vowel signs are marks too and must stay.
+const LATIN_ACCENTS = new RegExp(`[${String.fromCharCode(0x300)}-${String.fromCharCode(0x36f)}]`, "g");
 
+// Anything but a letter, mark or digit of any script, or a space ("u" flag via RegExp: tsc targets ES5).
+const NOT_NAME_CHAR = new RegExp("[^\\p{L}\\p{M}\\p{N}\\s]", "gu");
+
+/** Lowercase, no Latin accents, punctuation and honorifics; letters of every script are kept. */
 export function normalizeName(name: string): string {
-  return name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w && !HONORIFICS.has(w)).join(" ");
+  return name.normalize("NFKD").replace(LATIN_ACCENTS, "").toLowerCase()
+    .replace(NOT_NAME_CHAR, " ").split(/\s+/).filter((w) => w && !HONORIFICS.has(w)).join(" ");
 }
 
 const grams = (s: string) => {
@@ -33,19 +39,34 @@ export type MatchResult =
   | { personId: string; saveExternalId: boolean }
   | { failed: "unmatched"; candidates: MatchCandidate[] };
 
-const ymd = (d: Date) => d.toISOString().slice(0, 10);
-const eqi = (a?: string | null, b?: string | null) => !!a && !!b && normalizeName(a) === normalizeName(b);
+/** Map key for an external id; JSON so a ':' inside system or value cannot collide. */
+export const extKey = (system: string, value: string) => JSON.stringify([system, value]);
 
-/** `externalIds` maps "<system>:<value>" → personId for the hints of this run. */
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const norm = (s?: string | null) => (s ? normalizeName(s) : "");
+
+/** Compares the optional fields: agree = both set and equal, conflict = both set and different. */
+function compare(hint: PersonHint, p: PersonRow) {
+  const pairs: [string, string][] = [
+    [hint.dateOfBirth ?? "", p.dateOfBirth ? ymd(p.dateOfBirth) : ""],
+    [norm(hint.stateCode), norm(p.stateCode)],
+    [norm(hint.constituency), norm(p.constituency)],
+  ];
+  const both = pairs.filter(([a, b]) => a && b);
+  return { agree: both.some(([a, b]) => a === b), conflict: both.some(([a, b]) => a !== b) };
+}
+
+/** `externalIds` maps extKey(system, value) → personId for the hints of this run. */
 export function matchPerson(hint: PersonHint, people: PersonRow[], externalIds: Map<string, string>): MatchResult {
-  const byId = externalIds.get(`${hint.system}:${hint.value}`);
+  const byId = externalIds.get(extKey(hint.system, hint.value));
   if (byId) return { personId: byId, saveExternalId: false };
 
   const name = normalizeName(hint.name);
-  const hits = people.filter((p) => normalizeName(p.name) === name && (
-    (!!hint.dateOfBirth && !!p.dateOfBirth && ymd(p.dateOfBirth) === hint.dateOfBirth)
-    || eqi(hint.stateCode, p.stateCode) || eqi(hint.constituency, p.constituency)
-  ));
+  const hits = name ? people.filter((p) => {
+    if (normalizeName(p.name) !== name) return false;
+    const c = compare(hint, p);
+    return c.agree && !c.conflict;
+  }) : [];
   if (hits.length === 1) return { personId: hits[0].id, saveExternalId: true };
 
   const candidates = people
