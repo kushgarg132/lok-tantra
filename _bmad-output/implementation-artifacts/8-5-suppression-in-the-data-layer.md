@@ -1,6 +1,6 @@
 # Story 8.5: Suppression in the Data Layer
 
-Status: in-progress
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Part II (Story 8.5), architecture.md Part II (D14, P3, P5, C4), CV-PRD CV-FR-20 / CV-FR-21 / CV-NFR-11, Fact definition (PRD glossary), and a read of backend/src/lib/data/*, routes/*, routes/views/*, services/graph.service.ts, services/temporal-graph.ts, services/discovery.service.ts, routes/ask.ts, lib/search/indexers/* and the route tests on 2026-12-16. Depends on 8.1 (migrations) and 8.4 (data layer conventions). Story 8.6 adds the admin hide/unhide on top of this table. -->
 
@@ -19,21 +19,21 @@ so that a legal notice or a serious error never leaks through a side route.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Suppression table (AC: 1)
-  - [ ] 1.1 Add `model Suppression` to `backend/prisma/schema.prisma` (see "Schema").
-  - [ ] 1.2 `npm run db:migrate -w backend -- --create-only --name suppression` against a scratch Postgres (8.1 rule); review the SQL: `CREATE TABLE` + indexes only. Revert any `migration_lock.toml` churn Prisma makes (it happened in 8.2 and 8.4).
-  - [ ] 1.3 Additive migration: no backup required by the 8.1 rule, but take `backend/scripts/backup-db.sh pre-8-5` before applying on the VM anyway (cheap).
-- [ ] Task 2: `lib/data/suppression.ts` (AC: 2)
-  - [ ] 2.1 `FactEntity` union and `loadSuppressions(entities)` (one query), `withSuppression(...)` (see "API").
-  - [ ] 2.2 Unit tests: row `*` drops the row, field nulls only that field, other entities and ids untouched, no query when no entity is asked, single object and `null` inputs.
-- [ ] Task 3: Wrap the readers in `lib/data/` (AC: 2) — see "Reader inventory" for each export, its entity and nested entities.
-- [ ] Task 4: Move direct Prisma reads onto readers (AC: 3) — see "Direct reads to move". Existing route tests stay green; where a test mocks `@/lib/db` for a route that now calls a reader, keep the mock (readers use the same client) or mock the reader, whichever keeps the test's assertions unchanged.
-- [ ] Task 5: Power Explorer graph (AC: 3) — see "Graph".
-- [ ] Task 6: Search (AC: 3) — indexers read through the readers; search results filtered (see "Search").
-- [ ] Task 7: Contract test (AC: 4) — see "Testing".
-- [ ] Task 8: Docs and DoD
-  - [ ] 8.1 `CLAUDE.md` (repo) "Architecture Notes": one line: Fact tables are read only through `lib/data/*` readers, which apply `withSuppression()` (P3); routes never query Fact tables with Prisma. `docs/database-schema.md`: `Suppression` row.
-  - [ ] 8.2 lint/typecheck/tests green in both workspaces; frontend build; `check:boundaries`.
+- [x] Task 1: Suppression table (AC: 1)
+  - [x] 1.1 Add `model Suppression` to `backend/prisma/schema.prisma` (see "Schema").
+  - [x] 1.2 `npm run db:migrate -w backend -- --create-only --name suppression` against a scratch Postgres (8.1 rule); review the SQL: `CREATE TABLE` + indexes only. Revert any `migration_lock.toml` churn Prisma makes (it happened in 8.2 and 8.4).
+  - [x] 1.3 Additive migration: no backup required by the 8.1 rule, but take `backend/scripts/backup-db.sh pre-8-5` before applying on the VM anyway (cheap).
+- [x] Task 2: `lib/data/suppression.ts` (AC: 2)
+  - [x] 2.1 `FactEntity` union and `loadSuppressions(entities)` (one query), `withSuppression(...)` (see "API").
+  - [x] 2.2 Unit tests: row `*` drops the row, field nulls only that field, other entities and ids untouched, no query when no entity is asked, single object and `null` inputs.
+- [x] Task 3: Wrap the readers in `lib/data/` (AC: 2) — see "Reader inventory" for each export, its entity and nested entities.
+- [x] Task 4: Move direct Prisma reads onto readers (AC: 3) — see "Direct reads to move". Existing route tests stay green; where a test mocks `@/lib/db` for a route that now calls a reader, keep the mock (readers use the same client) or mock the reader, whichever keeps the test's assertions unchanged.
+- [x] Task 5: Power Explorer graph (AC: 3) — see "Graph".
+- [x] Task 6: Search (AC: 3) — indexers read through the readers; search results filtered (see "Search").
+- [x] Task 7: Contract test (AC: 4) — see "Testing".
+- [x] Task 8: Docs and DoD
+  - [x] 8.1 `CLAUDE.md` (repo) "Architecture Notes": one line: Fact tables are read only through `lib/data/*` readers, which apply `withSuppression()` (P3); routes never query Fact tables with Prisma. `docs/database-schema.md`: `Suppression` row.
+  - [x] 8.2 lint/typecheck/tests green in both workspaces; frontend build; `check:boundaries`.
 
 ## Dev Notes
 
@@ -161,8 +161,41 @@ Pagination rule: for paginated lists, exclude `*`-suppressed ids in the SQL `whe
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5), bmad-dev-story, 2026-12-16.
+
 ### Debug Log References
+
+- Migration `20261216212517_suppression` generated with `migrate dev --create-only` on scratch Postgres (127.0.0.1:55433): CREATE TABLE + 2 indexes only; `migration_lock.toml` untouched this time.
+- Backend: `tsc --noEmit` clean; vitest 65 files / 870 passed, 16 skipped; integration (updater + seed-jurisdictions, scratch PG) 21/21.
+- Mutation check of the gate: removing both `notHidden` and `withSuppression` from `listTimelineEvents` fails the reader and `/api/timeline` cases; an unclassified new `judiciary` export fails "classify judiciary.leakyExtra". Reverted.
+- Real-Postgres smoke (scratch, seeded): one TimelineEvent and one PoliticalParty hidden: timeline total 21 -> 20, parties 10 -> 9, `?abbr=` lookup null; suppressions removed after.
 
 ### Completion Notes List
 
+- `lib/data/suppression.ts`: `FACT_ENTITIES`, `loadSuppressions` (one query, none when no entity), `withSuppression` (array/single, shallow copy, `idOf`), plus `withNested` (one relation of each row) and `notHidden(s, entity, where)` (adds `NOT id IN`, returns `where` unchanged when nothing is hidden, so existing call assertions hold). `Person.name` counts as `*` (Open Question 2, default taken).
+- Readers: every Fact-returning export in `lib/data` loads suppressions once and filters rows, nested relations and fields. Tenures of a hidden Person/Position/Institution drop (the Office then reads vacant on that date: the hidden Fact is who held it). Paginated readers exclude `*` ids in SQL and filter again after (defence in depth).
+- Unused readers deleted instead of wrapped: `getRepresentatives`, `getDistinctStates`, `getActiveTenure`, `getTenuresForPosition`, `getAllInstitutions`, `searchInstitutions`, `getInstitutionsByLevel`, `getInstitutionsByBranch` (no caller anywhere).
+- Routes: `representatives`, `elections`, `judiciary`, `parties`, `institutions`, `timeline`, `bureaucracy`, the `constitution` case list and search, and the 7 Fact views now call readers (new: `listRepresentatives`, `findPartyId`, `listParties`, `getPartyWithMembers`, `getPartiesForView`, `listInstitutions`, `getBureaucracyViewData`, `listTimelineEvents`, `getTimelineViewEvents`, `getCourtsForView`, `listLandmarkCases`, `getLandmarkCaseList`, `searchCasesBrief`, `getLandmarkCasesForView`, `getRecentPartyResults`, `getAssemblyStateNames`, `getElectionsViewData`). `CASE_LIST_SELECT` moved to `lib/data/constitution.ts`. Article lists with nested cases go through `withVisibleCases`. No `prisma.<factModel>` left in `routes/`.
+- Response shapes unchanged. Test edits, assertions kept: a `suppression` stub in each mocked Prisma; `views-elections` / `views-representatives` select assertions now include `id` (selected for suppression and stripped from the response); `institutions.test` mocks only `getInstitutionBySlug` and keeps the rest of the module.
+- `DiscoveryService` filters Persons, parties, party history and role institutions itself.
+- Graph: `SUBGRAPH_TENURES_CYPHER` returns `t.tenureId` and the party id; `suppressSubgraph` (temporal-graph.ts) runs in `loadSubgraph` after the Neo4j read (the temporal path is not cached; any cache would sit before it). Drops hidden Offices/Institutions, Offices PART_OF a hidden Institution, their edges, hidden Tenures and holders; nulls a hidden basis, photo or party. A hidden root returns the existing empty graph / null. `tenureId` is already on every `HOLDS_POSITION` (seed-neo4j constraint + tenure-sync): no reseed needed.
+- Search (Open Question 3, default taken): DB indexers filter rows before indexing; `retriever.search` drops hits of hidden rows by doc-id prefix before slicing, so the RAG answer never sees them. ES is off on the VM.
+- Ask reads only `AnswerCard`; the contract test scans `routes/ask.ts`, `lib/answer/**`, `lib/rag/**` for Fact access and injects `/api/ask` offline.
+- Contract test (`suppression.contract.test.ts`, the CI gate): classifies every `lib/data` function export (`FACT_READERS` with calls, `NOT_FACT` with reasons), runs each Fact reader on a fake Prisma (select/include projection, scalar/`in`/`NOT`/`OR` where) seeded with a visible and a "HIDDEN" row per Fact entity plus field suppressions (`Person.photoUrl`, `Position.constitutionalBasis`), covers DiscoveryService and GraphService, scans `routes/` for `prisma.<factModel>`, and injects every `/api/views/*` plus the Fact API routes.
+- Not done here, for 8.6: Next views revalidate every 3600-86400 s, longer than CV-FR-20's "cached pages within 10 minutes"; the API hides at once. 8.6 should revalidate on demand when a Suppression is created (or cap `revalidate` at 600 on Fact views).
+- Open Question 1 default taken: editorial content (Constitution text, amendments, writs, guides, simulator, ideology spectrum) is not suppressible.
+
 ### File List
+
+- backend/prisma/schema.prisma
+- backend/prisma/migrations/20261216212517_suppression/migration.sql (new)
+- backend/src/lib/data/suppression.ts (new)
+- backend/src/lib/data/{constitution,elections,institutions,judiciary,jurisdiction,parties,profiles,provenance,representatives,tenure,timeline}.ts
+- backend/src/lib/data/__tests__/suppression.test.ts (new), suppression.contract.test.ts (new)
+- backend/src/lib/data/__tests__/{jurisdiction-seats,profiles,provenance}.test.ts
+- backend/src/lib/services/{discovery.service,graph.service,temporal-graph}.ts
+- backend/src/lib/search/retriever.ts, backend/src/lib/search/indexers/{constitution,elections,institutions,representatives}.indexer.ts
+- backend/src/routes/{bureaucracy,constitution,elections,institutions,judiciary,parties,representatives,timeline}.ts
+- backend/src/routes/views/{bureaucracy,constitution,elections,judiciary,parties,representatives,timeline}.ts
+- backend/src/routes/__tests__/{bureaucracy,constitution,elections,institutions,judiciary,parties,representatives,timeline,views-bureaucracy,views-constitution,views-elections,views-judiciary,views-parties,views-representatives,views-timeline}.test.ts
+- CLAUDE.md, docs/database-schema.md
