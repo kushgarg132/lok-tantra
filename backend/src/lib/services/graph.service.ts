@@ -28,7 +28,7 @@ WITH DISTINCT n
 OPTIONAL MATCH (n:Position)-[:PART_OF]->(o:Institution)
 WITH n, o ORDER BY o.id
 WITH n, head(collect(o)) AS owner
-WITH n, CASE WHEN n:Position THEN owner ELSE n END AS w
+WITH n, owner, CASE WHEN n:Position THEN owner ELSE n END AS w
 RETURN n.id AS id,
        CASE WHEN n:Position THEN "office" ELSE "institution" END AS kind,
        coalesce(n.title, n.name, n.id) AS label,
