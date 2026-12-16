@@ -1,0 +1,51 @@
+import type { ScraperSource } from "@/types/observability";
+
+// Staged change pipeline (Architecture Decision 8, Story 5.1).
+
+export type ProposalOp = "create" | "update" | "close" | "delete"; // "delete" only from undo of a create
+export type ProposalStatus = "PENDING" | "AUTO_APPLIED" | "NEEDS_REVIEW" | "APPROVED" | "REJECTED" | "FAILED";
+export type RunStatus = "running" | "applied" | "held" | "failed";
+
+export interface RawDoc { key: string; url: string; body: string; contentType: string }
+
+/** Identifies a person in a source, for match.ts. Dates are YYYY-MM-DD. */
+export interface PersonHint {
+  system: string;
+  value: string;
+  name: string;
+  dateOfBirth?: string;
+  stateCode?: string;
+  constituency?: string;
+}
+
+/** What an adapter's parse() returns. `after` is plain JSON (dates as YYYY-MM-DD). */
+export interface Proposal {
+  entityType: string;
+  op: ProposalOp;
+  matchKey: string;
+  entityId?: string;
+  person?: PersonHint;
+  after: Record<string, unknown>;
+  sourceUrl: string;
+}
+
+export interface MatchCandidate { personId: string; name: string; score: number }
+
+export interface RuleContext { now: Date }
+
+/** A pure check: the failed-check code, or null when the proposal passes. */
+export type Rule = (proposal: Proposal, ctx: RuleContext) => string | null;
+
+export interface SourceAdapter {
+  id: string;
+  scraperSource: ScraperSource;
+  /** Cron pattern (registered by Story 5.2). */
+  schedule: string;
+  /** Zero parsed items is a failure when the previous run had items (checked by Story 5.2). */
+  expectsItems: boolean;
+  /** HTTP only; no DB writes, no AI. */
+  fetch(): Promise<RawDoc[]>;
+  parse(doc: RawDoc): Promise<Proposal[]>;
+  /** Records this source maintains, for the run guard: `active` (e.g. open Tenures) and `total`. */
+  recordCounts(): Promise<{ active: number; total: number }>;
+}

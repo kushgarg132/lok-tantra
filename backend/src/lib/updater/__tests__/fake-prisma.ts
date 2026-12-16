@@ -1,0 +1,70 @@
+// In-memory stand-in for the Prisma calls the updater makes, with transaction rollback.
+// Test-only: it supports equality, `in` and `OR` filters and `select: { field: true }`, nothing else.
+
+import { Prisma } from "@prisma/client";
+
+type Row = Record<string, unknown> & { id: string };
+// Prisma writes DbNull as SQL NULL.
+const db0 = (d: Record<string, unknown>) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === Prisma.DbNull ? null : v]));
+type Where = Record<string, unknown>;
+
+const matches = (r: Row, where: Where = {}): boolean => Object.entries(where).every(([k, v]) => {
+  if (k === "OR") return (v as Where[]).some((w) => matches(r, w));
+  if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
+    if ("in" in v) return (v as { in: unknown[] }).in.includes(r[k]);
+    // compound unique key, e.g. { source_key: { source, key } }
+    return matches(r, v as Where);
+  }
+  return r[k] === v;
+});
+const pick = (r: Row, select?: Record<string, boolean>) =>
+  select ? Object.fromEntries(Object.keys(select).filter((k) => select[k]).map((k) => [k, r[k]])) : { ...r };
+
+let seq = 0;
+const DEFAULTS: Record<string, () => Record<string, unknown>> = {
+  changeProposal: () => ({ before: null, candidates: null, person: null, entityId: null, aiGenerated: false, aiPending: false, reviewedBy: null, reviewNote: null, appliedAt: null, createdAt: new Date() }),
+  person: () => ({ dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }),
+};
+
+export function fakePrisma(seed: Record<string, Row[]> = {}) {
+  let db: Record<string, Row[]> = structuredClone(seed);
+  const t = (name: string) => (db[name] ??= []);
+  const hooks = { failOn: (_model: string, _op: string, _args: unknown): void => {} };
+
+  const model = (name: string) => ({
+    findMany: async (a: { where?: Where; select?: Record<string, boolean> } = {}) => t(name).filter((r) => matches(r, a.where)).map((r) => pick(r, a.select)),
+    findUnique: async (a: { where: Where; select?: Record<string, boolean> }) => { const r = t(name).find((x) => matches(x, a.where)); return r ? pick(r, a.select) : null; },
+    findUniqueOrThrow: async (a: { where: Where; select?: Record<string, boolean> }) => {
+      const r = t(name).find((x) => matches(x, a.where)); if (!r) throw new Error(`${name} not found`); return pick(r, a.select);
+    },
+    count: async (a: { where?: Where } = {}) => t(name).filter((r) => matches(r, a.where)).length,
+    create: async (a: { data: Record<string, unknown>; select?: Record<string, boolean> }) => {
+      hooks.failOn(name, "create", a);
+      const r = { ...(DEFAULTS[name]?.() ?? {}), id: `${name}-${++seq}`, ...db0(a.data) } as Row; t(name).push(r); return pick(r, a.select);
+    },
+    update: async (a: { where: Where; data: Record<string, unknown> }) => {
+      hooks.failOn(name, "update", a);
+      const r = t(name).find((x) => matches(x, a.where)); if (!r) throw new Error(`${name} to update not found`);
+      Object.assign(r, db0(Object.fromEntries(Object.entries(a.data).filter(([, v]) => v !== undefined)))); return { ...r };
+    },
+    updateMany: async (a: { where: Where; data: Record<string, unknown> }) => {
+      const rs = t(name).filter((x) => matches(x, a.where)); rs.forEach((r) => Object.assign(r, a.data)); return { count: rs.length };
+    },
+    upsert: async (a: { where: Where; create: Record<string, unknown>; update: Record<string, unknown>; select?: Record<string, boolean> }) => {
+      const r = t(name).find((x) => matches(x, a.where));
+      if (r) { Object.assign(r, a.update); return pick(r, a.select); }
+      const n = { id: `${name}-${++seq}`, ...a.create } as Row; t(name).push(n); return pick(n, a.select);
+    },
+    delete: async (a: { where: Where }) => { const i = t(name).findIndex((x) => matches(x, a.where)); const [r] = t(name).splice(i, 1); return r; },
+    deleteMany: async (a: { where: Where }) => { const before = t(name).length; db[name] = t(name).filter((x) => !matches(x, a.where)); return { count: before - t(name).length }; },
+  });
+
+  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "dataSource", "dataProvenance", "entityEvent"];
+  const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
+  client.$transaction = async (arg: unknown) => {
+    const saved = structuredClone(db);
+    try { return typeof arg === "function" ? await arg(client) : await Promise.all(arg as Promise<unknown>[]); }
+    catch (e) { db = saved; throw e; }
+  };
+  return { prisma: client as never, rows: (n: string) => t(n), hooks };
+}

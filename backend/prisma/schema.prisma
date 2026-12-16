@@ -950,3 +950,68 @@ model AnswerCard {
 
   @@map("answer_cards")
 }
+
+// ─── DATA UPDATER (Epic 5) ───────────────────────────────────
+// Staged change pipeline (Architecture Decision 8, Story 5.1): adapters propose, rules check, one applier writes.
+
+model SourceSnapshot {
+  id          String   @id @default(cuid())
+  source      String
+  key         String   // stable document key, e.g. Wikidata office QID
+  url         String
+  contentHash String
+  fetchedAt   DateTime
+
+  @@unique([source, key])
+}
+
+model ExternalId {
+  id         String @id @default(cuid())
+  entityType String // "person" | "position" | "bill" | "act" | "case"
+  entityId   String
+  system     String // "wikidata" | "myneta" | "eci" | "prs" | "indiacode" | "sci"
+  value      String
+
+  @@unique([system, value])
+  @@index([entityType, entityId])
+}
+
+model UpdateRun {
+  id         String           @id @default(cuid())
+  source     String
+  status     String           // "running" | "applied" | "held" | "failed"
+  heldReason String?
+  startedAt  DateTime
+  finishedAt DateTime?
+  proposals  ChangeProposal[]
+
+  @@index([source, startedAt])
+}
+
+model ChangeProposal {
+  id           String    @id @default(cuid())
+  runId        String
+  run          UpdateRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  source       String
+  entityType   String
+  op           String    // "create" | "update" | "close" | "delete" (delete only from undo of a create)
+  matchKey     String    // adapter's natural key for the record
+  entityId     String?   // set once matched or created
+  before       Json?
+  after        Json
+  status       String    // PENDING | AUTO_APPLIED | NEEDS_REVIEW | APPROVED | REJECTED | FAILED
+  failedChecks String[]
+  candidates   Json?     // top 3 match candidates when matching failed
+  person       Json?     // PersonHint to match the target person
+  aiGenerated  Boolean   @default(false)
+  aiPending    Boolean   @default(false) // AI field still to be filled
+  sourceUrl    String
+  reviewedBy   String?
+  reviewNote   String?
+  createdAt    DateTime  @default(now())
+  appliedAt    DateTime?
+
+  @@index([status, createdAt])
+  @@index([entityType, entityId])
+  @@index([source, matchKey])
+}
