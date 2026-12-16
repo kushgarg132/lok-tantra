@@ -103,3 +103,9 @@
 - Career steps all say "Source: Official records" (AC 8 fallback); Tenure has no per-row source. Story 5.4 feed provenance.
 - `≈` approximate glyph has no `time-marker-approximate` colour token. Epic 3 (UX-DR7 full).
 - No component tests for the career list, peek remount and Return to today (no jsdom in frontend vitest); manual Playwright only.
+
+## Deferred from: code review of 2-3-office-powers-constitutional-grounding (2026-12-16)
+
+- Nothing writes `Position.powerStatements` (`schema.prisma:323`): the seed fills Institutions only. The Story 5.4 feed must write `powerStatements` and `powers` together, or every Office profile shows "No powers recorded."
+- Institution search `powers: { hasSome: [query] }` (`lib/data/institutions.ts:69`) matches whole entries only. The entries are now sentences, so power search never matches. Fix with the Epic 4 search.
+- Institution descriptions still use value words ("first citizen", "guardian of the Constitution", "pivot of governance", `seed.ts:313` ff.). They are not on the profile sheet; rewrite them when descriptions are shown anywhere.

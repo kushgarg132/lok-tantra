@@ -4,7 +4,7 @@ baseline_commit: bf239ce
 
 # Story 2.3: Office Powers & Constitutional Grounding
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-15 from epics.md Epic 2 (Story 2.3), FR-4, NFR-6, architecture.md FR-4 rows, EXPERIENCE.md Voice and Tone, prd review-neutrality.md (low: "convention, not codified" sourcing), the Story 1.6/2.1/2.2 code, reviews and deferred work, and the live DB (23 Institutions, 0 Positions, 74 ConstitutionArticles). -->
 
@@ -62,6 +62,32 @@ so that I understand the structural authority of the position, not just who hold
   - [x] 4.1 `npm run typecheck -w backend && (cd backend && npx vitest run)`; `npm run typecheck -w frontend && npm test -w frontend && npm run build -w frontend && npm run check:boundaries -w frontend`.
   - [x] 4.2 Browser (390×844 and 1280×800) against a local Next dev server with `BACKEND_URL` = a local backend on the updated DB, or with `**/api/graph/office/**` intercepted in Playwright with real seed statements: PM Institution profile shows the header, subheader "Article 75", statements with chips; a chip stacks the citation and Escape returns to the sheet; Cabinet Secretary shows a statute label + source, no chip; NITI Aayog likewise.
   - [x] 4.3 Prod data (after the code is deployed): in `/home/ubuntu/deploys/lok-tantra`, `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (adds the column, no data loss; check the plan output says only additions), then rerun `prisma/seed-constitution.ts` and `prisma/seed.ts` the same way (all upserts). Seed straight away, no review gate (Kush, 2026-12-15). Check `GET /api/graph/office/<pm institution id>` returns statements.
+
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). 3 decision-needed (resolved to patches by Kush 2026-12-16), 15 patch, 3 defer, 12 dismissed. All 18 patches applied 2026-12-16 (one turned out a false positive, noted on it) (the deploy-order findings were dismissed because prod was pushed and reseeded on 2026-12-15).
+
+- [x] [Review][Patch] Subheader shows the whole basis range ("Articles 74 and 75", "Articles 52 to 62"), not only the first Article (Kush 2026-12-16; replaces the Task 3.1 first-Article rule) [frontend/src/components/power-explorer/profile-model.ts:98]
+- [x] [Review][Patch] Each chip opens only its own Article, so label and target match (Kush 2026-12-16) [frontend/src/components/power-explorer/ProfileSheet.tsx:191]
+- [x] [Review][Patch] Reword the PM convention to the floor-test principle, still citing S.R. Bommai (Kush 2026-12-16) [backend/prisma/data/office-powers.ts:46]
+- [x] [Review][Patch] President's Ordinance power is wrong: Art. 123 allows it unless both Houses are in session, so when either House is not [backend/prisma/data/office-powers.ts:31]
+- [x] [Review][Patch] Governor's Ordinance power (Art. 213) is imprecise for States with a Legislative Council [backend/prisma/data/office-powers.ts:146]
+- [x] [Review][Patch] "Parliament may remove a judge": the President removes a judge after an address from each House (Art. 124(4), 217) [backend/prisma/data/office-powers.ts:102]
+- [x] [Review][Patch] "Amended only by Parliament" leaves out the ratification by half the States that Art. 368(2) requires for some provisions [backend/prisma/data/office-powers.ts:22]
+- [x] [Review][Patch] Collector as District Election Officer: RPA 1950 s.13AA lets the ECI designate an officer; it does not make the Collector that officer by law [backend/prisma/data/office-powers.ts:160]
+- [x] [Review][Patch] Statements that are passive, or that are another Office's power, break Decision 3: council-of-ministers, district-courts (Governor and High Court powers), lok-sabha, panchayat-raj, municipalities, people [backend/prisma/data/office-powers.ts]
+- [x] [Review][Patch] Parallel statements missing (Decision 3): CM has no majority convention, PM has no Art. 75(3) collective responsibility, High Courts have no appellate statement [backend/prisma/data/office-powers.ts]
+- [x] [Review][Patch] "people" profile: source says "LokTantra records" and there is no subheader, although every statement cites an Article. `officeSource` should consider the statements, and `primaryBasis` should fall back to the basis text [backend/src/lib/data/profiles.ts:9, frontend/src/components/power-explorer/profile-model.ts:98]
+- [x] [Review][Patch] Per-statement chips use the Office's basis text, so a sub-clause from the Office's basis would be stamped on every statement's Article [frontend/src/components/power-explorer/ProfileSheet.tsx:190]
+- [x] [Review][Patch] `parseStatements` drops a non-array column without a log, and the log does not say what failed [backend/src/lib/data/power-statements.ts:15]
+- [x] [Review][Patch] The same Article twice in one statement gives duplicate React keys; the schema should reject it [backend/src/lib/data/power-statements.ts:7]
+- [x] [Review][Patch] The partNum test covers only the new Articles, not every `ARTICLES_DATA` entry (Task 1.4) [backend/prisma/data/__tests__/office-powers.test.ts]
+- [x] [Review][Patch] The " · " separator is a literal outside `t()` (Task 3.2) [frontend/src/components/power-explorer/ProfileSheet.tsx:202]
+- [x] [Review][Patch] Neo4j Institution `powers` keep the old labels [backend/scripts/seed-neo4j.ts:72] — dismissed on checking: `seed-neo4j.ts` selects `powers` but never writes it to a node (live President node has no `powers` key); rerun anyway
+- [x] [Review][Patch] Completion Notes lack the cited-Article list (Task 1.3), the NITI Aayog check (Task 4.2) and the PM office route check (Task 4.3) [story file]
+- [x] [Review][Defer] Nothing writes `Position.powerStatements` [backend/prisma/schema.prisma:323] — deferred: there are no Positions until Story 5.4, whose feed must write `powerStatements` and `powers`
+- [x] [Review][Defer] Institution search `powers: { hasSome: [query] }` matches whole entries only, so it never matches the new sentences [backend/src/lib/data/institutions.ts:69] — deferred, pre-existing exact-match search (Epic 4 search)
+- [x] [Review][Defer] Institution descriptions still use value words ("first citizen", "guardian of the Constitution", "pivot of governance") [backend/prisma/seed.ts:313] — deferred, pre-existing; descriptions are not on the sheet
 
 ## Dev Notes
 
@@ -123,6 +149,10 @@ Claude Opus 5.5 (claude-opus-5-5), single session.
 - `vitest.config.ts` now also runs `prisma/**/*.test.ts`.
 - Prod (2026-12-15): DB dump `~/backups/loktantra/pre-2.3-20261215-1819.dump`; backend + worker rebuilt at 24a4ea7; `prisma db push` added `powerStatements` to Institution and Position; `seed-constitution.ts` + `seed.ts` rerun: 125 Articles, 23/23 Institutions with statements. Live `/api/graph/office/<cabinet-secretary>` returns statute statements with source "LokTantra records"; `/api/constitution/articles?numbers=243ZA,78,150` returns all three.
 
+- Code review (2026-12-16): statements now 114 (98 constitutional, 13 statute, 3 convention). Corrected Art. 123/213 Ordinance wording, judge removal (address from each House to the President), Art. 368 State ratification, Collector as DEO ("usually designated" under RPA 1950 s.13AA); passive statements rewritten to say what the Office does; Art. 233 moved to the Governor and Art. 235 to the High Courts, district courts keep their statute powers; added PM Art. 75 collective responsibility, CM floor-test convention, High Court appellate (statute). PM convention reworded to the floor-test principle (Bommai). Subheader = whole basis via `basisReference` ("Articles 74 to 75", "Preamble, Articles 1 to 395", "Preamble" for People); each chip opens only its own Article; provenance credits the Constitution when any power cites an Article (People now does); parser rejects a repeated Article and logs a non-array column and the failing entries; partNum test covers every `ARTICLES_DATA` entry.
+- Cited Articles (79): 1, 13, 32, 53, 61, 64, 65, 72, 74, 75, 76, 77, 78, 79, 80, 81, 83, 85, 88, 103, 109, 110, 111, 112, 113, 114, 123, 124, 129, 131, 132, 133, 134, 136, 141, 142, 143, 149, 150, 151, 154, 155, 161, 163, 164, 167, 170, 174, 192, 200, 213, 215, 217, 226, 227, 228, 233, 235, 243A, 243D, 243G, 243H, 243K, 243T, 243W, 243X, 243ZA, 245, 246, 249, 312, 320, 323, 324, 326, 352, 356, 360, 368.
+- Review deploy (2026-12-16): dump `~/backups/loktantra/pre-2.3-review-20261216-0543.dump`; backend + worker rebuilt at 0451702; `seed.ts` and `seed-neo4j.ts` rerun. Live office route checked for PM (6 statements, floor-test convention), President (Art. 123 fixed), People (source "Constitution of India; LokTantra records"), Governor, High Courts, district courts, NITI Aayog (3 statute statements, source "LokTantra records"). Vercel build of 0451702 succeeded. Checks: backend 571 passed / 7 skipped, frontend 121, both typechecks, boundaries ok. Not re-checked in a browser.
+
 ### File List
 
 - backend/prisma/schema.prisma
@@ -147,3 +177,4 @@ Claude Opus 5.5 (claude-opus-5-5), single session.
 
 - 2026-12-15: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-15: Implemented (dev-story). Status → review.
+- 2026-12-16: Code review (bmad-code-review): 18 patches applied, 3 deferred, deployed and reseeded. Status → done.
