@@ -1,0 +1,202 @@
+# generated: 2026-12-07
+# last_updated: 2026-12-16
+# project: lok-tantra
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: _bmad-output/implementation-artifacts
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog → in-progress: Automatically when first story is created (via create-story)
+#   - in-progress → done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - Developer typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+#
+# EXECUTION ORDER (readiness report 2026-12-07, M1 + M5) — overrides file order:
+#   1.1 → 1.2 → 1.3 → 6.1 → 6.2 → 6.3 → 6.4 (BE/FE split, change proposal 2026-12-07)
+#   → 3.1 (perf spike) → 1.4 → 1.5 → 1.6 → 1.7
+#   → 2.1 → 2.2 → 2.3 → 2.4
+#   → 5.1 → 5.2 → 5.3 → 5.4 → 5.5 (deploy)
+#   → 3.2 → 3.3 → 3.4 → 3.5
+#   → 4.1 → 4.2 → 4.3
+#   → 5.6 → 5.7 → 5.8 → 5.9 → 5.10 → 5.11
+#   UI redesign (owner, 2026-12-15): Epic 7 runs now, before 2.1; 7.1 → 7.2 → 7.3 → 7.4 → 7.5 → 7.6 → 7.7.
+#   Epics 2–4 are then built in the Gazette design through the Power hub plan.
+
+generated: 2026-12-07
+last_updated: 2026-12-16
+project: lok-tantra
+project_key: NOKEY
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+
+development_status:
+  epic-1: in-progress
+  1-1-tenure-data-model-and-test-harness: done
+  1-2-neo4j-sync-worker: done
+  1-3-temporal-graph-api: done
+  1-4-power-explorer-graph-renderer: done
+  1-5-node-expansion-graph-traversal: done
+  1-6-citation-panel: done
+  1-7-accessibility-companion-list: in-progress  # review patches applied 2026-12-15; AC 7 screen-reader check (Kush) open
+  epic-1-retrospective: optional
+
+  epic-2: in-progress
+  2-1-profile-sheet-component: done
+  2-2-career-path: done
+  2-3-office-powers-constitutional-grounding: done
+  2-4-accountability-data: done
+  epic-2-retrospective: optional
+
+  epic-3: in-progress
+  3-1-continuous-scrub-performance-spike: done
+  3-2-client-side-tenure-resolver: done
+  3-3-time-travel-scrubber-party-tag-palette: done
+  3-4-time-rewind-motion-focused-anchor-rule: done
+  3-5-scrub-in-progress-edge-states: backlog
+  epic-3-retrospective: optional
+
+  epic-4: backlog
+  4-1-graph-search-api: backlog
+  4-2-search-overlay-ui: backlog
+  4-3-responsive-scale-up-hover-enhancement: backlog
+  epic-4-retrospective: optional
+
+  epic-5: backlog
+  5-1-updater-core-pipeline-data-model: done
+  5-2-updater-worker-scheduler-legacy-ingestor-removal: done
+  5-3-review-queue-alerts: done
+  5-4-office-holders-feed-with-historical-backfill: done
+  5-5-deploy-loktantra-and-the-updater-on-the-vm: done  # live 2026-12-15; first updater run (wikidata-offices) 2026-12-16
+  5-6-accountability-feed-myneta: backlog
+  5-7-ai-wrapper-plain-language-summaries: backlog
+  5-8-bills-feed: backlog
+  5-9-acts-feed: backlog
+  5-10-elections-feed: backlog
+  5-11-constitution-bench-judgments-feed: backlog
+  epic-5-retrospective: optional
+
+  epic-6: in-progress
+  6-1-workspaces-and-backend-skeleton: done
+  6-2-port-api-routes: done
+  6-3-backend-owned-auth: done
+  6-4-frontend-on-api-only: done
+  epic-6-retrospective: optional
+
+  epic-7: in-progress
+  7-1-stack-upgrade: done
+  7-2-answer-engine-api: done
+  7-3-gazette-design-system: done
+  7-4-global-shell: done
+  7-5-ask-home-and-shareable-answers: done
+  7-6-explain-this: done
+  7-7-quality-gates-deploy-user-test: in-progress  # e2e/axe/Lighthouse + deploy + smoke done 2026-12-15; 5-user test pending (owner)
+  epic-7-retrospective: optional
+
+  # Part II: Coverage Expansion (epics.md rev 2.1, 2026-12-16). Spikes S1-S4 gate 8.13, Epic 10, 11.2, 12.10.
+  # Exposure: COVERAGE_PUBLIC off until 13-10.
+  epic-8: in-progress
+  8-1-migrations-baseline-ci-and-pre-migration-backups: done
+  8-2-contact-purge: done
+  8-3-jurisdictions-and-parliament-seats: done
+  8-4-sources-provenance-aliases-and-freshness: done
+  8-5-suppression-in-the-data-layer: done
+  8-6-admin-hide: done
+  8-7-adapter-contract-privacy-test-and-polite-fetch: done
+  8-8-manual-import-and-run-guards: backlog
+  8-9-coverage-query-and-admin-report: backlog
+  8-10-bulk-approve-with-spot-check: backlog
+  8-11-current-lok-sabha-members: backlog
+  8-12-lok-sabha-history: backlog
+  8-13-rajya-sabha-members: backlog
+  8-14-person-page: backlog
+  8-15-find-your-mp: backlog
+  8-16-mp-activity: backlog
+  epic-8-retrospective: optional
+
+  epic-9: backlog
+  9-1-office-catalogue: backlog
+  9-2-top-constitutional-offices: backlog
+  9-3-cms-and-governors: backlog
+  9-4-union-council-of-ministers: backlog
+  9-5-state-roster-engine-and-pilot-states: backlog
+  9-6-state-rosters-for-remaining-states: backlog
+  9-7-constitutional-bodies-and-union-secretaries: backlog
+  9-8-supreme-court-judges: backlog
+  9-9-high-court-judges: backlog
+  9-10-other-state-office-holders: backlog
+  9-11-office-page: backlog
+  9-12-state-page-and-time-travel: backlog
+  epic-9-retrospective: optional
+
+  epic-10: backlog
+  10-1-election-model-and-existing-election-data: backlog
+  10-2-assembly-constituencies-and-seats: backlog
+  10-3-candidate-records: backlog
+  10-4-affidavit-model-and-the-no-case-view: backlog
+  10-5-per-field-policy-and-election-mode: backlog
+  10-6-identity-matching-at-scale: backlog
+  10-7-election-results-feed: backlog
+  10-8-lok-sabha-results-history: backlog
+  10-9-assembly-results-history: backlog
+  10-10-affidavits-feed: backlog
+  10-11-find-your-mla-and-see-affidavits: backlog
+  10-12-members-of-legislative-councils: backlog
+  epic-10-retrospective: optional
+
+  epic-11: backlog
+  11-1-district-import-and-linking: backlog
+  11-2-district-to-constituency-mapping: backlog
+  11-3-district-audit-gate: backlog
+  11-4-district-officers-engine-and-pilot-states: backlog
+  11-5-district-officers-for-remaining-states: backlog
+  11-6-district-page: backlog
+  epic-11-retrospective: optional
+
+  epic-12: backlog
+  12-1-search-people-and-places: backlog
+  12-2-ask-router-and-the-office-holder-intent: backlog
+  12-3-more-intents-my-representatives-person-place: backlog
+  12-4-output-checker: backlog
+  12-5-llm-daily-cap: backlog
+  12-6-disambiguation-gaps-and-declines: backlog
+  12-7-fresh-answer-cards: backlog
+  12-8-group-pages-and-table-cards: backlog
+  12-9-csv-export: backlog
+  12-10-pin-code-helper: backlog
+  epic-12-retrospective: optional
+
+  epic-13: backlog
+  13-1-coverage-snapshots-and-page: backlog
+  13-2-monthly-accuracy-audit: backlog
+  13-3-feed-health-alerts: backlog
+  13-4-error-report-intake: backlog
+  13-5-report-an-error-ui: backlog
+  13-6-hand-entry-and-report-counts: backlog
+  13-7-legal-pages-and-notices: backlog
+  13-8-map-boundary-check: backlog
+  13-9-off-vm-backup-and-restore-drill: backlog
+  13-10-launch-gate-go-public: backlog
+  epic-13-retrospective: optional
