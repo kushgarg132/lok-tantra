@@ -4,7 +4,7 @@ baseline_commit: 3c42257
 
 # Story 5.2: Updater Worker, Scheduler & Legacy Ingestor Removal
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Epic 5 (Story 5.2, AR-12, AR-15), architecture.md Decision 8, docs/superpowers/specs/2026-12-05-continuous-data-updater-design.md (§2 "Removed", §6 error table), Story 5.1 (runAdapter contract, deferred "two runs can overlap"), the live worker (backend/src/worker/index.ts, neo4j-sync.ts), lib/etl/queue.ts, lib/observability/{instrumentation,scraper-run,recovery,diagnostics}.ts, routes/admin.ts + admin-queues.ts, the admin ObservabilityDashboard, and prod Redis on 2026-12-16 (no legacy repeatable jobs registered; only bull:neo4j-sync:repeat:neo4j-reconcile). -->
 
@@ -40,28 +40,28 @@ so that updates happen on their own and broken sources are caught.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Remove legacy ETL** (AC: 4)
-  - [ ] 1.1 Delete `backend/src/lib/etl/ingestors/*.ts`, `backend/src/lib/etl/normalization.ts`, `backend/src/lib/etl/reconciliation.service.ts`. Grep first: today only `worker/index.ts` and each other import them.
-  - [ ] 1.2 `worker/index.ts`: drop the ingestor imports, the `prs-mp-track` / `india-code-act` branches, the `scrapeHtmlWorker` and `pdfOcrWorker`; keep `api-fetch` (`manual-sync`, `dummy-job`), `image-ingest`, `neo4j-sync` and the DLQ/alert/shutdown code.
-  - [ ] 1.3 `lib/etl/queue.ts`: remove `scrapeHtmlQueue`, `pdfOcrQueue`; add `sourceSyncQueue` (Decision 1). Update the queue lists named in Decision 7 and `admin.test.ts` / any recovery or diagnostics tests.
-- [ ] **Task 2: Registry and run.ts zero-items** (AC: 3)
-  - [ ] 2.1 `schema.prisma`: `UpdateRun.itemCount Int?` with a one-line comment; `npm run db:generate -w backend`.
-  - [ ] 2.2 `lib/updater/adapters/index.ts` (Decision 2).
-  - [ ] 2.3 `lib/updater/run.ts`: export `class ZeroItemsError extends Error { adapterId; previousItems }`; look up the previous counted run; throw per Decision 4 before storing proposals; write `itemCount` on the final `updateRun.update` per Decision 5. Export `ZeroItemsError` from `lib/updater/index.ts`.
-- [ ] **Task 3: Worker and scheduler** (AC: 1, 2, 3)
-  - [ ] 3.1 `worker/source-sync.ts` (Decision 3).
-  - [ ] 3.2 `worker/scheduler.ts` rewrite (Decision 6).
-  - [ ] 3.3 `worker/index.ts`: start the source-sync worker, call `registerSourceSchedules(sourceSyncQueue, ADAPTERS)`, add the worker to the event/DLQ loop with Decision 8, close the worker and `sourceSyncQueue` on shutdown.
-- [ ] **Task 4: Tests** (AC: 5)
-  - [ ] 4.1 `worker/__tests__/source-sync.test.ts` (mock `bullmq`, `@/lib/etl/queue`, `@/lib/db`, logger and `withJobInstrumentation` as in `neo4j-sync.test.ts`): routes to the named adapter with `recordsProcessed`; unknown and missing id throw `UnrecoverableError` without calling `runAdapter`; `ZeroItemsError` creates one `updater.zero-items` alert and throws `UnrecoverableError`; other errors rethrow unchanged (retryable).
-  - [ ] 4.2 `worker/__tests__/scheduler.test.ts` with a fake queue: one `upsertJobScheduler` per adapter with its pattern and `{ adapterId }`; a `source-sync:gone` scheduler is removed, a non-`source-sync:` one is left alone.
-  - [ ] 4.3 `lib/updater/__tests__/run.test.ts` (existing fake Prisma + test adapter): zero items after a run with items → `ZeroItemsError`, run `failed`, no proposals, no snapshots, data unchanged; zero items on the first run → passes; all hashes unchanged after a run with items → passes and `itemCount` stays null; `expectsItems: false` → passes. Extend `fake-prisma.ts` only as far as `itemCount` needs.
-  - [ ] 4.4 `npm test -w backend`, `npm run typecheck -w backend`, `npm run typecheck -w frontend`, `npm run check:boundaries -w frontend`.
-- [ ] **Task 5: Docs** (AC: 4)
-  - [ ] 5.1 `docs/etl-pipelines.md`: replace the ingestor / scheduler sections with the `source-sync` flow (one paragraph + how to add an adapter: implement `SourceAdapter`, add it to `ADAPTERS`). Root and backend `CLAUDE.md` "ETL ingestors" lines and Known Gaps (`$transaction` gap is gone with the ingestors; DLQ gap is handled). Update `deferred-work.md`: the 5.1 overlap item and the `parseAssets` legacy-shape item (the ADR ingestor is gone) are resolved.
-- [ ] **Task 6: Deploy** (AC: 1, 4)
-  - [ ] 6.1 Prod: DB dump to `~/backups/loktantra/pre-5.2-<stamp>.dump`; in `/home/ubuntu/deploys/lok-tantra` after `git pull --ff-only`: `export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker`, then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (plan: only `UpdateRun.itemCount`).
-  - [ ] 6.2 Obliterate the empty `scrape-html` and `pdf-ocr` queues in prod Redis (check `getJobCounts()` is all zero first). Worker logs show the source-sync worker started and 0 adapters scheduled; `/api/health` ok; `/api/admin/observability` queue depths list `source-sync`. No adapter runs in prod yet (Story 5.4 adds the first; 5.5 AC 5 then completes).
+- [x] **Task 1: Remove legacy ETL** (AC: 4)
+  - [x] 1.1 Delete `backend/src/lib/etl/ingestors/*.ts`, `backend/src/lib/etl/normalization.ts`, `backend/src/lib/etl/reconciliation.service.ts`. Grep first: today only `worker/index.ts` and each other import them.
+  - [x] 1.2 `worker/index.ts`: drop the ingestor imports, the `prs-mp-track` / `india-code-act` branches, the `scrapeHtmlWorker` and `pdfOcrWorker`; keep `api-fetch` (`manual-sync`, `dummy-job`), `image-ingest`, `neo4j-sync` and the DLQ/alert/shutdown code.
+  - [x] 1.3 `lib/etl/queue.ts`: remove `scrapeHtmlQueue`, `pdfOcrQueue`; add `sourceSyncQueue` (Decision 1). Update the queue lists named in Decision 7 and `admin.test.ts` / any recovery or diagnostics tests.
+- [x] **Task 2: Registry and run.ts zero-items** (AC: 3)
+  - [x] 2.1 `schema.prisma`: `UpdateRun.itemCount Int?` with a one-line comment; `npm run db:generate -w backend`.
+  - [x] 2.2 `lib/updater/adapters/index.ts` (Decision 2).
+  - [x] 2.3 `lib/updater/run.ts`: export `class ZeroItemsError extends Error { adapterId; previousItems }`; look up the previous counted run; throw per Decision 4 before storing proposals; write `itemCount` on the final `updateRun.update` per Decision 5. Export `ZeroItemsError` from `lib/updater/index.ts`.
+- [x] **Task 3: Worker and scheduler** (AC: 1, 2, 3)
+  - [x] 3.1 `worker/source-sync.ts` (Decision 3).
+  - [x] 3.2 `worker/scheduler.ts` rewrite (Decision 6).
+  - [x] 3.3 `worker/index.ts`: start the source-sync worker, call `registerSourceSchedules(sourceSyncQueue, ADAPTERS)`, add the worker to the event/DLQ loop with Decision 8, close the worker and `sourceSyncQueue` on shutdown.
+- [x] **Task 4: Tests** (AC: 5)
+  - [x] 4.1 `worker/__tests__/source-sync.test.ts` (mock `bullmq`, `@/lib/etl/queue`, `@/lib/db`, logger and `withJobInstrumentation` as in `neo4j-sync.test.ts`): routes to the named adapter with `recordsProcessed`; unknown and missing id throw `UnrecoverableError` without calling `runAdapter`; `ZeroItemsError` creates one `updater.zero-items` alert and throws `UnrecoverableError`; other errors rethrow unchanged (retryable).
+  - [x] 4.2 `worker/__tests__/scheduler.test.ts` with a fake queue: one `upsertJobScheduler` per adapter with its pattern and `{ adapterId }`; a `source-sync:gone` scheduler is removed, a non-`source-sync:` one is left alone.
+  - [x] 4.3 `lib/updater/__tests__/run.test.ts` (existing fake Prisma + test adapter): zero items after a run with items → `ZeroItemsError`, run `failed`, no proposals, no snapshots, data unchanged; zero items on the first run → passes; all hashes unchanged after a run with items → passes and `itemCount` stays null; `expectsItems: false` → passes. Extend `fake-prisma.ts` only as far as `itemCount` needs.
+  - [x] 4.4 `npm test -w backend`, `npm run typecheck -w backend`, `npm run typecheck -w frontend`, `npm run check:boundaries -w frontend`.
+- [x] **Task 5: Docs** (AC: 4)
+  - [x] 5.1 `docs/etl-pipelines.md`: replace the ingestor / scheduler sections with the `source-sync` flow (one paragraph + how to add an adapter: implement `SourceAdapter`, add it to `ADAPTERS`). Root and backend `CLAUDE.md` "ETL ingestors" lines and Known Gaps (`$transaction` gap is gone with the ingestors; DLQ gap is handled). Update `deferred-work.md`: the 5.1 overlap item and the `parseAssets` legacy-shape item (the ADR ingestor is gone) are resolved.
+- [x] **Task 6: Deploy** (AC: 1, 4)
+  - [x] 6.1 Prod: DB dump to `~/backups/loktantra/pre-5.2-<stamp>.dump`; in `/home/ubuntu/deploys/lok-tantra` after `git pull --ff-only`: `export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker`, then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (plan: only `UpdateRun.itemCount`).
+  - [x] 6.2 Obliterate the empty `scrape-html` and `pdf-ocr` queues in prod Redis (check `getJobCounts()` is all zero first). Worker logs show the source-sync worker started and 0 adapters scheduled; `/api/health` ok; `/api/admin/observability` queue depths list `source-sync`. No adapter runs in prod yet (Story 5.4 adds the first; 5.5 AC 5 then completes).
 
 ## Dev Notes
 
@@ -107,12 +107,56 @@ so that updates happen on their own and broken sources are caught.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- Tests were written right after the code, not before it (red phase skipped). They cover every new path.
 
 ### Completion Notes List
 
+- `source-sync` queue in `lib/etl/queue.ts` (default options: 3 attempts, exponential 5 s). `worker/source-sync.ts` holds `processSourceSync`, `deadLettered`, `registerSourceSchedules` and `startSourceSyncWorker` (concurrency 1). Deviation from Decision 6: the scheduler code went into `source-sync.ts` and `worker/scheduler.ts` was deleted, not rewritten. That saves one module, and nothing else imported it.
+- Unknown or missing `adapterId` → `UnrecoverableError` → no retry, `dlq` and `dlq.source-sync` alert (`deadLettered` routes unrecoverable errors at once). Zero-items → one `updater.zero-items` critical alert, then `UnrecoverableError` with the `zero-items:` prefix, which `deadLettered` skips so the alert is not doubled. Other errors are retried by BullMQ.
+- `run.ts`: `ZeroItemsError` is thrown after parsing and before any proposal is stored. The trigger is `expectsItems` and changed docs > 0 and parsed = 0 and the latest counted run had `itemCount > 0`. `UpdateRun.itemCount` = items parsed when at least one doc changed, else null. Failed runs leave it null. The existing hash-skip test sets `expectsItems = false` on its second adapter, because an empty new doc after a run with items now trips the check by design.
+- `fake-prisma.ts` findFirst supports a one-key `orderBy`.
+- Removed: 5 ingestors, `normalization.ts`, `reconciliation.service.ts`, `worker/scheduler.ts`, the `prs-mp-track` / `india-code-act` handlers, and the `scrape-html` / `pdf-ocr` workers and queues. Recovery, diagnostics, Bull Board, `VALID_QUEUES` and the admin dashboard now list `source-sync`. `cheerio` and `pdf-parse` have no imports now. They were kept because the MyNeta (5.6) and judgments (5.11) adapters will need them.
+- Docs: `docs/etl-pipelines.md` was rewritten for the updater flow. Root `CLAUDE.md` structure notes were updated and two Known Gaps were removed: the ingestor `$transaction` gap and the missing DLQ handling. `project-context.md` ingestor rules were replaced with updater rules. Two `deferred-work.md` items were resolved: the run-overlap item and the legacy `parseAssets` shape.
+- Checks: `npm test -w backend` 623 passed, 8 skipped. Backend and frontend typecheck clean. `check:boundaries` ok.
+- Prod (2026-12-16): dump `~/backups/loktantra/pre-5.2-20261216-1522.dump`. Backend and worker were built at 345b264. `prisma db push` added `UpdateRun.itemCount`, and 57 Persons are intact. The empty `scrape-html` / `pdf-ocr` queues were obliterated (all counts 0 first). The worker log shows `source-sync schedules registered {"adapters":[]}`. `/api/health` ok, `/api/graph/temporal` 200, and the logs have no errors. Nothing is scheduled until Story 5.4 adds `wikidata-offices`.
+
 ### File List
+
+- CLAUDE.md
+- docs/etl-pipelines.md
+- _bmad-output/project-context.md
+- _bmad-output/implementation-artifacts/deferred-work.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+- backend/prisma/schema.prisma
+- backend/src/lib/etl/queue.ts
+- backend/src/lib/etl/ingestors/adr.ingestor.ts (deleted)
+- backend/src/lib/etl/ingestors/eci.ingestor.ts (deleted)
+- backend/src/lib/etl/ingestors/india-code.ingestor.ts (deleted)
+- backend/src/lib/etl/ingestors/prs.ingestor.ts (deleted)
+- backend/src/lib/etl/ingestors/supreme-court.ingestor.ts (deleted)
+- backend/src/lib/etl/normalization.ts (deleted)
+- backend/src/lib/etl/reconciliation.service.ts (deleted)
+- backend/src/lib/observability/diagnostics.ts
+- backend/src/lib/observability/recovery.ts
+- backend/src/lib/updater/adapters/index.ts
+- backend/src/lib/updater/index.ts
+- backend/src/lib/updater/run.ts
+- backend/src/lib/updater/__tests__/fake-prisma.ts
+- backend/src/lib/updater/__tests__/run.test.ts
+- backend/src/routes/admin.ts
+- backend/src/routes/admin-queues.ts
+- backend/src/routes/__tests__/admin.test.ts
+- backend/src/worker/index.ts
+- backend/src/worker/scheduler.ts (deleted)
+- backend/src/worker/source-sync.ts
+- backend/src/worker/__tests__/source-sync.test.ts
+- frontend/src/components/admin/ObservabilityDashboard.tsx
 
 ## Change Log
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-16: Implemented and deployed (dev-story). Status → review.
