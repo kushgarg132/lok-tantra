@@ -83,9 +83,8 @@ Requirements:
 - Follow the custom tri-color theme tokens: `saffron`, `navy`, `chakra` (defined in `tailwind.config.ts`).
 
 ### Data & ETL
-- Never hard-code civic data — all facts come from the database (seeded from official sources) or ETL ingestors.
-- New ingestors in `src/lib/etl/ingestors/` must wrap multi-step DB operations in `prisma.$transaction()`.
-- Every ingested entity must create a `DataProvenance` record linking it to a `DataSource`.
+- Never hard-code civic data — all facts come from the database (seeded from official sources) or the data updater.
+- New sources are `SourceAdapter`s in `backend/src/lib/updater/adapters/` (see `docs/etl-pipelines.md`): adapters only fetch and parse; the updater's applier writes inside `prisma.$transaction()` and records `DataProvenance`.
 
 ### Graph Queries (Neo4j)
 - All Cypher variable-length paths must specify a maximum hop count — never use `[*]` without a limit.
@@ -132,7 +131,7 @@ If your contribution adds a new civic fact, entity type, or relationship:
 
 1. Add the Prisma model to `prisma/schema.prisma` — include appropriate indexes and cascade rules.
 2. Run `npm run db:generate` to regenerate the Prisma client.
-3. Add the corresponding seed entry or ETL ingestor.
+3. Add the corresponding seed entry or updater adapter.
 4. Add a typed query function in `src/lib/data/` for the new model.
 5. Document the new entity in `docs/database-schema.md`.
 

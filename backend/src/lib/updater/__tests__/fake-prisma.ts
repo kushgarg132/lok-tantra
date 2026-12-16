@@ -1,5 +1,5 @@
 // In-memory stand-in for the Prisma calls the updater makes, with transaction rollback.
-// Test-only: it supports equality, `in`, `not` and `OR` filters, `select: { field: true }` and a one-key findFirst orderBy, nothing else.
+// Test-only: it supports equality, `in` and `OR` filters and `select: { field: true }`, nothing else.
 
 import { Prisma } from "@prisma/client";
 
@@ -34,12 +34,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
 
   const model = (name: string) => ({
     findMany: async (a: { where?: Where; select?: Record<string, boolean> } = {}) => t(name).filter((r) => matches(r, a.where)).map((r) => pick(r, a.select)),
-    findFirst: async (a: { where?: Where; select?: Record<string, boolean>; orderBy?: Record<string, "asc" | "desc"> } = {}) => {
-      const rs = t(name).filter((x) => matches(x, a.where));
-      const [[k, dir] = []] = Object.entries(a.orderBy ?? {});
-      if (k) rs.sort((x, y) => ((x[k] as number) > (y[k] as number) ? 1 : (x[k] as number) < (y[k] as number) ? -1 : 0) * (dir === "desc" ? -1 : 1));
-      return rs[0] ? pick(rs[0], a.select) : null;
-    },
+    findFirst: async (a: { where?: Where; select?: Record<string, boolean> } = {}) => { const r = t(name).find((x) => matches(x, a.where)); return r ? pick(r, a.select) : null; },
     findUnique: async (a: { where: Where; select?: Record<string, boolean> }) => { const r = t(name).find((x) => matches(x, a.where)); return r ? pick(r, a.select) : null; },
     findUniqueOrThrow: async (a: { where: Where; select?: Record<string, boolean> }) => {
       const r = t(name).find((x) => matches(x, a.where)); if (!r) throw new Error(`${name} not found`); return pick(r, a.select);

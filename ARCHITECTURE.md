@@ -195,29 +195,23 @@ Known improvements planned (see AUDIT.md):
 
 ---
 
-## 7. ETL Layer (`src/lib/etl/`, `src/worker/`)
+## 7. Data Updater (`backend/src/lib/updater/`, `backend/src/worker/`)
 
-Automated data ingestion is orchestrated via BullMQ workers:
+Source data arrives through the staged updater (Epic 5, Decision 8), never by direct writes:
 
 ```
-Cron Scheduler (src/worker/scheduler.ts)
-    ↓ enqueues jobs
-BullMQ Queue (Redis-backed)
-    ↓ consumes jobs
-ETL Worker (src/worker/index.ts)
-    ↓ runs ingestors
-Ingestors (src/lib/etl/ingestors/)
-  ├── adr.ingestor.ts     — MP/MLA criminal records and assets
-  ├── eci.ingestor.ts     — Election results
-  ├── prs.ingestor.ts     — Bills and legislation
-  └── india-code.ingestor.ts — Acts and rules
-    ↓ normalize
-NormalizationEngine (src/lib/etl/normalization.ts)
-    ↓ upsert
-PostgreSQL
+Job scheduler per adapter (worker start, backend/src/worker/source-sync.ts)
+    ↓ { adapterId } on the adapter's cron
+BullMQ queue `source-sync` (concurrency 1)
+    ↓
+runAdapter (backend/src/lib/updater/run.ts)
+    fetch + content hash → parse → match → rules + run guard → apply in one $transaction, or Review Queue
+    ↓
+PostgreSQL (DataProvenance + EntityEvent per change)
 ```
 
-Known gaps (see AUDIT.md): no `prisma.$transaction()` on ingestors, no dead-letter queue, no checkpoint/resume on failure.
+Failed runs retry 3 times, then go to the `dlq` queue with a critical alert. A changed document that parses to no items
+when it had items before fails the run (`updater.zero-items` alert, no data changed). Details: `docs/etl-pipelines.md`.
 
 ---
 

@@ -152,16 +152,16 @@ describe("runAdapter", () => {
 
 describe("zero items (Story 5.2)", () => {
   const t1 = new Date("2026-12-01T00:00:00Z"), t2 = new Date("2026-12-02T00:00:00Z"), t3 = new Date("2026-12-03T00:00:00Z");
-  const withItems = () => doc("a", [upd("1", "Narendra Modi", { assets: ASSETS }, { stateCode: "GJ" })]);
+  const itemsDoc = (key: string, total = 1) => doc(key, [upd("1", "Narendra Modi", { assets: { ...ASSETS, total } }, { stateCode: "GJ" })]);
 
-  it("fails a run that parses nothing after a run with items: no proposals, no snapshot, data unchanged", async () => {
-    await runAdapter(testAdapter([withItems()]), { now: t1 });
+  it("fails when a changed doc that had items parses to none: no proposals, no snapshot, data unchanged", async () => {
+    await runAdapter(testAdapter([itemsDoc("a")]), { now: t1 });
+    expect(fake.current.rows("sourceSnapshot")[0]).toMatchObject({ key: "a", itemCount: 1 });
     const before = structuredClone(fake.current.rows("person"));
     const err = await runAdapter(testAdapter([doc("a", [])]), { now: t2 }).catch((e) => e);
     expect(err).toBeInstanceOf(ZeroItemsError);
-    expect(err).toMatchObject({ adapterId: "test-source", previousItems: 1 });
+    expect(err).toMatchObject({ adapterId: "test-source", runId: fake.current.rows("updateRun")[1].id, docs: [{ key: "a", previousItems: 1 }] });
     expect(fake.current.rows("updateRun")[1]).toMatchObject({ status: "failed" });
-    expect(fake.current.rows("updateRun")[1].itemCount ?? null).toBeNull();
     expect(fake.current.rows("changeProposal")).toHaveLength(1);
     expect(fake.current.rows("person")).toEqual(before);
     // snapshot not saved: the same empty doc is parsed and fails again
@@ -170,18 +170,32 @@ describe("zero items (Story 5.2)", () => {
     expect(again.parsed).toEqual(["a"]);
   });
 
-  it("passes on the first run, when every hash is unchanged, and when the adapter does not expect items", async () => {
-    await expect(runAdapter(testAdapter([doc("a", [])]), { now: t1 })).resolves.toMatchObject({ status: "applied" });
-    expect(fake.current.rows("updateRun")[0]).toMatchObject({ itemCount: 0 });
+  it("checks each doc: a new empty doc next to one with items passes; a broken doc next to a healthy one fails", async () => {
+    await runAdapter(testAdapter([itemsDoc("a"), itemsDoc("b", 2)]), { now: t1 });
+    await expect(runAdapter(testAdapter([itemsDoc("a"), itemsDoc("b", 2), doc("c", [])]), { now: t2 })).resolves.toMatchObject({ status: "applied" });
+    const err = await runAdapter(testAdapter([itemsDoc("a", 3), doc("b", [])]), { now: t3 }).catch((e) => e);
+    expect(err).toMatchObject({ name: "ZeroItemsError", docs: [{ key: "b", previousItems: 1 }] });
+  });
 
-    fake.current = fakePrisma({ person: [person("p1", "Narendra Modi", { stateCode: "GJ" })] });
-    await runAdapter(testAdapter([withItems()]), { now: t1 });
-    await expect(runAdapter(testAdapter([withItems()]), { now: t2 })).resolves.toMatchObject({ counts: { skipped: 1, proposals: 0 } });
-    expect(fake.current.rows("updateRun").map((r) => r.itemCount)).toEqual([1, null]);
-
+  it("counts only valid items, and passes when hashes are unchanged or the adapter does not expect items", async () => {
+    await runAdapter(testAdapter([itemsDoc("a")]), { now: t1 });
+    const junk = doc("a", [{ ...upd("1", "Narendra Modi", {}), after: null as never }]);
+    await expect(runAdapter(testAdapter([junk]), { now: t2 })).rejects.toBeInstanceOf(ZeroItemsError);
+    await expect(runAdapter(testAdapter([itemsDoc("a")]), { now: t2 })).resolves.toMatchObject({ counts: { skipped: 1, proposals: 0 } });
     const lax = testAdapter([doc("a", [])]);
     lax.expectsItems = false;
     await expect(runAdapter(lax, { now: t3 })).resolves.toMatchObject({ status: "applied" });
+    expect(fake.current.rows("sourceSnapshot")[0]).toMatchObject({ itemCount: 0 });
+  });
+
+  it("closes a run left running by a killed worker, so its proposals are proposed again", async () => {
+    fake.current.rows("updateRun").push({ id: "old", source: "test-source", status: "running", startedAt: t1 });
+    fake.current.rows("changeProposal").push({ id: "cp-old", runId: "old", source: "test-source", status: "PENDING", appliedAt: null,
+      matchKey: "myneta:1", op: "update", after: { assets: ASSETS } } as never);
+    const r = await runAdapter(testAdapter([itemsDoc("a")]), { now: t2 });
+    expect(r).toMatchObject({ status: "applied", counts: { applied: 1, duplicates: 0 } });
+    expect(fake.current.rows("updateRun")[0]).toMatchObject({ id: "old", status: "failed" });
+    expect(fake.current.rows("changeProposal")[0]).toMatchObject({ id: "cp-old", status: "FAILED", reviewNote: "run interrupted" });
   });
 });
 

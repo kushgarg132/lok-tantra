@@ -34,21 +34,7 @@ spec:
         listLength:   "10"     # 1 extra pod per 10 waiting jobs
         enableTLS:    "true"
 
-    - type: redis
-      authenticationRef:
-        name: redis-auth
-      metadata:
-        listName:     bull:scrape-html:wait
-        listLength:   "5"
-        enableTLS:    "true"
-
-    - type: redis
-      authenticationRef:
-        name: redis-auth
-      metadata:
-        listName:     bull:pdf-ocr:wait
-        listLength:   "3"      # PDF jobs are heavier; scale sooner
-        enableTLS:    "true"
+    # No trigger for `source-sync`: adapter runs assume a single worker (no per-adapter lock yet).
 
     - type: redis
       authenticationRef:

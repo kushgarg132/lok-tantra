@@ -13,7 +13,7 @@ Job scheduler, one per adapter (registered at worker start, backend/src/worker/s
     │  enqueues { adapterId } on the adapter's cron pattern
     ▼
 BullMQ queue `source-sync` (backend/src/lib/etl/queue.ts)
-    │  concurrency 1, so runs of one adapter never overlap
+    │  concurrency 1 in the single worker, so runs of one adapter never overlap
     ▼
 processSourceSync (worker) → runAdapter (backend/src/lib/updater/run.ts)
     ├── fetch     HTTP; content hash per document, unchanged → not parsed
@@ -25,7 +25,7 @@ processSourceSync (worker) → runAdapter (backend/src/lib/updater/run.ts)
 PostgreSQL (source of truth); tenure writes publish Neo4j sync events after commit
 ```
 
-The worker runs separately from the API: `npm run worker -w backend` (compose service `worker` on the VM).
+The worker runs separately from the API: `npm run worker -w backend` (compose service `worker` on the VM). Run one worker only: nothing but `concurrency: 1` keeps two runs of an adapter apart.
 
 ---
 
@@ -56,7 +56,9 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 |---|---|
 | A run throws (HTTP error, timeout, DB) | retried 3×; then a tombstone in the `dlq` queue and a critical `AlertEvent` `dlq.source-sync` |
 | Unknown adapter id in a job | fails at once (no retry), `dlq` + alert |
-| Zero items parsed from changed documents when the previous run had items (`expectsItems`) | run failed, nothing applied, snapshots not saved (the next run checks again), critical `AlertEvent` `updater.zero-items`, no retry |
+| A changed document parses to no valid item when its previous parse had items (`expectsItems`; count kept per document on `SourceSnapshot`) | run failed, nothing applied, snapshots not saved (the next run checks again), one open critical `AlertEvent` `updater.zero-items` per adapter, no retry |
+| Worker killed mid-run | the next run of that adapter closes the stale run and its unapplied proposals (`run interrupted`) |
+| A schedule cannot be registered | the other adapters still register; `AlertEvent` `updater.schedule` |
 | A rule fails, a person is unmatched, or the run guard holds the run | proposals go to the Review Queue (`NEEDS_REVIEW`, Story 5.3) |
 
 Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the admin observability dashboard

@@ -15,13 +15,15 @@ export { stableJson };
 
 const log = createLogger("UPDATER");
 
-/** Changed docs parsed to nothing after a run that had items: the source layout probably changed (Story 5.2). */
+/** A changed doc parsed to no valid item when its previous parse had items: the source layout probably changed (Story 5.2). */
 export class ZeroItemsError extends Error {
-  constructor(readonly adapterId: string, readonly previousItems: number) {
-    super(`${adapterId}: zero items parsed, previous run had ${previousItems}`);
+  constructor(readonly adapterId: string, readonly runId: string, readonly docs: { key: string; previousItems: number }[]) {
+    super(`${adapterId}: zero items parsed from ${docs.map((d) => `${d.key} (previously ${d.previousItems})`).join(", ")}`);
     this.name = "ZeroItemsError";
   }
 }
+
+const isValid = (p: Proposal) => !!p && typeof p.after === "object" && p.after !== null;
 
 interface Staged { p: Proposal; entityId: string | null; failedChecks: string[]; candidates: MatchCandidate[] | null }
 
@@ -58,21 +60,31 @@ async function isNoOp(s: Staged): Promise<boolean> {
 /** One adapter end to end: fetch → hash check → parse → match → validate → guard → apply or queue (Decision 8). */
 export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = {}) {
   const now = opts.now ?? new Date();
+  // A run still `running` was cut off (worker killed): close it so its PENDING proposals do not block re-proposal.
+  // shortcut: assumes one worker process (source-sync concurrency 1); take a Redis lock per adapter before running several workers.
+  const stale = await prisma.updateRun.findMany({ where: { source: adapter.id, status: "running" }, select: { id: true } });
+  if (stale.length) {
+    const ids = stale.map((s) => s.id);
+    await prisma.changeProposal.updateMany({ where: { runId: { in: ids }, status: "PENDING", appliedAt: null }, data: { status: "FAILED", reviewNote: "run interrupted" } });
+    await prisma.updateRun.updateMany({ where: { id: { in: ids } }, data: { status: "failed", finishedAt: now } });
+    log.warn("closed interrupted runs", { source: adapter.id, runs: ids });
+  }
   const run = await prisma.updateRun.create({ data: { source: adapter.id, status: "running", startedAt: now } });
   try {
     const docs = await adapter.fetch();
     const changed = await changedDocs(adapter.id, docs);
     const parsed: Proposal[] = [];
-    for (const d of changed) parsed.push(...(await adapter.parse(d)));
-    if (adapter.expectsItems && changed.length > 0 && parsed.length === 0) {
-      const prev = await prisma.updateRun.findFirst({
-        where: { source: adapter.id, itemCount: { not: null }, id: { not: run.id } }, orderBy: { startedAt: "desc" }, select: { itemCount: true },
-      });
-      if (prev?.itemCount) throw new ZeroItemsError(adapter.id, prev.itemCount);
+    const items = new Map<string, number>();
+    for (const d of changed) {
+      const ps = await adapter.parse(d);
+      parsed.push(...ps);
+      items.set(d.key, ps.filter(isValid).length);
     }
+    const emptied = changed.filter((d) => items.get(d.key) === 0 && (d.prevItems ?? 0) > 0);
+    if (adapter.expectsItems && emptied.length) throw new ZeroItemsError(adapter.id, run.id, emptied.map((d) => ({ key: d.key, previousItems: d.prevItems! })));
 
     // Skip repeats inside this run and proposals identical to one still open (Decision 7).
-    const valid = parsed.filter((p) => p && typeof p.after === "object" && p.after !== null);
+    const valid = parsed.filter(isValid);
     const open = valid.length ? await prisma.changeProposal.findMany({
       where: { source: adapter.id, status: { in: ["PENDING", "NEEDS_REVIEW"] }, matchKey: { in: valid.map((p) => p.matchKey) } },
       select: { matchKey: true, op: true, after: true },
@@ -125,8 +137,8 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
       ({ applied, failed } = await applyProposals(clean.map((r) => r.id), { status: "AUTO_APPLIED" }));
     }
 
-    await saveSnapshots(adapter.id, changed, now);
-    await prisma.updateRun.update({ where: { id: run.id }, data: { status, heldReason, itemCount: changed.length ? parsed.length : null, finishedAt: new Date() } });
+    await saveSnapshots(adapter.id, changed, now, items);
+    await prisma.updateRun.update({ where: { id: run.id }, data: { status, heldReason, finishedAt: new Date() } });
     const counts = {
       docs: docs.length, skipped: docs.length - changed.length, proposals: parsed.length, duplicates: parsed.length - fresh.length, unchanged,
       applied: applied.length, review: rows.length - clean.length + (heldReason ? clean.length : 0), failed: failed.length,

@@ -62,7 +62,7 @@ export async function GET(request: Request) {
 
 - **No `any`** — define explicit TypeScript interfaces or types. Use Prisma-generated types for models.
 - **Type safety at boundaries** — use Zod schemas for all external input (API params, request bodies, ETL data).
-- **Transaction safety** — ETL ingestors that make multiple DB writes must use `prisma.$transaction()`.
+- **Transaction safety** — multi-row writes use `prisma.$transaction()`; source data is written only by the updater applier (`backend/src/lib/updater/apply/`).
 - **Pagination everywhere** — `findMany()` without `take` on user-facing queries is a bug.
 - **Scalability assumption** — assume PostgreSQL will grow to millions of rows. Never load unbounded sets.
 
@@ -105,7 +105,5 @@ The following issues were identified in the June 2026 audit and partially fixed.
 
 Still open (see `AUDIT.md` for full checklist):
 - In-memory rate limiter in middleware (single-instance only)
-- ETL ingestors lack `prisma.$transaction()`
-- No BullMQ dead-letter queue
 - No ISR `revalidate` on public pages
 - AI assistant not streamed

@@ -48,16 +48,19 @@ export async function withJobInstrumentation<T>(fn: AnyFn<T>, opts: InstrumentOp
     const duration = Date.now() - startedAt.getTime();
     const error    = err as Error;
 
-    await finishRun(runId, opts.source, {
-      status:       "failed",
-      startedAt,
-      errorMessage: error.message,
-      errorStack:   error.stack,
-    });
+    // Bookkeeping must not replace the job's own error (callers branch on its type).
+    try {
+      await finishRun(runId, opts.source, {
+        status:       "failed",
+        startedAt,
+        errorMessage: error.message,
+        errorStack:   error.stack,
+      });
 
-    log.error("Job failed", { source: opts.source, error: error.message }, { durationMs: duration });
-    await incr(`scraper.${opts.source}.jobs.failed`);
-    await incr(`scraper.${opts.source}.jobs.active`, -1);
+      log.error("Job failed", { source: opts.source, error: error.message }, { durationMs: duration });
+      await incr(`scraper.${opts.source}.jobs.failed`);
+      await incr(`scraper.${opts.source}.jobs.active`, -1);
+    } catch {}
 
     throw err;
   }

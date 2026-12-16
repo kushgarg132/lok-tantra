@@ -21,7 +21,7 @@ const defaultQueueOptions: QueueOptions = {
   },
 };
 
-// Queue for simple API polling and JSON responses (PRS, India Code)
+// Admin source probes (`manual-sync`) and the `dummy-job` smoke test
 export const apiFetchQueue = new Queue("api-fetch", defaultQueueOptions);
 
 // Data updater: one job per adapter run (Story 5.2); 3 attempts with backoff, then the worker's dlq

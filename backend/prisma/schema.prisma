@@ -960,6 +960,7 @@ model SourceSnapshot {
   key         String   // stable document key, e.g. Wikidata office QID
   url         String
   contentHash String
+  itemCount   Int?     // valid items parsed from this doc when stored (Story 5.2 zero-items check)
   fetchedAt   DateTime
 
   @@unique([source, key])
@@ -981,7 +982,6 @@ model UpdateRun {
   source     String
   status     String           // "running" | "applied" | "held" | "failed"
   heldReason String?
-  itemCount  Int?             // items parsed from changed docs; null when no doc changed or the run failed (Story 5.2 zero-items check)
   startedAt  DateTime
   finishedAt DateTime?
   proposals  ChangeProposal[]

@@ -99,7 +99,8 @@ const neo4jSyncWorker = startNeo4jSyncWorker();
 // ── 4. Source Sync Worker (data updater, one job per adapter run, Story 5.2) ──
 const sourceSyncWorker = startSourceSyncWorker();
 registerSourceSchedules(sourceSyncQueue, ADAPTERS)
-  .catch((e: Error) => log.error("Failed to register source-sync schedules", { error: e.message }));
+  .catch((e: Error) => log.error("Failed to register source-sync schedules", { error: e.message }))
+  .finally(() => sourceSyncWorker.run().catch((e: Error) => log.error("source-sync worker stopped", { error: e.message })));
 
 // ── Structured event logging + DLQ routing for all workers ───────────────────
 async function handleExhaustedJob(

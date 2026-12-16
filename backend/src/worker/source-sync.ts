@@ -36,11 +36,20 @@ export async function processSourceSync(
     );
   } catch (e) {
     if (!(e instanceof ZeroItemsError)) throw e; // retried by BullMQ, then dlq
-    await prisma.alertEvent.create({ data: {
-      rule: "updater.zero-items", severity: "critical",
-      message: `${adapter.id} parsed zero items (previous run had ${e.previousItems}): source layout changed? No data was changed.`,
-      context: { adapterId: adapter.id, previousItems: e.previousItems, jobId: job.id ?? null },
-    } }).catch((err: Error) => log.error("zero-items alert not written", { adapterId: adapter.id, error: err.message }));
+    try {
+      // One open alert per adapter: the next scheduled runs fail the same way until the adapter is fixed.
+      const open = await prisma.alertEvent.findFirst({
+        where: { rule: "updater.zero-items", resolvedAt: null, context: { path: ["adapterId"], equals: adapter.id } }, select: { id: true },
+      });
+      if (!open) await prisma.alertEvent.create({ data: {
+        rule: "updater.zero-items", severity: "critical",
+        message: `${e.message}: source layout changed? No data was changed.`,
+        context: { adapterId: adapter.id, runId: e.runId, docs: e.docs, jobId: job.id ?? null },
+      } });
+    } catch (err) {
+      log.error("zero-items alert not written", { adapterId: adapter.id, error: (err as Error).message });
+      throw new UnrecoverableError(e.message); // no prefix: the dlq path raises the alert instead
+    }
     throw new UnrecoverableError(`${ZERO_ITEMS} ${e.message}`); // a retry would parse the same page
   }
 }
@@ -56,20 +65,34 @@ export async function registerSourceSchedules(
   queue: Pick<Queue, "upsertJobScheduler" | "getJobSchedulers" | "removeJobScheduler">,
   adapters: readonly SourceAdapter[],
 ): Promise<void> {
+  const failed: { key: string; error: string }[] = [];
+  const attempt = async (key: string, fn: () => Promise<unknown>) => {
+    try { await fn(); } catch (e) { failed.push({ key, error: (e as Error).message }); }
+  };
   for (const a of adapters) {
-    await queue.upsertJobScheduler(`${SCHEDULER_PREFIX}${a.id}`, { pattern: a.schedule }, { name: "run", data: { adapterId: a.id } });
+    const key = `${SCHEDULER_PREFIX}${a.id}`;
+    await attempt(key, () => queue.upsertJobScheduler(key, { pattern: a.schedule }, { name: "run", data: { adapterId: a.id } }));
   }
   const wanted = new Set(adapters.map((a) => `${SCHEDULER_PREFIX}${a.id}`));
-  for (const s of await queue.getJobSchedulers()) {
-    if (s.key.startsWith(SCHEDULER_PREFIX) && !wanted.has(s.key)) await queue.removeJobScheduler(s.key);
+  await attempt("list", async () => {
+    for (const s of await queue.getJobSchedulers()) {
+      if (s.key.startsWith(SCHEDULER_PREFIX) && !wanted.has(s.key)) await attempt(s.key, () => queue.removeJobScheduler(s.key));
+    }
+  });
+  if (failed.length) {
+    log.error("source-sync schedules not all registered", { failed });
+    await prisma.alertEvent.create({ data: {
+      rule: "updater.schedule", severity: "warning", message: `source-sync schedules failed: ${failed.map((f) => f.key).join(", ")}`, context: { failed },
+    } }).catch((e: Error) => log.error("schedule alert not written", { error: e.message }));
   }
-  log.info("source-sync schedules registered", { adapters: adapters.map((a) => a.id) });
+  log.info("source-sync schedules registered", { adapters: adapters.map((a) => a.id), failed: failed.length });
 }
 
+/** Not running until `worker.run()`: the caller reconciles schedules first, so no job of a removed adapter is picked up. */
 export function startSourceSyncWorker(): Worker {
-  // concurrency 1: two runs of one adapter must not overlap (Story 5.1 deferral).
+  // concurrency 1: two runs of one adapter must not overlap within this process (Story 5.1 deferral; one worker on the VM).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const worker = new Worker(SOURCE_SYNC_QUEUE, (job) => processSourceSync(job), { connection: redisConnection as any, concurrency: 1 });
+  const worker = new Worker(SOURCE_SYNC_QUEUE, (job) => processSourceSync(job), { connection: redisConnection as any, concurrency: 1, autorun: false });
   worker.on("error", (err) => log.error("source-sync worker error", { error: err.message }));
   return worker;
 }

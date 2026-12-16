@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { UnrecoverableError } from "bullmq";
 
-const { alertCreate, instrument } = vi.hoisted(() => ({
+const { alertCreate, alertFind, instrument } = vi.hoisted(() => ({
   alertCreate: vi.fn(),
+  alertFind: vi.fn(),
   instrument: vi.fn(async (fn: () => Promise<unknown>, _opts: unknown) => fn()),
 }));
 vi.mock("@/lib/etl/queue", () => ({ redisConnection: {} }));
-vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate } } }));
+vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate, findFirst: alertFind } } }));
 vi.mock("@/lib/observability/instrumentation", () => ({ withJobInstrumentation: instrument }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
@@ -18,7 +19,8 @@ const a = { ...testAdapter([]), id: "alpha", schedule: "0 */6 * * *" };
 const b = { ...testAdapter([]), id: "beta", schedule: "0 2 * * 1", scraperSource: "PRS_INDIA" as const };
 const result = { runId: "r1", status: "applied", heldReason: null, counts: { docs: 1, skipped: 0, proposals: 4, duplicates: 0, unchanged: 0, applied: 4, review: 0, failed: 0 } };
 
-beforeEach(() => { vi.clearAllMocks(); alertCreate.mockResolvedValue({}); });
+beforeEach(() => { vi.clearAllMocks(); alertCreate.mockResolvedValue({}); alertFind.mockResolvedValue(null); });
+const zero = () => new ZeroItemsError("alpha", "run-9", [{ key: "doc-1", previousItems: 12 }]);
 
 describe("processSourceSync", () => {
   it("runs the adapter named in the job, instrumented under its scraperSource", async () => {
@@ -37,13 +39,31 @@ describe("processSourceSync", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("raises one zero-items alert and fails without retry", async () => {
-    const run = vi.fn().mockRejectedValue(new ZeroItemsError("alpha", 12));
+  it("raises one zero-items alert with the run id and fails without retry", async () => {
+    const run = vi.fn().mockRejectedValue(zero());
     const err = await processSourceSync({ id: "j2", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never }).catch((e) => e);
     expect(err).toBeInstanceOf(UnrecoverableError);
     expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, err)).toBe(false); // alerted here, not again by the dlq path
     expect(alertCreate).toHaveBeenCalledTimes(1);
-    expect(alertCreate.mock.calls[0][0].data).toMatchObject({ rule: "updater.zero-items", severity: "critical", context: { adapterId: "alpha", previousItems: 12 } });
+    expect(alertCreate.mock.calls[0][0].data).toMatchObject({
+      rule: "updater.zero-items", severity: "critical", context: { adapterId: "alpha", runId: "run-9", docs: [{ key: "doc-1", previousItems: 12 }] },
+    });
+    expect(alertFind.mock.calls[0][0].where).toMatchObject({ rule: "updater.zero-items", resolvedAt: null, context: { path: ["adapterId"], equals: "alpha" } });
+  });
+
+  it("does not repeat an open zero-items alert", async () => {
+    alertFind.mockResolvedValue({ id: "al-1" });
+    const run = vi.fn().mockRejectedValue(zero());
+    await expect(processSourceSync({ id: "j4", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never })).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(alertCreate).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the dlq alert when the zero-items alert cannot be written", async () => {
+    alertCreate.mockRejectedValue(new Error("db down"));
+    const run = vi.fn().mockRejectedValue(zero());
+    const err = await processSourceSync({ id: "j5", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never }).catch((e) => e);
+    expect(err).toBeInstanceOf(UnrecoverableError);
+    expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, err)).toBe(true);
   });
 
   it("rethrows other errors unchanged so BullMQ retries them", async () => {
@@ -76,5 +96,19 @@ describe("registerSourceSchedules", () => {
       ["source-sync:beta", { pattern: "0 2 * * 1" }, { name: "run", data: { adapterId: "beta" } }],
     ]);
     expect(q.removeJobScheduler.mock.calls).toEqual([["source-sync:gone"]]);
+    expect(alertCreate).not.toHaveBeenCalled();
+  });
+
+  it("keeps going when one adapter fails to register, still removes stale ones, and raises one alert", async () => {
+    const q = {
+      upsertJobScheduler: vi.fn().mockRejectedValueOnce(new Error("Invalid cron")).mockResolvedValue({}),
+      getJobSchedulers: vi.fn().mockResolvedValue([{ key: "source-sync:gone" }]),
+      removeJobScheduler: vi.fn().mockResolvedValue(true),
+    };
+    await registerSourceSchedules(q as never, [a, b]);
+    expect(q.upsertJobScheduler).toHaveBeenCalledTimes(2);
+    expect(q.removeJobScheduler).toHaveBeenCalledWith("source-sync:gone");
+    expect(alertCreate).toHaveBeenCalledTimes(1);
+    expect(alertCreate.mock.calls[0][0].data).toMatchObject({ rule: "updater.schedule", context: { failed: [{ key: "source-sync:alpha", error: "Invalid cron" }] } });
   });
 });

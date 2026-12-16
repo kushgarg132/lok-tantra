@@ -1,4 +1,4 @@
-# Production on the Oracle VM (Story 5.5): the Fastify API, the BullMQ worker (legacy ingestors +
+# Production on the Oracle VM (Story 5.5): the Fastify API, the BullMQ worker (source-sync updater +
 # neo4j-sync consumer), a private Redis and a private Neo4j (no host ports). Postgres is the host's
 # shared-postgres (database `loktantra`), reached over the external `shared-db` network; the
 # frontend is on Vercel. Secrets live in backend/.env in the deploy clone (gitignored); Neo4j reads
@@ -65,6 +65,7 @@ services:
       dockerfile: backend/Dockerfile.worker
     container_name: loktantra-worker
     restart: unless-stopped
+    stop_grace_period: 5m    # let an adapter run finish on deploy (SIGTERM closes the workers gracefully)
     depends_on:
       redis: { condition: service_healthy }
       neo4j: { condition: service_healthy }
