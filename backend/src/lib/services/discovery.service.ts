@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
+import { parseAssets, parseCases } from "@/lib/data/accountability";
 
 export class DiscoveryService {
   /**
@@ -107,8 +108,8 @@ export class DiscoveryService {
       // Ensure these JSON fields are parsed cleanly
       contact: person.contact as Record<string, string> || {},
       socialLinks: person.socialLinks as Record<string, string> || {},
-      assets: person.assets as Record<string, any> || null,
-      criminalCases: person.criminalCases as Record<string, any>[] || [],
+      assets: parseAssets(person.assets, person.id),
+      criminalCases: parseCases(person.criminalCases, person.id),
       performance: person.profile as Record<string, any> || {},
     };
   }

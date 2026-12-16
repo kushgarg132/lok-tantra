@@ -21,7 +21,7 @@ const office: OfficeProfile = {
 };
 const person: PersonProfile = {
   id: "p1", name: "A", photoUrl: null, partyAbbreviation: "X", tenures: [], currentOffices: [office],
-  accountability: { assets: null, criminalCases: null, elections: [], source: "ADR/MyNeta", electionsSource: "Election Commission of India", updatedAt: null },
+  accountability: { assets: null, criminalCases: null, elections: [], electionsUpdatedAt: null, source: "ADR/MyNeta", electionsSource: "Election Commission of India" },
   source: "LokTantra records",
 };
 

@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { focusRing, labelCaps } from "@/components/ui/focus";
 import { EntityAvatar } from "@/components/media/EntityAvatar";
 import { referenceList } from "./citation-model";
+import { AccountabilityBlock } from "./AccountabilityBlock";
 import { basisLabel, careerDate, careerNote, headerFrom, primaryBasis, mechanismLabel, nodeFor, profileProvenance, sectionsFor, type ProfileHeader, type SectionId } from "./profile-model";
 
 type Absence = "not-established" | "discontinued";
@@ -32,8 +33,6 @@ const SECTION_TITLE: Record<SectionId, MessageKey> = {
 
 const row = "border-b border-line-soft py-2 text-sm text-ink last:border-b-0";
 const muted = "text-sm text-ink-muted";
-/** Stored JSON (assets, cases) shown as plain text, never as HTML. */
-const asText = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : JSON.stringify(v, null, 1));
 
 function Glyph({ header }: { header: ProfileHeader }) {
   if (header.glyph === "person") {
@@ -213,27 +212,7 @@ export function ProfileSheet() {
         </div>
       );
     },
-    accountability: () => {
-      if (!person) return null;
-      const a = person.accountability;
-      const missing = <p className={muted}>{t("profile.notAvailable", { source: a.source })}</p>;
-      const group = (label: MessageKey, body: ReactNode) => (
-        <div className="py-1">
-          <h4 className="text-sm font-semibold text-ink">{t(label)}</h4>
-          {body}
-        </div>
-      );
-      return (
-        <div>
-          {group("profile.assets", a.assets != null ? <p className="whitespace-pre-wrap text-sm text-ink">{asText(a.assets)}</p> : missing)}
-          {group("profile.criminalCases", a.criminalCases != null ? <p className="whitespace-pre-wrap text-sm text-ink">{asText(a.criminalCases)}</p> : missing)}
-          {group("profile.elections", a.elections.length > 0 ? (
-            <ul>{a.elections.map((e, i) => <li key={`${i}-${e.year}-${e.constituency}`} className={row}>{e.year}, {e.constituency}: {t(e.result === "won" ? "profile.won" : "profile.lost")}</li>)}</ul>
-          ) : <p className={muted}>{t("profile.notAvailable", { source: a.electionsSource })}</p>)}
-          {a.updatedAt && <p className={`pt-1 ${muted}`}>{t("profile.updated", { date: a.updatedAt })}</p>}
-        </div>
-      );
-    },
+    accountability: () => (person ? <AccountabilityBlock data={person.accountability} /> : null),
   };
 
   return (

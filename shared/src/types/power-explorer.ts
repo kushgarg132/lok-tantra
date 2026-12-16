@@ -132,6 +132,26 @@ export interface ProfileElection {
   result: "won" | "lost";
 }
 
+/** Declared assets from the latest affidavit (Story 2.4), as stored in `Person.assets`. */
+export interface DeclaredAssets {
+  /** Rupees, integer, as declared. */
+  total: number;
+  affidavitYear: number;
+  sourceUrl: string | null;
+  /** YYYY-MM-DD, when LokTantra read it (the "Last updated" date). */
+  fetchedAt: string;
+}
+
+/** Declared criminal cases from the latest affidavit (Story 2.4), as stored in `Person.criminalCases`. */
+export interface CriminalCases {
+  count: number;
+  /** One short line per case as declared (charges, sections); at most `count`. */
+  cases: { summary: string }[];
+  affidavitYear: number;
+  sourceUrl: string | null;
+  fetchedAt: string;
+}
+
 export interface PersonProfile {
   id: string;
   name: string;
@@ -142,17 +162,17 @@ export interface PersonProfile {
   /** Every Office held on the requested date, earliest start first; [] when none (a PM is also an MP). */
   currentOffices: OfficeProfile[];
   accountability: {
-    /** Declared assets as stored (ADR/MyNeta JSON); null when not recorded. */
-    assets: unknown | null;
-    criminalCases: unknown | null;
-    /** Latest year first. */
+    /** null when not recorded or not valid: "not available", never omitted. */
+    assets: DeclaredAssets | null;
+    criminalCases: CriminalCases | null;
+    /** Latest year first; [] when none recorded. */
     elections: ProfileElection[];
+    /** Latest update of the election rows (YYYY-MM-DD); null when there are none. */
+    electionsUpdatedAt: string | null;
     /** Source of assets and criminal cases. */
     source: string;
     /** Source of the election history. */
     electionsSource: string;
-    /** When the ADR/MyNeta data was last imported (YYYY-MM-DD); null until the ingest records it. */
-    updatedAt: string | null;
   };
   source: string;
 }

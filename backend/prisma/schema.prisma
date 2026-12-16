@@ -634,6 +634,7 @@ model ElectionCandidate {
   party          PoliticalParty @relation(fields: [partyId], references: [id], onDelete: Restrict)
   votes          Int
   isWinner       Boolean        @default(false)
+  updatedAt      DateTime       @default(now()) @updatedAt
 
   @@index([electionId])
   @@index([constituencyId])

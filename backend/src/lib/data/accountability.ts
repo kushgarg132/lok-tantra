@@ -1,0 +1,31 @@
+import { z } from "zod";
+import type { CriminalCases, DeclaredAssets } from "@/types/power-explorer";
+
+// Stored shapes of Person.assets / Person.criminalCases (Story 2.4), written by the MyNeta feed (Story 5.6).
+const affidavit = {
+  affidavitYear: z.number().int().min(1950).refine((y) => y <= new Date().getFullYear(), "affidavit year in the future"),
+  sourceUrl: z.string().url().nullable(),
+  fetchedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+};
+
+export const assetsSchema = z.object({ total: z.number().int().nonnegative(), ...affidavit });
+
+export const casesSchema = z.object({
+  count: z.number().int().nonnegative(),
+  cases: z.array(z.object({ summary: z.string().trim().min(1).max(300) })),
+  ...affidavit,
+}).refine((c) => c.cases.length <= c.count, "more case summaries than declared cases");
+
+function parse<T>(schema: z.ZodType<T>, raw: unknown, personId: string, field: string): T | null {
+  if (raw == null) return null;
+  const r = schema.safeParse(raw);
+  if (r.success) return r.data;
+  console.error("[profiles] invalid accountability data", personId, field, r.error.issues[0]?.message ?? "invalid");
+  return null;
+}
+
+/** Valid declared assets, else null ("not available"); an invalid value is logged, never shown. */
+export const parseAssets = (raw: unknown, personId: string): DeclaredAssets | null => parse(assetsSchema, raw, personId, "assets");
+
+/** Valid declared criminal cases, else null; a count of 0 is data, not missing. */
+export const parseCases = (raw: unknown, personId: string): CriminalCases | null => parse(casesSchema, raw, personId, "criminalCases");

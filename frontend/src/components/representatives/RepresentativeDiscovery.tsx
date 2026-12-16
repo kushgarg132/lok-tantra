@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { CriminalCases, DeclaredAssets } from "@/types/power-explorer";
 import { getPartyColor } from "@/lib/utils";
 import { EntityAvatar } from "@/components/media/EntityAvatar";
 import { PartyLogo } from "@/components/media/PartyLogo";
@@ -19,8 +20,8 @@ interface RepDTO {
   contact: Record<string, string>;
   profile: Record<string, any>;
   socialLinks?: Record<string, string>;
-  assets?: Record<string, any>;
-  criminalCases?: Record<string, any>[];
+  assets?: DeclaredAssets | null;
+  criminalCases?: CriminalCases | null;
 }
 
 type SearchMode = "pincode" | "gps" | "constituency" | "state";
@@ -292,23 +293,20 @@ function RepDetailPanel({ rep, isLoading }: { rep: RepDTO; isLoading: boolean })
       <div className="p-6 space-y-6">
         
         {/* Assets & Background (New) */}
-        {(rep.assets || (rep.criminalCases && rep.criminalCases.length > 0)) && (
+        {(rep.assets || rep.criminalCases) && (
           <div>
              <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
               Background & Declaration
             </h4>
             <div className="grid grid-cols-2 gap-3">
               {rep.assets && (
-                <>
-                  <StatBox label="Declared Assets" value={formatMoney(rep.assets.totalAssets)} color="green" />
-                  <StatBox label="Liabilities" value={formatMoney(rep.assets.liabilities)} color="red" />
-                </>
+                <StatBox label="Declared Assets" value={formatMoney(rep.assets.total)} color="green" />
               )}
-              {rep.criminalCases !== undefined && (
+              {rep.criminalCases && (
                 <StatBox 
                   label="Criminal Cases" 
-                  value={rep.criminalCases.length.toString()} 
-                  color={rep.criminalCases.length > 0 ? "red" : "green"} 
+                  value={rep.criminalCases.count.toString()} 
+                  color={rep.criminalCases.count > 0 ? "red" : "green"} 
                 />
               )}
             </div>

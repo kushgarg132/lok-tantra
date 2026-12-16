@@ -9,6 +9,8 @@ import { getOfficeProfile, getPersonProfile } from "../profiles";
 import type { OfficeProfile } from "@/types/power-explorer";
 
 const d = (s: string) => new Date(s);
+const ASSETS = { total: 12345678, affidavitYear: 2024, sourceUrl: null, fetchedAt: "2026-12-01" };
+const CASES = { count: 0, cases: [], affidavitYear: 2024, sourceUrl: null, fetchedAt: "2026-12-01" };
 const heads = { text: "Heads the Council", articles: ["74"], basis: "constitution", source: null };
 const review = { text: "Judicial review", articles: ["13", "32"], basis: "constitution", source: null };
 const inst = { name: "Union Executive", establishedOn: d("1950-01-26"), abolishedOn: null };
@@ -97,15 +99,15 @@ describe("getOfficeProfile", () => {
 describe("getPersonProfile", () => {
   const personRow = (over: Record<string, unknown> = {}) => ({
     id: "p1", name: "A", photoUrl: "https://x/a.jpg", party: { abbreviation: "X" },
-    assets: { total: 1 }, criminalCases: [],
+    assets: ASSETS, criminalCases: CASES,
     tenures: [
       { positionId: "pos-mp", startDate: d("2009-05-16"), endDate: d("2014-05-25"), startDateApproximate: true, mechanism: "elected",
         position: { title: "MP", institution: { name: "Lok Sabha" } } },
       { positionId: "pos-pm", startDate: d("2014-05-26"), endDate: null, startDateApproximate: false, mechanism: "appointed",
         position: { title: "Prime Minister", institution: { name: "Union Executive" } } },
     ],
-    elections: [{ isWinner: true, constituency: { name: "Varanasi" }, election: { year: 2014 } },
-                { isWinner: false, constituency: { name: "Vadodara" }, election: { year: 2009 } }],
+    elections: [{ isWinner: true, updatedAt: new Date("2026-11-02T10:00:00Z"), constituency: { name: "Varanasi" }, election: { year: 2014 } },
+                { isWinner: false, updatedAt: new Date("2026-11-05T10:00:00Z"), constituency: { name: "Vadodara" }, election: { year: 2009 } }],
     ...over,
   });
 
@@ -122,8 +124,8 @@ describe("getPersonProfile", () => {
       { positionId: "pos-pm", positionTitle: "Prime Minister", institutionName: "Union Executive", startDate: "2014-05-26", endDate: null, startDateApproximate: false, mechanism: "appointed" },
     ]);
     expect(p?.accountability).toEqual({
-      assets: { total: 1 }, criminalCases: [], source: "ADR/MyNeta",
-      electionsSource: "Election Commission of India", updatedAt: null,
+      assets: ASSETS, criminalCases: CASES, source: "ADR/MyNeta",
+      electionsSource: "Election Commission of India", electionsUpdatedAt: "2026-11-05",
       elections: [{ constituency: "Varanasi", year: 2014, result: "won" }, { constituency: "Vadodara", year: 2009, result: "lost" }],
     });
     expect(p?.currentOffices.map((o) => o.id)).toEqual(["pos-pm"]);
@@ -135,7 +137,16 @@ describe("getPersonProfile", () => {
     prisma.person.findUnique.mockResolvedValue(personRow({ party: null, assets: null, criminalCases: null, elections: [] }));
     const p = await getPersonProfile("p1", "2000-01-01");
     expect(p?.partyAbbreviation).toBeNull();
-    expect(p?.accountability).toMatchObject({ assets: null, criminalCases: null, elections: [] });
+    expect(p?.accountability).toMatchObject({ assets: null, criminalCases: null, elections: [], electionsUpdatedAt: null });
+  });
+
+  it("invalid accountability JSON reads as not available, logged", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    prisma.person.findUnique.mockResolvedValue(personRow({ assets: { totalAssets: 5 }, criminalCases: [{ count: 1 }], tenures: [] }));
+    const p = await getPersonProfile("p1", "2000-01-01");
+    expect(p?.accountability).toMatchObject({ assets: null, criminalCases: null });
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
     expect(p?.currentOffices).toEqual([]);
     expect(prisma.position.findUnique).not.toHaveBeenCalled();
   });

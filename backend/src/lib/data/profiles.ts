@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import { articlesOf } from "@/lib/services/temporal-graph";
 import { parseStatements } from "@/lib/data/power-statements";
+import { parseAssets, parseCases } from "@/lib/data/accountability";
 import type { OfficeProfile, PersonProfile, PowerStatement } from "@/types/power-explorer";
 
 const PERSON_SOURCE = "LokTantra records";
@@ -96,7 +97,7 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
       },
       elections: {
         orderBy: { election: { year: "desc" } },
-        select: { isWinner: true, constituency: { select: { name: true } }, election: { select: { year: true } } },
+        select: { isWinner: true, updatedAt: true, constituency: { select: { name: true } }, election: { select: { year: true } } },
       },
     },
   });
@@ -119,13 +120,14 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
     })),
     currentOffices: offices.filter((o): o is OfficeProfile => typeof o === "object" && o?.holder?.personId === person.id),
     accountability: {
-      assets: person.assets ?? null, criminalCases: person.criminalCases ?? null,
+      assets: parseAssets(person.assets, person.id), criminalCases: parseCases(person.criminalCases, person.id),
       elections: person.elections.map((e) => ({
         constituency: e.constituency.name, year: e.election.year, result: e.isWinner ? "won" : "lost",
       })),
+      electionsUpdatedAt: person.elections.length > 0
+        ? ymd(new Date(Math.max(...person.elections.map((e) => e.updatedAt.getTime()))))
+        : null,
       source: ACCOUNTABILITY_SOURCE, electionsSource: ELECTIONS_SOURCE,
-      // shortcut: no ADR import timestamp exists, so always null; upgrade when the ADR ingest stores its own fetched-at date.
-      updatedAt: null,
     },
     source: PERSON_SOURCE,
   };
