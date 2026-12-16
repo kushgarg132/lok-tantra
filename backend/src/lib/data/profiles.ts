@@ -24,8 +24,9 @@ export type OfficeAbsence = "not-established" | "discontinued";
  */
 export async function getOfficeProfile(id: string, date: string): Promise<OfficeProfile | OfficeAbsence | null> {
   const at = new Date(date);
-  const position = await prisma.position.findUnique({
-    where: { id },
+  // Seat Positions (Story 8.3) are not Offices: no powers or basis to show, so they fall through to not-found.
+  const position = await prisma.position.findFirst({
+    where: { id, seatNo: null },
     select: {
       id: true, title: true, constitutionalBasis: true, powerStatements: true, appointedBy: true, removableBy: true,
       institution: { select: { name: true, establishedOn: true, abolishedOn: true } },

@@ -86,21 +86,23 @@ async function main() {
     for (let n = 1; n <= rajyaSabhaFile.nominated; n++) {
       await seat(rs.id, india.id, n, `Member of Rajya Sabha, nominated (seat ${n})`, "Art. 80");
     }
-    return { matched, unmatched };
+    // Checked inside the transaction: a wrong count throws and rolls the whole seed back.
+    const counts = {
+      india: await tx.jurisdiction.count({ where: { kind: "INDIA" } }),
+      states: await tx.jurisdiction.count({ where: { kind: "STATE" } }),
+      pcs: await tx.jurisdiction.count({ where: { kind: "PC" } }),
+      lsSeats: await tx.position.count({ where: { institutionId: ls.id, seatNo: { not: null } } }),
+      rsSeats: await tx.position.count({ where: { institutionId: rs.id, seatNo: { not: null } } }),
+    };
+    const expected = { india: 1, states: 36, pcs: 543, lsSeats: 543, rsSeats: 245 };
+    for (const [k, v] of Object.entries(expected)) {
+      const got = counts[k as keyof typeof counts];
+      if (got !== v) throw new Error(`Count mismatch for ${k}: got ${got}, expected ${v} (rolled back)`);
+    }
+    return { matched, unmatched, counts };
   }, { timeout: 300_000, maxWait: 30_000 });
 
-  const counts = {
-    india: await prisma.jurisdiction.count({ where: { kind: "INDIA" } }),
-    states: await prisma.jurisdiction.count({ where: { kind: "STATE" } }),
-    pcs: await prisma.jurisdiction.count({ where: { kind: "PC" } }),
-    lsSeats: await prisma.position.count({ where: { institutionId: ls.id, seatNo: { not: null } } }),
-    rsSeats: await prisma.position.count({ where: { institutionId: rs.id, seatNo: { not: null } } }),
-  };
-  console.log("Jurisdictions seeded:", counts, `existing Constituency linked ${result.matched}, unmatched ${result.unmatched.length}`, result.unmatched);
-  const expected = { india: 1, states: 36, pcs: 543, lsSeats: 543, rsSeats: 245 };
-  for (const [k, v] of Object.entries(expected)) {
-    if (counts[k as keyof typeof counts] !== v) { console.error(`Count mismatch for ${k}: got ${counts[k as keyof typeof counts]}, expected ${v}`); process.exit(1); }
-  }
+  console.log("Jurisdictions seeded:", result.counts, `existing Constituency linked ${result.matched}, unmatched ${result.unmatched.length}`, result.unmatched);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());

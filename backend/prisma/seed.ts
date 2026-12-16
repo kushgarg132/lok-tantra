@@ -774,7 +774,7 @@ async function main() {
   let tenureCreated = 0;
   for (const t of tenureSeed) {
     const [position, person] = await Promise.all([
-      prisma.position.findFirst({ where: { title: t.positionTitle }, select: { id: true } }),
+      prisma.position.findFirst({ where: { title: t.positionTitle, seatNo: null }, select: { id: true } }),
       prisma.person.findFirst({ where: { name: t.personName }, select: { id: true } }),
     ]);
     if (!position || !person) continue;

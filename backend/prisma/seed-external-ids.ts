@@ -34,11 +34,12 @@ async function main() {
     const fields = {
       constitutionalBasis: own ? inst.constitutionalBasis : null, appointedBy: own ? inst.appointedBy : null, removableBy: own ? inst.removableBy : null,
     };
-    const existing = await prisma.position.findFirst({ where: { institutionId: inst.id, title: o.title }, select: { id: true } });
+    const existing = await prisma.position.findFirst({ where: { institutionId: inst.id, title: o.title, seatNo: null }, select: { id: true } });
     // Story 8.3: layer/tier/jurisdiction are required. Offices here are all national Tier A (the India row comes from the 8.3 migration).
     const layer = ["lok-sabha", "rajya-sabha", "parliament"].includes(o.institution) ? "PARLIAMENT" : "UNION";
     const india = await prisma.jurisdiction.findUnique({ where: { code: "IN" }, select: { id: true } });
-    const pos = existing ?? await prisma.position.create({ data: { title: o.title, institutionId: inst.id, ...fields, layer, tier: "A", jurisdictionId: india?.id }, select: { id: true } });
+    if (!india) throw new Error("Jurisdiction IN missing: run prisma migrate deploy (8.3 migration) first");
+    const pos = existing ?? await prisma.position.create({ data: { title: o.title, institutionId: inst.id, ...fields, layer, tier: "A", jurisdictionId: india.id }, select: { id: true } });
     await mapId("position", pos.id, "wikidata", o.qid);
     console.log(`${existing ? "kept" : "created"} ${o.title} (${o.qid})`);
   }

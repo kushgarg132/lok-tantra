@@ -46,8 +46,20 @@ describe.skipIf(!url)("seed-jurisdictions against a real Postgres", () => {
     expect(await prisma.position.count({ where: { ...seats, institution: { slug: "rajya-sabha" }, jurisdiction: { code: "IN" } } })).toBe(12);
   });
 
+  it("splits the 233 Rajya Sabha State seats exactly as the Fourth Schedule file", async () => {
+    const { rajyaSabhaFile: file } = await import("../eci");
+    const rows = await prisma.position.groupBy({
+      by: ["jurisdictionId"], where: { seatNo: { not: null }, institution: { slug: "rajya-sabha" }, jurisdiction: { kind: "STATE" } }, _count: true,
+    });
+    const codes = new Map((await prisma.jurisdiction.findMany({ where: { kind: "STATE" }, select: { id: true, code: true } })).map((j: { id: string; code: string }) => [j.id, j.code]));
+    const db = Object.fromEntries(rows.map((r: { jurisdictionId: string; _count: number }) => [codes.get(r.jurisdictionId), r._count]));
+    expect(db).toEqual(Object.fromEntries(file.states.map((s) => [s.stateIso, s.seats])));
+  });
+
   it("leaves no Office Position without layer, tier or (for national offices) a Jurisdiction", async () => {
     expect(await prisma.position.count({ where: { seatNo: null, jurisdictionId: null } })).toBe(0);
+    expect(await prisma.position.count({ where: { seatNo: null, layer: { notIn: ["UNION", "PARLIAMENT"] } } })).toBe(0);
+    expect(await prisma.position.count({ where: { seatNo: null, tier: { not: "A" } } })).toBe(0);
   });
 
   it("is idempotent: a second run changes no ids and no counts", async () => {
