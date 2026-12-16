@@ -71,6 +71,59 @@ describe("usePowerExplorerStore", () => {
     expect(usePowerExplorerStore.getState().scrubDate).toBe("1970-01-01");
   });
 
+  describe("rewindTo (Story 3.4, Focused-anchor rule)", () => {
+    const node = (id: string, personId: string | null) => ({ ...graph.nodes[0], id, type: "office" as const, personId });
+    const base = { ...graph, nodes: [node("pm", "x"), node("hm", "y")], rootId: "pm" };
+    async function loaded() {
+      apiFetch.mockResolvedValueOnce({ data: base });
+      usePowerExplorerStore.setState({ activeDate: "2026-12-15" });
+      await usePowerExplorerStore.getState().loadGraph();
+      usePowerExplorerStore.setState({ focusedNodeId: "hm", expansions: { hm: { nodeIds: [], edgeIds: [], seenIds: [] } } });
+      return usePowerExplorerStore.getState();
+    }
+
+    it("same structure: node data updates in place; focus, base ids (same array) and expansions stay", async () => {
+      const before = await loaded();
+      apiFetch.mockResolvedValueOnce({ data: { ...base, nodes: [node("pm", "old"), node("hm", "older")] } });
+      await before.rewindTo("1970-01-01");
+      const s = usePowerExplorerStore.getState();
+      expect(apiFetch).toHaveBeenLastCalledWith("/api/graph/temporal?date=1970-01-01&depth=2");
+      expect(s.baseNodeIds).toBe(before.baseNodeIds);
+      expect(s).toMatchObject({ focusedNodeId: "hm", expansions: before.expansions, activeDate: "1970-01-01", loadedDate: "1970-01-01", isLoading: false, error: null });
+      expect(s.nodes.map((n) => n.personId)).toEqual(["old", "older"]);
+    });
+
+    it("changed structure: a full load (new base, focus on the root)", async () => {
+      const before = await loaded();
+      apiFetch.mockResolvedValueOnce({ data: { ...base, nodes: [node("pm", "old")] } });
+      await before.rewindTo("1970-01-01");
+      const s = usePowerExplorerStore.getState();
+      expect(s.baseNodeIds).not.toBe(before.baseNodeIds);
+      expect(s).toMatchObject({ focusedNodeId: "pm", expansions: {}, loadedDate: "1970-01-01" });
+    });
+
+    it("a failed rewind keeps the loaded graph and date and sets the error", async () => {
+      const before = await loaded();
+      apiFetch.mockRejectedValueOnce(new Error("GET answered 500"));
+      await before.rewindTo("1970-01-01");
+      expect(usePowerExplorerStore.getState()).toMatchObject({
+        nodes: before.nodes, loadedDate: "2026-12-15", activeDate: "2026-12-15", focusedNodeId: "hm", isLoading: false, error: expect.any(String),
+      });
+    });
+
+    it("a later load drops a slower rewind", async () => {
+      const before = await loaded();
+      let resolve!: (v: unknown) => void;
+      apiFetch.mockReturnValueOnce(new Promise((r) => { resolve = r; })).mockResolvedValueOnce({ data: base });
+      const p = before.rewindTo("1970-01-01");
+      await usePowerExplorerStore.getState().rewindTo("1980-01-01");
+      resolve({ data: { ...base, nodes: [node("pm", "stale"), node("hm", "stale")] } });
+      await p;
+      expect(usePowerExplorerStore.getState()).toMatchObject({ loadedDate: "1980-01-01" });
+      expect(usePowerExplorerStore.getState().nodes.map((n) => n.personId)).toEqual(["x", "y"]);
+    });
+  });
+
   it("is loading while the fetch is pending", async () => {
     let resolve!: (v: unknown) => void;
     apiFetch.mockReturnValue(new Promise((r) => { resolve = r; }));

@@ -12,7 +12,8 @@ import { CollapseButtons } from "./CollapseButtons";
 import { CitationTargets } from "./CitationTargets";
 import { AccessibilityCompanionList } from "./AccessibilityCompanionList";
 import { profileTarget } from "./profile-model";
-import { resolveGraphAt } from "./scrub-model";
+import { occupantChanged, resolveGraphAt } from "./scrub-model";
+import { createRewind, reducedMotion } from "./time-rewind";
 
 const EDGE: Record<Theme, string> = { light: "#64748b", dark: "#94a3b8" };
 const MIN_READABLE_ZOOM = 0.85;
@@ -227,24 +228,53 @@ export function PowerExplorerGraph() {
   // Time Travel (Story 3.3): patch each node's data and state in place at the scrub date, no relayout. While lite,
   // only nodes whose holder, state or party slot changed are touched; at a pause or the end, every card is redrawn.
   // The data effect calls this too, so a redraw during a scrub (an expand, a load landing mid-drag) keeps the scrub date.
+  // Full draws run the time-rewind motion (Story 3.4): cards reappear and changed occupants cross-fade; nothing moves.
+  const liteRef = useRef(false);
+  // State and opacity of each node at its last full draw: a state change found at the next settle fades from there.
+  const lastFull = useRef(new Map<string, { state: string; opacity: number }>());
+  const [rewind] = useState(() =>
+    createRewind((n) => { lastFull.current.set(n.id(), { state: n.data("state"), opacity: n.numericStyle("opacity") }); }),
+  );
   const patchScrub = (cy: cytoscape.Core) => {
     if (cy.nodes().empty()) return;
     const s = usePowerExplorerStore.getState();
     const date = s.scrubDate ?? s.loadedDate ?? s.activeDate;
     const list = s.scrubDate ? resolveGraphAt(s.nodes, s.tenureCache, s.scrubDate) : s.nodes;
     const graph = { nodes: list, edges: s.edges, rootId: s.rootId, resolvedDate: date, tenures: s.tenureCache };
+    const starting = !liteRef.current && s.scrubLite;
+    const settling = liteRef.current && !s.scrubLite;
+    liteRef.current = s.scrubLite;
+    const motion = !s.scrubLite && !reducedMotion();
+    const swaps: [cytoscape.NodeSingular, () => void][] = [];
+    const drawn: cytoscape.NodeSingular[] = [];
     cy.batch(() => {
+      if (starting) cy.nodes().forEach((n) => rewind.settle(n)); // lite draws stay cheap: no fade runs under them
       for (const el of toElements(graph, date, themeRef.current, s.focusedNodeId)) {
         if (el.group !== "nodes") continue;
         const n = cy.$id(el.data.id);
         if (n.empty()) continue;
-        const same = n.data("state") === el.data.state && n.data("personId") === el.data.personId && n.data("partyTagSlot") === el.data.partyTagSlot;
-        if (s.scrubLite && same) continue;
-        n.data(el.data);
-        n.removeClass(STATES).addClass(el.data.state);
+        const changed = occupantChanged(n.data(), el.data);
+        if (s.scrubLite && !changed) continue;
+        const apply = () => { n.data(el.data); n.removeClass(STATES).addClass(el.data.state); };
+        if (changed && !s.scrubLite && !settling) swaps.push([n, apply]);
+        else {
+          apply();
+          if (!s.scrubLite) drawn.push(n);
+        }
       }
       cy.elements().toggleClass("scrubbing", s.scrubLite);
     });
+    // After the batch, so styles read below are current.
+    for (const n of drawn) {
+      const prev = lastFull.current.get(n.id());
+      if (settling) {
+        rewind.reveal(n, prev && prev.state !== n.data("state") ? prev.opacity : null, motion);
+      } else if (!n.animated()) {
+        // Unchanged: a fade still running (a reveal at release) finishes on its own and records itself.
+        lastFull.current.set(n.id(), { state: n.data("state"), opacity: n.numericStyle("opacity") });
+      }
+    }
+    for (const [n, apply] of swaps) rewind.swap(n, apply, motion);
   };
 
   useEffect(() => {

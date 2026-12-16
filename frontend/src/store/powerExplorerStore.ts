@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { collapseNeighborhood, mergeNeighborhood, type Expansions } from "@/components/power-explorer/graph-model";
 import { keepProfile, type ProfileRef } from "@/components/power-explorer/profile-model";
 import { mergeTenures } from "@/lib/power-explorer/tenure-resolver";
+import { rewindFocus, rewindNodes, sameIds } from "@/components/power-explorer/scrub-model";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from "@/types/power-explorer";
 
 /** Today's date in India, YYYY-MM-DD (the backend defaults to the same). */
@@ -69,6 +70,11 @@ interface PowerExplorerState {
   setScrub: (date: string, lite: boolean) => void;
   /** Release: load the graph at `date` from the server (validated), then leave scrub mode, also when the load fails. */
   commitScrub: (date: string) => Promise<void>;
+  /**
+   * time-rewind (Story 3.4): load the graph at `date` and update it in place. Positions, focus, expansions, citation and
+   * profile stay (Focused-anchor rule). A changed structure falls back to a full load.
+   */
+  rewindTo: (date: string) => Promise<void>;
   /** Message for the live region and date bar (e.g. an Office not in the national view); cleared by the next load. `seq` re-announces the same text. */
   notice: { text: string; seq: number } | null;
 }
@@ -81,6 +87,18 @@ const inFlight = new Map<string, number>();
 let requestSeq = 0;
 // Every notice gets a new number, so the same text twice is still announced twice.
 let noticeSeq = 0;
+
+/** State for a newly loaded graph: full layout, focus on the root, expansions and the citation dropped. */
+function freshGraph(data: TemporalGraph, s: PowerExplorerState): Partial<PowerExplorerState> {
+  return {
+    nodes: data.nodes, edges: data.edges, tenureCache: data.tenures,
+    rootId: data.rootId, focusedNodeId: data.rootId, isLoading: false, error: null,
+    baseNodeIds: data.nodes.map((n) => n.id), expansions: {}, expandingNodeIds: [], expandError: null,
+    loadedDate: s.activeDate, citation: null, // a new graph: an open citation belongs to the old one
+    // The profile stays open and refetches for the new date (an Office one only while its node is still there).
+    profile: s.profile && keepProfile(s.profile, data.nodes) ? s.profile : null,
+  };
+}
 
 /** Graph state, Tenure cache, active date and focused Node for Power Explorer (Architecture §5.6). */
 export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
@@ -107,7 +125,7 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   commitScrub: async (date) => {
     set({ scrubLite: false });
     try {
-      await get().setActiveDate(date);
+      await get().rewindTo(date);
     } finally {
       // A newer drag started meanwhile keeps its own date.
       if (get().scrubDate === date) set({ scrubDate: null });
@@ -147,20 +165,40 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
     try {
       const { data } = await apiFetch<{ data: TemporalGraph }>(`/api/graph/temporal?date=${get().activeDate}&depth=2`);
       if (seq !== loadSeq) return;
-      const profile = get().profile;
-      set({
-        nodes: data.nodes, edges: data.edges, tenureCache: data.tenures,
-        rootId: data.rootId, focusedNodeId: data.rootId, isLoading: false, error: null,
-        baseNodeIds: data.nodes.map((n) => n.id), expansions: {}, expandingNodeIds: [], expandError: null,
-        loadedDate: get().activeDate, citation: null, // a new graph: an open citation belongs to the old one
-        // The profile stays open and refetches for the new date (an Office one only while its node is still there).
-        profile: profile && keepProfile(profile, data.nodes) ? profile : null,
-      });
+      set(freshGraph(data, get()));
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[power-explorer]", err);
       // Back to the date the canvas shows, so expands, citations and "Return to today" never use the failed one.
       set((s) => ({ isLoading: false, error: "Could not load the latest graph.", activeDate: s.loadedDate ?? s.activeDate }));
+    }
+  },
+
+  rewindTo: async (date) => {
+    const seq = ++loadSeq;
+    inFlight.clear(); // expansions in flight were asked at the old date; their results are dropped
+    set({ isLoading: true, expandingNodeIds: [], notice: null });
+    try {
+      const { data } = await apiFetch<{ data: TemporalGraph }>(`/api/graph/temporal?date=${date}&depth=2`);
+      if (seq !== loadSeq) return;
+      const s = get();
+      // The updater added or removed an Office or Institution: old positions do not fit, so lay out afresh.
+      if (!sameIds(s.baseNodeIds, data.nodes.map((n) => n.id))) {
+        set({ ...freshGraph(data, s), activeDate: date, loadedDate: date });
+        return;
+      }
+      const tenureCache = mergeTenures(s.tenureCache, data.tenures);
+      const nodes = rewindNodes(s.nodes, data.nodes, tenureCache, date);
+      // baseNodeIds keeps its reference, so the canvas patches in place: nothing moves, the camera stays.
+      set({
+        nodes, tenureCache, activeDate: date, loadedDate: date, isLoading: false, error: null,
+        focusedNodeId: rewindFocus(s.focusedNodeId, s.rootId, nodes),
+      });
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      console.error("[power-explorer]", err);
+      // The canvas keeps the loaded date; the notice offers Retry (Story 3.5 keeps the scrubbed state instead).
+      set({ isLoading: false, error: "Could not load the latest graph." });
     }
   },
 

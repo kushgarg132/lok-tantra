@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { GraphNodeData, TenureSummary } from "@/types/power-explorer";
-import { SCRUB_START, anchorIndexAt, nextDay, resolveGraphAt, scrubAnchors, scrubLabel } from "@/components/power-explorer/scrub-model";
+import { SCRUB_START, anchorIndexAt, nextDay, occupantChanged, resolveGraphAt, rewindFocus, rewindNodes, sameIds, scrubAnchors, scrubLabel } from "@/components/power-explorer/scrub-model";
 import { assignPartySlots } from "@/components/power-explorer/graph-model";
 
 const office = (id: string, extra: Partial<GraphNodeData> = {}): GraphNodeData => ({
@@ -58,5 +58,39 @@ describe("resolveGraphAt", () => {
     expect(at1964gap[0]).toMatchObject({ state: "vacant", personId: null, partyAbbreviation: null });
     expect(Array.from(assignPartySlots(resolveGraphAt(nodes, tenures, "2000-06-01")).keys())).toEqual(["BJP", "INC"]);
     expect(resolveGraphAt(nodes, tenures, "2000-06-01")[2].state).toBe("discontinued");
+  });
+});
+
+describe("time-rewind helpers (Story 3.4)", () => {
+  it("sameIds ignores order and catches any added or removed id", () => {
+    expect(sameIds(["a", "b"], ["b", "a"])).toBe(true);
+    expect(sameIds(["a", "b"], ["a", "c"])).toBe(false);
+    expect(sameIds(["a"], ["a", "b"])).toBe(false);
+  });
+
+  it("rewindNodes takes server data for base nodes and resolves expansion nodes on the client, keeping order", () => {
+    const current = [office("vp"), office("pm")]; // vp came from an expansion: not in the depth-2 response
+    const server = [office("pm", { personId: "a", occupantName: "P a" })];
+    const out = rewindNodes(current, server, tenures, "1960-01-01");
+    expect(out.map((n) => n.id)).toEqual(["vp", "pm"]);
+    expect(out[1]).toBe(server[0]);
+    expect(out[0]).toMatchObject({ state: "occupied", personId: "c" });
+  });
+
+  it("rewindFocus keeps the focused Office, hands a Person's focus to their Office, falls back to the root", () => {
+    const person: GraphNodeData = { ...office("p-a"), type: "person", personId: "a" };
+    const graph = [office("pm", { personId: "a" }), office("vp", { personId: "c" }), person];
+    expect(rewindFocus("vp", "pm", graph)).toBe("vp");
+    expect(rewindFocus("p-a", "pm", graph)).toBe("pm");
+    expect(rewindFocus("gone", "pm", graph)).toBe("pm");
+    expect(rewindFocus(null, "pm", graph)).toBe("pm");
+  });
+
+  it("occupantChanged only for a new holder, state or party slot", () => {
+    const a = { state: "occupied" as const, personId: "a", partyTagSlot: 1 };
+    expect(occupantChanged(a, { ...a })).toBe(false);
+    expect(occupantChanged(a, { ...a, personId: "b" })).toBe(true);
+    expect(occupantChanged(a, { ...a, state: "vacant" })).toBe(true);
+    expect(occupantChanged(a, { ...a, partyTagSlot: 2 })).toBe(true);
   });
 });

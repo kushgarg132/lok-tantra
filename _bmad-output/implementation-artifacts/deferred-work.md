@@ -163,3 +163,7 @@
 - Scrub anchors come only from the loaded graph's tenures, so `max` and keyboard step size change after a commit or expand.
 - Canvas height uses `calc(100dvh-…)` with fixed chrome estimates; under ~480 px tall or without `dvh` the scrubber can sit under the Ask bar.
 - After a failed scrub commit, Retry reloads the previously loaded date, not the scrubbed one.
+
+## Found during dev of 3-4-time-rewind-motion-focused-anchor-rule (2026-12-16)
+
+- No graph node has `establishedOn`/`abolishedOn` in the live data (0 of 20 at depth 2), so Offices and Institutions created after 1947 (e.g. NITI Aayog, 2015) never show the not-established ghost when scrubbed back. Needs the office catalogue dates (Epic 9, Story 9.1) or a seed fix.

@@ -69,3 +69,40 @@ export function resolveGraphAt(nodes: GraphNodeData[], tenures: TenureSummary[],
     };
   });
 }
+
+// ── time-rewind (Story 3.4) ──────────────────────────────────────────────────
+
+/** True when both lists hold the same ids (order ignored): the graph's structure did not change. */
+export function sameIds(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((id) => set.has(id));
+}
+
+/**
+ * Node data after a rewind to `date`, in the current order: server data for the nodes it returned (the depth-2 base),
+ * client-resolved data for the rest (nodes expansions added, not in the depth-2 response).
+ */
+export function rewindNodes(current: GraphNodeData[], server: GraphNodeData[], tenures: TenureSummary[], date: string): GraphNodeData[] {
+  const fromServer = new Map(server.map((n) => [n.id, n]));
+  const resolved = new Map(resolveGraphAt(current.filter((n) => !fromServer.has(n.id)), tenures, date).map((n) => [n.id, n]));
+  return current.map((n) => fromServer.get(n.id) ?? resolved.get(n.id) ?? n);
+}
+
+/**
+ * Focused-anchor rule (UX-DR16): the focus stays on its Office or position through a rewind. A focused Person node
+ * hands the focus to the Office that Person holds at the new date. A focus no longer on the canvas falls back to the root.
+ */
+export function rewindFocus(focusedId: string | null, rootId: string | null, nodes: GraphNodeData[]): string | null {
+  const focused = nodes.find((n) => n.id === focusedId);
+  if (!focused) return rootId;
+  if (focused.type !== "person") return focused.id;
+  const personId = focused.personId ?? focused.id;
+  return nodes.find((n) => n.type !== "person" && n.personId === personId)?.id ?? focused.id;
+}
+
+/** Whether a card's occupant, state or party chip changed: only those cards cross-fade. */
+export const occupantChanged = (
+  a: Pick<GraphNodeData, "state" | "personId" | "partyTagSlot">,
+  b: Pick<GraphNodeData, "state" | "personId" | "partyTagSlot">,
+) => a.state !== b.state || a.personId !== b.personId || a.partyTagSlot !== b.partyTagSlot;
