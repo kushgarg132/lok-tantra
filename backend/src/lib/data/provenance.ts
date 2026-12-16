@@ -1,0 +1,44 @@
+import { prisma } from "@/lib/db";
+import { freshness, type Freshness } from "@shared/freshness";
+import { copy } from "@shared/copy";
+import type { PositionLayer, PositionTier, Provenance } from "@/types/provenance";
+
+// Story 8.4 (P1, AC 6): Provenance objects for Facts, and their freshness from the Position's Layer and Tier.
+// Seam for Story 8.5: fact reads here will be wrapped by withSuppression(); nothing is suppressed yet.
+
+type SourceRow = { id: string; name: string; publisher: string | null; url: string; licence: string | null; permissionStatus: string };
+
+/**
+ * P1 Provenance, or null when the Fact has no Source or was never checked (hand-entered or seeded rows): callers show
+ * copy.notAvailable then. A Source whose permission is unknown makes no licence claim (CV-PRD 6.4).
+ */
+export function buildProvenance(src: SourceRow | null, sourceUpdatedAt: Date | null, lastCheckedAt: Date | null): Provenance | null {
+  if (!src || !lastCheckedAt) return null;
+  const licence = src.permissionStatus !== "unknown" && src.licence ? src.licence : copy.licenceNotStated;
+  return {
+    source: { id: src.id, publisher: src.publisher ?? src.name, url: src.url, licence },
+    sourceUpdated: sourceUpdatedAt ? sourceUpdatedAt.toISOString() : null,
+    lastChecked: lastCheckedAt.toISOString(),
+  };
+}
+
+/** One query for many Tenures: provenance plus freshness (§6.3) per Tenure id. Unknown ids are absent from the map. */
+export async function tenureProvenance(tenureIds: string[], now = new Date()) {
+  const out = new Map<string, { provenance: Provenance | null; freshness: Freshness }>();
+  if (!tenureIds.length) return out;
+  const rows = await prisma.tenure.findMany({
+    where: { id: { in: tenureIds } },
+    select: {
+      id: true, sourceUpdatedAt: true, lastCheckedAt: true,
+      source: { select: { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true } },
+      position: { select: { layer: true, tier: true } },
+    },
+  });
+  for (const t of rows) {
+    out.set(t.id, {
+      provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt),
+      freshness: freshness(t.position.layer as PositionLayer, t.position.tier as PositionTier, t.lastCheckedAt, now),
+    });
+  }
+  return out;
+}

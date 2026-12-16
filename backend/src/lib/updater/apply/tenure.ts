@@ -48,7 +48,10 @@ export const tenureApplier: EntityApplier = {
     };
   },
 
-  async apply(tx, p) {
+  async apply(tx, p, meta) {
+    // Story 8.4: a Source-written Tenure carries its Source and, after a fetch-and-compare, when it was checked.
+    // sourceUpdatedAt stays null: the Wikidata feed reads no per-statement change date (story 8.4, Open Question 4).
+    const prov = { sourceId: meta.sourceId, ...(meta.checkedAt ? { lastCheckedAt: meta.checkedAt } : {}) };
     const after = p.after as Fields;
     if (p.op === "create") {
       if (typeof after.positionId !== "string") throw new Error("tenure: create needs positionId");
@@ -57,7 +60,7 @@ export const tenureApplier: EntityApplier = {
       assertTenureDates(startDate, endDate);
       const row = await tx.tenure.create({ data: {
         personId: await personFor(tx, after), positionId: after.positionId, startDate, endDate,
-        startDateApproximate: after.startDateApproximate === true, mechanism: typeof after.mechanism === "string" ? after.mechanism : null,
+        startDateApproximate: after.startDateApproximate === true, mechanism: typeof after.mechanism === "string" ? after.mechanism : null, ...prov,
       }, select: SELECT });
       if (typeof after.statementId === "string") {
         await tx.externalId.create({ data: { entityType: "tenure", entityId: row.id, system: "wikidata-stmt", value: after.statementId } });
@@ -75,7 +78,7 @@ export const tenureApplier: EntityApplier = {
     if (unknown.length) throw new Error(`tenure: ${p.op} cannot write ${unknown.join(", ")}`);
     if (p.op === "close" && typeof after.endDate !== "string") throw new Error("tenure: close needs endDate");
     const current = await tx.tenure.findUniqueOrThrow({ where: { id: p.entityId }, select: SELECT });
-    const data: Prisma.TenureUncheckedUpdateInput = {};
+    const data: Prisma.TenureUncheckedUpdateInput = { ...prov };
     if ("startDate" in after) data.startDate = date(after.startDate) ?? undefined;
     if ("endDate" in after) data.endDate = date(after.endDate);
     if ("startDateApproximate" in after) data.startDateApproximate = after.startDateApproximate === true;

@@ -114,6 +114,20 @@ describe("runAdapter with wikidata-offices", () => {
     expect(again).toMatchObject({ status: "applied", counts: { proposals: 0 } });
   });
 
+  it("Story 8.4: new Tenures carry the Wikidata Source and lastCheckedAt; an unchanged re-run confirms them again", async () => {
+    const t0 = new Date("2026-12-15T00:15:00Z"), t1 = new Date("2026-12-16T00:15:00Z");
+    await runAdapter(adapter("Q313383"), { now: t0 });
+    const src = fake.current.rows("source").find((s) => s.name === "wikidata-offices")!;
+    for (const t of fake.current.rows("tenure")) expect(t).toMatchObject({ sourceId: src.id, lastCheckedAt: t0, sourceUpdatedAt: null });
+    // a hand-entered Tenure on the same office has no wikidata-stmt id: Wikidata does not confirm it
+    fake.current.rows("tenure").push({ ...tenure("t-hand", "p-rk", "pos-pres", "1950-01-26"), lastCheckedAt: null, sourceId: null } as never);
+    const r = await runAdapter(adapter("Q313383"), { now: t1 });
+    expect(r.counts).toMatchObject({ skipped: 1, proposals: 0, checked: 3 });
+    expect(fake.current.rows("tenure").filter((t) => t.lastCheckedAt === t1)).toHaveLength(3);
+    expect(fake.current.rows("tenure").find((t) => t.id === "t-hand")!.lastCheckedAt).toBeNull();
+    expect(src).toMatchObject({ fetchCount: 2, lastFetchedAt: t1 });
+  });
+
   it("two open holders of one office both go to review (overlap); the closed term applies", async () => {
     const r = await runAdapter(adapter("Q3522413"));
     const props = fake.current.rows("changeProposal").filter((p) => p.entityType === "tenure");

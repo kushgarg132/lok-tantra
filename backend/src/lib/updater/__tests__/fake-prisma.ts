@@ -8,6 +8,12 @@ type Row = Record<string, unknown> & { id: string };
 // Prisma writes DbNull as SQL NULL.
 const db0 = (d: Record<string, unknown>) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === Prisma.DbNull ? null : v]));
 type Where = Record<string, unknown>;
+/** Object.assign that also understands Prisma's `{ increment: n }` update operator. */
+const assign = (r: Row, data: Record<string, unknown>) => {
+  for (const [k, v] of Object.entries(db0(data))) {
+    r[k] = v && typeof v === "object" && "increment" in v ? ((r[k] as number) ?? 0) + (v as { increment: number }).increment : v;
+  }
+};
 
 const matches = (r: Row, where: Where = {}): boolean => Object.entries(where).every(([k, v]) => {
   if (k === "OR") return (v as Where[]).some((w) => matches(r, w));
@@ -33,7 +39,9 @@ let seq = 0;
 const DEFAULTS: Record<string, () => Record<string, unknown>> = {
   changeProposal: () => ({ before: null, candidates: null, person: null, entityId: null, aiGenerated: false, aiPending: false, reviewedBy: null, reviewNote: null, appliedAt: null, createdAt: new Date() }),
   alertEvent: () => ({ context: null, resolvedAt: null, createdAt: new Date() }),
-  person: () => ({ dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }),
+  person: () => ({ dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null, fieldProvenance: null }),
+  source: () => ({ lastFetchedAt: null, fetchCount: 0, status: "active", permissionStatus: "unknown" }),
+  tenure: () => ({ sourceId: null, sourceUpdatedAt: null, lastCheckedAt: null }),
 };
 
 export function fakePrisma(seed: Record<string, Row[]> = {}) {
@@ -56,16 +64,16 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     update: async (a: { where: Where; data: Record<string, unknown> }) => {
       hooks.failOn(name, "update", a);
       const r = t(name).find((x) => matches(x, a.where)); if (!r) throw new Error(`${name} to update not found`);
-      Object.assign(r, db0(Object.fromEntries(Object.entries(a.data).filter(([, v]) => v !== undefined)))); return { ...r };
+      assign(r, Object.fromEntries(Object.entries(a.data).filter(([, v]) => v !== undefined))); return { ...r };
     },
     updateMany: async (a: { where: Where; data: Record<string, unknown> }) => {
       hooks.failOn(name, "updateMany", a);
-      const rs = t(name).filter((x) => matches(x, a.where)); rs.forEach((r) => Object.assign(r, db0(a.data))); return { count: rs.length };
+      const rs = t(name).filter((x) => matches(x, a.where)); rs.forEach((r) => assign(r, a.data)); return { count: rs.length };
     },
     upsert: async (a: { where: Where; create: Record<string, unknown>; update: Record<string, unknown>; select?: Record<string, boolean> }) => {
       const r = t(name).find((x) => matches(x, a.where));
       hooks.failOn(name, "upsert", a);
-      if (r) { Object.assign(r, db0(a.update)); return pick(r, a.select); }
+      if (r) { assign(r, a.update); return pick(r, a.select); }
       const n = { ...(DEFAULTS[name]?.() ?? {}), id: `${name}-${++seq}`, ...db0(a.create) } as Row; t(name).push(n); return pick(n, a.select);
     },
     delete: async (a: { where: Where }) => {
@@ -75,7 +83,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     deleteMany: async (a: { where: Where }) => { const before = t(name).length; db[name] = t(name).filter((x) => !matches(x, a.where)); return { count: before - t(name).length }; },
   });
 
-  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "dataSource", "dataProvenance", "entityEvent", "alertEvent"];
+  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent"];
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.$transaction = async (arg: unknown) => {
     const saved = structuredClone(db);

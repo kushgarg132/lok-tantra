@@ -182,28 +182,43 @@ model MediaAsset {
 
 // ─── AUDIT, PROVENANCE & EVENT SOURCING [NEW] ───────────────
 
-model DataSource {
-  id            String           @id @default(cuid())
-  name          String           @unique
-  url           String
-  lastFetchedAt DateTime?
-  status        String           @default("active")
-  fetchCount    Int              @default(0)
-  provenance    DataProvenance[]
+/// Source register (D11, Story 8.4). Table "DataSource" kept so its rows and the DataProvenance FK survive.
+/// `name` is the adapter id (ChangeProposal.source), e.g. "wikidata-offices".
+model Source {
+  id               String           @id @default(cuid())
+  name             String           @unique
+  url              String // register base URL
+  publisher        String? // "Wikidata", "Election Commission of India"
+  urlPattern       String? // per-item link, e.g. "https://www.wikidata.org/wiki/{id}"
+  licence          String? // "CC0 1.0 Universal"
+  attributionText  String?
+  permissionStatus String           @default("unknown") // open | granted | pending | unknown (CV-PRD 6.4)
+  fallback         String? // what to use if this Source is blocked
+  lastFetchedAt    DateTime?
+  status           String           @default("active")
+  fetchCount       Int              @default(0)
+  provenance       DataProvenance[]
+  tenures          Tenure[]
+  aliases          PersonAlias[]
+
+  @@map("DataSource")
 }
 
+/// DEPRECATED (Story 8.4): entity-level legacy provenance. New code reads row-level columns
+/// (Tenure.sourceId / sourceUpdatedAt / lastCheckedAt, Person.fieldProvenance). Still written by
+/// lib/updater/apply/apply.ts and read by lib/observability/freshness.ts getProvenanceSummary(); never shown to users.
 model DataProvenance {
-  id                 String     @id @default(cuid())
+  id                 String   @id @default(cuid())
   entityType         String
   entityId           String
   sourceId           String
-  source             DataSource @relation(fields: [sourceId], references: [id])
+  source             Source   @relation(fields: [sourceId], references: [id])
   fetchedAt          DateTime
-  confidence         Float      @default(1.0)
-  verificationStatus String     @default("PENDING") // [NEW] PENDING, VERIFIED, REJECTED
-  version            Int        @default(1)
+  confidence         Float    @default(1.0)
+  verificationStatus String   @default("PENDING") // [NEW] PENDING, VERIFIED, REJECTED
+  version            Int      @default(1)
   rawData            Json?
-  createdAt          DateTime   @default(now())
+  createdAt          DateTime @default(now())
 
   @@index([entityType, entityId])
   @@index([sourceId])
@@ -419,15 +434,21 @@ model Tenure {
   endDate              DateTime?
   startDateApproximate Boolean   @default(false)
   mechanism            String? // "elected", "appointed", "succeeded", "reshuffled"
+  // Provenance (Story 8.4, D11): null for hand-entered or seeded Tenures.
+  sourceId             String?
+  sourceUpdatedAt      DateTime? // the Source's own change date, when it publishes one
+  lastCheckedAt        DateTime? // last completed fetch-and-compare that confirmed this row
 
   person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
   position Position @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  source   Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
 
   @@unique([personId, positionId, startDate])
   @@index([personId])
   @@index([positionId])
   @@index([positionId, startDate, endDate])
   @@index([personId, startDate])
+  @@index([sourceId])
 }
 
 // ─── PEOPLE & TEMPORAL ROLES ─────────────────────────────────
@@ -457,6 +478,8 @@ model Person {
   socialLinks     Json? // [NEW] Facebook, Twitter, Instagram, Website
   assets          Json? // [NEW] Declared assets, liabilities
   criminalCases   Json? // [NEW] Declared criminal cases
+  fieldProvenance Json? // Story 8.4: FieldProvenance (shared/src/types/provenance.ts), set by the updater applier only
+  aliases         PersonAlias[]
   electionResults ElectionResult[]     @relation("ElectionWinner")
   elections       ElectionCandidate[] // [NEW] Candidate Link
   createdAt       DateTime             @default(now())
@@ -1050,6 +1073,23 @@ model SourceSnapshot {
   fetchedAt   DateTime
 
   @@unique([source, key])
+}
+
+/// Other spellings of a Person's name (Story 8.4, P8). Person.name stays as the primary Source spells it.
+model PersonAlias {
+  id        String   @id @default(cuid())
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  name      String
+  lang      String // BCP 47 primary subtag: "en", "hi"
+  script    String // ISO 15924: "Latn", "Deva"
+  sourceId  String?
+  source    Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@unique([personId, name, lang])
+  @@index([personId])
+  @@index([name])
 }
 
 model ExternalId {

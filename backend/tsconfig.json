@@ -3,6 +3,7 @@
   "compilerOptions": {
     "resolveJsonModule": true,
     "paths": {
+      "@shared/*": ["../shared/src/*"],
       "@/types/*": [
         "../shared/src/types/*"
       ],

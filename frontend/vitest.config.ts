@@ -12,6 +12,7 @@ export default defineConfig({
   resolve: {
     // Order matters: the specific shared prefixes before the catch-all "@".
     alias: [
+      { find: /^@shared\//, replacement: path.resolve(__dirname, "../shared/src") + "/" },
       { find: /^@\/types\//, replacement: path.resolve(__dirname, "../shared/src/types") + "/" },
       { find: /^@\/data\//, replacement: path.resolve(__dirname, "../shared/src/data") + "/" },
       { find: /^@\//, replacement: path.resolve(__dirname, "./src") + "/" },

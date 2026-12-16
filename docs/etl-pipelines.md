@@ -20,7 +20,8 @@ processSourceSync (worker) → runAdapter (backend/src/lib/updater/run.ts)
     ├── parse     adapter code → proposals (no DB writes, no AI)
     ├── match     ExternalId → exact name + one agreeing field → review with candidates
     ├── validate  per-entity rule functions + run guard (mass changes hold the run)
-    └── apply     one $transaction with DataProvenance + EntityEvent, or queue for review
+    ├── apply     one $transaction with the row's Source + lastCheckedAt, DataProvenance (deprecated) + EntityEvent, or queue for review
+    └── checked   rows of every fetched doc not disputed by an open proposal get lastCheckedAt = run start (Story 8.4), even when unchanged
     ▼
 PostgreSQL (source of truth); tenure writes publish Neo4j sync events after commit
 ```

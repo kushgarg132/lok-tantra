@@ -21,6 +21,8 @@ class AlreadyHandled extends Error {
 }
 // Prisma "Transaction API error" (timeout, closed transaction): the whole attempt failed, not one proposal.
 const isTxError = (e: unknown) => (e as { code?: string })?.code === "P2028";
+/** Base URL of a Source from one of its item URLs. */
+export const origin = (url: string) => { try { return new URL(url).origin; } catch { return url; } };
 
 interface Ctx { status: "AUTO_APPLIED" | "APPROVED"; reviewedBy?: string; sourceIds: Map<string, string>; runStarts: Map<string, Date> }
 
@@ -31,10 +33,25 @@ async function applyOne(tx: Tx, p: ChangeProposal, ctx: Ctx) {
   });
   if (claimed.count === 0) throw new AlreadyHandled(p.id);
 
+  let sourceId = ctx.sourceIds.get(p.source);
+  if (!sourceId) {
+    // Upsert by adapter id: an unregistered Source gets a row with null register fields (permissionStatus "unknown").
+    // `url` is the register's base URL, never overwritten by a per-item sourceUrl.
+    sourceId = (await tx.source.upsert({ where: { name: p.source }, create: { name: p.source, url: origin(p.sourceUrl) }, update: {}, select: { id: true } })).id;
+    ctx.sourceIds.set(p.source, sourceId);
+  }
+  let startedAt = ctx.runStarts.get(p.runId);
+  if (!startedAt) {
+    startedAt = (await tx.updateRun.findUniqueOrThrow({ where: { id: p.runId }, select: { startedAt: true } })).startedAt;
+    ctx.runStarts.set(p.runId, startedAt);
+  }
+  // An undo restores old values; it is not a check against the Source, so it leaves lastCheckedAt alone.
+  const checkedAt = p.reviewNote?.startsWith("undo of ") ? null : startedAt;
+
   const applier = applierFor(p.entityType);
   const before = p.entityId ? await applier.load(tx, p.entityId) : null;
   if (p.entityId && before === null) throw new Error(`${p.entityType} ${p.entityId} not found`);
-  const { entityId, afterCommit } = await applier.apply(tx, p);
+  const { entityId, afterCommit } = await applier.apply(tx, p, { sourceId, checkedAt });
 
   if (p.op === "delete") await tx.externalId.deleteMany({ where: { entityType: p.entityType, entityId } });
   const hint = p.person as PersonHint | null;
@@ -48,16 +65,7 @@ async function applyOne(tx: Tx, p: ChangeProposal, ctx: Ctx) {
     if (!ext) await tx.externalId.create({ data: { entityType: "person", entityId, system: hint.system, value: hint.value } });
   }
 
-  let sourceId = ctx.sourceIds.get(p.source);
-  if (!sourceId) {
-    sourceId = (await tx.dataSource.upsert({ where: { name: p.source }, create: { name: p.source, url: p.sourceUrl }, update: {}, select: { id: true } })).id;
-    ctx.sourceIds.set(p.source, sourceId);
-  }
-  let startedAt = ctx.runStarts.get(p.runId);
-  if (!startedAt) {
-    startedAt = (await tx.updateRun.findUniqueOrThrow({ where: { id: p.runId }, select: { startedAt: true } })).startedAt;
-    ctx.runStarts.set(p.runId, startedAt);
-  }
+  // Legacy entity-level provenance (deprecated, Story 8.4): still written, never shown.
   await tx.dataProvenance.create({ data: {
     entityType: p.entityType, entityId, sourceId, fetchedAt: startedAt, confidence: 1.0, verificationStatus: "VERIFIED",
     rawData: { sourceUrl: p.sourceUrl, proposalId: p.id },

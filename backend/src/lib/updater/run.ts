@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { createLogger } from "@/lib/observability/logger";
-import { applyProposals } from "./apply/apply";
+import { applyProposals, origin } from "./apply/apply";
 import { applierFor } from "./apply/index";
 import type { Tx } from "./apply/types";
 import { changedDocs, saveSnapshots } from "./fetch";
@@ -9,7 +9,7 @@ import { guardRun } from "./guard";
 import { stableJson } from "./json";
 import { extKey, matchPerson, normalizeName, type PersonRow } from "./match";
 import { prepareRules, validate } from "./rules";
-import type { MatchCandidate, Proposal, RunStatus, SourceAdapter } from "./types";
+import type { MatchCandidate, Proposal, RawDoc, RunStatus, SourceAdapter } from "./types";
 
 export { stableJson };
 
@@ -63,6 +63,38 @@ async function isNoOp(s: Staged): Promise<boolean> {
   let current: Record<string, unknown> | null;
   try { current = await applierFor(s.p.entityType).load(prisma as unknown as Tx, s.entityId); } catch { return false; }
   return !!current && Object.keys(s.p.after).every((k) => stableJson(current![k] ?? null) === stableJson(s.p.after[k] ?? null));
+}
+
+/**
+ * Story 8.4 (AC 7): a completed fetch-and-compare confirms the stored rows of its docs, changed or not. Sets
+ * lastCheckedAt = run start (and the Source) on them, except rows a proposal is still open about (PENDING or
+ * NEEDS_REVIEW, any run) or that failed to apply in this run: the Source disagrees and no one has decided.
+ * Also records the fetch on the Source. No proposal, event or provenance row: a check is not a data change.
+ * Idempotent; a failure here is logged and does not fail the run (the date is only delayed).
+ */
+async function markChecked(adapter: SourceAdapter, runId: string, docs: RawDoc[], now: Date): Promise<number> {
+  try {
+    const source = await prisma.source.upsert({
+      where: { name: adapter.id }, create: { name: adapter.id, url: origin(docs[0]?.url ?? ""), lastFetchedAt: now, fetchCount: 1 },
+      update: { lastFetchedAt: now, fetchCount: { increment: 1 } }, select: { id: true },
+    });
+    if (!adapter.checkedScope || !docs.length) return 0;
+    const rows = (await Promise.all(docs.map((d) => adapter.checkedScope!(d)))).flatMap((s) => s.rows);
+    if (!rows.length) return 0;
+    const disputed = await prisma.changeProposal.findMany({
+      where: { source: adapter.id, OR: [{ status: { in: ["PENDING", "NEEDS_REVIEW"] } }, { runId, status: "FAILED" }] },
+      select: { matchKey: true, entityId: true },
+    });
+    const keys = new Set(disputed.map((d) => d.matchKey));
+    const ids = new Set(disputed.flatMap((d) => (d.entityId ? [d.entityId] : [])));
+    const confirmed = rows.filter((r) => !keys.has(r.matchKey) && !ids.has(r.id)).map((r) => r.id);
+    if (!confirmed.length) return 0;
+    const { count } = await prisma.tenure.updateMany({ where: { id: { in: confirmed } }, data: { lastCheckedAt: now, sourceId: source.id } });
+    return count;
+  } catch (e) {
+    log.error("lastCheckedAt update failed", { source: adapter.id, runId, error: e instanceof Error ? e.message : String(e) });
+    return 0;
+  }
 }
 
 /** One adapter end to end: fetch → hash check → parse → match → validate → guard → apply or queue (Decision 8). */
@@ -153,10 +185,11 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     }
 
     await saveSnapshots(adapter.id, changed, now, items);
+    const checked = await markChecked(adapter, run.id, status === "held" ? docs.filter((d) => !changed.some((c) => c.key === d.key)) : docs, now);
     await prisma.updateRun.update({ where: { id: run.id }, data: { status, heldReason, finishedAt: new Date() } });
     const counts = {
       docs: docs.length, skipped: docs.length - changed.length, proposals: parsed.length, duplicates: parsed.length - fresh.length, unchanged,
-      applied: applied.length, review: rows.length - clean.length + (heldReason ? clean.length : 0), failed: failed.length,
+      applied: applied.length, review: rows.length - clean.length + (heldReason ? clean.length : 0), failed: failed.length, checked,
     };
     log.info("run finished", { source: adapter.id, runId: run.id, status, ...counts });
     return { runId: run.id, status, heldReason, counts };

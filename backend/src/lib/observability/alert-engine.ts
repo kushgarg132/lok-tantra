@@ -82,7 +82,7 @@ export const ALERT_RULES: AlertRule[] = [
       try {
         const { prisma } = await import("@/lib/db");
         const cutoff = new Date(Date.now() - 7 * 24 * 3600000);
-        const stale = await prisma.dataSource.findMany({
+        const stale = await prisma.source.findMany({
           where: {
             OR: [{ lastFetchedAt: null }, { lastFetchedAt: { lt: cutoff } }],
           },

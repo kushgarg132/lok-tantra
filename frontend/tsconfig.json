@@ -4,6 +4,7 @@
     "jsx": "preserve",
     "plugins": [{ "name": "next" }],
     "paths": {
+      "@shared/*": ["../shared/src/*"],
       "@/types/*": ["../shared/src/types/*"],
       "@/data/*": ["../shared/src/data/*"],
       "@/*": ["./src/*"]

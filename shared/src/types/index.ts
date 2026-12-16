@@ -220,3 +220,6 @@ export interface LearningModule {
   estimatedMinutes: number;
   order: number;
 }
+
+// Story 8.4 (P1)
+export type { Provenance, FieldProvenance, PositionLayer, PositionTier } from "./provenance";

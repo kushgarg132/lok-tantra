@@ -181,6 +181,19 @@ export const wikidataOffices: SourceAdapter = {
   /** Statements in the doc: most runs propose nothing (all mapped), which is not a layout change. */
   countItems: (doc) => statements(doc.body).length,
 
+  // Story 8.4: the doc of an office confirms that office's Wikidata-managed Tenures (those with a wikidata-stmt id);
+  // a hand-entered Tenure on the same Position is not confirmed by Wikidata.
+  async checkedScope(doc) {
+    const m = await mappings(doc.key);
+    const positionId = m.positions.get(doc.key);
+    if (!positionId) return { entityType: "tenure", rows: [] };
+    const stmts = await prisma.externalId.findMany({ where: { system: "wikidata-stmt", entityType: "tenure" }, select: { value: true, entityId: true } });
+    const ofPosition = new Set((await prisma.tenure.findMany({
+      where: { positionId, id: { in: stmts.map((x) => x.entityId) } }, select: { id: true },
+    })).map((t) => t.id));
+    return { entityType: "tenure", rows: stmts.filter((x) => ofPosition.has(x.entityId)).map((x) => ({ id: x.entityId, matchKey: `wikidata-stmt:${x.value}` })) };
+  },
+
   async recordCounts() {
     const positionIds = (await prisma.externalId.findMany({ where: { system: "wikidata", entityType: "position" }, select: { entityId: true } })).map((p) => p.entityId);
     const [active, total] = await Promise.all([

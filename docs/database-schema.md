@@ -49,11 +49,14 @@ The schema (`prisma/schema.prisma`) is divided into domain groups. All models us
 
 | Model | Purpose |
 |-------|---------|
-| `DataSource` | Represents an official source (ECI, PRS, India Code, ADR). |
-| `DataProvenance` | Tracks which source provided a specific entity, at what time, and with what confidence score. |
+| `Source` (table `DataSource`) | Source register (Story 8.4, D11): one row per adapter id (`name`), with base `url`, `publisher`, `urlPattern`, `licence`, `attributionText`, `permissionStatus` (open / granted / pending / unknown), `fallback`, and `lastFetchedAt` / `fetchCount` written on every successful run. |
+| `PersonAlias` | Other spellings of a Person's name with `lang` (BCP 47) and `script` (ISO 15924), unique per (person, name, lang); `Person.name` stays as the primary Source spells it (P8). |
+| `DataProvenance` | **Deprecated** (Story 8.4): entity-level legacy provenance, still written by the updater applier and summarised by `getProvenanceSummary()`, never shown. New code reads the row-level columns below. |
 | `EntityEvent` | Append-only event log for entity mutations (event sourcing). |
 
-**Key indexes**: `DataProvenance(entityType, entityId)`, `DataProvenance(sourceId)`, `EntityEvent(entityType, entityId)`, `EntityEvent(timestamp)`.
+Row-level provenance (Story 8.4): `Tenure.sourceId`, `sourceUpdatedAt` (the Source's own change date, null when it publishes none), `lastCheckedAt` (last completed fetch-and-compare that confirmed the row; null for hand-entered and seeded Tenures); `Person.fieldProvenance` (JSON `FieldProvenance`, incl. `photo: { licence, author, url }`). Reads go through `backend/src/lib/data/provenance.ts`, which returns the P1 `Provenance` and `freshness()` from `shared/src/freshness.ts` (CV-PRD §6.3 thresholds).
+
+**Key indexes**: `DataProvenance(entityType, entityId)`, `DataProvenance(sourceId)`, `Tenure(sourceId)`, `PersonAlias(personId)`, `PersonAlias(name)`, `EntityEvent(entityType, entityId)`, `EntityEvent(timestamp)`.
 
 ---
 

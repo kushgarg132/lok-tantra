@@ -19,7 +19,7 @@ describe.skipIf(!url)("updater against a real Postgres", () => {
     ({ prisma } = await import("@/lib/db"));
     ({ runAdapter } = await import("../run"));
     ({ undo } = await import("../apply/undo"));
-    for (const m of ["changeProposal", "updateRun", "sourceSnapshot", "externalId", "dataProvenance", "entityEvent", "dataSource"]) await prisma[m].deleteMany();
+    for (const m of ["changeProposal", "updateRun", "sourceSnapshot", "externalId", "dataProvenance", "entityEvent", "personAlias", "source"]) await prisma[m].deleteMany();
     await prisma.person.deleteMany({ where: { name: { startsWith: "IT " } } });
   });
   afterAll(async () => { await prisma?.$disconnect(); });

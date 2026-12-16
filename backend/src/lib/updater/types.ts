@@ -29,6 +29,9 @@ export interface Proposal {
   sourceUrl: string;
 }
 
+/** Other spellings an adapter may send for a person (Story 8.4; `after.aliases` on person proposals, wired into the adapter contract by 8.7). */
+export interface ProposalAlias { name: string; lang: string; script: string }
+
 export interface MatchCandidate { personId: string; name: string; score: number }
 
 /** `extra[entityType]`: data a rule set loaded once for the run (rules/index.ts `prepareRules`). */
@@ -51,4 +54,9 @@ export interface SourceAdapter {
   countItems?(doc: RawDoc): number;
   /** Records this source maintains, for the run guard: `active` (e.g. open Tenures) and `total`. */
   recordCounts(): Promise<{ active: number; total: number }>;
+  /**
+   * Story 8.4 (AC 7): the stored rows a fetched doc confirms, with the matchKey a proposal about each would carry.
+   * After a run, rows of checked docs get lastCheckedAt = run start, unless a proposal about them is still open.
+   */
+  checkedScope?(doc: RawDoc): Promise<{ entityType: "tenure"; rows: { id: string; matchKey: string }[] }>;
 }

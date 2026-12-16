@@ -8,7 +8,7 @@ export type { FreshnessEntry };
 export async function getDataFreshness(): Promise<FreshnessEntry[]> {
   try {
     const { prisma } = await import("@/lib/db");
-    const sources = await prisma.dataSource.findMany({ orderBy: { name: "asc" } });
+    const sources = await prisma.source.findMany({ orderBy: { name: "asc" } });
 
     return sources.map((s): FreshnessEntry => {
       const ageMs    = s.lastFetchedAt ? Date.now() - s.lastFetchedAt.getTime() : null;

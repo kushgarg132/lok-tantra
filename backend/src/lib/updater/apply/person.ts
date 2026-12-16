@@ -1,5 +1,7 @@
 import { Prisma } from "@prisma/client";
-import type { EntityApplier, Fields } from "./types";
+import type { FieldProvenance } from "@/types/provenance";
+import { normalizeName } from "../match";
+import type { ApplyMeta, EntityApplier, Fields, Tx } from "./types";
 
 // Fields an updater may write on a Person (Story 5.1); anything else in `after` is refused.
 const FIELDS = ["name", "dateOfBirth", "photoUrl", "stateCode", "constituency", "assets", "criminalCases"] as const;
@@ -15,18 +17,84 @@ function toData(after: Fields): Prisma.PersonUncheckedUpdateInput {
   return data as Prisma.PersonUncheckedUpdateInput;
 }
 
+// `aliases` is an input, not a Person column (Story 8.4): written to PersonAlias, ignored by undo's change check.
+type AliasIn = { name: string; lang: string; script: string };
+
+function readAliases(after: Fields): AliasIn[] {
+  if (!("aliases" in after) || after.aliases == null) return [];
+  if (!Array.isArray(after.aliases)) throw new Error("person: aliases must be an array");
+  const seen = new Set<string>();
+  const out: AliasIn[] = [];
+  for (const a of after.aliases as Record<string, unknown>[]) {
+    const name = typeof a?.name === "string" ? a.name.trim() : "";
+    const lang = typeof a?.lang === "string" ? a.lang : "";
+    const script = typeof a?.script === "string" ? a.script : "";
+    if (!name || name.length > 200 || !/^[a-z]{2,3}$/.test(lang) || !/^[A-Z][a-z]{3}$/.test(script)) {
+      throw new Error(`person: invalid alias ${JSON.stringify(a)}`);
+    }
+    const key = `${normalizeName(name)}|${lang}`;
+    if (seen.has(key)) continue; // same name (after normalizeName) and language: one row, stored as first given
+    seen.add(key);
+    out.push({ name, lang, script });
+  }
+  return out;
+}
+
+async function writeAliases(tx: Tx, personId: string, aliases: AliasIn[], sourceId: string) {
+  for (const a of aliases) {
+    await tx.personAlias.upsert({
+      where: { personId_name_lang: { personId, name: a.name, lang: a.lang } },
+      create: { personId, name: a.name, lang: a.lang, script: a.script, sourceId }, update: {},
+    });
+  }
+}
+
+/** Commons `Special:FilePath/<file>` image URL to its file page (the licence and author live there). */
+function commonsFilePage(url: string): string {
+  const m = /commons\.wikimedia\.org\/wiki\/Special:FilePath\/([^?#]+)/.exec(url);
+  return m ? `https://commons.wikimedia.org/wiki/File:${m[1]}` : url;
+}
+
+/**
+ * Story 8.4 (V8): per-field Source and dates for the fields this write sets. The photo's licence and author are not
+ * fetched yet: "unknown" and null until a Commons metadata step exists (story 8.4, Open Question 3). Never invented.
+ */
+async function fieldProvenance(tx: Tx, personId: string | null, after: Fields, meta: ApplyMeta): Promise<FieldProvenance | undefined> {
+  const touched = (["name", "dateOfBirth", "photoUrl"] as const).filter((k) => k in after);
+  if (!touched.length || !meta.checkedAt) return undefined;
+  const current = personId ? (await tx.person.findUnique({ where: { id: personId }, select: { fieldProvenance: true } }))?.fieldProvenance : null;
+  const fp: FieldProvenance = { ...((current ?? {}) as FieldProvenance) };
+  const entry = { sourceId: meta.sourceId, sourceUpdated: null, lastChecked: meta.checkedAt.toISOString() };
+  if (touched.includes("name")) fp.name = entry;
+  if (touched.includes("dateOfBirth")) fp.dateOfBirth = entry;
+  if (touched.includes("photoUrl")) {
+    if (typeof after.photoUrl === "string") fp.photo = { ...entry, licence: "unknown", author: null, url: commonsFilePage(after.photoUrl) };
+    else delete fp.photo;
+  }
+  return fp;
+}
+
 export const personApplier: EntityApplier = {
+  inputKeys: ["aliases"],
+
   async load(tx, id) {
     const p = await tx.person.findUnique({ where: { id }, select: SELECT });
     if (!p) return null;
     return { ...p, dateOfBirth: p.dateOfBirth ? ymd(p.dateOfBirth) : null } as Fields;
   },
 
-  async apply(tx, p) {
-    const after = p.after as Fields;
+  async apply(tx, p, meta) {
+    const aliases = readAliases(p.after as Fields);
+    const after = { ...(p.after as Fields) };
+    delete after.aliases;
     if (p.op === "create") {
       if (typeof after.name !== "string") throw new Error("person: create needs a name");
-      const row = await tx.person.create({ data: toData(after) as Prisma.PersonUncheckedCreateInput, select: { id: true } });
+      const fp = await fieldProvenance(tx, null, after, meta);
+      const row = await tx.person.create({
+        data: { ...(toData(after) as Prisma.PersonUncheckedCreateInput), ...(fp ? { fieldProvenance: fp as Prisma.InputJsonObject } : {}) },
+        select: { id: true },
+      });
+      await writeAliases(tx, row.id, aliases, meta.sourceId);
       return { entityId: row.id };
     }
     if (!p.entityId) throw new Error(`person: ${p.op} needs an entityId`);
@@ -44,7 +112,10 @@ export const personApplier: EntityApplier = {
       return { entityId: p.entityId };
     }
     if (p.op !== "update") throw new Error(`person: op ${p.op} not supported`);
-    await tx.person.update({ where: { id: p.entityId }, data: toData(after) });
+    const data = toData(after);
+    const fp = await fieldProvenance(tx, p.entityId, after, meta);
+    await tx.person.update({ where: { id: p.entityId }, data: fp ? { ...data, fieldProvenance: fp as Prisma.InputJsonObject } : data });
+    await writeAliases(tx, p.entityId, aliases, meta.sourceId);
     return { entityId: p.entityId };
   },
 };

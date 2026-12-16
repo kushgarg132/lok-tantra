@@ -246,7 +246,7 @@ describe("applyProposals", () => {
   it("a hook that throws after commit does not fail the run", async () => {
     const { personApplier } = await import("../apply/person");
     const orig = personApplier.apply;
-    personApplier.apply = async (tx, p) => ({ ...(await orig(tx, p)), afterCommit: () => { throw new Error("publish failed"); } });
+    personApplier.apply = async (tx, p, meta) => ({ ...(await orig(tx, p, meta)), afterCommit: () => { throw new Error("publish failed"); } });
     try {
       const r = await runAdapter(testAdapter([doc("a", [{ ...upd("1", "x", { photoUrl: "https://img/1" }), entityId: "p1" }])], { active: 0, total: 100 }));
       expect(r).toMatchObject({ status: "applied", counts: { applied: 1 } });
