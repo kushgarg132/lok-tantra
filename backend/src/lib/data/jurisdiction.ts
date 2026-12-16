@@ -1,13 +1,17 @@
 import { prisma } from "@/lib/db";
+import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 
 // Story 8.3: the only Jurisdiction mutation besides upsert-from-seed. Nothing deletes a Jurisdiction (FKs are Restrict).
 
-export function getJurisdictionByCode(code: string) {
-  return prisma.jurisdiction.findUnique({ where: { code }, include: { aliases: true } });
+// Aliases are names of their Jurisdiction: they hide with it.
+export async function getJurisdictionByCode(code: string) {
+  const s = await loadSuppressions(["Jurisdiction"]);
+  return withSuppression(s, "Jurisdiction", await prisma.jurisdiction.findUnique({ where: { code }, include: { aliases: true } }));
 }
 
-export function getJurisdictionChildren(code: string) {
-  return prisma.jurisdiction.findMany({ where: { parent: { code } }, orderBy: { code: "asc" } });
+export async function getJurisdictionChildren(code: string) {
+  const s = await loadSuppressions(["Jurisdiction"]);
+  return withSuppression(s, "Jurisdiction", await prisma.jurisdiction.findMany({ where: { parent: { code } }, orderBy: { code: "asc" } }));
 }
 
 /** Closing a Jurisdiction sets validTo; it never deletes. */

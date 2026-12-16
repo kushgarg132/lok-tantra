@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 const m = vi.hoisted(() => ({ levels: vi.fn(), services: vi.fn(), ministries: vi.fn() }));
 vi.mock("@/lib/db", () => ({
   prisma: {
+    suppression: { findMany: async () => [] }, // Story 8.5: nothing hidden
     bureaucraticLevel: { findMany: m.levels },
     civilService: { findMany: m.services },
     ministry: { findMany: m.ministries },

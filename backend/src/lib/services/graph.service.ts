@@ -1,6 +1,7 @@
 import { getNeo4jDriver } from "../neo4j/driver";
 import neo4j from "neo4j-driver";
-import { buildTemporalGraph, type RawEdge, type RawNode, type RawTenure } from "./temporal-graph";
+import { buildTemporalGraph, suppressSubgraph, type RawEdge, type RawNode, type RawTenure } from "./temporal-graph";
+import { loadSuppressions } from "@/lib/data/suppression";
 import type { TemporalGraph } from "@/types/power-explorer";
 
 // ── Temporal subgraph Cypher (Story 1.3) ─────────────────────────────────────
@@ -48,9 +49,9 @@ const SUBGRAPH_TENURES_CYPHER = `
 MATCH (p:Person)-[t:HOLDS_POSITION]->(pos:Position) WHERE pos.id IN $ids AND t.startDate IS NOT NULL
 OPTIONAL MATCH (p)-[:BELONGS_TO]->(party:Party)
 WITH p, t, pos, party ORDER BY party.abbreviation
-WITH p, t, pos, head(collect(party.abbreviation)) AS partyAbbreviation
+WITH p, t, pos, head(collect(party.abbreviation)) AS partyAbbreviation, head(collect(party.id)) AS partyId
 RETURN pos.id AS positionId, p.id AS personId, p.name AS personName, p.photoUrl AS photoUrl,
-       partyAbbreviation, toString(t.startDate) AS startDate, toString(t.endDate) AS endDate,
+       partyAbbreviation, partyId, t.tenureId AS tenureId, toString(t.startDate) AS startDate, toString(t.endDate) AS endDate,
        coalesce(t.startDateApproximate, false) AS startDateApproximate, t.mechanism AS mechanism
 `;
 
@@ -224,14 +225,18 @@ export class GraphService {
       this.executeQuery<RawTenure>(SUBGRAPH_TENURES_CYPHER, { ids: nodes.filter((n) => n.kind === "office").map((n) => n.id) }, true),
     ]);
     const rootId = by === "id" ? start : nodes.find((n) => n.kind === "institution" && n.slug === start)?.id ?? null;
-    return buildTemporalGraph({ nodes, edges, tenures }, date, rootId);
+    // Story 8.5: filtered here, after any query cache, so a hide applies at once. A hidden root is a missing node.
+    const s = await loadSuppressions(["Institution", "Position", "Tenure", "Person", "PoliticalParty"]);
+    const raw = suppressSubgraph(s, { nodes, edges, tenures });
+    if (rootId && !raw.nodes.some((n) => n.id === rootId)) return null;
+    return buildTemporalGraph(raw, date, rootId);
   }
 
   /** National-layer graph centered on the PM, resolved at `date` (YYYY-MM-DD). Empty if the PM node is missing. */
   static async getTemporalSubgraph(date: string, depth = 2): Promise<TemporalGraph> {
     const graph = await this.loadSubgraph("slug", "pm", depth, true, date);
     if (graph) return graph;
-    console.warn("[GraphService] No Institution with slug 'pm' in Neo4j; returning an empty graph. Run scripts/seed-neo4j.ts.");
+    console.warn("[GraphService] No visible Institution with slug 'pm' (missing in Neo4j, or hidden); returning an empty graph.");
     return { nodes: [], edges: [], resolvedDate: date, tenures: [], rootId: null };
   }
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const prisma = vi.hoisted(() => ({
+  suppression: { findMany: async () => [] }, // Story 8.5: nothing hidden
   position: { findFirst: vi.fn() }, institution: { findUnique: vi.fn() }, person: { findUnique: vi.fn() },
 }));
 vi.mock("@/lib/db", () => ({ prisma }));

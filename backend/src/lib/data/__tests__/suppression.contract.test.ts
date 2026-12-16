@@ -1,0 +1,340 @@
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import type { FastifyInstance } from "fastify";
+
+// Story 8.5, AC 4 (the CI gate): every lib/data export is classified; every Fact reader, view endpoint, Fact API route,
+// the discovery service, the Power Explorer graph and Ask leave out a hidden Fact. Hidden fixtures are named "HIDDEN";
+// visible ones have ids "v-*". A new lib/data export fails until it is classified here.
+
+// ── A Prisma stand-in: scalar-equality / `in` / NOT where, Prisma-like select/include projection, nothing else ─────
+const fake = vi.hoisted(() => {
+  type Row = Record<string, unknown>;
+  const rows: Record<string, Row[]> = {};
+  const isRel = (v: unknown) =>
+    v !== null && typeof v === "object" && !(v instanceof Date) && !(Array.isArray(v) && v.every((x) => typeof x !== "object"));
+  type Args = { where?: Row; select?: Row; include?: Row };
+  const sub = (v: unknown, a: Args): unknown =>
+    v == null ? v : Array.isArray(v) ? v.map((x) => project(x as Row, a)) : project(v as Row, a);
+  const project = (r: Row, a: Args = {}): Row => {
+    const out: Row = {};
+    if (a.select) {
+      for (const [k, v] of Object.entries(a.select)) if (v) out[k] = v === true ? r[k] : sub(r[k], v as Args);
+      return out;
+    }
+    for (const [k, v] of Object.entries(r)) if (!isRel(v)) out[k] = v;
+    for (const [k, v] of Object.entries(a.include ?? {})) if (v) out[k] = sub(r[k], v === true ? {} : (v as Args));
+    return out;
+  };
+  const ok = (r: Row, w: Row = {}): boolean => Object.entries(w).every(([k, v]) => {
+    if (v === undefined) return true;
+    if (k === "NOT") return !ok(r, v as Row);
+    if (k === "OR") return (v as Row[]).some((w) => ok(r, w));
+    if (v === null) return r[k] == null;
+    if (typeof v !== "object" || v instanceof Date) return r[k] === v;
+    if ("in" in (v as Row)) return ((v as { in: unknown[] }).in).includes(r[k]);
+    return true; // contains, gt, relation filters: not modelled
+  });
+  const model = (name: string) => {
+    const t = () => rows[name] ?? [];
+    return {
+      findMany: async (a: Args = {}) => t().filter((r) => ok(r, a.where)).map((r) => project(r, a)),
+      findFirst: async (a: Args = {}) => { const r = t().find((x) => ok(x, a.where)); return r ? project(r, a) : null; },
+      findUnique: async (a: Args = {}) => { const r = t().find((x) => ok(x, a.where)); return r ? project(r, a) : null; },
+      count: async (a: Args = {}) => t().filter((r) => ok(r, a.where)).length,
+    };
+  };
+  const prisma = new Proxy({} as Record<string, unknown>, {
+    get: (_, name: string) => name === "$transaction" ? (ops: Promise<unknown>[]) => Promise.all(ops) : model(name),
+  });
+  return { rows, prisma };
+});
+vi.mock("@/lib/db", () => ({ prisma: fake.prisma }));
+// Ask: no Redis, no audit DB, no stored cards; generation and retrieval are the real offline path.
+vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: async () => ({ blocked: false, headers: {} }) }));
+vi.mock("@/lib/audit/service", () => ({ auditEvent: async () => undefined }));
+vi.mock("@/lib/answer/store", () => ({ findByKey: async () => null, findBySlug: async () => null, saveCard: async (_k: string, c: unknown) => c }));
+
+import { testApp } from "@/routes/__tests__/helpers";
+import { DiscoveryService } from "@/lib/services/discovery.service";
+import { GraphService } from "@/lib/services/graph.service";
+import * as constitution from "../constitution";
+import * as elections from "../elections";
+import * as institutions from "../institutions";
+import * as judiciary from "../judiciary";
+import * as jurisdiction from "../jurisdiction";
+import * as parties from "../parties";
+import * as profiles from "../profiles";
+import * as provenance from "../provenance";
+import * as representatives from "../representatives";
+import * as tenure from "../tenure";
+import * as timeline from "../timeline";
+
+// ── Fixtures: a visible and a hidden row per Fact entity, linked across, plus field suppressions ─────────────────
+const D = "2020-06-01";
+const at = (y: number) => new Date(`${y}-01-01`);
+const party = { v: { id: "v-party", name: "Visible party", abbreviation: "V", color: "#000", members: [] as unknown[], _count: { members: 2 } },
+  h: { id: "h-party", name: "HIDDEN party", abbreviation: "H", color: "#000", members: [] as unknown[], _count: { members: 0 } } };
+const inst = {
+  v: { id: "v-inst", slug: "v", name: "Visible inst", type: "body", branch: "executive", level: "central", description: "d",
+    establishedOn: null, abolishedOn: null, constitutionalBasis: null, powerStatements: null, appointedBy: null, removableBy: null,
+    _count: { children: 1 }, children: [] as unknown[], parent: null as unknown, positions: [] as unknown[] },
+  h: { id: "h-inst", slug: "h", name: "HIDDEN inst", type: "body", branch: "executive", level: "central", description: "HIDDEN",
+    establishedOn: null, abolishedOn: null, constitutionalBasis: null, powerStatements: null, appointedBy: null, removableBy: null,
+    _count: { children: 0 }, children: [], parent: null, positions: [] },
+};
+const pos = {
+  v: { id: "v-pos", title: "Visible office", seatNo: null, layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
+    constitutionalBasis: "HIDDEN basis", powerStatements: null, appointedBy: null, removableBy: null, tenures: [] as unknown[] },
+  h: { id: "h-pos", title: "HIDDEN office", seatNo: null, layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
+    constitutionalBasis: null, powerStatements: null, appointedBy: null, removableBy: null, tenures: [] },
+};
+const personBase = { designation: "MP", state: "S", stateCode: "S", constituency: "C", chamber: "lok_sabha", thumbnailUrl: null,
+  assets: null, criminalCases: null, socialLinks: null, profile: null, level: "central",
+  elections: [], partyHistory: [], roles: [], electionResults: [] };
+const person = {
+  // photoUrl is field-suppressed on the visible Person.
+  v: { ...personBase, id: "v-person", name: "Visible person", photoUrl: "HIDDEN.jpg", partyId: "h-party", party: party.h, tenures: [] as unknown[] },
+  h: { ...personBase, id: "h-person", name: "HIDDEN person", photoUrl: null, partyId: "v-party", party: party.v, tenures: [] as unknown[] },
+};
+type Linked = { id: string } & Record<string, unknown>;
+const ten = (id: string, start: number, p: Linked, o: Linked, mechanism = "election") => ({
+  id, personId: p.id, positionId: o.id, startDate: at(start), endDate: null, startDateApproximate: false, mechanism,
+  sourceId: null, source: null, sourceUpdatedAt: null, lastCheckedAt: null, person: p, position: o,
+});
+const tenures = {
+  v: ten("v-ten", 2000, person.v, pos.v),
+  hiddenPerson: ten("v-ten2", 2010, person.h, pos.v), // a visible Tenure whose holder is hidden: must drop
+  hiddenOffice: ten("v-ten3", 2001, person.v, pos.h), // a visible Tenure of a hidden Office: must drop
+  h: ten("h-ten", 2015, person.v, pos.v, "HIDDEN"),
+};
+person.v.tenures = [tenures.v, tenures.hiddenOffice, tenures.h];
+person.h.tenures = [tenures.hiddenPerson];
+pos.v.tenures = [tenures.v, tenures.hiddenPerson, tenures.h];
+inst.v.children = [inst.h];
+inst.v.parent = inst.h;
+inst.v.positions = [pos.v, pos.h];
+party.v.members = [person.v, person.h];
+const court = { v: { id: "v-court", name: "Visible court", type: "supreme", cases: [] as unknown[] }, h: { id: "h-court", name: "HIDDEN court", type: "high", cases: [] } };
+const lcase = {
+  v: { id: "v-case", name: "Visible case", year: 1973, summary: "s", citation: "c", significance: "s", impact: "i", court: court.h, articlesInterpreted: [] },
+  h: { id: "h-case", name: "HIDDEN case", year: 1980, summary: "HIDDEN", citation: "c", significance: "s", impact: "i", court: court.v, articlesInterpreted: [] },
+};
+court.v.cases = [lcase.v, lcase.h];
+const pair = (fields: (v: boolean) => Record<string, unknown>, model: string) =>
+  [{ id: `v-${model}`, ...fields(true) }, { id: `h-${model}`, ...fields(false) }];
+const N = (v: boolean) => (v ? "Visible" : "HIDDEN");
+
+const HIDDEN_WHOLE: [string, string][] = [
+  ["Person", "h-person"], ["Tenure", "h-ten"], ["Position", "h-pos"], ["Institution", "h-inst"], ["PoliticalParty", "h-party"],
+  ["Court", "h-court"], ["LandmarkCase", "h-case"], ["ElectionSummary", "h-es"], ["PartyElectionResult", "h-per"],
+  ["StateElectionResult", "h-ser"], ["StateAssemblyElection", "h-sae"], ["StateUT", "h-sut"], ["TimelineEvent", "h-ev"],
+  ["Ministry", "h-min"], ["BureaucraticLevel", "h-bl"], ["CivilService", "h-cs"], ["Jurisdiction", "h-j"],
+];
+Object.assign(fake.rows, {
+  suppression: [
+    ...HIDDEN_WHOLE.map(([entityType, entityId]) => ({ entityType, entityId, field: "*" })),
+    { entityType: "Person", entityId: "v-person", field: "photoUrl" },
+    { entityType: "Position", entityId: "v-pos", field: "constitutionalBasis" },
+  ],
+  politicalParty: [party.v, party.h], institution: [inst.v, inst.h], position: [pos.v, pos.h], person: [person.v, person.h],
+  tenure: Object.values(tenures), court: [court.v, court.h], landmarkCase: [lcase.v, lcase.h],
+  constitutionArticle: [{ id: "a1", number: "1", title: "Art", text: "t", category: "c", cases: [lcase.v, lcase.h], amendments: [], part: { id: "p1", number: 1 } }],
+  electionSummary: pair((v) => ({ type: "lok_sabha", year: 2024, majorWinner: N(v), totalSeats: 543, majorSeats: 1, turnout: 1 }), "es"),
+  partyElectionResult: pair((v) => ({ type: "lok_sabha", year: 2024, party: N(v), color: "#000", seats: 1, voteShare: 1 }), "per"),
+  stateElectionResult: pair((v) => ({ type: "lok_sabha", year: 2024, state: N(v), code: "X", seats: 1, alliance: "NDA" }), "ser"),
+  stateAssemblyElection: pair((v) => ({ state: N(v), year: 2024, totalSeats: 1, winner: N(v) }), "sae"),
+  stateUT: pair((v) => ({ code: v ? "VS" : "HS", name: N(v), lsSeats: 1, assemblySeats: 1 }), "sut"),
+  timelineEvent: pair((v) => ({ title: N(v), date: at(1950), displayDate: "1950", description: "d", category: "constitution", significance: "s" }), "ev"),
+  ministry: pair((v) => ({ name: N(v) }), "min"),
+  bureaucraticLevel: pair((v) => ({ hierarchy: "central_secretariat", level: 1, title: N(v), description: "d" }), "bl"),
+  civilService: pair((v) => ({ name: N(v), description: "d", exam: "e", cadre: "c" }), "cs"),
+  jurisdiction: pair((v) => ({ code: v ? "V" : "H", name: N(v), aliases: [] }), "j"),
+});
+
+// ── Classification ───────────────────────────────────────────────────────────────────────────────────────────────
+type Check = { visible: (() => Promise<unknown>)[]; hidden?: (() => Promise<unknown>)[]; absentKeys?: string[] };
+const map = async (m: Promise<Map<string, unknown>>) => Object.fromEntries(await m);
+const FACT_READERS: Record<string, Check> = {
+  "constitution.getArticles": { visible: [() => constitution.getArticles()] },
+  "constitution.getArticleByNumber": { visible: [() => constitution.getArticleByNumber("1")] },
+  "constitution.searchArticles": { visible: [() => constitution.searchArticles("x")] },
+  "constitution.getLandmarkCases": { visible: [() => constitution.getLandmarkCases()] },
+  "constitution.searchCases": { visible: [() => constitution.searchCases("x")] },
+  "constitution.listLandmarkCases": { visible: [() => constitution.listLandmarkCases(undefined, 10, 0)] },
+  "constitution.getLandmarkCaseList": { visible: [() => constitution.getLandmarkCaseList(10)] },
+  "constitution.searchCasesBrief": { visible: [() => constitution.searchCasesBrief("x")] },
+  "constitution.getLandmarkCasesForView": { visible: [() => constitution.getLandmarkCasesForView()] },
+  "constitution.withVisibleCases": { visible: [() => constitution.withVisibleCases([{ id: "v-a", cases: [{ id: "v-case", name: "Visible case" }, { id: "h-case", name: "HIDDEN case" }] }])] },
+  "elections.getElectionSummaries": { visible: [() => elections.getElectionSummaries()] },
+  "elections.getPartyElectionResults": { visible: [() => elections.getPartyElectionResults()] },
+  "elections.getLatestPartyResults": { visible: [() => elections.getLatestPartyResults()] },
+  "elections.getRecentPartyResults": { visible: [() => elections.getRecentPartyResults(10)] },
+  "elections.getStateUTs": { visible: [() => elections.getStateUTs()] },
+  "elections.getStateByCode": { visible: [() => elections.getStateByCode("VS")], hidden: [() => elections.getStateByCode("HS")] },
+  "elections.getAssemblyStateNames": { visible: [async () => ({ names: await elections.getAssemblyStateNames(), id: "v-" })] },
+  "elections.getElectionsViewData": { visible: [async () => ({ ...(await elections.getElectionsViewData()), id: "v-" })] },
+  "institutions.listInstitutions": { visible: [() => institutions.listInstitutions({}, 10, 0)] },
+  "institutions.getInstitutionBySlug": { visible: [() => institutions.getInstitutionBySlug("v")], hidden: [() => institutions.getInstitutionBySlug("h")] },
+  "institutions.getInstitutionTree": { visible: [() => institutions.getInstitutionTree()] },
+  "institutions.getMinistries": { visible: [() => institutions.getMinistries()] },
+  "institutions.getBureaucraticLevels": { visible: [() => institutions.getBureaucraticLevels("central_secretariat")] },
+  "institutions.getCivilServices": { visible: [() => institutions.getCivilServices()] },
+  "institutions.getBureaucracyViewData": { visible: [() => institutions.getBureaucracyViewData()] },
+  "judiciary.getCourts": { visible: [() => judiciary.getCourts()] },
+  "judiciary.getCourtsForView": { visible: [() => judiciary.getCourtsForView()] },
+  "judiciary.getCourtByName": { visible: [() => judiciary.getCourtByName("Visible court")], hidden: [() => judiciary.getCourtByName("HIDDEN court")] },
+  "jurisdiction.getJurisdictionByCode": { visible: [() => jurisdiction.getJurisdictionByCode("V")], hidden: [() => jurisdiction.getJurisdictionByCode("H")] },
+  "jurisdiction.getJurisdictionChildren": { visible: [() => jurisdiction.getJurisdictionChildren("IN")] },
+  "parties.getAllParties": { visible: [() => parties.getAllParties()] },
+  "parties.getPartyByAbbreviation": { visible: [() => parties.getPartyByAbbreviation("V")], hidden: [() => parties.getPartyByAbbreviation("H")] },
+  "parties.getPartyWithMembers": { visible: [() => parties.getPartyWithMembers("V")], hidden: [() => parties.getPartyWithMembers("H")] },
+  "parties.listParties": { visible: [() => parties.listParties(10, 0)] },
+  "parties.getPartiesForView": { visible: [() => parties.getPartiesForView()] },
+  "profiles.getOfficeProfile": {
+    visible: [() => profiles.getOfficeProfile("v-pos", D), () => profiles.getOfficeProfile("v-inst", D)],
+    hidden: [() => profiles.getOfficeProfile("h-pos", D), () => profiles.getOfficeProfile("h-inst", D)],
+  },
+  "profiles.getPersonProfile": { visible: [() => profiles.getPersonProfile("v-person", D)], hidden: [() => profiles.getPersonProfile("h-person", D)] },
+  "provenance.tenureProvenance": { visible: [() => map(provenance.tenureProvenance(["v-ten", "h-ten"]))], absentKeys: ["h-ten"] },
+  "representatives.getRepresentativeById": {
+    visible: [() => representatives.getRepresentativeById("v-person")], hidden: [() => representatives.getRepresentativeById("h-person")],
+  },
+  "representatives.findPartyId": { visible: [() => representatives.findPartyId("V")], hidden: [() => representatives.findPartyId("H")] },
+  "representatives.listRepresentatives": { visible: [() => representatives.listRepresentatives({}, 10, 0)] },
+  "tenure.getTenuresForPerson": { visible: [() => tenure.getTenuresForPerson("v-person")] },
+  "tenure.getActiveTenuresForPositions": { visible: [() => map(tenure.getActiveTenuresForPositions(["v-pos"], new Date(D)))] },
+  "tenure.getActivePositionForPerson": { visible: [() => tenure.getActivePositionForPerson("v-person", new Date(D))] },
+  "timeline.getTimelineEvents": { visible: [() => timeline.getTimelineEvents()] },
+  "timeline.listTimelineEvents": { visible: [() => timeline.listTimelineEvents(undefined, 10, 0)] },
+  "timeline.getTimelineViewEvents": { visible: [() => timeline.getTimelineViewEvents()] },
+};
+const EDITORIAL = "editorial explainer written by the project (not a Fact, Open Question 1)";
+const NOT_FACT: Record<string, string> = {
+  "citizen.*": EDITORIAL, "learn.*": EDITORIAL, "simulator.*": EDITORIAL,
+  "constitution.getConstitutionParts": EDITORIAL, "constitution.getAmendments": EDITORIAL,
+  "constitution.searchAmendments": EDITORIAL, "constitution.getWrits": EDITORIAL,
+  "parties.getIdeologySpectrum": EDITORIAL,
+  "accountability.*": "parsers of raw JSON; their caller (profiles.getPersonProfile, DiscoveryService) applies Person field suppression first",
+  "power-statements.*": "parser of raw JSON; profiles.getOfficeProfile applies Position field suppression first",
+  "tenure-rules.*": "pure date rules", "tenure.resolvePersonActiveTenure": "pure (re-export of tenure-rules)",
+  "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
+  "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
+  "jurisdiction.closeJurisdiction": "a write, not a reader",
+  "suppression.*": "the suppression layer itself",
+};
+
+const DATA_DIR = join(__dirname, "..");
+const SRC = join(__dirname, "../../..");
+const FACT_MODELS = ["person", "tenure", "position", "institution", "politicalParty", "electionSummary", "partyElectionResult",
+  "stateElectionResult", "stateAssemblyElection", "stateUT", "court", "landmarkCase", "timelineEvent", "ministry",
+  "bureaucraticLevel", "civilService", "jurisdiction"];
+const noLeak = (label: string, result: unknown) => {
+  const json = JSON.stringify(result ?? null);
+  expect(json, `${label} leaks a hidden Fact`).not.toContain("HIDDEN");
+  return json;
+};
+
+describe("lib/data exports are all classified", () => {
+  const files = readdirSync(DATA_DIR).filter((f) => f.endsWith(".ts"));
+  it.each(files)("%s", async (file) => {
+    const name = file.replace(/\.ts$/, "");
+    const mod = await import(`../${name}`);
+    for (const [exp, v] of Object.entries(mod)) {
+      if (typeof v !== "function") continue;
+      const key = `${name}.${exp}`;
+      expect(key in FACT_READERS || key in NOT_FACT || `${name}.*` in NOT_FACT,
+        `classify ${key} in suppression.contract.test.ts`).toBe(true);
+    }
+  });
+});
+
+describe("Fact readers leave out hidden Facts", () => {
+  it.each(Object.keys(FACT_READERS))("%s", async (key) => {
+    const { visible, hidden = [], absentKeys = [] } = FACT_READERS[key];
+    for (const call of visible) {
+      const result = await call();
+      const json = noLeak(key, result);
+      expect(json, `${key} returned no visible row`).toContain("v-");
+      for (const k of absentKeys) expect(result).not.toHaveProperty(k);
+    }
+    for (const call of hidden) expect(await call(), `${key} on a hidden row`).toBeNull();
+  });
+});
+
+describe("services", () => {
+  it("DiscoveryService leaves out hidden Persons and parties, nulls hidden fields", async () => {
+    for (const r of [
+      await DiscoveryService.findRepresentativesByState("S"),
+      await DiscoveryService.findRepresentativesByConstituency("C"),
+      await DiscoveryService.getRepresentativeProfile("v-person"),
+    ]) expect(noLeak("discovery", r)).toContain("v-person");
+    expect(await DiscoveryService.getRepresentativeProfile("h-person")).toBeNull();
+  });
+
+  it("GraphService drops hidden Offices, Institutions, Tenures and holders after the query, nulls hidden fields", async () => {
+    // executeQuery's cache sits before the filter: a fresh row set per call stands for cached or live data alike.
+    const spy = vi.spyOn(GraphService as unknown as { executeQuery: (c: string) => Promise<unknown[]> }, "executeQuery")
+      .mockImplementation(async (cypher: string) => {
+        if (cypher.includes("HOLDS_POSITION")) return [
+          { positionId: "v-pos", personId: "v-person", personName: "Visible person", photoUrl: "HIDDEN.jpg", partyAbbreviation: "H", partyId: "h-party", startDate: "2000-01-01", endDate: null, startDateApproximate: false, mechanism: null, tenureId: "v-ten" },
+          { positionId: "v-pos", personId: "h-person", personName: "HIDDEN person", photoUrl: null, partyAbbreviation: null, startDate: "2010-01-01", endDate: null, startDateApproximate: false, mechanism: null, tenureId: "v-ten2" },
+          { positionId: "v-pos", personId: "v-person", personName: "Visible person", photoUrl: null, partyAbbreviation: null, startDate: "2015-01-01", endDate: null, startDateApproximate: false, mechanism: "HIDDEN", tenureId: "h-ten" },
+        ];
+        if (cypher.includes("type(r) AS rel")) return [
+          { source: "v-pos", rel: "PART_OF", target: "pm", basis: null }, { source: "h-pos", rel: "PART_OF", target: "pm", basis: null },
+          { source: "x-pos", rel: "PART_OF", target: "h-inst", basis: null }, { source: "h-inst", rel: "REPORTS_TO", target: "pm", basis: null },
+        ];
+        return [
+          { id: "pm", kind: "institution", label: "Visible PMO", basis: null, establishedOn: null, abolishedOn: null, slug: "pm" },
+          { id: "v-pos", kind: "office", label: "Visible office", basis: "HIDDEN basis", establishedOn: null, abolishedOn: null },
+          { id: "h-pos", kind: "office", label: "HIDDEN office", basis: null, establishedOn: null, abolishedOn: null },
+          { id: "h-inst", kind: "institution", label: "HIDDEN inst", basis: null, establishedOn: null, abolishedOn: null },
+          { id: "x-pos", kind: "office", label: "HIDDEN office of a hidden inst", basis: null, establishedOn: null, abolishedOn: null },
+        ];
+      });
+    const g = await GraphService.getTemporalSubgraph(D);
+    expect(noLeak("graph", g)).toContain("v-pos");
+    expect(g.nodes.map((n) => n.id).sort()).toEqual(["pm", "v-pos"]);
+    expect(await GraphService.expandNode("h-pos", D)).toBeNull();
+    spy.mockRestore();
+  });
+});
+
+describe("routes", () => {
+  let app: FastifyInstance;
+  beforeAll(async () => { app = await testApp(); });
+  afterAll(async () => { await app.close(); });
+
+  const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? (f === "__tests__" ? [] : walk(p)) : p.endsWith(".ts") ? [p] : [];
+  });
+  const factAccess = new RegExp(`prisma\\.(${FACT_MODELS.join("|")})\\.`);
+
+  it("no route queries a Fact table with Prisma (P3: routes go through lib/data readers)", () => {
+    const offenders = walk(join(SRC, "routes")).filter((f) => factAccess.test(readFileSync(f, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+
+  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}`);
+  const API = ["/api/representatives", "/api/representatives?id=ckxyz1234567890abcdefghij", "/api/parties", "/api/parties?abbr=V",
+    "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
+    "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",
+    "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person"];
+  it.each([...views, ...API])("GET %s leaves out hidden Facts", async (url) => {
+    const res = await app.inject({ method: "GET", url });
+    expect(res.statusCode, res.body).toBeLessThan(500);
+    noLeak(url, res.body);
+  });
+
+  it("Ask reads no Fact table; its answer carries no hidden Fact", async () => {
+    const files = [join(SRC, "routes/ask.ts"), ...walk(join(SRC, "lib/answer")), ...walk(join(SRC, "lib/rag"))];
+    const offenders = files.filter((f) => factAccess.test(readFileSync(f, "utf8")) || /lib\/data\//.test(readFileSync(f, "utf8")));
+    // Epic 12 (Ask intents over the DB) must read through lib/data readers and extend this test.
+    expect(offenders).toEqual([]);
+    const res = await app.inject({ method: "POST", url: "/api/ask", payload: { question: "who holds the Visible office" } });
+    expect(res.statusCode).toBe(200);
+    noLeak("/api/ask", res.body);
+  });
+});

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import type { FastifyInstance } from "fastify";
 
 const prisma = vi.hoisted(() => ({
+  suppression: { findMany: async () => [] }, // Story 8.5: nothing hidden
   constitutionPart:    { findMany: vi.fn() },
   constitutionArticle: { findMany: vi.fn(), count: vi.fn() },
   amendment:           { findMany: vi.fn(), count: vi.fn() },

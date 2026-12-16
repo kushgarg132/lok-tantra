@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const prisma = vi.hoisted(() => ({ tenure: { findMany: vi.fn() } }));
+const prisma = vi.hoisted(() => ({ suppression: { findMany: async () => [] }, tenure: { findMany: vi.fn() } }));
 vi.mock("@/lib/db", () => ({ prisma }));
 
 import { buildProvenance, tenureProvenance } from "../provenance";

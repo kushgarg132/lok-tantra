@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-const prisma = vi.hoisted(() => ({ stateUT: { findMany: vi.fn() } }));
+const prisma = vi.hoisted(() => ({ suppression: { findMany: async () => [] }, stateUT: { findMany: vi.fn() } }));
 vi.mock("@/lib/db", () => ({ prisma }));
 
 import { testApp } from "./helpers";
@@ -21,7 +21,7 @@ describe("GET /api/views/representatives", () => {
     expect(res.json()).toEqual({ states: ["Bihar", "Delhi"] });
     expect(prisma.stateUT.findMany).toHaveBeenCalledWith({
       where: { assemblySeats: { gt: 0 } },
-      select: { name: true },
+      select: { id: true, name: true }, // id: for suppression (Story 8.5), not sent
       orderBy: { name: "asc" },
     });
   });

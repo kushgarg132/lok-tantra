@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/db";
+import { loadSuppressions } from "@/lib/data/suppression";
 import { freshness, type Freshness } from "@shared/freshness";
 import { copy } from "@shared/copy";
 import type { PositionLayer, PositionTier, Provenance } from "@/types/provenance";
 
 // Story 8.4 (P1, AC 6): Provenance objects for Facts, and their freshness from the Position's Layer and Tier.
-// Seam for Story 8.5: fact reads here will be wrapped by withSuppression(); nothing is suppressed yet.
 
 type SourceRow = { id: string; name: string; publisher: string | null; url: string; licence: string | null; permissionStatus: string };
 
@@ -23,10 +23,11 @@ export function buildProvenance(src: SourceRow | null, sourceUpdatedAt: Date | n
   };
 }
 
-/** One query for many Tenures: provenance plus freshness (§6.3) per Tenure id. Unknown ids are absent from the map. */
+/** One query for many Tenures: provenance plus freshness (§6.3) per Tenure id. Unknown and hidden (Story 8.5) ids are absent. */
 export async function tenureProvenance(tenureIds: string[], now = new Date()) {
   const out = new Map<string, { provenance: Provenance | null; freshness: Freshness }>();
   if (!tenureIds.length) return out;
+  const s = await loadSuppressions(["Tenure"]);
   const rows = await prisma.tenure.findMany({
     where: { id: { in: tenureIds } },
     select: {
@@ -36,6 +37,7 @@ export async function tenureProvenance(tenureIds: string[], now = new Date()) {
     },
   });
   for (const t of rows) {
+    if (s.has("Tenure", t.id)) continue;
     if (!t.position.layer || !t.position.tier) throw new Error(`Position of Tenure ${t.id} has no layer/tier (Story 8.3 backfill)`);
     out.set(t.id, {
       provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt),

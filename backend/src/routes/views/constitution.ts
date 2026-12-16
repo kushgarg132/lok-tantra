@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "@/lib/db";
+import { getLandmarkCasesForView } from "@/lib/data/constitution";
 import type { ConstitutionView } from "@/types/views/constitution";
 
 // 1st, 2nd, 3rd, 11th, 12th, 13th, 21st, 42nd (the page's old version said "42th").
@@ -30,13 +31,7 @@ export const constitutionView: FastifyPluginAsyncZod = async (app) => {
         },
         orderBy: { number: "asc" },
       }),
-      prisma.landmarkCase.findMany({
-        select: {
-          id: true, name: true, citation: true, year: true, summary: true, significance: true, impact: true,
-          articlesInterpreted: { select: { number: true } },
-        },
-        orderBy: { year: "asc" },
-      }),
+      getLandmarkCasesForView(),
     ]);
 
     return {
@@ -46,8 +41,9 @@ export const constitutionView: FastifyPluginAsyncZod = async (app) => {
         title: `${ordinal(a.number)} Amendment`,
         articlesAmended: articlesAffected.map((x) => x.number),
       })),
-      cases: cases.map(({ articlesInterpreted, ...c }) => ({
-        ...c,
+      // The judiciary view's rows; this page shows article numbers only, in the old key order.
+      cases: cases.map(({ articlesInterpreted, id, name, citation, year, summary, significance, impact }) => ({
+        id, name, citation, year, summary, significance, impact,
         articlesInterpreted: articlesInterpreted.map((x) => x.number),
       })),
     } satisfies ConstitutionView;

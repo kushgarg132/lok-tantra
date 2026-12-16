@@ -1,4 +1,5 @@
 import type { Client } from "@elastic/elasticsearch";
+import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { IDX } from "../indices";
 import { embedTexts } from "../embeddings";
 import type { IndexedDocument } from "../types";
@@ -133,10 +134,11 @@ export async function indexElections(client: Client): Promise<{ indexed: number 
   // ── 4. DB — ElectionSummary (historical) ─────────────────────────────────
   try {
     // ElectionSummary: year, type, totalSeats, majorWinner, majorSeats, turnout
-    const summaries = await prisma.electionSummary.findMany({
+    // Story 8.5: hidden rows are not indexed.
+    const summaries = withSuppression(await loadSuppressions(["ElectionSummary"]), "ElectionSummary", await prisma.electionSummary.findMany({
       orderBy: { year: "desc" },
       take: 200,
-    });
+    }));
 
     const dbDocs: IndexedDocument[] = summaries.map((s) => ({
       id:      `election-summary-${s.id}`,
@@ -160,10 +162,11 @@ export async function indexElections(client: Client): Promise<{ indexed: number 
     }));
 
     // Also index party-level results
-    const partyResults = await prisma.partyElectionResult.findMany({
+    // Story 8.5: hidden rows are not indexed.
+    const partyResults = withSuppression(await loadSuppressions(["PartyElectionResult"]), "PartyElectionResult", await prisma.partyElectionResult.findMany({
       orderBy: [{ year: "desc" }, { seats: "desc" }],
       take: 300,
-    });
+    }));
 
     const partyDbs: IndexedDocument[] = partyResults.map((r) => ({
       id:      `party-result-${r.id}`,

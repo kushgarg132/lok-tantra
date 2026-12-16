@@ -2,6 +2,7 @@ import { getESClient } from "./client";
 import { embedText } from "./embeddings";
 import { IDX } from "./indices";
 import { detectIntent, retrieveRelevantChunks } from "@/lib/rag/knowledge";
+import { loadSuppressions, type FactEntity } from "@/lib/data/suppression";
 import type {
   SearchOptions, SearchResponse, SearchHit, SearchDomain, IndexedDocument,
 } from "./types";
@@ -155,6 +156,22 @@ function fuseFallback(q: string, limit: number): SearchHit[] {
   }));
 }
 
+// ── Suppression (Story 8.5) ───────────────────────────────────────────────────
+// Doc id prefixes of DB rows (indexers/*); other docs come from static explainers. Filtering hits here means a hide
+// applies before the next reindex, and the RAG answer (rag-pipeline) never sees a hidden Fact.
+const HIT_ENTITY: [string, FactEntity][] = [
+  ["person-", "Person"], ["inst-db-", "Institution"], ["ministry-", "Ministry"], ["case-", "LandmarkCase"],
+  ["election-summary-", "ElectionSummary"], ["party-result-", "PartyElectionResult"],
+];
+
+export async function visibleHits(hits: SearchHit[]): Promise<SearchHit[]> {
+  const s = await loadSuppressions(HIT_ENTITY.map(([, e]) => e));
+  return hits.filter((h) => {
+    const m = HIT_ENTITY.find(([prefix]) => h.id.startsWith(prefix));
+    return !m || !s.has(m[1], h.id.slice(m[0].length));
+  });
+}
+
 // ── Public API ────────────────────────────────────────────────────────────────
 export async function search(opts: SearchOptions): Promise<SearchResponse> {
   const {
@@ -198,6 +215,7 @@ export async function search(opts: SearchOptions): Promise<SearchResponse> {
       ]);
       hits = rrfMerge(bm25, knn);
     }
+    hits = await visibleHits(hits);
 
     return {
       hits:   hits.slice(0, limit),

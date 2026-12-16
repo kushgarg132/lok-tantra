@@ -1075,6 +1075,22 @@ model SourceSnapshot {
   @@unique([source, key])
 }
 
+/// Hidden Facts (Story 8.5, D14). Read only by lib/data/suppression.ts; written by Story 8.6 (admin hide).
+/// No FK on entityId: polymorphic, and a suppression may outlive or predate its row. Deleting a row is the undo.
+model Suppression {
+  id         String   @id @default(cuid())
+  entityType String // Prisma model name (P5), e.g. "Person", "Tenure"
+  entityId   String
+  field      String // a field of that model (e.g. "photoUrl", "assets"), or "*" for the whole row
+  reason     String
+  noticeRef  String? // legal notice / court order / error report reference
+  createdBy  String // user id or "system"
+  createdAt  DateTime @default(now())
+
+  @@unique([entityType, entityId, field])
+  @@index([entityType])
+}
+
 /// Other spellings of a Person's name (Story 8.4, P8). Person.name stays as the primary Source spells it.
 model PersonAlias {
   id        String   @id @default(cuid())

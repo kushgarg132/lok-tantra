@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Story 8.3 review: Office readers skip seat Positions; closeJurisdiction never reopens or moves a close.
 const prisma = vi.hoisted(() => ({
+  suppression: { findMany: async () => [] }, // Story 8.5: nothing hidden
   institution: { findUnique: vi.fn(), findMany: vi.fn() },
   jurisdiction: { findUnique: vi.fn(), update: vi.fn() },
 }));

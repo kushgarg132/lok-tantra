@@ -1,38 +1,12 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { prisma } from "@/lib/db";
+import { getElectionsViewData } from "@/lib/data/elections";
 import type { ElectionsView, PartyYearRow, StateResult } from "@/types/views/elections";
 
 /** GET /views/elections: the props of frontend/src/app/elections/page.tsx. */
 export const electionsView: FastifyPluginAsyncZod = async (app) => {
   app.get("/views/elections", { schema: { querystring: z.object({}).strict() } }, async () => {
-    const [partyResults, history, stateResults, assemblyElections] = await Promise.all([
-      prisma.partyElectionResult.findMany({
-        where: { type: "lok_sabha" },
-        select: { year: true, party: true, color: true, seats: true, voteShare: true },
-        orderBy: [{ year: "desc" }, { seats: "desc" }],
-      }),
-      prisma.electionSummary.findMany({
-        where: { type: "lok_sabha" },
-        select: { year: true, totalSeats: true, majorWinner: true, majorSeats: true, turnout: true },
-        orderBy: { year: "asc" },
-      }),
-      prisma.stateElectionResult.findMany({
-        where: { year: 2024, type: "lok_sabha" },
-        select: {
-          state: true, code: true, seats: true, dominant: true, dominantColor: true, dominantSeats: true,
-          alliance: true, turnout: true, ndaSeats: true, indiaSeats: true, otherSeats: true,
-        },
-        orderBy: { seats: "desc" },
-      }),
-      prisma.stateAssemblyElection.findMany({
-        select: {
-          state: true, year: true, totalSeats: true, winner: true, winnerColor: true,
-          winnerSeats: true, runnerUp: true, runnerUpSeats: true, turnout: true,
-        },
-        orderBy: [{ year: "desc" }, { totalSeats: "desc" }],
-      }),
-    ]);
+    const { partyResults, history, stateResults, assemblyElections } = await getElectionsViewData();
 
     const latestYear = history[history.length - 1]?.year ?? 2024;
 

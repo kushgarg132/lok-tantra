@@ -1,14 +1,14 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { prisma } from "@/lib/db";
+import { getBureaucraticLevels, getCivilServices, getMinistries } from "@/lib/data/institutions";
 
 // Not paginated: every list here is bounded by design. Levels are unique per (hierarchy, level)
 // and the seed has 8 per hierarchy; civil services (4 seeded) and Union ministries (24 seeded)
 // are fixed sets of the Government of India that change rarely and stay well under 100.
-const central  = () => prisma.bureaucraticLevel.findMany({ where: { hierarchy: "central_secretariat" }, orderBy: { level: "asc" } });
-const district = () => prisma.bureaucraticLevel.findMany({ where: { hierarchy: "district_administration" }, orderBy: { level: "asc" } });
-const services = () => prisma.civilService.findMany({ orderBy: { name: "asc" } });
-const ministries = () => prisma.ministry.findMany({ orderBy: { name: "asc" } });
+const central  = () => getBureaucraticLevels("central_secretariat");
+const district = () => getBureaucraticLevels("district_administration");
+const services = getCivilServices;
+const ministries = getMinistries;
 
 export const bureaucracyRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/bureaucracy", {

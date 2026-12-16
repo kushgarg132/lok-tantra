@@ -1,64 +1,44 @@
 import { prisma } from "@/lib/db";
 import { getActivePositionForPerson } from "@/lib/data/tenure";
+import { loadSuppressions, notHidden, withSuppression, withNested } from "@/lib/data/suppression";
 
-export async function getRepresentatives(filters?: {
-  state?: string;
-  party?: string;
-  chamber?: string;
-  search?: string;
-}) {
-  const where: Record<string, unknown> = {};
+const LIST_SELECT = {
+  id: true, name: true, designation: true, state: true, constituency: true,
+  chamber: true, thumbnailUrl: true, photoUrl: true,
+  party: { select: { id: true, name: true, abbreviation: true, color: true } },
+} as const;
 
-  if (filters?.state) where.state = filters.state;
-  if (filters?.chamber) where.chamber = filters.chamber;
-  if (filters?.party) where.partyId = filters.party;
-
-  if (filters?.search) {
-    const q = filters.search;
-    return prisma.person.findMany({
-      where: {
-        ...where,
-        OR: [
-          { name: { contains: q, mode: "insensitive" } },
-          { constituency: { contains: q, mode: "insensitive" } },
-          { state: { contains: q, mode: "insensitive" } },
-        ],
-      },
-      include: { party: true },
-      orderBy: { name: "asc" },
-    });
-  }
-
-  return prisma.person.findMany({
-    where,
-    include: { party: true },
-    orderBy: { name: "asc" },
-  });
-}
-
+/** GET /representatives?id: the Person with party and current Office; null when unknown or hidden. */
 export async function getRepresentativeById(id: string) {
-  const person = await prisma.person.findUnique({
+  const s = await loadSuppressions(["Person", "PoliticalParty"]);
+  const person = withSuppression(s, "Person", await prisma.person.findUnique({
     where: { id },
     include: {
-      party: true,
-      electionResults: { include: { constituency: true } },
+      party: { select: { id: true, name: true, abbreviation: true, color: true, logoUrl: true } },
     },
-  });
-
+  }));
   if (!person) return null;
-
-  // Resolve current position via Tenure
   const currentPosition = await getActivePositionForPerson(id);
-
-  return { ...person, currentPosition };
+  return { ...withNested(s, "PoliticalParty", [person], "party")[0], currentPosition };
 }
 
-export async function getDistinctStates() {
-  const results = await prisma.person.findMany({
-    where: { state: { not: null } },
-    distinct: ["state"],
-    select: { state: true },
-    orderBy: { state: "asc" },
+/** Party id by abbreviation or name, for the list filter; a hidden party matches nothing. */
+export async function findPartyId(party: string) {
+  const s = await loadSuppressions(["PoliticalParty"]);
+  const row = await prisma.politicalParty.findFirst({
+    where: { OR: [{ abbreviation: party }, { name: party }] },
+    select: { id: true },
   });
-  return results.map((r) => r.state).filter(Boolean) as string[];
+  return row && !s.has("PoliticalParty", row.id) ? row.id : null;
+}
+
+/** GET /representatives: one page plus the total, hidden Persons left out of both. */
+export async function listRepresentatives(where: Record<string, unknown>, limit: number, offset: number) {
+  const s = await loadSuppressions(["Person", "PoliticalParty"]);
+  const w = notHidden(s, "Person", where);
+  const [rows, total] = await prisma.$transaction([
+    prisma.person.findMany({ where: w, select: LIST_SELECT, orderBy: { name: "asc" }, take: limit, skip: offset }),
+    prisma.person.count({ where: w }),
+  ]);
+  return { rows: withNested(s, "PoliticalParty", withSuppression(s, "Person", rows), "party"), total };
 }

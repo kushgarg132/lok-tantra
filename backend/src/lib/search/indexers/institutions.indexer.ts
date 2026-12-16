@@ -1,4 +1,5 @@
 import type { Client } from "@elastic/elasticsearch";
+import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { IDX } from "../indices";
 import { embedTexts } from "../embeddings";
 import type { IndexedDocument } from "../types";
@@ -58,13 +59,14 @@ export async function indexInstitutions(client: Client): Promise<{ indexed: numb
 
   // ── 3. DB Institutions ────────────────────────────────────────────────────
   try {
-    const institutions = await prisma.institution.findMany({
+    // Story 8.5: hidden rows are not indexed.
+    const institutions = withSuppression(await loadSuppressions(["Institution"]), "Institution", await prisma.institution.findMany({
       select: {
         id: true, name: true, slug: true, type: true, level: true,
         description: true, powers: true, parentId: true,
       },
       take: 500,
-    });
+    }));
 
     const dbDocs: IndexedDocument[] = institutions.map((inst) => ({
       id:      `inst-db-${inst.id}`,
@@ -95,10 +97,11 @@ export async function indexInstitutions(client: Client): Promise<{ indexed: numb
 
   // ── 4. DB Ministries ─────────────────────────────────────────────────────
   try {
-    const ministries = await prisma.ministry.findMany({
+    // Story 8.5: hidden rows are not indexed.
+    const ministries = withSuppression(await loadSuppressions(["Ministry"]), "Ministry", await prisma.ministry.findMany({
       select: { id: true, name: true, department: true, departments: { select: { name: true } } },
       take: 100,
-    });
+    }));
 
     const minDocs: IndexedDocument[] = ministries.map((m) => ({
       id:      `ministry-${m.id}`,

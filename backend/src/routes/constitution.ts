@@ -5,6 +5,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { ARTICLES_DATA, type ArticleData } from "@/data/constitution/articles-data";
 import { DOCTRINES_DATA, type DoctrineData } from "@/data/constitution/doctrines-data";
 import { prisma } from "@/lib/db";
+import { listLandmarkCases, searchCasesBrief, withVisibleCases } from "@/lib/data/constitution";
 
 // ─── GET /constitution ───────────────────────────────────────────────────────
 
@@ -24,11 +25,6 @@ export const AMENDMENT_LIST_SELECT = {
   id: true, number: true, year: true, dateEnacted: true, description: true, significance: true,
 } as const;
 
-export const CASE_LIST_SELECT = {
-  id: true, name: true, citation: true, year: true, dateDecided: true, significance: true,
-  court:               { select: { id: true, name: true, type: true } },
-  articlesInterpreted: { select: { id: true, number: true, title: true } },
-} as const;
 
 // ─── GET /constitution/articles ──────────────────────────────────────────────
 
@@ -221,23 +217,8 @@ export const constitutionRoutes: FastifyPluginAsyncZod = async (app) => {
     }
 
     if (type === "cases") {
-      const where = search
-        ? { OR: [
-            { name:    { contains: search, mode: "insensitive" as const } },
-            { summary: { contains: search, mode: "insensitive" as const } },
-          ] }
-        : {};
-      const [cases, total] = await prisma.$transaction([
-        prisma.landmarkCase.findMany({
-          where,
-          select:  CASE_LIST_SELECT,
-          orderBy: { year: "asc" },
-          take:    limit,
-          skip:    offset,
-        }),
-        prisma.landmarkCase.count({ where }),
-      ]);
-      return { data: cases, total, limit, offset };
+      const { rows, total } = await listLandmarkCases(search, limit, offset);
+      return { data: rows, total, limit, offset };
     }
 
     if (type === "writs") {
@@ -273,7 +254,7 @@ export const constitutionRoutes: FastifyPluginAsyncZod = async (app) => {
         }),
         prisma.constitutionArticle.count({ where }),
       ]);
-      return { data: articles, total, limit, offset };
+      return { data: await withVisibleCases(articles), total, limit, offset };
     }
 
     const [articles, total] = await prisma.$transaction([
@@ -383,17 +364,7 @@ export const constitutionRoutes: FastifyPluginAsyncZod = async (app) => {
             take: 4,
             select: { id: true, number: true, description: true, year: true, significance: true },
           }),
-          prisma.landmarkCase.findMany({
-            where: {
-              OR: [
-                { name: { contains: q, mode: "insensitive" } },
-                { summary: { contains: q, mode: "insensitive" } },
-                { significance: { contains: q, mode: "insensitive" } },
-              ],
-            },
-            take: 4,
-            select: { id: true, name: true, year: true, summary: true, significance: true },
-          }),
+          searchCasesBrief(q),
         ]);
 
         for (const a of amendments) {

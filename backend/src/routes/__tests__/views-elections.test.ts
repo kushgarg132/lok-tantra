@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vites
 import type { FastifyInstance } from "fastify";
 
 const prisma = vi.hoisted(() => ({
+  suppression: { findMany: vi.fn(async () => []) }, // Story 8.5: nothing hidden
   partyElectionResult:   { findMany: vi.fn() },
   electionSummary:       { findMany: vi.fn() },
   stateElectionResult:   { findMany: vi.fn() },
@@ -68,22 +69,23 @@ describe("GET /api/views/elections", () => {
     });
   });
 
+  // `id` is selected for suppression (Story 8.5) and stripped from the response.
   it("selects only the rendered fields", async () => {
     await get();
     expect(prisma.partyElectionResult.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { type: "lok_sabha" },
-      select: { year: true, party: true, color: true, seats: true, voteShare: true },
+      select: { id: true, year: true, party: true, color: true, seats: true, voteShare: true },
     }));
     expect(prisma.electionSummary.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { type: "lok_sabha" },
-      select: { year: true, totalSeats: true, majorWinner: true, majorSeats: true, turnout: true },
+      select: { id: true, year: true, totalSeats: true, majorWinner: true, majorSeats: true, turnout: true },
     }));
     expect(prisma.stateElectionResult.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { year: 2024, type: "lok_sabha" },
-      select: Object.fromEntries(Object.keys(stateRow).map((k) => [k, true])),
+      select: Object.fromEntries(["id", ...Object.keys(stateRow)].map((k) => [k, true])),
     }));
     expect(prisma.stateAssemblyElection.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      select: Object.fromEntries(Object.keys(assembly).map((k) => [k, true])),
+      select: Object.fromEntries(["id", ...Object.keys(assembly)].map((k) => [k, true])),
     }));
   });
 

@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { prisma } from "@/lib/db";
-import { getActivePositionForPerson } from "@/lib/data/tenure";
+import { findPartyId, getRepresentativeById, listRepresentatives } from "@/lib/data/representatives";
 import { DiscoveryService } from "@/lib/services/discovery.service";
 
 const ListQuery = z.object({
@@ -25,26 +24,14 @@ const DiscoverQuery = z.object({
   state:        z.string().max(100).optional(),
 });
 
-const listSelect = {
-  id: true, name: true, designation: true, state: true, constituency: true,
-  chamber: true, thumbnailUrl: true, photoUrl: true,
-  party: { select: { id: true, name: true, abbreviation: true, color: true } },
-} as const;
-
 export const representativesRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/representatives", { schema: { querystring: ListQuery } }, async (req, reply) => {
     const { state, party, chamber, q: search, id, limit, offset } = req.query;
 
     if (id) {
-      const person = await prisma.person.findUnique({
-        where: { id },
-        include: {
-          party: { select: { id: true, name: true, abbreviation: true, color: true, logoUrl: true } },
-        },
-      });
+      const person = await getRepresentativeById(id);
       if (!person) return reply.code(404).send({ error: "Not found" });
-      const currentPosition = await getActivePositionForPerson(id);
-      return { data: { ...person, currentPosition } };
+      return { data: person };
     }
 
     const where: Record<string, unknown> = {};
@@ -52,11 +39,8 @@ export const representativesRoutes: FastifyPluginAsyncZod = async (app) => {
     if (chamber) where.chamber = chamber;
 
     if (party) {
-      const partyRecord = await prisma.politicalParty.findFirst({
-        where: { OR: [{ abbreviation: party }, { name: party }] },
-        select: { id: true },
-      });
-      if (partyRecord) where.partyId = partyRecord.id;
+      const partyId = await findPartyId(party);
+      if (partyId) where.partyId = partyId;
     }
 
     const filtered = search
@@ -71,11 +55,8 @@ export const representativesRoutes: FastifyPluginAsyncZod = async (app) => {
         }
       : where;
 
-    const [results, total] = await prisma.$transaction([
-      prisma.person.findMany({ where: filtered, select: listSelect, orderBy: { name: "asc" }, take: limit, skip: offset }),
-      prisma.person.count({ where: filtered }),
-    ]);
-    return { data: results, total, limit, offset };
+    const { rows, total } = await listRepresentatives(filtered, limit, offset);
+    return { data: rows, total, limit, offset };
   });
 
   // A static segment wins over a parametric one in Fastify's router, so /discover never reaches /:id.

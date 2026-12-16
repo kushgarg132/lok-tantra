@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { prisma } from "@/lib/db";
+import {
+  getElectionSummaries, getLatestPartyResults, getPartyElectionResults, getRecentPartyResults, getStateUTs,
+} from "@/lib/data/elections";
 
 // Not paginated, as before: one row per general election (history), the national party results
 // capped at 500, and the 36 states/UTs.
@@ -16,47 +18,17 @@ export const electionsRoutes: FastifyPluginAsyncZod = async (app) => {
     const { type, year: targetYear } = req.query;
 
     if (type === "current" || type === "party-results") {
-      let results;
-      if (targetYear) {
-        results = await prisma.partyElectionResult.findMany({
-          where: { year: targetYear, type: "lok_sabha" },
-          orderBy: { seats: "desc" },
-        });
-      } else {
-        const latest = await prisma.electionSummary.findFirst({
-          where: { type: "lok_sabha" },
-          orderBy: { year: "desc" },
-        });
-        results = latest
-          ? await prisma.partyElectionResult.findMany({
-              where: { year: latest.year, type: "lok_sabha" },
-              orderBy: { seats: "desc" },
-            })
-          : [];
-      }
-      return { data: results };
+      return { data: targetYear ? await getPartyElectionResults(targetYear, "lok_sabha") : await getLatestPartyResults() };
     }
 
-    if (type === "history") {
-      const history = await prisma.electionSummary.findMany({
-        where: { type: "lok_sabha" },
-        orderBy: { year: "asc" },
-      });
-      return { data: history };
-    }
+    if (type === "history") return { data: await getElectionSummaries("lok_sabha") };
 
-    if (type === "states") {
-      const states = await prisma.stateUT.findMany({ orderBy: { lsSeats: "desc" } });
-      return { data: states };
-    }
+    if (type === "states") return { data: await getStateUTs() };
 
     const [history, partyResults, states] = await Promise.all([
-      prisma.electionSummary.findMany({ where: { type: "lok_sabha" }, orderBy: { year: "asc" } }),
-      prisma.partyElectionResult.findMany({
-        orderBy: [{ year: "desc" }, { seats: "desc" }],
-        take: 500, // cap to prevent unbounded result
-      }),
-      prisma.stateUT.findMany({ orderBy: { lsSeats: "desc" } }),
+      getElectionSummaries("lok_sabha"),
+      getRecentPartyResults(500), // cap to prevent unbounded result
+      getStateUTs(),
     ]);
 
     return { data: { history, partyResults, states } };

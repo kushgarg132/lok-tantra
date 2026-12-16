@@ -1,4 +1,5 @@
 import type { Client } from "@elastic/elasticsearch";
+import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { IDX } from "../indices";
 import { embedTexts } from "../embeddings";
 import type { IndexedDocument } from "../types";
@@ -125,12 +126,13 @@ export async function indexConstitution(client: Client): Promise<{ indexed: numb
 
   // ── 4. DB — Landmark Cases ───────────────────────────────────────────────
   try {
-    const cases = await prisma.landmarkCase.findMany({
+    // Story 8.5: hidden rows are not indexed.
+    const cases = withSuppression(await loadSuppressions(["LandmarkCase"]), "LandmarkCase", await prisma.landmarkCase.findMany({
       select: {
         id: true, name: true, citation: true, year: true, summary: true, significance: true,
         articlesInterpreted: { select: { number: true } },
       },
-    });
+    }));
 
     const caseDocs: IndexedDocument[] = cases.map((c) => {
       const artNums = c.articlesInterpreted.map((a) => a.number);

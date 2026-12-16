@@ -1,4 +1,5 @@
 import { resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
+import type { Suppressions } from "@/lib/data/suppression";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from "@/types/power-explorer";
 
 // ── Raw rows from Neo4j (primitives only; dates as YYYY-MM-DD strings) ─────────
@@ -23,8 +24,33 @@ export type RawTenure = {
   endDate: string | null;
   startDateApproximate: boolean;
   mechanism: string | null;
+  /** HOLDS_POSITION.tenureId and the party's id: for suppression only (Story 8.5). */
+  tenureId?: string | null;
+  partyId?: string | null;
 };
 export type RawSubgraph = { nodes: RawNode[]; edges: RawEdge[]; tenures: RawTenure[] };
+
+/**
+ * Story 8.5: the subgraph without hidden Facts. Hidden Offices and Institutions drop with their edges, and so do Offices
+ * PART_OF a hidden Institution; hidden Tenures and Persons drop their tenure rows (the Office reads vacant); a hidden
+ * basis, photo or party is null.
+ */
+export function suppressSubgraph(s: Suppressions, raw: RawSubgraph): RawSubgraph {
+  const entity = (n: RawNode) => (n.kind === "office" ? "Position" : "Institution");
+  const hiddenOwner = new Set(raw.edges.filter((e) => e.rel === "PART_OF" && s.has("Institution", e.target)).map((e) => e.source));
+  const nodes = raw.nodes
+    .filter((n) => !s.has(entity(n), n.id) && !(n.kind === "office" && hiddenOwner.has(n.id)))
+    .map((n) => (s.has(entity(n), n.id, "constitutionalBasis") ? { ...n, basis: null } : n));
+  const ids = new Set(nodes.map((n) => n.id));
+  const tenures = raw.tenures
+    .filter((t) => ids.has(t.positionId) && !(t.tenureId && s.has("Tenure", t.tenureId)) && !s.has("Person", t.personId))
+    .map((t) => ({
+      ...t,
+      photoUrl: s.has("Person", t.personId, "photoUrl") ? null : t.photoUrl,
+      partyAbbreviation: t.partyId && s.has("PoliticalParty", t.partyId) ? null : t.partyAbbreviation,
+    }));
+  return { nodes, edges: raw.edges.filter((e) => ids.has(e.source) && ids.has(e.target)), tenures };
+}
 
 // ── Mapping ───────────────────────────────────────────────────────────────────
 

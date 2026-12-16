@@ -2,12 +2,13 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vites
 import type { FastifyInstance } from "fastify";
 
 const prisma = vi.hoisted(() => ({
+  suppression: { findMany: async () => [] }, // Story 8.5: nothing hidden
   institution:  { findMany: vi.fn(), count: vi.fn() },
   $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
 }));
 const { getInstitutionBySlug } = vi.hoisted(() => ({ getInstitutionBySlug: vi.fn() }));
 vi.mock("@/lib/db", () => ({ prisma }));
-vi.mock("@/lib/data/institutions", () => ({ getInstitutionBySlug }));
+vi.mock("@/lib/data/institutions", async (orig) => ({ ...(await orig<object>()), getInstitutionBySlug }));
 
 import { testApp } from "./helpers";
 

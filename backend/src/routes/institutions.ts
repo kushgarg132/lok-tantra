@@ -1,12 +1,6 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { prisma } from "@/lib/db";
-import { getInstitutionBySlug } from "@/lib/data/institutions";
-
-const listSelect = {
-  id: true, slug: true, name: true, type: true, branch: true, level: true, description: true,
-  _count: { select: { children: true } },
-} as const;
+import { getInstitutionBySlug, listInstitutions } from "@/lib/data/institutions";
 
 export const institutionsRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/institutions", {
@@ -39,11 +33,7 @@ export const institutionsRoutes: FastifyPluginAsyncZod = async (app) => {
       ];
     }
 
-    const [results, total] = await prisma.$transaction([
-      prisma.institution.findMany({ where, select: listSelect, orderBy: { name: "asc" }, take: limit, skip: offset }),
-      prisma.institution.count({ where }),
-    ]);
-
-    return { data: results, total, limit, offset };
+    const { rows, total } = await listInstitutions(where, limit, offset);
+    return { data: rows, total, limit, offset };
   });
 };

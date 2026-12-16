@@ -151,6 +151,7 @@ Run from the repo root.
 - Server components fetch their page view from the backend (`/api/views/<page>`); pages pass the props to client components. The backend queries the DB with Prisma (`backend/src/lib/data/` holds typed query functions)
 - API routes use the service layer (`src/lib/services/`) for graph and cross-entity logic
 - Neo4j `GraphService` caches query results in-memory (LRU, 500-entry cap, 30-min TTL)
+- Fact tables (Person, Tenure, Position, Institution, parties, elections, courts, cases, timeline, bureaucracy, Jurisdiction) are read only through `lib/data/*` readers, which apply `withSuppression()` (`lib/data/suppression.ts`, Story 8.5, P3); routes never query them with Prisma. `lib/data/__tests__/suppression.contract.test.ts` fails on an unclassified `lib/data` export or a `prisma.<factModel>` in `routes/`
 - Source data arrives only through the updater (`lib/updater/`): adapters propose, rules and the run guard decide, one applier writes in a `$transaction` with provenance. Adapters run on the `source-sync` queue (`docs/etl-pipelines.md`)
 - `shared/src/data/` contains legacy static data (retained as reference, superseded by DB)
 - Admin routes `/api/admin/*` (Bull Board at `/api/admin/queues` included) need ADMIN; `/api/moderation/queue` needs MODERATOR or ADMIN; `POST /api/media/ingest` and `DELETE /api/media/entity/*` need ADMIN. Enforced in the backend by `requireRole` (Story 6.2)

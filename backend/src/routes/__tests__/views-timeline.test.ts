@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-const prisma = vi.hoisted(() => ({ timelineEvent: { findMany: vi.fn() } }));
+const prisma = vi.hoisted(() => ({ suppression: { findMany: async () => [] }, timelineEvent: { findMany: vi.fn() } }));
 vi.mock("@/lib/db", () => ({ prisma }));
 
 import { testApp } from "./helpers";

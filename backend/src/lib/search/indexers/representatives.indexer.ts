@@ -1,4 +1,5 @@
 import type { Client } from "@elastic/elasticsearch";
+import { loadSuppressions, withNested, withSuppression } from "@/lib/data/suppression";
 import { IDX } from "../indices";
 import { embedTexts } from "../embeddings";
 import type { IndexedDocument } from "../types";
@@ -20,7 +21,9 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
 
   try {
     // Person with current direct party relation + current roles + recent election candidacies
-    const people = await prisma.person.findMany({
+    // Story 8.5: hidden rows are not indexed.
+    const s = await loadSuppressions(["Person", "PoliticalParty"]);
+    const people = withNested(s, "PoliticalParty", withSuppression(s, "Person", await prisma.person.findMany({
       select: {
         id:          true,
         name:        true,
@@ -31,7 +34,7 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
         chamber:     true,
         level:       true,
         party: {
-          select: { name: true, abbreviation: true },
+          select: { id: true, name: true, abbreviation: true },
         },
         // Temporal role — current assignment
         roles: {
@@ -53,7 +56,7 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
         },
       },
       take: 2000,
-    });
+    })), "party");
 
     const docs: IndexedDocument[] = people.map((p) => {
       const recentElection  = p.elections[0];

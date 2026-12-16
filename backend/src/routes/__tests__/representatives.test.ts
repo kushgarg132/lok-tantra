@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/db", () => ({
   prisma: {
+    suppression: { findMany: async () => [] }, // Story 8.5: nothing hidden
     person: { findMany: m.findMany, count: m.count, findUnique: m.findUnique },
     politicalParty: { findFirst: m.partyFindFirst },
     $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),

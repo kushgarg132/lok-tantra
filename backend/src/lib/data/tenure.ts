@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { Tenure, Person, PoliticalParty } from "@prisma/client";
+import { loadSuppressions, withNested, withSuppression, type Suppressions } from "@/lib/data/suppression";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -21,66 +22,34 @@ import { resolveActiveTenure, resolvePersonActiveTenure } from "@/lib/data/tenur
 // ── Database-backed functions ────────────────────────────────
 
 /**
- * Get the active tenure for a position at a given date.
- * Defaults to today if no date is provided.
+ * Tenures without the hidden ones and without those of a hidden Person (a hidden holder leaves the Office looking vacant on
+ * that date: the hidden Fact is who held it). Person fields and a hidden party are nulled.
  */
-export async function getActiveTenure(
-  positionId: string,
-  date?: Date,
-): Promise<ActiveTenureResult> {
-  const queryDate = date ?? new Date();
-
-  // Query tenures active at the target date
-  const tenures = await prisma.tenure.findMany({
-    where: {
-      positionId,
-      startDate: { lte: queryDate },
-      OR: [
-        { endDate: null },
-        { endDate: { gte: queryDate } },
-      ],
-    },
-    orderBy: { startDate: "desc" },
-    take: 1,
-    include: { person: { include: { party: true } } },
-  });
-
-  if (tenures.length > 0) return tenures[0];
-
-  // Check if position has any tenures — if all are after queryDate, not-yet-established
-  const earliest = await prisma.tenure.findFirst({
-    where: { positionId },
-    orderBy: { startDate: "asc" },
-    select: { startDate: true },
-  });
-
-  if (earliest && queryDate < earliest.startDate) {
-    return "not-yet-established";
-  }
-
-  return null; // vacant
-}
-
-/**
- * Get all tenures for a position, ordered by startDate descending (most recent first).
- */
-export async function getTenuresForPosition(positionId: string) {
-  return prisma.tenure.findMany({
-    where: { positionId },
-    orderBy: { startDate: "desc" },
-    include: { person: { include: { party: true } } },
+function visibleTenures(s: Suppressions, rows: TenureWithPerson[]): TenureWithPerson[] {
+  return withSuppression(s, "Tenure", rows).flatMap((t) => {
+    const person = withSuppression(s, "Person", t.person);
+    return person ? [{ ...t, person: withNested(s, "PoliticalParty", [person], "party")[0] }] : [];
   });
 }
 
 /**
- * Get all tenures for a person, ordered by startDate ascending (chronological).
+ * Get all tenures for a person, ordered by startDate ascending (chronological). Hidden Tenures, and Tenures of a hidden
+ * Position or Institution, are left out.
  */
 export async function getTenuresForPerson(personId: string) {
-  return prisma.tenure.findMany({
+  const s = await loadSuppressions(["Tenure", "Position", "Institution"]);
+  const rows = await prisma.tenure.findMany({
     where: { personId },
     orderBy: { startDate: "asc" },
     include: { position: { include: { institution: true } } },
   });
+  return withSuppression(s, "Tenure", rows)
+    .filter((t) => !s.has("Position", t.position.id) && !s.has("Institution", t.position.institution.id))
+    // Non-null: hidden-whole Positions and Institutions were filtered out just above; this nulls hidden fields.
+    .map((t) => ({
+      ...t,
+      position: { ...withSuppression(s, "Position", t.position)!, institution: withSuppression(s, "Institution", t.position.institution)! },
+    }));
 }
 
 /**
@@ -94,10 +63,11 @@ export async function getActiveTenuresForPositions(
   const queryDate = date ?? new Date();
   const result = new Map<string, ActiveTenureResult>();
   if (positionIds.length === 0) return result;
-  const tenures = await prisma.tenure.findMany({
+  const s = await loadSuppressions(["Tenure", "Person", "PoliticalParty"]);
+  const tenures = visibleTenures(s, await prisma.tenure.findMany({
     where: { positionId: { in: positionIds } },
     include: { person: { include: { party: true } } },
-  });
+  }));
   for (const id of positionIds) result.set(id, resolveActiveTenure(tenures, id, queryDate));
   return result;
 }

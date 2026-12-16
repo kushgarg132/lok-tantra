@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vites
 import type { FastifyInstance } from "fastify";
 
 const prisma = vi.hoisted(() => ({
+  suppression: { findMany: async () => [] }, // Story 8.5: nothing hidden
   bureaucraticLevel: { findMany: vi.fn() },
   civilService:      { findMany: vi.fn() },
   ministry:          { count: vi.fn() },

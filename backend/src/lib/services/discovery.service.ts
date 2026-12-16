@@ -1,13 +1,22 @@
 import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import { parseAssets, parseCases } from "@/lib/data/accountability";
+import { loadSuppressions, withNested, withSuppression } from "@/lib/data/suppression";
+
+// Story 8.5: this service is the reader behind /representatives/discover and /representatives/:id, so it hides
+// suppressed Persons and parties itself (one loadSuppressions per call).
+type WithParty = { id: string; party: { id: string } | null };
+async function visible<T extends WithParty>(rows: T[]): Promise<T[]> {
+  const s = await loadSuppressions(["Person", "PoliticalParty"]);
+  return withNested(s, "PoliticalParty", withSuppression(s, "Person", rows), "party");
+}
 
 export class DiscoveryService {
   /**
    * Search representatives by State Code (e.g., 'DL' or 'UP')
    */
   static async findRepresentativesByState(stateCode: string) {
-    return prisma.person.findMany({
+    return visible(await prisma.person.findMany({
       where: {
         stateCode: stateCode,
         chamber: { in: ["lok_sabha", "rajya_sabha", "state_assembly"] },
@@ -16,20 +25,20 @@ export class DiscoveryService {
         party: true,
       },
       orderBy: { name: "asc" },
-    });
+    }));
   }
 
   /**
    * Search representatives by Constituency Name
    */
   static async findRepresentativesByConstituency(constituencyName: string) {
-    return prisma.person.findMany({
+    return visible(await prisma.person.findMany({
       where: {
         constituency: { contains: constituencyName, mode: "insensitive" },
         chamber: { in: ["lok_sabha", "state_assembly"] },
       },
       include: { party: true },
-    });
+    }));
   }
 
   /**
@@ -72,12 +81,12 @@ export class DiscoveryService {
       if (constituencies && constituencies.length > 0) {
         // Collect reps from the found overlapping constituencies (usually 1 Lok Sabha + 1 Vidhan Sabha)
         const names = constituencies.map((c) => c.name);
-        return prisma.person.findMany({
+        return visible(await prisma.person.findMany({
           where: {
             constituency: { in: names },
           },
           include: { party: true },
-        });
+        }));
       }
       return [];
     } catch (error) {
@@ -91,7 +100,7 @@ export class DiscoveryService {
    * Fetch a highly detailed profile of a single representative
    */
   static async getRepresentativeProfile(id: string) {
-    const person = await prisma.person.findUnique({
+    const found = await prisma.person.findUnique({
       where: { id },
       include: {
         party: true,
@@ -101,7 +110,16 @@ export class DiscoveryService {
       },
     });
 
-    if (!person) return null;
+    if (!found) return null;
+    const s = await loadSuppressions(["Person", "PoliticalParty", "Institution"]);
+    const p = withSuppression(s, "Person", found);
+    if (!p) return null;
+    const person = {
+      ...p,
+      party: withSuppression(s, "PoliticalParty", p.party),
+      partyHistory: withNested(s, "PoliticalParty", p.partyHistory, "party").filter((h) => h.party),
+      roles: withNested(s, "Institution", p.roles, "institution"),
+    };
 
     return {
       ...person,

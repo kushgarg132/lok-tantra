@@ -3,6 +3,7 @@ import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-r
 import { articlesOf } from "@/lib/services/temporal-graph";
 import { parseStatements } from "@/lib/data/power-statements";
 import { parseAssets, parseCases } from "@/lib/data/accountability";
+import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import type { OfficeProfile, PersonProfile, PowerStatement } from "@/types/power-explorer";
 
 const PERSON_SOURCE = "LokTantra records";
@@ -25,24 +26,36 @@ export type OfficeAbsence = "not-established" | "discontinued";
 export async function getOfficeProfile(id: string, date: string): Promise<OfficeProfile | OfficeAbsence | null> {
   const at = new Date(date);
   // Seat Positions (Story 8.3) are not Offices: no powers or basis to show, so they fall through to not-found.
-  const position = await prisma.position.findFirst({
+  const row = await prisma.position.findFirst({
     where: { id, seatNo: null },
     select: {
       id: true, title: true, constitutionalBasis: true, powerStatements: true, appointedBy: true, removableBy: true,
-      institution: { select: { name: true, establishedOn: true, abolishedOn: true } },
+      institution: { select: { id: true, name: true, establishedOn: true, abolishedOn: true } },
       tenures: {
         // Only tenures overlapping the date (both ends inclusive, as tenure-rules); resolveOfficeState picks one.
         where: { startDate: { lte: at }, OR: [{ endDate: null }, { endDate: { gte: at } }] },
         select: {
-          startDate: true, endDate: true, startDateApproximate: true,
-          person: { select: { id: true, name: true, photoUrl: true, party: { select: { abbreviation: true } } } },
+          id: true, startDate: true, endDate: true, startDateApproximate: true,
+          person: { select: { id: true, name: true, photoUrl: true, party: { select: { id: true, abbreviation: true } } } },
         },
       },
     },
   });
 
+  // Story 8.5: a hidden Office, or one of a hidden Institution, is not found; hidden Tenures and holders drop out
+  // (the Office then reads vacant on `date`), hidden fields are null.
+  const s = await loadSuppressions(["Position", "Institution", "Tenure", "Person", "PoliticalParty"]);
+  if (row && (s.has("Position", row.id) || s.has("Institution", row.institution.id))) return null;
+  const position = row && {
+    ...withSuppression(s, "Position", row)!,
+    tenures: withSuppression(s, "Tenure", row.tenures).flatMap((t) => {
+      const person = withSuppression(s, "Person", t.person);
+      return person ? [{ ...t, person: { ...person, party: withSuppression(s, "PoliticalParty", person.party) } }] : [];
+    }),
+  };
+
   if (position) {
-    const { institution: inst } = position;
+    const inst = withSuppression(s, "Institution", position.institution)!;
     // Same rule as the graph node's occupant: tenure rules plus the Institution's existence window.
     const { state, tenure } = resolveOfficeState(
       position.tenures.map((t) => ({ ...t, positionId: position.id })), position.id, at,
@@ -63,13 +76,13 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
     };
   }
 
-  const inst = await prisma.institution.findUnique({
+  const inst = withSuppression(s, "Institution", await prisma.institution.findUnique({
     where: { id },
     select: {
       id: true, name: true, constitutionalBasis: true, powerStatements: true, appointedBy: true, removableBy: true,
       establishedOn: true, abolishedOn: true,
     },
-  });
+  }));
   // Not established yet or abolished on `date`: no profile for that date, same rule as the graph.
   if (!inst) return null;
   const absent = windowState(inst, at);
@@ -84,16 +97,16 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
 
 /** A Person with every Tenure (earliest first), accountability data and every Office held on `date`. */
 export async function getPersonProfile(id: string, date: string): Promise<PersonProfile | null> {
-  const person = await prisma.person.findUnique({
+  const found = await prisma.person.findUnique({
     where: { id },
     select: {
       id: true, name: true, photoUrl: true, assets: true, criminalCases: true,
-      party: { select: { abbreviation: true } },
+      party: { select: { id: true, abbreviation: true } },
       tenures: {
         orderBy: { startDate: "asc" },
         select: {
-          positionId: true, startDate: true, endDate: true, startDateApproximate: true, mechanism: true,
-          position: { select: { title: true, institution: { select: { name: true } } } },
+          id: true, positionId: true, startDate: true, endDate: true, startDateApproximate: true, mechanism: true,
+          position: { select: { id: true, title: true, institution: { select: { id: true, name: true } } } },
         },
       },
       elections: {
@@ -102,7 +115,20 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
       },
     },
   });
-  if (!person) return null;
+  const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution", "PoliticalParty"]);
+  const visible = withSuppression(s, "Person", found);
+  if (!visible) return null;
+  const person = {
+    ...visible,
+    party: withSuppression(s, "PoliticalParty", visible.party),
+    // A Tenure is shown with its Office's title and Institution name, so a hidden Office or Institution hides it too.
+    tenures: withSuppression(s, "Tenure", visible.tenures)
+      .filter((t) => !s.has("Position", t.position.id) && !s.has("Institution", t.position.institution.id))
+      .map((t) => ({
+        ...t,
+        position: { ...withSuppression(s, "Position", t.position)!, institution: withSuppression(s, "Institution", t.position.institution)! },
+      })),
+  };
 
   const at = new Date(date);
   // Built per Office so holder and Institution window match the Office route; drop where they disagree.

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "@/lib/db";
-import { CASE_LIST_SELECT } from "./constitution";
+import { getCourts } from "@/lib/data/judiciary";
+import { getLandmarkCaseList, listLandmarkCases } from "@/lib/data/constitution";
 
 export const judiciaryRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/judiciary", {
@@ -17,21 +18,12 @@ export const judiciaryRoutes: FastifyPluginAsyncZod = async (app) => {
 
     // Courts and writs are small fixed sets (the court hierarchy, the five writs): not paginated.
     if (type === "courts") {
-      const courts = await prisma.court.findMany({ orderBy: { type: "asc" } });
-      return { data: courts };
+      return { data: await getCourts() };
     }
 
     if (type === "cases") {
-      const [cases, total] = await prisma.$transaction([
-        prisma.landmarkCase.findMany({
-          select:  CASE_LIST_SELECT,
-          orderBy: { year: "asc" },
-          take:    limit,
-          skip:    offset,
-        }),
-        prisma.landmarkCase.count(),
-      ]);
-      return { data: cases, total, limit, offset };
+      const { rows, total } = await listLandmarkCases(undefined, limit, offset);
+      return { data: rows, total, limit, offset };
     }
 
     if (type === "writs") {
@@ -40,8 +32,8 @@ export const judiciaryRoutes: FastifyPluginAsyncZod = async (app) => {
     }
 
     const [courts, cases, writs] = await Promise.all([
-      prisma.court.findMany({ orderBy: { type: "asc" } }),
-      prisma.landmarkCase.findMany({ select: CASE_LIST_SELECT, orderBy: { year: "asc" }, take: 100 }),
+      getCourts(),
+      getLandmarkCaseList(100),
       prisma.writ.findMany(),
     ]);
 
