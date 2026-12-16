@@ -71,9 +71,9 @@ development_status:
   epic-2-retrospective: optional
 
   epic-3: in-progress
-  3-1-continuous-scrub-performance-spike: review  # decision record written; Kush to confirm the lite drag render
+  3-1-continuous-scrub-performance-spike: done
   3-2-client-side-tenure-resolver: done
-  3-3-time-travel-scrubber-party-tag-palette: backlog
+  3-3-time-travel-scrubber-party-tag-palette: review
   3-4-time-rewind-motion-focused-anchor-rule: backlog
   3-5-scrub-in-progress-edge-states: backlog
   epic-3-retrospective: optional

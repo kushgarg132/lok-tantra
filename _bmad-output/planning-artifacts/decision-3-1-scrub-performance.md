@@ -1,7 +1,7 @@
 ---
 title: "Decision record: Time Travel scrub performance (Story 3.1 spike)"
 date: 2026-12-16
-status: accepted (pending Kush's confirmation of the drag render, and an optional real-phone check)
+status: accepted (Kush approved the lite drag render on 2026-12-16)
 ---
 
 # Decision record: Time Travel scrub performance (Story 3.1)
@@ -13,7 +13,7 @@ Answers PRD Open Question #1 and NFR-1: can the Power Graph re-render continuous
 1. **Continuous scrub with full cards fails the budget on both profiles**, so it does not ship. At 2× it reached 20–47 fps against a 60 fps target; at 4× it reached 4–13 fps against a 30 fps target. Per AC 6 the scrubber falls back to **anchored-to-transitions**: while dragging, it snaps to known Tenure transition dates, so every date it shows is a real change.
 2. **While the scrubber is being dragged, the graph draws "lite" cards.** A lite card keeps its shape, border, position and state treatment (dashed and faded for not-established, empty for vacant), but has no label text and no image layers. The full cards (names, photos, party chips) draw once when the drag pauses for 150 ms or is released; this is the `time-rewind` commit. The lite render is the only variant measured within budget on both profiles: 55–60 fps, and at most 16 ms of main thread per tick, even at 4×. It also matches the "Scrub in progress" fallback EXPERIENCE.md already allows: "Nodes hold their last-settled positions … until the scrub pauses or releases".
 3. **What changes in real time during a drag:** the date readout, the scrubber, and each Office's state (occupied, vacant or not-established) through shape and border. A text line beside the scrubber can name the focused Office's holder, because DOM text is cheap. Faces and names on the cards come on settle.
-4. **Kush to confirm:** point 2 is a UX trade-off beyond the plain anchored fallback. If a real mid-range phone passes the full-card budget (see "Real-device check"), Stories 3.3–3.5 can drop the lite render and draw full cards during the drag.
+4. **Approved by Kush on 2026-12-16** (point 2 is a UX trade-off beyond the plain anchored fallback). If a real mid-range phone passes the full-card budget (see "Real-device check"), Stories 3.3–3.5 can drop the lite render and draw full cards during the drag.
 
 ## Method
 

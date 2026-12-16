@@ -1,6 +1,6 @@
 # Story 3.1: Continuous Scrub Performance Spike
 
-Status: review
+Status: done
 
 ## Story
 
@@ -95,3 +95,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-16: Spike run; decision record written. Status → review (Kush to confirm the drag render).
+- 2026-12-16: Kush approved the lite drag render. Status → done.
