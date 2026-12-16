@@ -1,6 +1,10 @@
+---
+baseline_commit: 3e58215
+---
+
 # Story 2.4: Accountability Data
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Epic 2 (Story 2.4), FR-5, NFR-6, NFR-7, UX-DR8, architecture.md (FR-5 rows, §5.5 Neutrality Enforcement Patterns, §5.6 component layout), DESIGN.md (accountability-block, {typography.data}), EXPERIENCE.md (Voice and Tone, Component Patterns, State Patterns), prd review-neutrality.md (critical: comparative symmetry; high: share crop), Story 5.6 (the MyNeta feed that will write this data), the Story 2.1/2.2/2.3 code, reviews and deferred work, and the live DB (57 Persons, 0 with assets or criminal cases, 0 ElectionCandidate rows, 0 Tenures). -->
 
@@ -48,27 +52,27 @@ so that I can evaluate their public accountability record using verified data.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Shapes and read side** (AC: 3, 5)
-  - [ ] 1.1 `shared/src/types/power-explorer.ts`: add `DeclaredAssets`, `CriminalCases` (Decision 1); change `PersonProfile.accountability` to Decision 3 (`assets: DeclaredAssets | null`, `criminalCases: CriminalCases | null`, add `electionsUpdatedAt`, drop `updatedAt`).
-  - [ ] 1.2 `backend/src/lib/data/accountability.ts`: the two Zod schemas (`total`/`count` `z.number().int().nonnegative()`, `affidavitYear` int 1950..`new Date().getFullYear()`, `fetchedAt` `/^\d{4}-\d{2}-\d{2}$/`, `summary` `z.string().trim().min(1).max(300)`, `sourceUrl` `z.string().url().nullable()`, refine `cases.length <= count`) and `parseAssets` / `parseCases` per Decision 1. Tests in `backend/src/lib/data/__tests__/accountability.test.ts`: valid kept; null → null with no log; legacy ADR shapes → null + one log each; negative total, fractional count, `cases.length > count`, bad date → null.
-  - [ ] 1.3 `backend/prisma/schema.prisma` `ElectionCandidate`: `updatedAt DateTime @default(now()) @updatedAt`. Run `npm run db:generate -w backend`.
-  - [ ] 1.4 `backend/src/lib/data/profiles.ts` `getPersonProfile`: select `updatedAt` on `elections`; `assets: parseAssets(person.assets, person.id)`, `criminalCases: parseCases(person.criminalCases, person.id)`, `electionsUpdatedAt` = max `updatedAt` as `ymd`, or null when no rows; remove the `updatedAt: null` shortcut and its comment. Update `profiles.test.ts` (the accountability `toEqual` at ~line 124, the missing-data case at ~line 134; add: invalid JSON → null) and the fixture in `routes/__tests__/graph-profile.test.ts:24`.
-- [ ] **Task 2: Other readers of these columns** (AC: 3; regression)
-  - [ ] 2.1 `backend/src/lib/services/discovery.service.ts` (~line 110) casts `person.assets` / `person.criminalCases` raw for `/representatives`. Return the parsed values instead (`parseAssets`, `parseCases`).
-  - [ ] 2.2 `frontend/src/components/representatives/RepresentativeDiscovery.tsx`: type `assets?: DeclaredAssets | null`, `criminalCases?: CriminalCases | null` (from `@/types/power-explorer`); read `assets.total` (was `totalAssets`) and `criminalCases.count` (was `.length`); keep its existing `formatMoney` and look. Its red/green StatBox colouring is outside the Power Explorer and is left as is (note it in deferred work).
-- [ ] **Task 3: View model and component** (AC: 1, 2, 4–7)
-  - [ ] 3.1 `frontend/src/components/power-explorer/accountability-model.ts` (pure): `accountabilityGroups(data)` → always exactly 3 groups `[{ id: "assets" | "cases" | "elections", heading: string, value: … | null, footer: string | null, missing: string | null }]` in that order. `formatRupees(n)` (Decision 4). Footer `t("profile.accountabilityFooter", { source, date })` when the group has data and a date; when it has data but no date (`electionsUpdatedAt` null with rows), `t("profile.sourceOnly", { source })`. `missing` = `t("profile.notAvailable", { source })` when no data. No branch on any field other than presence of data.
-  - [ ] 3.2 `AccountabilityBlock.tsx` (`"use client"` not needed unless hooks; named export `AccountabilityBlock({ data })`): renders the groups: `<h4>` heading (same style as today: `text-sm font-semibold text-ink`); assets row `<p className="font-mono tabular-nums text-sm text-ink">₹… · Affidavit 2024</p>`; cases count in `font-mono tabular-nums`, then `<ul>` of summaries (body font, `row` style); elections `<ul>` rows with year in `font-mono tabular-nums`; footer `<p className="font-mono text-xs text-ink-muted">`; missing line in the group's slot (`text-sm text-ink-muted`). No colour on counts.
-  - [ ] 3.3 `ProfileSheet.tsx`: the `accountability` section body becomes `<AccountabilityBlock data={person.accountability} />`. Delete the old body, the `group` helper, and `asText` (line ~36) if nothing else uses it (grep). Keep the section frame, skeleton and error/retry from 2.1 untouched.
-  - [ ] 3.4 `frontend/messages/en.json`: rename the group headings to "Declared assets", "Criminal cases (declared)", "Election history"; add `profile.affidavitYear` "Affidavit {year}", `profile.accountabilityFooter` "Source: {source} · Last updated {date}", `profile.sourceOnly` "Source: {source}", `profile.result.won` "Won" / `profile.result.lost` "Lost" (replace `profile.won`/`profile.lost` if nothing else uses them); remove `profile.updated` if unused. All strings via `t()`.
-- [ ] **Task 4: Tests** (AC: 8)
-  - [ ] 4.1 `frontend/vitest.config.ts`: `include: ["src/**/*.test.{ts,tsx}"]`, `esbuild: { jsx: "automatic" }` (Decision 5).
-  - [ ] 4.2 `__tests__/accountability-model.test.ts`: three fixtures (full; assets only + elections without date; all missing). For each: 3 groups, ids `["assets","cases","elections"]`, same headings; full shows "₹1,23,45,678" and "Affidavit 2024"; zero-case fixture shows count 0 and is not "missing"; missing groups carry "Data not available from ADR/MyNeta." / "…Election Commission of India.".
-  - [ ] 4.3 `__tests__/AccountabilityBlock.test.tsx`: `renderToStaticMarkup(<AccountabilityBlock data={…} />)` for the three fixtures; assert the three `<h4>` headings appear in the same order in all three outputs, every group has exactly one footer-or-missing line, and the markup has no colour classes beyond the shared ones (e.g. no `text-red`, `text-green`).
-  - [ ] 4.4 `npm test -w backend`, `npm test -w frontend`, both typechecks, `npm run build -w frontend`, `npm run check:boundaries -w frontend`.
-- [ ] **Task 5: Verify and deploy** (AC: all)
-  - [ ] 5.1 Browser (390×844 and 1280×800) against a local dev server with `**/api/graph/person/**` intercepted in Playwright (pattern from Story 2.2) for the three fixtures: same layout in all three; footer inside the half-snap view with the figures (review-neutrality "within the natural crop boundary"). Prod has no Person reachable from the graph (0 Tenures until Story 5.4), so this is the only visual check.
-  - [ ] 5.2 Prod: DB dump to `~/backups/loktantra/pre-2.4-<stamp>.dump`; in `/home/ubuntu/deploys/lok-tantra` after `git pull --ff-only`: rebuild backend + worker (`export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker`), then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (plan must show only the added column). Check `GET /api/graph/person/<any person id>?date=<today>` returns the new `accountability` shape with nulls, and `/api/representatives` still answers. Never write sample accountability data to prod.
+- [x] **Task 1: Shapes and read side** (AC: 3, 5)
+  - [x] 1.1 `shared/src/types/power-explorer.ts`: add `DeclaredAssets`, `CriminalCases` (Decision 1); change `PersonProfile.accountability` to Decision 3 (`assets: DeclaredAssets | null`, `criminalCases: CriminalCases | null`, add `electionsUpdatedAt`, drop `updatedAt`).
+  - [x] 1.2 `backend/src/lib/data/accountability.ts`: the two Zod schemas (`total`/`count` `z.number().int().nonnegative()`, `affidavitYear` int 1950..`new Date().getFullYear()`, `fetchedAt` `/^\d{4}-\d{2}-\d{2}$/`, `summary` `z.string().trim().min(1).max(300)`, `sourceUrl` `z.string().url().nullable()`, refine `cases.length <= count`) and `parseAssets` / `parseCases` per Decision 1. Tests in `backend/src/lib/data/__tests__/accountability.test.ts`: valid kept; null → null with no log; legacy ADR shapes → null + one log each; negative total, fractional count, `cases.length > count`, bad date → null.
+  - [x] 1.3 `backend/prisma/schema.prisma` `ElectionCandidate`: `updatedAt DateTime @default(now()) @updatedAt`. Run `npm run db:generate -w backend`.
+  - [x] 1.4 `backend/src/lib/data/profiles.ts` `getPersonProfile`: select `updatedAt` on `elections`; `assets: parseAssets(person.assets, person.id)`, `criminalCases: parseCases(person.criminalCases, person.id)`, `electionsUpdatedAt` = max `updatedAt` as `ymd`, or null when no rows; remove the `updatedAt: null` shortcut and its comment. Update `profiles.test.ts` (the accountability `toEqual` at ~line 124, the missing-data case at ~line 134; add: invalid JSON → null) and the fixture in `routes/__tests__/graph-profile.test.ts:24`.
+- [x] **Task 2: Other readers of these columns** (AC: 3; regression)
+  - [x] 2.1 `backend/src/lib/services/discovery.service.ts` (~line 110) casts `person.assets` / `person.criminalCases` raw for `/representatives`. Return the parsed values instead (`parseAssets`, `parseCases`).
+  - [x] 2.2 `frontend/src/components/representatives/RepresentativeDiscovery.tsx`: type `assets?: DeclaredAssets | null`, `criminalCases?: CriminalCases | null` (from `@/types/power-explorer`); read `assets.total` (was `totalAssets`) and `criminalCases.count` (was `.length`); keep its existing `formatMoney` and look. Its red/green StatBox colouring is outside the Power Explorer and is left as is (note it in deferred work).
+- [x] **Task 3: View model and component** (AC: 1, 2, 4–7)
+  - [x] 3.1 `frontend/src/components/power-explorer/accountability-model.ts` (pure): `accountabilityGroups(data)` → always exactly 3 groups `[{ id: "assets" | "cases" | "elections", heading: string, value: … | null, footer: string | null, missing: string | null }]` in that order. `formatRupees(n)` (Decision 4). Footer `t("profile.accountabilityFooter", { source, date })` when the group has data and a date; when it has data but no date (`electionsUpdatedAt` null with rows), `t("profile.sourceOnly", { source })`. `missing` = `t("profile.notAvailable", { source })` when no data. No branch on any field other than presence of data.
+  - [x] 3.2 `AccountabilityBlock.tsx` (`"use client"` not needed unless hooks; named export `AccountabilityBlock({ data })`): renders the groups: `<h4>` heading (same style as today: `text-sm font-semibold text-ink`); assets row `<p className="font-mono tabular-nums text-sm text-ink">₹… · Affidavit 2024</p>`; cases count in `font-mono tabular-nums`, then `<ul>` of summaries (body font, `row` style); elections `<ul>` rows with year in `font-mono tabular-nums`; footer `<p className="font-mono text-xs text-ink-muted">`; missing line in the group's slot (`text-sm text-ink-muted`). No colour on counts.
+  - [x] 3.3 `ProfileSheet.tsx`: the `accountability` section body becomes `<AccountabilityBlock data={person.accountability} />`. Delete the old body, the `group` helper, and `asText` (line ~36) if nothing else uses it (grep). Keep the section frame, skeleton and error/retry from 2.1 untouched.
+  - [x] 3.4 `frontend/messages/en.json`: rename the group headings to "Declared assets", "Criminal cases (declared)", "Election history"; add `profile.affidavitYear` "Affidavit {year}", `profile.accountabilityFooter` "Source: {source} · Last updated {date}", `profile.sourceOnly` "Source: {source}", `profile.result.won` "Won" / `profile.result.lost` "Lost" (replace `profile.won`/`profile.lost` if nothing else uses them); remove `profile.updated` if unused. All strings via `t()`.
+- [x] **Task 4: Tests** (AC: 8)
+  - [x] 4.1 `frontend/vitest.config.ts`: `include: ["src/**/*.test.{ts,tsx}"]`, `esbuild: { jsx: "automatic" }` (Decision 5).
+  - [x] 4.2 `__tests__/accountability-model.test.ts`: three fixtures (full; assets only + elections without date; all missing). For each: 3 groups, ids `["assets","cases","elections"]`, same headings; full shows "₹1,23,45,678" and "Affidavit 2024"; zero-case fixture shows count 0 and is not "missing"; missing groups carry "Data not available from ADR/MyNeta." / "…Election Commission of India.".
+  - [x] 4.3 `__tests__/AccountabilityBlock.test.tsx`: `renderToStaticMarkup(<AccountabilityBlock data={…} />)` for the three fixtures; assert the three `<h4>` headings appear in the same order in all three outputs, every group has exactly one footer-or-missing line, and the markup has no colour classes beyond the shared ones (e.g. no `text-red`, `text-green`).
+  - [x] 4.4 `npm test -w backend`, `npm test -w frontend`, both typechecks, `npm run build -w frontend`, `npm run check:boundaries -w frontend`.
+- [x] **Task 5: Verify and deploy** (AC: all)
+  - [x] 5.1 Browser (390×844 and 1280×800) against a local dev server with `**/api/graph/person/**` intercepted in Playwright (pattern from Story 2.2) for the three fixtures: same layout in all three; footer inside the half-snap view with the figures (review-neutrality "within the natural crop boundary"). Prod has no Person reachable from the graph (0 Tenures until Story 5.4), so this is the only visual check.
+  - [x] 5.2 Prod: DB dump to `~/backups/loktantra/pre-2.4-<stamp>.dump`; in `/home/ubuntu/deploys/lok-tantra` after `git pull --ff-only`: rebuild backend + worker (`export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker`), then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (plan must show only the added column). Check `GET /api/graph/person/<any person id>?date=<today>` returns the new `accountability` shape with nulls, and `/api/representatives` still answers. Never write sample accountability data to prod.
 
 ## Dev Notes
 
@@ -125,14 +129,41 @@ so that I can evaluate their public accountability record using verified data.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
 ### Debug Log References
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created.
+- Defaults applied for both Questions (Kush said "build story 2.4 and deploy"): `ElectionCandidate.updatedAt` added; exact rupees in Indian grouping.
+- Read side: `backend/src/lib/data/accountability.ts` (`assetsSchema`, `casesSchema`, `parseAssets`, `parseCases`); null → null silently, anything invalid (incl. the legacy ADR shapes) → null + one log with the person id, field and first issue. Person-level `accountability.updatedAt` replaced by per-group `fetchedAt` and `electionsUpdatedAt` (latest `ElectionCandidate.updatedAt`).
+- `/representatives`: `discovery.service.ts` returns the parsed values; `RepresentativeDiscovery.tsx` reads `assets.total` and `criminalCases.count`. Its Liabilities StatBox is removed: the new shape has no liabilities (AC 2 does not ask for them). Its red/green StatBox colours are untouched (outside the Power Explorer; noted for deferred work).
+- View model `accountability-model.ts` (`accountabilityGroups`, `formatRupees`): the only branch is presence of data. Footer "Source: X · Last updated D", or "Source: X" when rows exist without a date. Separator through `t("profile.separator")`. `AccountabilityBlock.tsx` takes `data` only; `ProfileSheet.tsx` uses it and drops `asText` and the old group helper. Group headings: "Declared assets", "Criminal cases (declared)", "Election history".
+- Tests: frontend vitest now includes `.test.tsx` with `esbuild.jsx = "automatic"`; `AccountabilityBlock.test.tsx` renders with `react-dom/server` for the three fixtures. Backend 576 passed / 7 skipped (new `accountability.test.ts`, profiles invalid-JSON case), frontend 129 passed, both typechecks, build, boundaries ok.
+- Browser (390×844 and 1280×800): local `next dev` against the prod API, office route holder and person route intercepted with the full / partial / missing fixtures. All six runs show the same three headings in order; full shows "₹1,23,45,678 · Affidavit 2024", two summaries, two elections and dated footers; partial shows "0 · Affidavit 2019" (not missing) and an undated elections footer; missing shows the three "Data not available from …" lines. Footers sit with their figures inside the half-snap view at 390×844. Screenshots were in the session scratchpad only.
+- Prod (2026-12-16): dump `~/backups/loktantra/pre-2.4-20261216-0608.dump`; backend + worker built at 6298dec; `prisma db push` added `ElectionCandidate.updatedAt`; services restarted. Live `/api/graph/person/<id>` returns the new shape with nulls; `/api/representatives` answers 200; no backend errors in the logs. Vercel built 6298dec. Prod still has no accountability data and no Person on the graph (Stories 5.4, 5.6), so nothing new is visible there yet.
 
 ### File List
+
+- shared/src/types/power-explorer.ts
+- backend/prisma/schema.prisma
+- backend/src/lib/data/accountability.ts (new)
+- backend/src/lib/data/__tests__/accountability.test.ts (new)
+- backend/src/lib/data/profiles.ts
+- backend/src/lib/data/__tests__/profiles.test.ts
+- backend/src/routes/__tests__/graph-profile.test.ts
+- backend/src/lib/services/discovery.service.ts
+- frontend/src/components/representatives/RepresentativeDiscovery.tsx
+- frontend/src/components/power-explorer/accountability-model.ts (new)
+- frontend/src/components/power-explorer/AccountabilityBlock.tsx (new)
+- frontend/src/components/power-explorer/ProfileSheet.tsx
+- frontend/src/components/power-explorer/__tests__/accountability-fixtures.ts (new)
+- frontend/src/components/power-explorer/__tests__/accountability-model.test.ts (new)
+- frontend/src/components/power-explorer/__tests__/AccountabilityBlock.test.tsx (new)
+- frontend/messages/en.json
+- frontend/vitest.config.ts
 
 ## Change Log
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-16: Implemented and deployed (dev-story). Status → review.
