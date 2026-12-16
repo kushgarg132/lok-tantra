@@ -102,6 +102,16 @@ describe("usePowerExplorerStore", () => {
       expect(s).toMatchObject({ focusedNodeId: "pm", expansions: {}, loadedDate: "1970-01-01" });
     });
 
+    it.each([
+      ["a new root", { rootId: "hm" }],
+      ["a base edge the canvas lacks", { edges: [{ id: "e-new", source: "pm", target: "hm", type: "reports_to" as const, label: "", citationArticle: null }] }],
+    ])("%s: a full load", async (_, change) => {
+      const before = await loaded();
+      apiFetch.mockResolvedValueOnce({ data: { ...base, ...change } });
+      await before.rewindTo("1970-01-01");
+      expect(usePowerExplorerStore.getState().baseNodeIds).not.toBe(before.baseNodeIds);
+    });
+
     it("a failed rewind keeps the loaded graph and date and sets the error", async () => {
       const before = await loaded();
       apiFetch.mockRejectedValueOnce(new Error("GET answered 500"));

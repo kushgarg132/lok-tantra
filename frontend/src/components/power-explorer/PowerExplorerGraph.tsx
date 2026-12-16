@@ -168,6 +168,7 @@ export function PowerExplorerGraph() {
         const want = new Set(elements.map((e) => e.data.id as string));
         cy.batch(() => {
           cy!.elements().filter((el) => !want.has(el.id())).remove();
+          for (const id of Array.from(lastFull.current.keys())) if (!want.has(id)) lastFull.current.delete(id);
           const fresh = elements.filter((e) => cy!.$id(e.data.id as string).empty());
           placeAround(cy!, cy!.add(fresh).nodes());
         });
@@ -180,6 +181,7 @@ export function PowerExplorerGraph() {
       }
       layoutBaseRef.current = baseNodeIds;
       cy.elements().remove();
+      lastFull.current.clear();
       cy.add(elements);
       if (usePowerExplorerStore.getState().scrubDate) patchScrub(cy);
       const roots = rootId && cy.$id(rootId).nonempty() ? [rootId] : undefined;
@@ -258,6 +260,7 @@ export function PowerExplorerGraph() {
         const apply = () => { n.data(el.data); n.removeClass(STATES).addClass(el.data.state); };
         if (changed && !s.scrubLite && !settling) swaps.push([n, apply]);
         else {
+          if (rewind.pending(n)) rewind.settle(n); // drop a swap still fading out to older data
           apply();
           if (!s.scrubLite) drawn.push(n);
         }

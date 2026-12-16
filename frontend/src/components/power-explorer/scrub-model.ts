@@ -93,12 +93,14 @@ export function rewindNodes(current: GraphNodeData[], server: GraphNodeData[], t
  * Focused-anchor rule (UX-DR16): the focus stays on its Office or position through a rewind. A focused Person node
  * hands the focus to the Office that Person holds at the new date. A focus no longer on the canvas falls back to the root.
  */
-export function rewindFocus(focusedId: string | null, rootId: string | null, nodes: GraphNodeData[]): string | null {
-  const focused = nodes.find((n) => n.id === focusedId);
-  if (!focused) return rootId;
-  if (focused.type !== "person") return focused.id;
-  const personId = focused.personId ?? focused.id;
-  return nodes.find((n) => n.type !== "person" && n.personId === personId)?.id ?? focused.id;
+export function rewindFocus(focusedId: string | null, rootId: string | null, nodes: GraphNodeData[], prev: GraphNodeData[] = nodes): string | null {
+  const kept = nodes.find((n) => n.id === focusedId);
+  if (kept && kept.type !== "person") return kept.id;
+  // A focused Person (still present or gone at the new date) hands focus to the Office they hold there.
+  const person = kept ?? prev.find((n) => n.id === focusedId && n.type === "person");
+  if (!person) return rootId;
+  const personId = person.personId ?? person.id;
+  return nodes.find((n) => n.type !== "person" && n.personId === personId)?.id ?? (kept ? kept.id : rootId);
 }
 
 /** Whether a card's occupant, state or party chip changed: only those cards cross-fade. */

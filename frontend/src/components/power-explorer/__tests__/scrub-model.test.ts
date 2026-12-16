@@ -84,6 +84,10 @@ describe("time-rewind helpers (Story 3.4)", () => {
     expect(rewindFocus("p-a", "pm", graph)).toBe("pm");
     expect(rewindFocus("gone", "pm", graph)).toBe("pm");
     expect(rewindFocus(null, "pm", graph)).toBe("pm");
+    // The Person node is gone at the new date: focus still goes to the Office they hold, else the root.
+    const after = [office("pm", { personId: "c" }), office("vp", { personId: "a" })];
+    expect(rewindFocus("p-a", "pm", after, graph)).toBe("vp");
+    expect(rewindFocus("p-a", "pm", [office("pm"), office("vp")], graph)).toBe("pm");
   });
 
   it("occupantChanged only for a new holder, state or party slot", () => {

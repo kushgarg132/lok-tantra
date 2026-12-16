@@ -183,7 +183,9 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
       if (seq !== loadSeq) return;
       const s = get();
       // The updater added or removed an Office or Institution: old positions do not fit, so lay out afresh.
-      if (!sameIds(s.baseNodeIds, data.nodes.map((n) => n.id))) {
+      // Same for a new root or a base edge the canvas lacks (expansion edges may add more, never fewer).
+      const have = new Set(s.edges.map((e) => e.id));
+      if (!sameIds(s.baseNodeIds, data.nodes.map((n) => n.id)) || data.rootId !== s.rootId || !data.edges.every((e) => have.has(e.id))) {
         set({ ...freshGraph(data, s), activeDate: date, loadedDate: date });
         return;
       }
@@ -192,7 +194,7 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
       // baseNodeIds keeps its reference, so the canvas patches in place: nothing moves, the camera stays.
       set({
         nodes, tenureCache, activeDate: date, loadedDate: date, isLoading: false, error: null,
-        focusedNodeId: rewindFocus(s.focusedNodeId, s.rootId, nodes),
+        focusedNodeId: rewindFocus(s.focusedNodeId, s.rootId, nodes, s.nodes),
       });
     } catch (err) {
       if (seq !== loadSeq) return;

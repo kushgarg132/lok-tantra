@@ -43,6 +43,8 @@ export function createRewind(onShown: (n: cytoscape.NodeSingular) => void) {
 
   return {
     settle,
+    /** A swap is waiting for its fade-out: new data must settle it first, or the swap's late apply would overwrite it. */
+    pending: (n: cytoscape.NodeSingular) => pending.has(n.id()),
     /** Occupant changed on a fully drawn card: the old one fades out, the data swaps, the new one fades in. */
     swap(n: cytoscape.NodeSingular, apply: () => void, motion: boolean) {
       settle(n);
