@@ -4,7 +4,7 @@ baseline_commit: 3e58215
 
 # Story 2.4: Accountability Data
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Epic 2 (Story 2.4), FR-5, NFR-6, NFR-7, UX-DR8, architecture.md (FR-5 rows, §5.5 Neutrality Enforcement Patterns, §5.6 component layout), DESIGN.md (accountability-block, {typography.data}), EXPERIENCE.md (Voice and Tone, Component Patterns, State Patterns), prd review-neutrality.md (critical: comparative symmetry; high: share crop), Story 5.6 (the MyNeta feed that will write this data), the Story 2.1/2.2/2.3 code, reviews and deferred work, and the live DB (57 Persons, 0 with assets or criminal cases, 0 ElectionCandidate rows, 0 Tenures). -->
 
@@ -73,6 +73,21 @@ so that I can evaluate their public accountability record using verified data.
 - [x] **Task 5: Verify and deploy** (AC: all)
   - [x] 5.1 Browser (390×844 and 1280×800) against a local dev server with `**/api/graph/person/**` intercepted in Playwright (pattern from Story 2.2) for the three fixtures: same layout in all three; footer inside the half-snap view with the figures (review-neutrality "within the natural crop boundary"). Prod has no Person reachable from the graph (0 Tenures until Story 5.4), so this is the only visual check.
   - [x] 5.2 Prod: DB dump to `~/backups/loktantra/pre-2.4-<stamp>.dump`; in `/home/ubuntu/deploys/lok-tantra` after `git pull --ff-only`: rebuild backend + worker (`export GIT_SHA=$(git rev-parse HEAD) && docker compose -f docker-compose.vm.yml build backend worker && docker compose -f docker-compose.vm.yml up -d backend worker`), then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma db push` (plan must show only the added column). Check `GET /api/graph/person/<any person id>?date=<today>` returns the new `accountability` shape with nulls, and `/api/representatives` still answers. Never write sample accountability data to prod.
+
+### Review Findings
+
+- [x] [Review][Decision] Missing groups have no footer — AC 4/8 say every group has a footer in the same position; Task 3.1 sets `footer: null` when a group has no data and lets the "Data not available from <source>." line take the slot. Kush 2026-12-16: keep as is (the missing line names the source and takes the footer slot); dismissed.
+- [x] [Review][Patch] Two assertions of the "missing accountability … no active tenure" test moved into the new invalid-JSON test [backend/src/lib/data/__tests__/profiles.test.ts]
+- [x] [Review][Patch] "Affidavit <year>" not in the data register (AC 6); the figure line should be `font-mono tabular-nums` as Task 3.2 shows [frontend/src/components/power-explorer/AccountabilityBlock.tsx]
+- [x] [Review][Patch] PARTIAL fixture has data in all three groups, so no test mixes present and missing groups (AC 8, Task 4.2 "assets only + elections without date") [frontend/src/components/power-explorer/__tests__/accountability-fixtures.ts]
+- [x] [Review][Patch] Task 2.2 deferred-work note (red/green StatBox on /representatives) never written [_bmad-output/implementation-artifacts/deferred-work.md]
+- [x] [Review][Patch] `/representatives` `formatMoney` shows a declared total of 0 as "N/A" (zero is data, AC 5) [frontend/src/components/representatives/RepresentativeDiscovery.tsx]
+- [x] [Review][Patch] `sourceUrl` accepts any scheme (`javascript:`, `data:`); limit to http(s) before anything links it [backend/src/lib/data/accountability.ts:7]
+- [x] [Review][Patch] `fetchedAt` regex accepts impossible dates (`2026-13-45`), shown as "Last updated" [backend/src/lib/data/accountability.ts:8]
+- [x] [Review][Defer] Legacy-shaped rows log `console.error` on every read [backend/src/lib/data/accountability.ts:22] — deferred, ends when Story 5.2 removes the ADR ingestor (prod has 0 such rows)
+- [x] [Review][Defer] `sourceUrl` stored and validated but never shown as a link to the affidavit [frontend/src/components/power-explorer/accountability-model.ts] — deferred, not in the ACs
+- [x] [Review][Defer] `ymd()` formats in UTC, so a "Last updated" date written 00:00–05:30 IST shows the previous day [backend/src/lib/data/profiles.ts:15] — deferred, pre-existing helper
+- [x] [Review][Defer] `affidavitYear <= new Date().getFullYear()` uses the server year (UTC); a 1 January IST affidavit fails for a few hours [backend/src/lib/data/accountability.ts:6] — deferred, edge case
 
 ## Dev Notes
 
@@ -167,3 +182,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-16: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-16: Implemented and deployed (dev-story). Status → review.
+- 2026-12-16: Code review (3 layers): 1 decision (kept), 7 patches applied, 4 deferred, 12 dismissed. Status → done.

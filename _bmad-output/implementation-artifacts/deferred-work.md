@@ -109,3 +109,11 @@
 - Nothing writes `Position.powerStatements` (`schema.prisma:323`): the seed fills Institutions only. The Story 5.4 feed must write `powerStatements` and `powers` together, or every Office profile shows "No powers recorded."
 - Institution search `powers: { hasSome: [query] }` (`lib/data/institutions.ts:69`) matches whole entries only. The entries are now sentences, so power search never matches. Fix with the Epic 4 search.
 - Institution descriptions still use value words ("first citizen", "guardian of the Constitution", "pivot of governance", `seed.ts:313` ff.). They are not on the profile sheet; rewrite them when descriptions are shown anywhere.
+
+## Deferred from: code review of 2-4-accountability-data (2026-12-16)
+
+- `parseAssets`/`parseCases` log `console.error` on every read of a legacy-shaped row (`accountability.ts`). Prod has none; ends when Story 5.2 removes the ADR ingestor, which still writes the old shape.
+- `sourceUrl` (MyNeta candidate page) is validated and returned but never shown as a link to the affidavit. Add when the block gets per-figure citations.
+- `ymd()` in `profiles.ts` formats in UTC: a "Last updated" date written 00:00–05:30 IST shows the previous day.
+- `affidavitYear` future check uses the server's UTC year: an affidavit dated 1 January IST fails validation for a few hours.
+- `/representatives` (`RepresentativeDiscovery.tsx`) still colours the criminal-cases StatBox red/green by value and the assets box green: outside the Power Explorer, left as is by Story 2.4 Task 2.2. Neutral colours when that page is redesigned.
