@@ -24,7 +24,7 @@ describe("AccountabilityBlock", () => {
   });
 
   it("figures sit in the data register; no colour coding by value", () => {
-    expect(out[0]).toContain('<span class="font-mono tabular-nums text-sm text-ink">₹1,23,45,678</span>');
+    expect(out[0]).toContain('<p class="font-mono tabular-nums text-sm text-ink">₹1,23,45,678 · Affidavit 2024</p>');
     for (const html of out) expect(html).not.toMatch(/(text|bg)-(red|green|rose|emerald|amber)/);
   });
 });

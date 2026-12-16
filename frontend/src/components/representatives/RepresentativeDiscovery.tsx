@@ -244,7 +244,7 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
 
 function RepDetailPanel({ rep, isLoading }: { rep: RepDTO; isLoading: boolean }) {
   const formatMoney = (val?: number) => {
-    if (!val) return "N/A";
+    if (val == null) return "N/A";
     if (val >= 10000000) return `₹${(val / 10000000).toFixed(2)} Cr`;
     if (val >= 100000) return `₹${(val / 100000).toFixed(2)} L`;
     return `₹${val.toLocaleString()}`;

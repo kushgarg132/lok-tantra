@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { accountabilityGroups, formatRupees } from "../accountability-model";
-import { FULL, PARTIAL, MISSING } from "./accountability-fixtures";
+import { FULL, PARTIAL, MISSING, ZERO_CASES } from "./accountability-fixtures";
 
 describe("accountabilityGroups", () => {
   it("same three groups, order and headings for full, partial and missing data", () => {
@@ -21,12 +21,19 @@ describe("accountabilityGroups", () => {
     expect([a, c, e].every((g) => g.missing === null)).toBe(true);
   });
 
-  it("partial: zero cases is data; elections without a date name only the source", () => {
-    const [, c, e] = accountabilityGroups(PARTIAL);
+  it("partial: present and missing groups side by side; elections without a date name only the source", () => {
+    const [a, c, e] = accountabilityGroups(PARTIAL);
+    expect(a.figure?.figure).toBe("₹9,50,000");
+    expect(c.missing).toBe("Data not available from ADR/MyNeta.");
+    expect(c.figure).toBeNull();
+    expect(e.footer).toBe("Source: Election Commission of India");
+  });
+
+  it("zero declared cases is data, not missing", () => {
+    const [, c] = accountabilityGroups(ZERO_CASES);
     expect(c.figure?.figure).toBe("0");
     expect(c.missing).toBeNull();
     expect(c.rows).toEqual([]);
-    expect(e.footer).toBe("Source: Election Commission of India");
   });
 
   it("missing: every group says where data is not available, no figures or footers", () => {

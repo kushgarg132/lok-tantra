@@ -10,13 +10,19 @@ export const FULL: AccountabilityData = {
   electionsUpdatedAt: "2026-11-05",
 };
 
-/** Assets only, zero declared cases (data, not missing), elections without a recorded date. */
+/** Assets only (no cases recorded), elections without a recorded date. */
 export const PARTIAL: AccountabilityData = {
   ...base,
   assets: { total: 950000, affidavitYear: 2019, sourceUrl: null, fetchedAt: "2026-10-10" },
-  criminalCases: { count: 0, cases: [], affidavitYear: 2019, sourceUrl: null, fetchedAt: "2026-10-10" },
+  criminalCases: null,
   elections: [{ year: 2019, constituency: "Amethi", result: "lost" }],
   electionsUpdatedAt: null,
+};
+
+/** Zero declared cases: data, not missing. */
+export const ZERO_CASES: AccountabilityData = {
+  ...base, assets: null, elections: [], electionsUpdatedAt: null,
+  criminalCases: { count: 0, cases: [], affidavitYear: 2019, sourceUrl: null, fetchedAt: "2026-10-10" },
 };
 
 export const MISSING: AccountabilityData = { ...base, assets: null, criminalCases: null, elections: [], electionsUpdatedAt: null };

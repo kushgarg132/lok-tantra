@@ -138,6 +138,8 @@ describe("getPersonProfile", () => {
     const p = await getPersonProfile("p1", "2000-01-01");
     expect(p?.partyAbbreviation).toBeNull();
     expect(p?.accountability).toMatchObject({ assets: null, criminalCases: null, elections: [], electionsUpdatedAt: null });
+    expect(p?.currentOffices).toEqual([]);
+    expect(prisma.position.findUnique).not.toHaveBeenCalled();
   });
 
   it("invalid accountability JSON reads as not available, logged", async () => {
@@ -147,8 +149,6 @@ describe("getPersonProfile", () => {
     expect(p?.accountability).toMatchObject({ assets: null, criminalCases: null });
     expect(log).toHaveBeenCalledTimes(2);
     log.mockRestore();
-    expect(p?.currentOffices).toEqual([]);
-    expect(prisma.position.findUnique).not.toHaveBeenCalled();
   });
 
   it("lists every Office held on the date, earliest start first (PM and renewed MP)", async () => {

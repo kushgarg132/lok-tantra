@@ -4,8 +4,9 @@ import type { CriminalCases, DeclaredAssets } from "@/types/power-explorer";
 // Stored shapes of Person.assets / Person.criminalCases (Story 2.4), written by the MyNeta feed (Story 5.6).
 const affidavit = {
   affidavitYear: z.number().int().min(1950).refine((y) => y <= new Date().getFullYear(), "affidavit year in the future"),
-  sourceUrl: z.string().url().nullable(),
-  fetchedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  sourceUrl: z.string().url().refine((u) => /^https?:\/\//i.test(u), "not an http(s) URL").nullable(),
+  // Round-trip rejects impossible dates such as 2026-13-45.
+  fetchedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => { const d = new Date(`${s}T00:00:00Z`); return !isNaN(d.getTime()) && d.toISOString().startsWith(s); }, "invalid date"),
 };
 
 export const assetsSchema = z.object({ total: z.number().int().nonnegative(), ...affidavit });

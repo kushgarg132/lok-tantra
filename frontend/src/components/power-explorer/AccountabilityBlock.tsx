@@ -14,9 +14,9 @@ export function AccountabilityBlock({ data }: { data: AccountabilityData }) {
         <section key={g.id} className="py-1">
           <h4 className="text-sm font-semibold text-ink">{g.heading}</h4>
           {g.figure && (
-            <p className="text-sm text-ink">
-              <span className={figureCls}>{g.figure.figure}</span>
-              {g.figure.text && <span className="text-ink-muted">{t("profile.separator")}{g.figure.text}</span>}
+            <p className={figureCls}>
+              {g.figure.figure}
+              {g.figure.text && <>{t("profile.separator")}{g.figure.text}</>}
             </p>
           )}
           {g.rows.length > 0 && (

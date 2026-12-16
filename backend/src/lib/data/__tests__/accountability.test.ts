@@ -33,6 +33,9 @@ describe("accountability read side", () => {
     expect(parseAssets({ ...assets, total: -1 }, "p")).toBeNull();
     expect(parseAssets({ ...assets, total: 1.5 }, "p")).toBeNull();
     expect(parseAssets({ ...assets, fetchedAt: "1 Dec 2026" }, "p")).toBeNull();
+    expect(parseAssets({ ...assets, fetchedAt: "2026-13-45" }, "p")).toBeNull();
+    expect(parseAssets({ ...assets, fetchedAt: "2026-02-30" }, "p")).toBeNull();
+    expect(parseAssets({ ...assets, sourceUrl: "javascript:alert(1)" }, "p")).toBeNull();
     expect(parseAssets({ ...assets, affidavitYear: new Date().getFullYear() + 1 }, "p")).toBeNull();
     expect(parseCases({ ...cases, count: 1.5 }, "p")).toBeNull();
     expect(parseCases({ ...cases, count: 0 }, "p")).toBeNull(); // more summaries than cases
