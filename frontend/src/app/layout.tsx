@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import AuthProvider from "@/components/auth/AuthProvider";
 import { AppShell } from "@/components/shell/AppShell";
+import { coveragePublic } from "@shared/flags";
 import { Fraunces, Source_Sans_3, Noto_Serif_Devanagari, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 
@@ -46,7 +47,7 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col">
         <AuthProvider>
           <ThemeProvider>
-            <AppShell>{children}</AppShell>
+            <AppShell coveragePublic={coveragePublic()}>{children}</AppShell>
           </ThemeProvider>
         </AuthProvider>
       </body>

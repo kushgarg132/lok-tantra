@@ -5,14 +5,14 @@ import { usePathname } from "next/navigation";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { focusRing, motionColors } from "@/components/ui/focus";
-import { HUBS, isActive } from "./hubs";
+import { hubs, isActive } from "./hubs";
 
-export function BottomNav() {
+export function BottomNav({ coveragePublic = false }: { coveragePublic?: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
       <ul className="m-0 flex list-none p-0">
-        {HUBS.map((h) => (
+        {hubs(coveragePublic).map((h) => (
           <li key={h.id} className="flex-1">
             <Link
               href={h.href}

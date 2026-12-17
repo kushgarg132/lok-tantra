@@ -89,10 +89,11 @@ const inst = {
     _count: { children: 0 }, children: [], parent: null, positions: [] },
 };
 const pos = {
-  v: { id: "v-pos", title: "Visible office", seatNo: null, layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
+  // Both sit in the visible Jurisdiction, so getJurisdictionView meets the hidden Office too (Story 8.15).
+  v: { id: "v-pos", title: "Visible office", seatNo: null, jurisdictionId: "v-j", layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
     jurisdiction: { id: "v-state", kind: "STATE", code: "IN-V", name: "Visible state", validFrom: null, validTo: null, parent: null }, vacancies: [],
     constitutionalBasis: "HIDDEN basis", powerStatements: null, appointedBy: null, removableBy: null, tenures: [] as unknown[] },
-  h: { id: "h-pos", title: "HIDDEN office", seatNo: null, layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
+  h: { id: "h-pos", title: "HIDDEN office", seatNo: null, jurisdictionId: "v-j", vacancies: [], layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
     constitutionalBasis: null, powerStatements: null, appointedBy: null, removableBy: null, tenures: [] },
 };
 const personBase = { designation: "MP", state: "S", stateCode: "S", constituency: "C", chamber: "lok_sabha", thumbnailUrl: null,
@@ -155,7 +156,7 @@ Object.assign(fake.rows, {
   ministry: pair((v) => ({ name: N(v) }), "min"),
   bureaucraticLevel: pair((v) => ({ hierarchy: "central_secretariat", level: 1, title: N(v), description: "d" }), "bl"),
   civilService: pair((v) => ({ name: N(v), description: "d", exam: "e", cadre: "c" }), "cs"),
-  jurisdiction: pair((v) => ({ code: v ? "V" : "H", name: N(v), aliases: [] }), "j"),
+  jurisdiction: pair((v) => ({ code: v ? "IN-VJ" : "IN-HJ", name: N(v), aliases: [] }), "j"),
 });
 
 // ── Classification ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -192,8 +193,9 @@ const FACT_READERS: Record<string, Check> = {
   "judiciary.getCourts": { visible: [() => judiciary.getCourts()] },
   "judiciary.getCourtsForView": { visible: [() => judiciary.getCourtsForView()] },
   "judiciary.getCourtByName": { visible: [() => judiciary.getCourtByName("Visible court")], hidden: [() => judiciary.getCourtByName("HIDDEN court")] },
-  "jurisdiction.getJurisdictionByCode": { visible: [() => jurisdiction.getJurisdictionByCode("V")], hidden: [() => jurisdiction.getJurisdictionByCode("H")] },
+  "jurisdiction.getJurisdictionByCode": { visible: [() => jurisdiction.getJurisdictionByCode("IN-VJ")], hidden: [() => jurisdiction.getJurisdictionByCode("IN-HJ")] },
   "jurisdiction.getJurisdictionChildren": { visible: [() => jurisdiction.getJurisdictionChildren("IN")] },
+  "jurisdiction.getJurisdictionView": { visible: [() => jurisdiction.getJurisdictionView("IN-VJ")], hidden: [() => jurisdiction.getJurisdictionView("IN-HJ")] },
   "parties.getAllParties": { visible: [() => parties.getAllParties()] },
   "parties.getPartyByAbbreviation": { visible: [() => parties.getPartyByAbbreviation("V")], hidden: [() => parties.getPartyByAbbreviation("H")] },
   "parties.getPartyWithMembers": { visible: [() => parties.getPartyWithMembers("V")], hidden: [() => parties.getPartyWithMembers("H")] },
@@ -377,7 +379,7 @@ describe("routes", () => {
     expect(offenders).toEqual([]);
   });
 
-  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${f === "person.ts" ? "/v-person" : ""}`);
+  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${({ "person.ts": "/v-person", "jurisdiction.ts": "/IN-VJ" } as Record<string, string>)[f] ?? ""}`);
   const API = ["/api/representatives", "/api/representatives?party=H", "/api/parties", "/api/parties?abbr=V",
     "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
     "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",

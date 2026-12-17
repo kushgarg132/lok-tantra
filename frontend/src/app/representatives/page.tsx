@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { coveragePublic } from "@shared/flags";
 import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
 import { RepresentativeDiscovery } from "@/components/representatives/RepresentativeDiscovery";
 import type { RepresentativesView } from "@/types/views/representatives";
@@ -12,6 +14,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RepresentativesPage() {
+  // Story 8.15 (M21): /me replaces this page once the coverage pages are public. Temporary: the flag can go off again.
+  if (coveragePublic()) redirect("/me");
   // Only the state names; representatives load on search. Cached at most FACT_REVALIDATE (10 min).
   const { states: stateNames } = await apiGetOr<RepresentativesView>(
     "/api/views/representatives", { states: [] }, { revalidate: FACT_REVALIDATE },

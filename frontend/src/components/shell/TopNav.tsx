@@ -5,11 +5,11 @@ import { usePathname } from "next/navigation";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { focusRing, labelCaps, motionColors } from "@/components/ui/focus";
-import { HUBS, isActive } from "./hubs";
+import { hubs, isActive } from "./hubs";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import UserMenu from "@/components/auth/UserMenu";
 
-export function TopNav({ onSearch }: { onSearch: () => void }) {
+export function TopNav({ onSearch, coveragePublic = false }: { onSearch: () => void; coveragePublic?: boolean }) {
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   return (
@@ -17,7 +17,7 @@ export function TopNav({ onSearch }: { onSearch: () => void }) {
       <div className="mx-auto flex max-w-[1440px] items-center gap-6 px-6">
         <Link href="/" className={`py-3 font-display text-xl font-semibold text-ink no-underline ${focusRing}`}>LokTantra</Link>
         <nav aria-label="Primary" className="flex flex-1 gap-1">
-          {HUBS.map((h) => (
+          {hubs(coveragePublic).map((h) => (
             <Link
               key={h.id}
               href={h.href}

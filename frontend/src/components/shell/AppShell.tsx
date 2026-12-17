@@ -13,7 +13,7 @@ import { TopNav } from "./TopNav";
 // Loaded on first open, so Radix Dialog and the card code stay out of the first load.
 const CommandDialog = dynamic(() => import("./CommandDialog").then((m) => m.CommandDialog));
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, coveragePublic = false }: { children: ReactNode; coveragePublic?: boolean }) {
   const [open, setOpenState] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   // The dialog has no Radix trigger, so remember the opener and refocus it on close.
@@ -50,10 +50,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <TopNav onSearch={() => setOpen(true)} />
+      <TopNav onSearch={() => setOpen(true)} coveragePublic={coveragePublic} />
       <main className={cn("flex-1 md:pb-0", showAskBar ? "pb-[calc(7.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(3.5rem+env(safe-area-inset-bottom))]")}>{children}</main>
       {showAskBar && <AskBar onAsk={(q) => { setOpen(true); askOn(q); }} />}
-      <BottomNav />
+      <BottomNav coveragePublic={coveragePublic} />
       <ExplainThis state={state} onAsk={askOn} onRetry={retry} />
       {everOpened && <CommandDialog open={open} onOpenChange={setOpen} state={state} onAsk={askOn} onRetry={retry} />}
     </>
