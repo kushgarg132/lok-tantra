@@ -1,0 +1,92 @@
+import type { ReactNode } from "react";
+import Image from "next/image";
+import { copy } from "@shared/copy";
+import type { PositionLayer } from "@/types/provenance";
+import type { PersonView } from "@/types/views/person";
+import { focusRing, labelCaps } from "@/components/ui/focus";
+import { t, type MessageKey } from "@/lib/i18n";
+import { BetaBadge, StaleFlag } from "./badges";
+import { formatDate, ordinal } from "./format";
+import { ProvenanceLine } from "./ProvenanceLine";
+
+type Section = "offices" | "lokSabhas" | "parties" | "candidates" | "affidavits" | "activity";
+
+// One layout per Office rank, the same for every party (CV-NFR-1). A section without data says so; it is never left out.
+const ELECTED: Section[] = ["offices", "lokSabhas", "parties", "candidates", "affidavits", "activity"];
+const APPOINTED: Section[] = ["offices"];
+const LAYOUT: Record<PositionLayer, Section[]> = { UNION: ELECTED, PARLIAMENT: ELECTED, STATE: ELECTED, DISTRICT: APPOINTED, LOCAL_BODY: ELECTED };
+
+const HEADING: Record<Section, MessageKey> = {
+  offices: "person.offices", lokSabhas: "person.lokSabhas", parties: "person.parties",
+  candidates: "person.candidates", affidavits: "person.affidavits", activity: "person.activity",
+};
+
+const period = (from: string, approximate: boolean, to: string | null) =>
+  `${formatDate(from)}${approximate ? ` (${copy.approximate})` : ""} – ${to ? formatDate(to) : t("person.present")}`;
+
+const item = "border-t border-line-soft py-3 first:border-t-0 first:pt-0";
+const list = "m-0 list-none p-0";
+
+function content(section: Section, p: PersonView): ReactNode {
+  if (section === "offices" && p.tenures.length) return (
+    <ul className={list}>{p.tenures.map((x) => (
+      <li key={x.id} className={item}>
+        <p className="m-0 flex flex-wrap items-center gap-2 font-semibold">{x.title} <BetaBadge layer={x.layer} /><StaleFlag stale={x.stale} /></p>
+        <p className="m-0">{period(x.startDate, x.startDateApproximate, x.endDate)}{x.party ? ` · ${x.party}` : ""}{x.termNo ? ` · ${t("person.term", { n: ordinal(x.termNo) })}` : ""}</p>
+        <ProvenanceLine provenance={x.provenance} />
+      </li>
+    ))}</ul>
+  );
+  if (section === "lokSabhas" && p.lokSabhaTerms) return (
+    <>
+      <p className="m-0">{p.lokSabhaTerms.value.map(ordinal).join(", ")}</p>
+      <ProvenanceLine provenance={p.lokSabhaTerms.provenance} />
+    </>
+  );
+  if (section === "parties" && p.partyHistory.length) return (
+    <ul className={list}>{p.partyHistory.map((x) => (
+      <li key={x.id} className={item}>
+        <p className="m-0 font-semibold">{x.party}</p>
+        <p className="m-0">{period(x.from, x.fromApproximate, x.to)}</p>
+        <ProvenanceLine provenance={x.provenance} />
+      </li>
+    ))}</ul>
+  );
+  return <p className="m-0 text-ink-muted">{copy.notAvailable}</p>;
+}
+
+export function PersonTemplate({ person: p }: { person: PersonView }) {
+  const sections = p.rank ? LAYOUT[p.rank] : ELECTED;
+  return (
+    <article className="mx-auto max-w-3xl px-4 py-8 font-body text-ink md:py-12">
+      <header className="flex flex-col gap-4 sm:flex-row">
+        <figure className="m-0 w-32 shrink-0">
+          {p.photo ? (
+            <>
+              <Image preload src={p.photo.url} alt={t("person.photoOf", { name: p.name.value })} width={128} height={160} className="h-40 w-32 rounded-card border border-line-soft object-cover" />
+              <figcaption className="mt-1 text-xs text-ink-muted">
+                {p.photo.author ?? t("person.authorNotStated")}, <a href={p.photo.page} className={`text-ink-muted underline ${focusRing}`}>{p.photo.licence}</a>
+              </figcaption>
+            </>
+          ) : (
+            <div className="flex h-40 w-32 items-center justify-center rounded-card border border-line-soft bg-chip p-2 text-center text-sm text-ink-muted">{t("person.photo")}: {copy.notAvailable}</div>
+          )}
+        </figure>
+        <div className="min-w-0">
+          <h1 className="m-0 font-display text-3xl font-semibold md:text-4xl">{p.name.value}</h1>
+          {p.aliases.map((a) => <p key={`${a.lang}:${a.name}`} lang={a.lang} className="m-0 mt-1 text-lg">{a.name}</p>)}
+          <ProvenanceLine provenance={p.name.provenance} className="mt-1" />
+          <p className="m-0 mt-3">{t("person.born")}: {p.dateOfBirth ? formatDate(p.dateOfBirth.value) : copy.notAvailable}</p>
+          {p.dateOfBirth && <ProvenanceLine provenance={p.dateOfBirth.provenance} />}
+        </div>
+      </header>
+      {sections.map((s) => (
+        <section key={s} aria-labelledby={`person-${s}`} className="mt-8 border-t border-line pt-3">
+          <h2 id={`person-${s}`} className={`m-0 mb-3 text-ink-muted ${labelCaps}`}>{t(HEADING[s])}</h2>
+          {content(s, p)}
+        </section>
+      ))}
+      <p className="m-0 mt-8 text-sm text-ink-muted">{t("person.order")}</p>
+    </article>
+  );
+}

@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { PersonView } from "@/types/views/person";
+import { formatDate, ordinal } from "../format";
+import { PersonTemplate } from "../PersonTemplate";
+
+const provenance = { source: { id: "s", publisher: "Lok Sabha Secretariat", url: "https://sansad.in", licence: "licence not stated" }, sourceUpdated: null, lastChecked: "2026-12-16T00:00:00.000Z" };
+const base: PersonView = {
+  id: "p1", slug: "p1-asha-verma", name: { value: "Asha Verma", provenance }, aliases: [{ name: "आशा वर्मा", lang: "hi" }],
+  dateOfBirth: null, lokSabhaTerms: null, photo: null, rank: null, tenures: [], partyHistory: [],
+};
+const tenure: PersonView["tenures"][number] = { id: "t", title: "Member of Lok Sabha, Wayanad (Kerala)", institution: "Lok Sabha", layer: "PARLIAMENT", party: "Party A", termNo: 18,
+  startDate: "2024-06-04", startDateApproximate: true, endDate: null, stale: true, provenance };
+const render = (o: Partial<PersonView> = {}) => renderToStaticMarkup(<PersonTemplate person={{ ...base, ...o }} />);
+const headings = (html: string) => Array.from(html.matchAll(/<h2[^>]*>([^<]+)/g)).map((m) => m[1]);
+const ALL = ["Offices held", "Lok Sabhas sat in", "Party history", "Election results", "Affidavits", "Activity in the House"];
+
+describe("PersonTemplate", () => {
+  it("keeps every section when nothing is known, and says so", () => {
+    const html = render();
+    expect(headings(html)).toEqual(ALL);
+    expect(html.match(/not available/g)!.length).toBeGreaterThanOrEqual(ALL.length + 2); // and the photo and the birth date
+    expect(html).toContain('lang="hi"');
+    expect(html).not.toContain("<img");
+  });
+
+  it("shows Source and check date on every Fact, without a control to open", () => {
+    const html = render({
+      rank: "PARLIAMENT", tenures: [tenure], dateOfBirth: { value: "1960-02-03", provenance }, lokSabhaTerms: { value: [18, 2], provenance },
+      partyHistory: [{ id: "t", party: "Party A", from: "2024-06-04", fromApproximate: false, to: null, provenance: null }],
+    });
+    expect(html.match(/we checked: 16 Dec 2026/g)).toHaveLength(4); // name, birth date, Office, Lok Sabhas
+    expect(html).toContain("Source: not available"); // the party has none
+    expect(html).not.toMatch(/<button|<details/);
+    expect(html).toContain("4 Jun 2024 (approximate) – present · Party A · 18th Lok Sabha");
+    expect(html).toContain("18th, 2nd");
+    expect(html).toContain("may be outdated");
+    expect(html).not.toContain(">beta<");
+  });
+
+  it("one layout per rank: the party changes nothing but its name", () => {
+    const of = (party: string) => render({ rank: "PARLIAMENT", tenures: [{ ...tenure, party }] }).replaceAll(party, "X");
+    expect(of("Party A")).toBe(of("Party B"));
+    const district = render({ rank: "DISTRICT", tenures: [{ ...tenure, layer: "DISTRICT", stale: false }] });
+    expect(headings(district)).toEqual(["Offices held"]);
+    expect(district).toContain(">beta<");
+  });
+
+  it("a photo carries its author and licence", () => {
+    const html = render({ photo: { url: "https://img/x.jpg", licence: "CC BY-SA 4.0", author: "A. Photographer", page: "https://commons/x" } });
+    expect(html).toContain('alt="Photo of Asha Verma"');
+    expect(html).toMatch(/A\. Photographer, <a href="https:\/\/commons\/x"[^>]*>CC BY-SA 4\.0/);
+  });
+});
+
+it("formats dates and ordinals", () => {
+  expect(formatDate("2024-06-04")).toBe("4 Jun 2024");
+  expect([1, 2, 3, 4, 11, 12, 13, 18, 21, 22].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "18th", "21st", "22nd"]);
+});

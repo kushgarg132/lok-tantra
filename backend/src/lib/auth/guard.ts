@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest, onRequestHookHandler } from "fastify";
 import { hasRole, type Role } from "@/lib/auth/permissions";
 import { getSessionUser, type SessionUser } from "@/lib/auth/session";
+import { coveragePublic } from "@shared/flags";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -47,4 +48,16 @@ export function requireRole(...roles: [Role, ...Role[]]): onRequestHookHandler {
     }
     req.user = { ...session, role };
   };
+}
+
+/**
+ * onRequest hook of the coverage surfaces (Story 8.14): while COVERAGE_PUBLIC is off they answer 404 to everyone but an
+ * ADMIN (404, not 403: the page does not exist for them yet), and nothing may index or cache the answer.
+ */
+export async function requireCoveragePublic(req: FastifyRequest, reply: FastifyReply) {
+  if (coveragePublic()) return;
+  reply.header("x-robots-tag", "noindex").header("cache-control", "private, no-store");
+  const session = await getSessionUser(req);
+  const role = session && (await lookupRole(session));
+  if (!role || !hasRole(role, "ADMIN")) return reply.code(404).send({ error: "Not found" });
 }

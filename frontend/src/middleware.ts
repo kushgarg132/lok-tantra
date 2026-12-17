@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
+import { coveragePublic, isCoveragePage } from "@shared/flags";
 
 // ── Security headers added to every response ─────────────────────────────────
 function applySecurityHeaders(res: NextResponse): NextResponse {
@@ -186,6 +187,8 @@ export async function middleware(req: NextRequest) {
   const res = NextResponse.next();
   res.headers.set("X-RateLimit-Remaining", String(rl.remaining));
   applySecurityHeaders(res);
+  // The page itself answers 404 to non-admins (lib/api/coverage.ts).
+  if (!coveragePublic() && isCoveragePage(pathname)) res.headers.set("X-Robots-Tag", "noindex");
   return res;
 }
 

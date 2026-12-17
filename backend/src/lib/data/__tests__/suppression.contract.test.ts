@@ -58,7 +58,7 @@ vi.mock("@/lib/audit/service", () => ({ auditEvent: async () => undefined }));
 vi.mock("@/lib/media/cache", () => ({ getCachedVariants: async () => ({ original: "cached.jpg" }), setCachedVariants: async () => undefined, invalidateMediaCache: async () => undefined }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: async () => null, findBySlug: async () => null, saveCard: async (_k: string, c: unknown) => c }));
 
-import { testApp } from "@/routes/__tests__/helpers";
+import { sessionCookie, testApp } from "@/routes/__tests__/helpers";
 import { DiscoveryService } from "@/lib/services/discovery.service";
 import { GraphService } from "@/lib/services/graph.service";
 import * as constitution from "../constitution";
@@ -68,6 +68,7 @@ import * as institutions from "../institutions";
 import * as judiciary from "../judiciary";
 import * as jurisdiction from "../jurisdiction";
 import * as parties from "../parties";
+import * as person_ from "../person";
 import * as profiles from "../profiles";
 import * as provenance from "../provenance";
 import * as representatives from "../representatives";
@@ -198,6 +199,7 @@ const FACT_READERS: Record<string, Check> = {
   "parties.getPartyWithMembers": { visible: [() => parties.getPartyWithMembers("V")], hidden: [() => parties.getPartyWithMembers("H")] },
   "parties.listParties": { visible: [() => parties.listParties(10, 0)] },
   "parties.getPartiesForView": { visible: [() => parties.getPartiesForView()] },
+  "person.getPersonView": { visible: [() => person_.getPersonView("v-person")], hidden: [() => person_.getPersonView("h-person")], absentKeys: ["photoUrl"] },
   "profiles.getOfficeProfile": {
     visible: [() => profiles.getOfficeProfile("v-pos", D), () => profiles.getOfficeProfile("v-inst", D)],
     hidden: [() => profiles.getOfficeProfile("h-pos", D), () => profiles.getOfficeProfile("h-inst", D)],
@@ -233,6 +235,7 @@ const NOT_FACT: Record<string, string> = {
   "tenure-rules.resolveActiveTenure": "pure date rule", "tenure-rules.windowState": "pure date rule",
   "tenure-rules.resolveOfficeState": "pure date rule", "tenure.resolvePersonActiveTenure": "pure (re-export of tenure-rules)",
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
+  "person.personSlug": "pure: a URL from an id and a name",
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
   "jurisdiction.closeJurisdiction": "a write, not a reader",
   "suppression.*": "the suppression layer itself",
@@ -374,13 +377,13 @@ describe("routes", () => {
     expect(offenders).toEqual([]);
   });
 
-  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}`);
+  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${f === "person.ts" ? "/v-person" : ""}`);
   const API = ["/api/representatives", "/api/representatives?party=H", "/api/parties", "/api/parties?abbr=V",
     "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
     "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",
     "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person"];
   it.each([...views, ...API])("GET %s leaves out hidden Facts", async (url) => {
-    const res = await app.inject({ method: "GET", url });
+    const res = await app.inject({ method: "GET", url, headers: { cookie: await sessionCookie("ADMIN") } });
     expect(res.statusCode, res.body).toBe(200);
     noLeak(url, res.body);
   });
