@@ -8,7 +8,7 @@ vi.mock("@/lib/neo4j/sync-queue", () => ({ publishTenureSync: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 vi.mock("../../fetch", async (orig) => ({ ...(await orig<typeof import("../../fetch")>()), httpGet: http.get }));
 
-import { undoProposal } from "../../review";
+import { pickCandidate, reject, undoProposal } from "../../review";
 import { runAdapter } from "../../run";
 import { hindiName, isoDate, rajyaSabha, type Left, type Member, type Roster } from "../rajya-sabha";
 
@@ -68,6 +68,27 @@ describe("first import", () => {
     expect(fresh.map((p) => [p.matchKey, (p.after as Row).positionId])).toEqual([["rajya-sabha:0", undefined], ["rajya-sabha-term:0:2026-12-10", "KL3"]]);
   });
 
+  it("initials against full names wait for review, in any State; a pick gets the names and State later", async () => {
+    seed([{ id: "jp", name: "A.B. Verma", stateCode: "UP", chamber: "rajya_sabha" }]);
+    const members = [mp("1", "Asha Bala Verma", "Keralam", { nameHi: "आशा वर्मा" }), BASE[2]];
+    await run(members);
+    const p = props({ matchKey: "rajya-sabha:1" })[0];
+    expect(p).toMatchObject({ failedChecks: ["possible_duplicate"], candidates: [expect.objectContaining({ personId: "jp" })] });
+    await pickCandidate(p.id as string, "jp", "kush");
+    await run(members);
+    expect(rows("person").find((x) => x.id === "jp")).toMatchObject({ stateCode: "KL" });
+    expect(rows("personAlias").map((a) => a.name)).toEqual(["Asha Bala Verma", "आशा वर्मा"]);
+  });
+
+  it("a rejected term stays rejected", async () => {
+    seed([{ id: "rs", name: "Asha Verma", stateCode: "KL", chamber: "rajya_sabha" }]); // holds the run
+    await run();
+    await reject(props({ matchKey: "rajya-sabha-term:2:2022-07-05" })[0].id as string, "kush");
+    const n = rows("changeProposal").length;
+    await run(BASE, [...LEFT, { id: "77", state: "Keralam", reason: "Retirement", end: "2026-12-02" }]);
+    expect(rows("changeProposal")).toHaveLength(n);
+  });
+
   it("stops on an unknown State, or more members than seats", async () => {
     await expect(run([mp("1", "X", "Atlantis")])).rejects.toThrow("unknown State Atlantis");
     await expect(run([BASE[2], mp("4", "D", "Nominated")])).rejects.toThrow("more members than seats for nominated");
@@ -113,6 +134,37 @@ describe("later runs", () => {
     expect(props({ matchKey: "rajya-sabha-term:2:2022-07-05:2" })[0]).toMatchObject({ op: "create", failedChecks: ["no_start"] });
   });
 
+  it("a third spell in one term is proposed too", async () => {
+    await run([BASE[0], BASE[2]], [...LEFT, { id: "2", state: "Keralam", reason: "Disqualification", end: "2026-12-20" }], later);
+    const first = rows("tenure").find((t) => t.positionId === "KL2")!;
+    rows("tenure").push({ ...first, id: "second", startDate: new Date("2026-12-21"), endDate: new Date("2026-12-22") } as never);
+    rows("externalId").push({ id: "x2", entityType: "tenure", entityId: "second", system: "rajya-sabha-term", value: "2:2022-07-05:2" } as never);
+    await run(BASE, LEFT, new Date("2026-12-31T00:00:00Z"));
+    expect(props({ matchKey: "rajya-sabha-term:2:2022-07-05:3" })[0]).toMatchObject({ failedChecks: ["no_start"] });
+  });
+
+  it("an undone term does not come back on a vacant seat, nor open a Vacancy", async () => {
+    const p = props({ matchKey: "rajya-sabha-term:2:2022-07-05" })[0];
+    await undoProposal(p.id as string, "kush");
+    await run([...BASE, mp("0", "Esha Iyer", "Uttar Pradesh", { start: "2026-12-18" })].slice(0, 3), [...LEFT, { id: "77", state: "Keralam", reason: "Retirement", end: "2026-12-02" }], later);
+    expect(rows("tenure").filter((t) => String(t.positionId).startsWith("KL"))).toHaveLength(1);
+    expect(rows("vacancy").map((v) => v.positionId)).toEqual(["KL3"]);
+    expect(props({ status: "NEEDS_REVIEW" })).toEqual([]);
+  });
+
+  it("a new member gets the seat that was free when the term began, the longest free first", async () => {
+    const left = [...LEFT, { id: "2", state: "Keralam", reason: "Death", end: "2026-12-20" }];
+    await run([BASE[0], BASE[2]], left, later); // KL3 free since 22 Nov, KL2 since 20 Dec
+    await run([BASE[0], BASE[2], mp("20", "Divya Menon", "Keralam", { start: "2026-12-25" })], left, new Date("2027-01-01T00:00:00Z"));
+    expect(held("KL3")).toEqual([["2026-12-25", null]]);
+  });
+
+  it("a term that begins before its only free seat was freed waits for a human", async () => {
+    const left = [...LEFT, { id: "3", state: "Nominated", reason: "Death", end: "2026-12-20" }];
+    await run([BASE[0], BASE[1], mp("30", "Farah Khan", "Nominated", { start: "2026-12-19" })], left, later);
+    expect(props({ matchKey: "rajya-sabha-term:30:2026-12-19" })[0].failedChecks).toEqual(["overlap"]);
+  });
+
   it("a party change updates the term, and everything can be undone", async () => {
     await run([{ ...BASE[0], party: "Party B" }, BASE[1], BASE[2]], LEFT, later);
     expect(rows("tenure").find((t) => t.positionId === "KL1")!.partyName).toBe("Party B");
@@ -127,15 +179,50 @@ describe("fetch", () => {
     mpsno: id, firstName: "Asha   ", lastName: "Verma ", hname: "वर्मा, श्रीमती आशा", party: "Party A", state: "Keralam   ", mpFlag: 1, status: "Sitting", notificationDate: "05/07/2022", expirationDate: "04/07/2028",
     emailID: "asha@example.in", localAdd: "1 Test Marg", permanentAdd: "Village X 492001", localTele: "9800000001", permanentTele: "9800000002", ...o,
   });
+  const page = (records: Row[], totalElements = records.length, totalPages = 1) => ({ _metadata: { totalElements, totalPages }, records });
   const serve = (sitting: Row[], all: Row[], terms: unknown = []) => http.get.mockImplementation(async (url: string) => ({ body: JSON.stringify(
-    url.includes("term-years") ? terms : { _metadata: { totalElements: 1, totalPages: 1 }, records: url.includes("mpFlag=1") ? sitting : all }) }));
+    url.includes("term-years") ? terms : page(url.includes("mpFlag=1") ? sitting : all)) }));
 
   it("keeps no phone, email or address", async () => {
     serve([raw(1)], [raw(1), raw(2, { mpFlag: 0, status: "Death", expirationDate: "22/11/2026" }), raw(3, { mpFlag: 0, status: "Retirement", expirationDate: "02/04/2000" })]);
     const [d] = await rajyaSabha.fetch();
     expect(JSON.parse(d.body)).toEqual({
-      members: [{ id: "1", name: "Asha Verma", nameHi: "आशा वर्मा", party: "Party A", state: "Keralam", start: "2022-07-05" }], left: [{ id: "2", state: "Keralam", reason: "Death", end: "2026-11-22" }],
+      members: [{ id: "1", name: "Asha Verma", nameHi: "आशा वर्मा", party: "Party A", state: "Keralam", start: "2022-07-05" }], left: [{ id: "2", state: "Keralam", reason: "Death", end: "2026-11-22" }], stored: [],
     });
+  });
+
+  it("refuses a short list, on one page or over several", async () => {
+    const answer = (sitting: unknown, pages: unknown[]) => http.get.mockImplementation(async (url: string) =>
+      ({ body: JSON.stringify(url.includes("mpFlag=1") ? sitting : pages[Number(/&page=(\d+)/.exec(url)![1]) - 1]) }));
+    answer(page([raw(1)], 2), [page([])]);
+    await expect(rajyaSabha.fetch()).rejects.toThrow("got 1 of 2 members");
+    answer(page([raw(1)], 1, 2), [page([])]);
+    await expect(rajyaSabha.fetch()).rejects.toThrow("do not fit one page");
+    answer(page([raw(1)]), [page([raw(1)], 3, 2), page([raw(2)], 3, 2)]);
+    await expect(rajyaSabha.fetch()).rejects.toThrow("got 2 of 3 members");
+    const gone = raw(2, { mpFlag: 0, status: "Death", expirationDate: "22/11/2026" });
+    answer(page([raw(1)]), [page([raw(1)], 2, 2), page([gone], 2, 2)]);
+    expect((JSON.parse((await rajyaSabha.fetch())[0].body) as Roster).left).toHaveLength(1);
+  });
+
+  it("an unchanged roster still closes the Vacancy a new member filled", async () => {
+    await run();
+    const all = [...BASE, ...filler, mp("20", "Divya Menon", "Keralam", { start: "2026-12-18" })]
+      .map((x) => raw(Number(x.id), { firstName: x.name, lastName: "", hname: "", party: x.party, state: x.state, notificationDate: x.start.split("-").reverse().join("/") }));
+    serve(all, []);
+    const weekly = (d: string) => runAdapter(rajyaSabha, { now: new Date(d) });
+    await weekly("2026-12-21");
+    expect(rows("vacancy")[0].endsOn).toBeNull();
+    await weekly("2026-12-28");
+    expect(rows("vacancy")[0]).toMatchObject({ positionId: "KL3", endsOn: new Date("2026-12-18") });
+    await weekly("2027-01-04");
+    expect((await weekly("2027-01-11")).counts).toMatchObject({ skipped: 1, proposals: 0 });
+  });
+
+  it("an early exit ends on the vacation date, not at the end of the period", async () => {
+    await run();
+    serve([raw(1, { notificationDate: "24/04/2027" })], [], [{ records: [{ termPeriod: "24/04/2021-23/04/2027", vacationDate: "01/02/2026" }] }]);
+    expect((JSON.parse((await rajyaSabha.fetch())[0].body) as Roster).members[0].previousEnd).toBe("2026-02-01");
   });
 
   it("asks when the earlier term of a re-elected member ended", async () => {

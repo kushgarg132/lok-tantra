@@ -1,6 +1,6 @@
 # Story 8.13: Rajya Sabha Members
 
-Status: review
+Status: done
 
 ## Story
 
@@ -39,6 +39,20 @@ As Aman, I want my State's Rajya Sabha members listed, so that I know who repres
 - Only current terms are stored. Earlier terms are available from `term-years` (about 2,500 requests) and are not in this story.
 - AC 3 is met in production only after the import is approved.
 
+### Review Findings (2026-12-17)
+
+- [x] High: the waiting import held "Jagat Prakash Nadda" (GJ) as a new person beside the stored "J.P. Nadda" (HP). Initials now count as a look-alike.
+- [x] High: two imports waiting together could store one person twice. New people are compared again before the spot-check and at approval. This also covers changes already in the queue.
+- [x] High: a Vacancy stayed open while the roster was unchanged.
+- [x] Medium: a rejected or undone term came back on another seat, with a false Vacancy.
+- [x] Medium: the two Parliament adapters could overwrite each other's State for one person.
+- [x] Medium: seats were chosen without looking at dates. A term that begins before its seat was freed now waits for review (`overlap`, all adapters).
+- [x] Medium: a short member list was accepted.
+- [x] Low: names missing for people matched by hand; a third spell in one term; wrong fallback text in the Source register.
+- [x] Medium: tests added for these cases.
+- [ ] Deferred: an undated proposal stays in the queue after a later run brings the date (all adapters).
+- **Second rehearsal** (copy of the live database with the real waiting queue): Nadda was flagged, 4 people for single review, then 244 of 244 filled seats covered and later runs empty. With the Rajya Sabha approved first, 5 similar names of the Lok Sabha import also wait for single review. The history import then flags 174 people instead of 94.
+
 ### File List
 
 New: `backend/src/lib/updater/adapters/rajya-sabha.ts`, `backend/src/lib/updater/adapters/__tests__/rajya-sabha.test.ts`, `backend/prisma/migrations/20261217190000_rajya_sabha_source/migration.sql`
@@ -48,3 +62,4 @@ Modified: `backend/src/lib/updater/match.ts`, `backend/src/lib/updater/adapters/
 ## Change Log
 
 - 2026-12-17: Spike S1 done, story implemented; status review.
+- 2026-12-17: Review findings fixed; status done.

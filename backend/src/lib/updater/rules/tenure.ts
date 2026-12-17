@@ -10,6 +10,8 @@ export interface TenureRuleData {
   openByPosition: Map<string, string[]>;
   /** Start date (YYYY-MM-DD) of each tenure a close in this run targets, to check the end against. */
   closeStarts: Map<string, string>;
+  /** End of the term a valid close in this run ends, per position: the next one cannot begin before it. */
+  closeEnds: Map<string, string>;
   /** Open (no end) tenure creates of this run per position. */
   openCreates: Map<string, number>;
   /** extKey() of the people the applier can resolve: already mapped, or a create in this run that will apply. */
@@ -33,7 +35,7 @@ export const tenureRules: Rule[] = [
   (p, ctx) => {
     const d = data(ctx);
     if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate)) return null; // no start: already no_start
-    return (d.openByPosition.get(pos(p))?.length ?? 0) > 0 || (d.openCreates.get(pos(p)) ?? 0) > 1 ? "overlap" : null;
+    return (d.openByPosition.get(pos(p))?.length ?? 0) > 0 || String(p.after.startDate) < (d.closeEnds.get(pos(p)) ?? "") || (d.openCreates.get(pos(p)) ?? 0) > 1 ? "overlap" : null;
   },
   (p, ctx) => {
     const d = data(ctx), ref = personRefOf(p.after);
@@ -61,6 +63,7 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   const closeStarts = new Map(targets.map((t) => [t.id, t.startDate.toISOString().slice(0, 10)]));
   const positions = Array.from(new Set([...tenures.map(pos), ...targets.map((t) => t.positionId)].filter(Boolean)));
   const closing = new Set(closes.filter((p) => !endCheck(p, ctx.now, { closeStarts } as TenureRuleData)).map((p) => p.entityId!));
+  const closeEnds = new Map(closes.filter((p) => closing.has(p.entityId!)).flatMap((p) => { const t = targets.find((x) => x.id === p.entityId); return t ? [[t.positionId, String(p.after.endDate)] as const] : []; }));
   const open = positions.length
     ? await prisma.tenure.findMany({ where: { positionId: { in: positions }, endDate: null }, select: { id: true, positionId: true } })
     : [];
@@ -91,5 +94,5 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   // An update that run.ts matches by name saves the id when it applies, before the tenures of the run.
   const ids = new Map(mapped.map((m) => [extKey(m.system, m.value), m.entityId]));
   for (const u of updates) if ("personId" in matchPerson(u.person!, people, ids) && personRules.every((r) => r(u, ctx) === null)) resolvable.add(extKey(u.person!.system, u.person!.value));
-  return { openByPosition, closeStarts, openCreates, resolvable };
+  return { openByPosition, closeStarts, closeEnds, openCreates, resolvable };
 }

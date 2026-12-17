@@ -162,6 +162,14 @@ describe("changes after the first import", () => {
     expect(rows("vacancy").find((v) => v.positionId === "pos-rpr")).toMatchObject({ startsOn: new Date("2026-12-10"), endsOn: null });
   });
 
+  it("a member who left keeps the State another Source gave since (now in the Rajya Sabha)", async () => {
+    const gone = MEMBERS.map((m) => (m.id === "1" ? { ...m, status: "Resigned", events: [...JUNE, { period: "10 Dec 2026", text: "Resigned" }] } : bare(m)));
+    const p = rows("person").find((x) => x.name === "Asha Verma")!;
+    Object.assign(p, { stateCode: "UP", constituency: null });
+    await next(gone);
+    expect(p).toMatchObject({ stateCode: "UP", constituency: null });
+  });
+
   it("a bye-election fills the seat and closes the Vacancy", async () => {
     await next([...MEMBERS.map((m) => bare(m)), mp("7", "Fresh Winner", "Jammu and Kashmir", "Srinagar", { events: [{ period: "15 Dec 2026", text: "Elected in bye-election to 18th Lok Sabha" }] })], []);
     expect(tenureOf("7")).toMatchObject({ positionId: "pos-sgr", endDate: null });

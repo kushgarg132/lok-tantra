@@ -2,6 +2,7 @@ import type { ChangeProposal, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { createLogger } from "@/lib/observability/logger";
 import type { PersonHint } from "../types";
+import { flagDuplicates } from "./duplicates";
 import { applierFor } from "./index";
 import { UNDO_NOTE, type Tx } from "./types";
 
@@ -100,6 +101,7 @@ async function applyOne(tx: Tx, p: ChangeProposal, ctx: Ctx) {
 /**
  * Applies the proposals in one transaction. A proposal that throws is marked FAILED and the
  * transaction is re-run without it (Postgres aborts the whole transaction on the first error).
+ * A person create that now looks like a stored person goes back to review and counts as failed.
  * Proposals not in an applicable state, or claimed meanwhile, are skipped untouched.
  */
 export async function applyProposals(ids: string[], opts: { status: "AUTO_APPLIED" | "APPROVED"; reviewedBy?: string }) {
@@ -112,6 +114,9 @@ export async function applyProposals(ids: string[], opts: { status: "AUTO_APPLIE
     const r = byId.get(id);
     if (r && r.appliedAt === null && APPLICABLE.includes(r.status)) pending.push(r); else result.skipped.push(id);
   }
+  const duplicates = await flagDuplicates(pending.map((p) => p.id));
+  result.failed.push(...duplicates);
+  pending = pending.filter((p) => !duplicates.includes(p.id));
 
   while (pending.length) {
     const hooks: (() => void)[] = [];

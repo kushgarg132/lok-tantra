@@ -144,6 +144,44 @@ describe("approveBatch", () => {
   });
 });
 
+describe("a person stored by another import meanwhile (Story 8.13 review)", () => {
+  const stored = (id: string) => rows("person").push({ id: `other-${id}`, name: `Person ${id}`, dateOfBirth: null, stateCode: null, constituency: null } as never);
+
+  it("is flagged before the draw, so the sample never holds it", async () => {
+    stored("p3");
+    const { sample } = await draw();
+    expect(sample).not.toContain("p3");
+    expect(prop("p3")).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["possible_duplicate"], candidates: [{ personId: "other-p3", name: "Person p3", score: 1 }] });
+  });
+
+  it("is left out of the bulk approval; a human who saw the flag can still say it is a new person", async () => {
+    const { batchId, sample } = await passed();
+    const id = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11"].find((x) => !sample.includes(x))!;
+    stored(id);
+    expect(await approveBatch(batchId, "kush")).toMatchObject({ applied: 14, failed: 1 });
+    expect(prop(id)).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["possible_duplicate"], batchId: null });
+    await approve(id, "kush");
+    expect(prop(id).status).toBe("APPROVED");
+  });
+
+  it("a single approval is refused once, with the reason", async () => {
+    stored("p3");
+    await expect(approve("p3", "kush")).rejects.toThrow("may be a person already stored: Person p3");
+    await approve("p3", "kush");
+    expect(rows("person").filter((p) => p.name === "Person p3")).toHaveLength(2);
+  });
+
+  it("a tenure whose person still waits is checked again later, not left as a failure", async () => {
+    const t = (i: number) => create(`t${i}`, { entityType: "tenure", person: null, after: { label: "x", personRef: { system: "it", value: `none${i}` }, positionId: "pos", startDate: "2020-01-01", endDate: null } });
+    seed(0, Array.from({ length: 11 }, (_, i) => t(i)));
+    const { batchId } = await drawSpotCheck({ ...G, entityType: "tenure" }, "kush");
+    const sample = rows("reviewBatch")[0].sampleIds as string[];
+    for (const id of sample) Object.assign(prop(id), { status: "APPROVED", appliedAt: NOW });
+    expect(await approveBatch(batchId, "kush")).toMatchObject({ failed: 1 });
+    expect(rows("changeProposal").find((p) => !sample.includes(p.id))).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["person_pending"] });
+  });
+});
+
 describe("undoBatch", () => {
   const applied = async () => { const d = await passed(); await approveBatch(d.batchId, "kush"); return d; };
 

@@ -75,14 +75,17 @@ Runs weekly (Monday 03:30), about 5 requests to the public `sansad.in/api_rs/mem
 
 - The API also returns phones, home addresses and emails. `fetch()` copies a fixed list of fields, as in `sansad-ls`.
 - It writes people, Tenures and Vacancies. Ids: `rajya-sabha` for a person, `rajya-sabha-term` (`<member>:<term start>`) for a Tenure. These member ids are not the Lok Sabha's ids.
-- A State's seats are numbered slots. The Source does not say which seat a member fills: a new member gets the member's own old seat after a re-election, else a vacant one, else a free one. Nominated members sit under India.
+- A State's seats are numbered slots. The Source does not say which seat a member fills: a re-elected member keeps the seat; a new one gets the seat that was free the longest when the term began. A term a human rejected or undid keeps its seat, so it is not proposed again on another. Nominated members sit under India.
 - A Vacancy starts when the last holder's term ended. On the first import, a single empty seat takes the State's last death or resignation.
-- More members than seats, or an unknown State, stops the run.
+- A Vacancy closes in the run after the new member's Tenure is stored. The document lists the open terms and vacant seats here, so that run parses again even when the roster is the same.
+- More members than seats, an unknown State, or fewer members than the Source counts, stops the run.
+- If the Source corrects the start date of a term, the queue shows a close without a date and a new term for one member. Approve neither: undo the old term first.
+- If the Source corrects a member's State, the person changes but the term stays on the old State's seat: undo the term.
 - The biennial retirements close more than 10% of the Tenures, so that run is held. Approve the closes before the new Tenures.
 
 **Matching by name** in the three Parliament adapters needs a birth date or Constituency that agrees, or for the Rajya Sabha a person already known from that House. A match by name and State only waits for review (`exists`).
 
-**Possible duplicates** (`lookalikes()` in `match.ts`, all adapters): a new person waits for review when a stored person has the same name, or a similar name with the same birth date, State or Constituency. People who already have another id in the same system are skipped, unless the name is the same.
+**Possible duplicates** (`lookalikes()` in `match.ts`, all adapters): a new person waits for review when a stored person has the same name, a similar name with the same birth date, State or Constituency, or initials that agree ("J.P. Nadda": two in any State, one in the same State). This is checked when the run proposes the person, before a spot-check is drawn, and again when the change is approved, because another import can store the same person in between. A change sent back that way shows the stored person; approving it again means "a new person". People who already have another id in the same system are skipped, unless the name is the same.
 
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 

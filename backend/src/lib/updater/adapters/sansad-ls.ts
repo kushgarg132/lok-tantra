@@ -226,8 +226,9 @@ export const sansadLs: SourceAdapter = {
         const names = [...(p && normalizeName(p.name) !== normalizeName(m.name) ? [{ name: m.name, lang: "en", script: "Latn" }] : []), ...hindi]
           .filter((a) => !aliases.has(`${match.personId}|${a.name}`));
         const after = {
-          ...(p && !p.dateOfBirth && m.dob ? { dateOfBirth: m.dob } : {}), ...(p?.stateCode !== s.stateCode ? { stateCode: s.stateCode } : {}),
-          ...(p?.constituency !== m.seat ? { constituency: m.seat } : {}), ...(names.length ? { aliases: names } : {}),
+          ...(p && !p.dateOfBirth && m.dob ? { dateOfBirth: m.dob } : {}), // A member who left may sit in the Rajya Sabha for another State: only a sitting one says where they are now.
+          ...(sits && p?.stateCode !== s.stateCode ? { stateCode: s.stateCode } : {}), ...(sits && p?.constituency !== m.seat ? { constituency: m.seat } : {}),
+          ...(names.length ? { aliases: names } : {}),
         };
         // A name match with nothing new is still sent: applying it saves the member id. `aliases` keeps it from being a no-op.
         if (Object.keys(after).length || match.saveExternalId) persons.push({ ...base, entityType: "person", op: "update", after: match.saveExternalId ? { aliases: [], ...after } : after });

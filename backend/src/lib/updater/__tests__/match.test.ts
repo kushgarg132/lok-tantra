@@ -89,6 +89,13 @@ describe("lookalikes (Story 8.11)", () => {
     ])).toEqual(["seat", "state", "dob"]);
   });
 
+  it("initials that agree: two in any State, one in the same State only", () => {
+    const h = (name: string, stateCode = "GJ") => ({ system: "s", value: "1", name, stateCode });
+    const ps = [row("two", "J.P. Nadda", { stateCode: "HP" }), row("one", "P. Chidambaram", { stateCode: "TN" })];
+    const hits = (name: string, st?: string) => lookalikes(h(name, st), ps, new Set()).map((p) => p.id);
+    expect([hits("Jagat Prakash Nadda"), hits("Jagat Kumar Nadda"), hits("Nadda"), hits("Palaniappan Chidambaram", "TN"), hits("Palaniappan Chidambaram")]).toEqual([["two"], [], [], ["one"], []]);
+  });
+
   it("not someone with another birth date, or another id in the same system; an exact name always counts", () => {
     const other = { stateCode: "MH", constituency: "Nagpur" };
     expect(ids(hint(), [row("a", "Nitin Gadkari", { stateCode: "MH", dateOfBirth: new Date("1990-01-01") })])).toEqual([]);

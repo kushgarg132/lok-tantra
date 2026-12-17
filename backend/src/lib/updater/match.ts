@@ -68,6 +68,19 @@ function compare(hint: PersonHint, p: PersonRow) {
   return { agree: both.some(([a, b]) => a === b), conflict: both.some(([a, b]) => a !== b) };
 }
 
+/** "J.P. Nadda" and "Jagat Prakash Nadda": same last word, one side has only initials and they agree. The number of initials, else 0. */
+function sharedInitials(a: string, b: string): number {
+  const [x, y] = [a, b].map((n) => normalizeName(n).split(" "));
+  if (x.length < 2 || y.length < 2 || x[x.length - 1] !== y[y.length - 1]) return 0;
+  const [fx, fy] = [x.slice(0, -1), y.slice(0, -1)];
+  const short = (w: string[]) => w.every((s) => s.length === 1), letters = (w: string[]) => w.map((s) => s[0]).join("");
+  return (short(fx) || short(fy)) && letters(fx) === letters(fy) ? fx.length : 0;
+}
+
+/** The people a reviewer may pick instead of a new person. */
+export const toCandidates = (hint: PersonHint, people: PersonRow[]): MatchCandidate[] =>
+  people.slice(0, 3).map((p) => ({ personId: p.id, name: p.name, score: Math.round(trigramSimilarity(hint.name, p.name) * 1000) / 1000 }));
+
 /**
  * People who may be the same person as a new hint under another spelling (Story 8.11): same birth date, seat or State plus
  * a similar enough name, less similar for the same seat ("Lalan Singh" is Rajiv Ranjan Singh). Not those in `taken`: they already have another id in the hint's system.
@@ -83,7 +96,9 @@ export function lookalikes(hint: PersonHint, people: PersonRow[], taken: Readonl
     const sameSeat = sameState && !!seat && norm(p.constituency) === seat;
     // Sources disagree on birth dates: a similar name in the same seat still needs a human.
     if (hint.dateOfBirth && dob) return hint.dateOfBirth === dob ? score >= 0.3 : sameSeat && score >= 0.5;
-    return sameState && score >= (sameSeat ? 0.25 : 0.5);
+    // Two initials are enough in any State: a Rajya Sabha member often sits for another State than before.
+    const initials = sharedInitials(hint.name, p.name);
+    return initials > 1 || (sameState && (initials > 0 || score >= (sameSeat ? 0.25 : 0.5)));
   });
 }
 

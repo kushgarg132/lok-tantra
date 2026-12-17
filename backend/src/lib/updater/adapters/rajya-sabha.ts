@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { z } from "zod";
 import { aliasSchema, proposalSchema } from "../contract";
-import { extKey, matchPerson, type PersonRow } from "../match";
+import { extKey, matchPerson, normalizeName, type PersonRow } from "../match";
 import type { PersonHint, Proposal, RawDoc, SourceAdapter } from "../types";
 import { getJson, stateKey, text, type Raw } from "./sansad-ls";
 
@@ -20,7 +20,8 @@ const LEFT_SINCE = "2024-01-01";
 /** `previousEnd`: for a re-elected member whose earlier term is still open here, when that term ended. */
 export interface Member { id: string; name: string; nameHi: string | null; party: string; state: string; start: string; previousEnd?: string | null }
 export interface Left { id: string; state: string; reason: string; end: string }
-export interface Roster { members: Member[]; left: Left[] }
+/** `stored`: the open terms and vacant seats here. parse() reads them itself; in the document they make it parse again after they change. */
+export interface Roster { members: Member[]; left: Left[]; stored?: string[] }
 
 /** "23/04/2027" -> "2027-04-23", or "" when it is not a date. */
 export function isoDate(v: unknown): string {
@@ -38,9 +39,17 @@ export function hindiName(v: unknown): string | null {
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const termKey = (id: string, start: string) => `${id}:${start}`;
+/** A short list would put undated exits of the missing members into the queue. */
+const complete = (got: number, total: number) => { if (got !== total) throw new Error(`rajya-sabha: got ${got} of ${total} members`); };
 const rosterOf = (doc: RawDoc) => JSON.parse(doc.body) as Roster;
 
 interface Term { key: string; member: string; id: string; positionId: string; start: string; end: string | null; party: string | null }
+
+/** The stored spells of one term, first to last: `<key>`, `<key>:2`, ... */
+const spellsOf = (terms: Term[], key: string) => {
+  const n = (t: Term) => Number(t.key.slice(key.length + 1) || 1);
+  return terms.filter((t) => t.key === key || t.key.startsWith(`${key}:`)).sort((a, b) => n(a) - n(b));
+};
 
 /** The stored side: mapped members, their Tenures, seats per State and open vacancies. Read only. */
 async function stored() {
@@ -55,7 +64,7 @@ async function stored() {
   const positionIds = seats.map((s) => s.id);
   const [tenures, vacancies] = await Promise.all([
     prisma.tenure.findMany({ where: { id: { in: ids.map((t) => t.entityId) } }, select: { id: true, positionId: true, startDate: true, endDate: true, partyName: true } }),
-    prisma.vacancy.findMany({ where: { endsOn: null, positionId: { in: positionIds } }, select: { id: true, positionId: true } }),
+    prisma.vacancy.findMany({ where: { endsOn: null, positionId: { in: positionIds } }, select: { id: true, positionId: true, startsOn: true } }),
   ]);
   const byId = new Map(tenures.map((t) => [t.id, t]));
   const terms = ids.flatMap((e): Term[] => {
@@ -69,13 +78,13 @@ async function stored() {
     st.seats.push(s.id);
     states.set(k, st);
   }
-  return { people: new Map(people.map((p) => [p.value, p.entityId])), terms, states, vacancies: new Map(vacancies.map((v) => [v.positionId, v.id])) };
+  return { people: new Map(people.map((p) => [p.value, p.entityId])), terms, states, vacancies: new Map(vacancies.map((v) => [v.positionId, { id: v.id, start: ymd(v.startsOn) }])) };
 }
 
-async function list(query: string): Promise<{ records: Raw[]; pages: number }> {
+async function list(query: string): Promise<{ records: Raw[]; pages: number; total: number }> {
   const r = await getJson(`${API}/sitting-members?${query}`) as { _metadata?: { totalElements?: number; totalPages?: number }; records?: Raw[] };
   if (!Array.isArray(r?.records) || typeof r._metadata?.totalElements !== "number") throw new Error("rajya-sabha: response has no member list");
-  return { records: r.records, pages: r._metadata.totalPages ?? 1 };
+  return { records: r.records, pages: r._metadata.totalPages ?? 1, total: r._metadata.totalElements };
 }
 
 const person = { stateCode: z.string().optional(), aliases: z.array(aliasSchema).optional() };
@@ -101,9 +110,10 @@ export const rajyaSabha: SourceAdapter = {
 
   /** One document: the sitting members and those who left recently. About 5 requests. */
   async fetch(): Promise<RawDoc[]> {
-    const { terms } = await stored();
-    const { records: sitting, pages } = await list("locale=en&page=1&size=500&mpFlag=1");
+    const { terms, vacancies } = await stored();
+    const { records: sitting, pages, total } = await list("locale=en&page=1&size=500&mpFlag=1");
     if (pages !== 1) throw new Error("rajya-sabha: the sitting members do not fit one page");
+    complete(sitting.length, total);
     const members: Member[] = [];
     for (const m of sitting) {
       const id = String(m.mpsno), start = isoDate(m.notificationDate);
@@ -115,29 +125,38 @@ export const rajyaSabha: SourceAdapter = {
       members.push(row);
     }
     const left: Left[] = [];
+    let got = 0, all = 0;
     for (let page = 1, last = 1; page <= last; page++) {
       const r = await list(`locale=en&page=${page}&size=1000`);
       last = r.pages;
+      all = r.total;
+      got += r.records.length;
       for (const m of r.records) {
         const end = isoDate(m.expirationDate);
         if (m.mpFlag !== 1 && end >= LEFT_SINCE) left.push({ id: String(m.mpsno), state: text(m.state), reason: text(m.status), end });
       }
     }
+    complete(got, all);
     const byId = (a: { id: string }, b: { id: string }) => Number(a.id) - Number(b.id);
-    const body: Roster = { members: members.sort(byId), left: left.sort(byId) };
+    const body: Roster = { members: members.sort(byId), left: left.sort(byId), stored: [...terms.filter((t) => !t.end).map((t) => t.key), ...Array.from(vacancies.keys(), (v) => `vacant:${v}`)].sort() };
     return [{ key: "rs-sitting", url: PAGE, body: JSON.stringify(body), contentType: "application/json" }];
   },
 
   async parse(doc: RawDoc): Promise<Proposal[]> {
     const { members, left } = rosterOf(doc);
     const db = await stored();
-    const [people, queued] = await Promise.all([
+    const [people, earlier, aliasRows] = await Promise.all([
       prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true, chamber: true } }),
-      prisma.changeProposal.findMany({ where: { source: "rajya-sabha", entityType: "tenure", op: "create", status: "NEEDS_REVIEW" }, select: { matchKey: true, after: true } }),
+      prisma.changeProposal.findMany({ where: { source: "rajya-sabha", entityType: "tenure", op: "create" }, select: { matchKey: true, after: true, status: true, createdAt: true } }),
+      prisma.personAlias.findMany({ where: { lang: { in: ["en", "hi"] } }, select: { personId: true, name: true } }),
     ]);
     const rows = new Map(people.map((p) => [p.id, p]));
     const ids = new Map(Array.from(db.people, ([v, id]) => [extKey(SYSTEM, v), id]));
-    const queuedSeat = new Map(queued.map((q) => [q.matchKey, String((q.after as Record<string, unknown>).positionId)]));
+    const aliases = new Set(aliasRows.map((a) => `${a.personId}|${a.name}`));
+    // The last seat proposed for each term.
+    const proposed = new Map([...earlier].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map((q) => [q.matchKey, { seat: String((q.after as Record<string, unknown>).positionId), open: ["PENDING", "NEEDS_REVIEW", "FAILED"].includes(q.status) }]));
+    const everProposed = new Set(Array.from(proposed.values(), (q) => q.seat));
     const stateOf = (name: string) => {
       const k = stateKey(name), s = db.states.get(k);
       if (!s) throw new Error(`rajya-sabha: unknown State ${name}`);
@@ -145,11 +164,10 @@ export const rajyaSabha: SourceAdapter = {
     };
     const persons: Proposal[] = [], closes: Proposal[] = [], terms: Proposal[] = [], vacancies: Proposal[] = [];
 
-    // Which stored term each sitting member is in. A term that ended here but sits again has no date at the Source: `:2`.
+    // Which stored term each sitting member is in. One that ended here but sits again has no date at the Source: `:2`, `:3`.
     const termOf = (m: Member) => {
-      const key = termKey(m.id, m.start), again = `${key}:2`;
-      const t = db.terms.find((x) => x.key === again) ?? db.terms.find((x) => x.key === key);
-      return t?.end && t.key === key ? { key: again, t: undefined } : { key: t?.key ?? key, t };
+      const key = termKey(m.id, m.start), spells = spellsOf(db.terms, key), t = spells[spells.length - 1];
+      return t?.end ? { key: `${key}:${spells.length + 1}`, t: undefined, again: true } : { key: t?.key ?? key, t, again: false };
     };
     const sitting = members.map((m) => ({ m, state: stateOf(m.state), ...termOf(m) }));
     const current = new Set(sitting.flatMap((x) => (x.t && !x.t.end ? [x.t.id] : [])));
@@ -163,25 +181,35 @@ export const rajyaSabha: SourceAdapter = {
         after: { endDate: end ?? "not given by the Source" } }); // unreadable: a human sets it (end_invalid)
     }
 
-    // Seats: stored and queued ones stand, then the member's own after a re-election, a vacant one, a free one, and last one whose holder leaves in this run.
+    // Seats: stored and proposed ones stand; the others are handed out below, earliest term first.
     const taken = new Map<string, string>(); // seat -> member
     for (const x of sitting) if (x.t) taken.set(x.t.positionId, x.m.id);
     const seatFor = new Map<string, string>();
     for (const x of sitting) {
-      const q = queuedSeat.get(`${TERM_SYSTEM}:${x.key}`);
-      if (!x.t && q && x.state.seats.includes(q) && !taken.has(q)) { seatFor.set(x.m.id, q); taken.set(q, x.m.id); }
+      const q = proposed.get(`${TERM_SYSTEM}:${x.key}`);
+      // A term a human turned down keeps its seat in any case: on another seat it would look new and be proposed again.
+      if (x.t || !q || !x.state.seats.includes(q.seat) || (q.open && taken.has(q.seat))) continue;
+      seatFor.set(x.m.id, q.seat);
+      if (!taken.has(q.seat)) taken.set(q.seat, x.m.id);
     }
     const own = new Map(db.terms.filter((t) => closing.has(t.positionId) && !t.end).map((t) => [t.positionId, t.member]));
-    const rank = (seat: string, id: string) => (own.get(seat) === id ? 0 : db.vacancies.has(seat) ? 1 : closing.has(seat) ? 3 : 2);
-    for (const x of sitting) {
+    const lastEnd = (seat: string) => db.terms.filter((x) => x.positionId === seat && x.end).map((x) => x.end!).sort().at(-1);
+    /** Since when a seat is free; undefined when nobody is known to have held it. */
+    const freeSince = (seat: string) => db.vacancies.get(seat)?.start ?? (closing.has(seat) ? closing.get(seat) ?? "9999" : lastEnd(seat));
+    // The member's own seat, else the one free the longest when the term began, else one never held; last, one freed only later (a human checks that: overlap, end_before_start).
+    const order = (seat: string, m: Member) => {
+      const since = freeSince(seat);
+      return own.get(seat) === m.id ? "0" : since === undefined ? "2" : since <= m.start ? `1${since}` : `3${since}`;
+    };
+    for (const x of [...sitting].sort((a, b) => a.m.start.localeCompare(b.m.start))) {
       if (x.t || seatFor.has(x.m.id)) continue;
-      const seat = x.state.seats.filter((s) => !taken.has(s)).sort((a, b) => rank(a, x.m.id) - rank(b, x.m.id))[0];
+      const seat = x.state.seats.filter((s) => !taken.has(s)).sort((a, b) => order(a, x.m).localeCompare(order(b, x.m)))[0];
       if (!seat) throw new Error(`rajya-sabha: more members than seats for ${x.state.name}`);
       seatFor.set(x.m.id, seat);
       taken.set(seat, x.m.id);
     }
 
-    for (const { m, state, key, t } of sitting) {
+    for (const { m, state, key, t, again } of sitting) {
       const label = `${m.name}, ${state.name}`, matchKey = `${TERM_SYSTEM}:${key}`, sourceUrl = `${PAGE}/biography/${m.id}`;
       const hint: PersonHint = { system: SYSTEM, value: m.id, name: m.name, ...(state.code ? { stateCode: state.code } : {}) };
       const base = { entityType: "person", matchKey: `${SYSTEM}:${m.id}`, sourceUrl, person: hint, group: GROUP };
@@ -192,13 +220,18 @@ export const rajyaSabha: SourceAdapter = {
         persons.push({ ...base, op: "create", after: { name: m.name, ...fields } });
       } else if (match.saveExternalId) {
         persons.push({ ...base, op: "update", after: { aliases: [], ...fields } });
-      } else if (state.code && rows.get(match.personId)?.stateCode !== state.code) {
-        persons.push({ ...base, op: "update", after: { stateCode: state.code } });
+      } else {
+        // Also the names of someone a reviewer matched by hand: that saved only the id.
+        const p = rows.get(match.personId);
+        const names = [...(p && normalizeName(p.name) !== normalizeName(m.name) ? [{ name: m.name, lang: "en", script: "Latn" }] : []), ...(fields.aliases ?? [])]
+          .filter((a) => !aliases.has(`${match.personId}|${a.name}`));
+        const after = { ...(state.code && p?.stateCode !== state.code ? { stateCode: state.code } : {}), ...(names.length ? { aliases: names } : {}) };
+        if (Object.keys(after).length) persons.push({ ...base, op: "update", after });
       }
       if (!t) {
         terms.push({ entityType: "tenure", op: "create", matchKey, sourceUrl, group: GROUP, after: {
           label, personRef: { system: SYSTEM, value: m.id }, positionId: seatFor.get(m.id)!, partyName: m.party, mechanism: state.name === NOMINATED ? "nominated" : "elected",
-          startDate: key.endsWith(":2") ? null : m.start || null, endDate: null, externalRef: { system: TERM_SYSTEM, value: key },
+          startDate: again ? null : m.start || null, endDate: null, externalRef: { system: TERM_SYSTEM, value: key },
         } });
       } else if (m.party && m.party !== t.party) {
         terms.push({ entityType: "tenure", op: "update", matchKey, sourceUrl, group: GROUP, entityId: t.id, after: { label, partyName: m.party } });
@@ -212,10 +245,9 @@ export const rajyaSabha: SourceAdapter = {
       if (open) {
         // Closes the run after the new member's Tenure is stored: it could still wait for review.
         const t = db.terms.find((x) => x.positionId === seat && !x.end && current.has(x.id));
-        if (t) vacancies.push({ ...base, op: "close", entityId: open, after: { label, endsOn: t.start } });
+        if (t) vacancies.push({ ...base, op: "close", entityId: open.id, after: { label, endsOn: t.start } });
       } else if (!taken.has(seat)) {
-        const before = db.terms.filter((x) => x.positionId === seat && x.end).map((x) => x.end!).sort();
-        vacancies.push({ ...base, op: "create", after: { label, positionId: seat, startsOn: closing.has(seat) ? closing.get(seat)! : before[before.length - 1] ?? (onlyEmpty ? lastCasualEnd(left.filter((x) => stateOf(x.state) === state)) : null) } });
+        vacancies.push({ ...base, op: "create", after: { label, positionId: seat, startsOn: closing.has(seat) ? closing.get(seat)! : lastEnd(seat) ?? (onlyEmpty && !everProposed.has(seat) ? lastCasualEnd(left.filter((x) => stateOf(x.state) === state)) : null) } });
       }
     }));
     return [...persons, ...closes, ...terms, ...vacancies]; // people first: tenures need them
@@ -225,10 +257,10 @@ export const rajyaSabha: SourceAdapter = {
 
   /** A sitting member confirms the open Tenure of the same term. */
   async checkedScope(doc) {
-    const open = new Map((await stored()).terms.filter((t) => !t.end).map((t) => [t.key, t.id]));
+    const { terms } = await stored();
     return { entityType: "tenure", rows: rosterOf(doc).members.flatMap((m) => {
-      const key = [`${termKey(m.id, m.start)}:2`, termKey(m.id, m.start)].find((k) => open.has(k));
-      return key ? [{ id: open.get(key)!, matchKey: `${TERM_SYSTEM}:${key}` }] : [];
+      const t = spellsOf(terms, termKey(m.id, m.start)).at(-1);
+      return t && !t.end ? [{ id: t.id, matchKey: `${TERM_SYSTEM}:${t.key}` }] : [];
     }) };
   },
 

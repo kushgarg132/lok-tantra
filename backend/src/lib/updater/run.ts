@@ -9,7 +9,7 @@ import { assertProposals, redactFreeText } from "./contract";
 import { changedDocs, saveSnapshots } from "./fetch";
 import { guardRun, shrinkHold, shrunkDocs } from "./guard";
 import { stableJson } from "./json";
-import { extKey, lookalikes, matchPerson, normalizeName, trigramSimilarity, type PersonRow } from "./match";
+import { extKey, lookalikes, matchPerson, normalizeName, toCandidates, type PersonRow } from "./match";
 import { prepareRules, validate } from "./rules";
 import type { MatchCandidate, Proposal, RawDoc, RunStatus, RunTrigger, SourceAdapter } from "./types";
 
@@ -67,7 +67,7 @@ function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>,
       // Same or similar name, nothing to tell them apart: a human decides whether it is the same person (Stories 5.4, 8.11).
       const n = normalizeName(p.person.name);
       const same = lookalikes(p.person, people, taken.get(p.person.system) ?? new Set());
-      if (same.length || namesSeen.has(n)) { s.failedChecks.push("possible_duplicate"); s.candidates = same.slice(0, 3).map((x) => ({ personId: x.id, name: x.name, score: Math.round(trigramSimilarity(p.person!.name, x.name) * 1000) / 1000 })); }
+      if (same.length || namesSeen.has(n)) { s.failedChecks.push("possible_duplicate"); s.candidates = toCandidates(p.person, same); }
       if (n) namesSeen.add(n); // two new people with one name in a run: the second waits for a human
     }
     hintsSeen.add(key);

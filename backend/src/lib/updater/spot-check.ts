@@ -1,6 +1,7 @@
 import { randomInt } from "crypto";
 import type { ReviewBatch } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { flagDuplicates } from "./apply/duplicates";
 import { UNDO_NOTE } from "./apply/types";
 import { ReviewConflict, ReviewNotFound } from "./review-errors";
 
@@ -51,7 +52,10 @@ export async function drawSpotCheck(g: Group, reviewer: string) {
   const run = await prisma.updateRun.findUnique({ where: { id: g.runId }, select: { status: true } });
   if (!run) throw new ReviewNotFound(`run ${g.runId} not found`);
   if (run.status !== "held") throw new ReviewConflict(`run ${g.runId} is ${run.status}`);
-  const ids = (await prisma.changeProposal.findMany({ where: groupWhere(g), select: { id: true } })).map((r) => r.id);
+  const group = (await prisma.changeProposal.findMany({ where: groupWhere(g), select: { id: true } })).map((r) => r.id);
+  // Before the draw: a duplicate in the sample would fail the whole group when the reviewer picks the stored person.
+  const duplicates = new Set(await flagDuplicates(group));
+  const ids = group.filter((id) => !duplicates.has(id));
   if (!ids.length) throw new ReviewNotFound("the group has no held change");
   const n = Math.min(SAMPLE_SIZE, ids.length);
   for (let i = 0; i < n; i++) { const j = randomInt(i, ids.length); [ids[i], ids[j]] = [ids[j], ids[i]]; }
