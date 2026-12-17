@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { createLogger } from "@/lib/observability/logger";
 import { z } from "zod";
 import { aliasSchema, proposalSchema } from "../contract";
-import { extKey, matchPerson, type PersonRow } from "../match";
+import { corroborated, extKey, matchPerson, type PersonRow } from "../match";
 import type { PersonHint, Proposal, RawDoc, SourceAdapter } from "../types";
 import { CURRENT_LS, hindiNames, roster, stateKey, SYSTEM, text, type Raw } from "./sansad-ls";
 
@@ -74,7 +74,8 @@ export const sansadLsHistory: SourceAdapter = {
       const base = { entityType: "person", matchKey: `${SYSTEM}:${m.id}`, person: hint, sourceUrl: `https://sansad.in/ls/members/biography/${m.id}` };
       const aliases = m.nameHi ? { aliases: [{ name: m.nameHi, lang: "hi", script: "Deva" }] } : {};
       const match = matchPerson(hint, people as PersonRow[], ids);
-      if (!("personId" in match)) {
+      // A match by name and State only is sent as a create: run.ts flags it for review.
+      if (!("personId" in match) || (match.saveExternalId && !corroborated(hint, rows.get(match.personId) as PersonRow))) {
         if (m.terms.includes(CURRENT_LS)) return []; // pending: created by sansad-ls
         return [{ ...base, op: "create", group: groupOf(m.terms), after: { name: m.name, ...(m.dob ? { dateOfBirth: m.dob } : {}), ...aliases, lokSabhaTerms: m.terms } }];
       }

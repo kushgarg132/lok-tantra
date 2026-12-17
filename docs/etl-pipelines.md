@@ -67,6 +67,19 @@ Runs weekly (Sunday 03:15). It reads the rosters of the 1st to the 18th Lok Sabh
 - About 90 people wait for a single review: they share a name with a stored person or with another member. Two different Parliament ids are never put on one person. If both belong to the same man, approve both; merging is Story 10.6.
 - The public lists and the search index leave these former members out (`LISTED` in `lib/data/representatives.ts`), because they have no Office, State or party on record yet.
 
+### `rajya-sabha`: sitting members (Story 8.13)
+
+Runs weekly (Monday 03:30), about 5 requests to the public `sansad.in/api_rs/member` endpoints: `sitting-members?mpFlag=1` (name, Hindi name, party, State, term dates), the full list for members who left since 2024, and `term-years` for a re-elected member.
+
+- The API also returns phones, home addresses and emails. `fetch()` copies a fixed list of fields, as in `sansad-ls`.
+- It writes people, Tenures and Vacancies. Ids: `rajya-sabha` for a person, `rajya-sabha-term` (`<member>:<term start>`) for a Tenure. These member ids are not the Lok Sabha's ids.
+- A State's seats are numbered slots. The Source does not say which seat a member fills: a new member gets the member's own old seat after a re-election, else a vacant one, else a free one. Nominated members sit under India.
+- A Vacancy starts when the last holder's term ended. On the first import, a single empty seat takes the State's last death or resignation.
+- More members than seats, or an unknown State, stops the run.
+- The biennial retirements close more than 10% of the Tenures, so that run is held. Approve the closes before the new Tenures.
+
+**Matching by name** in the three Parliament adapters needs a birth date or Constituency that agrees, or for the Rajya Sabha a person already known from that House. A match by name and State only waits for review (`exists`).
+
 **Possible duplicates** (`lookalikes()` in `match.ts`, all adapters): a new person waits for review when a stored person has the same name, or a similar name with the same birth date, State or Constituency. People who already have another id in the same system are skipped, unless the name is the same.
 
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)

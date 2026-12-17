@@ -1273,6 +1273,7 @@ Stories 8.1–8.10 are brownfield foundations the rest of Part II stands on; the
 **As** Aman, **I want** my State's Rajya Sabha members listed, **so that** I know who represents my State in the upper house.
 **Implements:** CV-FR-5 (RS); D34 `rajya-sabha`.
 ##### Acceptance Criteria
+*(S1, 2026-12-17: `sansad.in/api_rs/member/sitting-members` is open and complete, so the adapter is used.)*
 1. Uses spike S1's decision: either adapter `rajya-sabha` (weekly) or a seeded 245-row roster loaded through manual import with its Source marked "seeded".
 2. Members link to the 245 seat Positions from 8.3; nominated members sit under India.
 3. Rajya Sabha Coverage (8.9) ≥ 99%.

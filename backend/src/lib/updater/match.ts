@@ -87,6 +87,13 @@ export function lookalikes(hint: PersonHint, people: PersonRow[], taken: Readonl
   });
 }
 
+/**
+ * Whether a name match is safe without a human for a roster of members (Story 8.13): the same birth date or Constituency.
+ * Name and State alone are not: both Houses since 1952 have namesakes from one State.
+ */
+export const corroborated = (hint: PersonHint, p?: PersonRow): boolean => !!p && (
+  (!!hint.dateOfBirth && !!p.dateOfBirth && hint.dateOfBirth === ymd(p.dateOfBirth)) || (!!norm(hint.constituency) && norm(hint.constituency) === norm(p.constituency)));
+
 /** The source id a tenure's `after` names its person by: `personRef`, or a Wikidata `personQid`. */
 export function personRefOf(after: Record<string, unknown>): { system: string; value: string } | null {
   if (typeof after.personQid === "string") return { system: "wikidata", value: after.personQid };

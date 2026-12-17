@@ -244,7 +244,7 @@ describe("fetch", () => {
 
   it("does not quote a broken response: it can hold a phone number", async () => {
     http.get.mockResolvedValue({ body: '{"phone":["9800000001",]}' });
-    await expect(sansadLs.fetch()).rejects.toThrow(/^sansad-ls: response is not JSON$/);
+    await expect(sansadLs.fetch()).rejects.toThrow(/^sansad\.in: response is not JSON$/);
   });
 
   it("refuses a partial roster", async () => {

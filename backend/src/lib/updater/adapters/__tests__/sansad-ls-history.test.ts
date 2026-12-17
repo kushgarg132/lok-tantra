@@ -44,6 +44,12 @@ describe("sansad-ls-history", () => {
     expect(rows("person")[0].lokSabhaTerms).toEqual([]);
   });
 
+  it("a match by name and State only waits for review", async () => {
+    seed([person("p1", "Ram Singh", { stateCode: "UP" })]);
+    await run([m("10", "Ram Singh", [3])]);
+    expect(rows("changeProposal")).toEqual([expect.objectContaining({ op: "create", failedChecks: ["exists"], candidates: [expect.objectContaining({ personId: "p1" })] })]);
+  });
+
   it("leaves current members to sansad-ls until they are stored", async () => {
     seed([person("p9", "Later Member", { stateCode: "UP" })]);
     await run([m("7", "Fresh Member", [18]), m("8", "Later Member", [16, 18])], ["7", "8"]);
@@ -56,8 +62,8 @@ describe("sansad-ls-history", () => {
   });
 
   it("two Parliament ids never share one stored person", async () => {
-    seed([person("p1", "Ram Singh", { stateCode: "UP" })]);
-    await run([m("10", "Ram Singh", [3], { seat: "" }), m("11", "Ram Singh", [8], { seat: "" })]);
+    seed([person("p1", "Ram Singh", { dateOfBirth: new Date("1920-01-01") })]);
+    await run([m("10", "Ram Singh", [3], { dob: "1920-01-01" }), m("11", "Ram Singh", [8], { dob: "1920-01-01" })]);
     expect(rows("changeProposal").map((p) => [p.entityId, p.failedChecks])).toEqual([["p1", []], [null, ["possible_duplicate"]]]);
     seed([person("p1", "Ram Singh", { stateCode: "UP", lokSabhaTerms: [3] })], [ext("10", "p1")]);
     await run([m("10", "Ram Singh", [3], { seat: "" }), m("11", "Ram Singh", [8], { seat: "" })]);

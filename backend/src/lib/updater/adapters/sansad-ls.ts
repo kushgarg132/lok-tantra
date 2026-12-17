@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { z } from "zod";
 import { aliasSchema, proposalSchema } from "../contract";
 import { httpGet } from "../fetch";
-import { extKey, matchPerson, normalizeName, type PersonRow } from "../match";
+import { corroborated, extKey, matchPerson, normalizeName, type PersonRow } from "../match";
 import type { PersonHint, Proposal, RawDoc, SourceAdapter } from "../types";
 
 // Members of the current Lok Sabha from sansad.in (Story 8.11). The API also returns phones, home addresses and emails:
@@ -22,7 +22,7 @@ const key = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/\((sc|s
 
 /** Names sansad.in spells differently from the seeded States and seats (checked 2026-12-17). Keys and values are key()s. */
 const STATE_ALIASES: Record<string, string> = {
-  keralam: "kerala", nctofdelhi: "delhi", andamanandnicobarislands: "andamanandnicobar", dadraandnagarhavelianddamananddiu: "dadranagarhavelianddamandiu",
+  keralam: "kerala", nctofdelhi: "delhi", nationalcapitalterritoryofdelhi: "delhi", andamanandnicobarislands: "andamanandnicobar", dadraandnagarhavelianddamananddiu: "dadranagarhavelianddamandiu",
 };
 const SEAT_ALIASES: Record<string, string> = {
   anakapalle: "anakapalli", narsapuram: "narasapuram", surguja: "sarguja", kodarma: "koderma", chikkballapur: "chikballapur", mavelikkara: "mavelikara",
@@ -106,12 +106,12 @@ async function stored() {
 
 const rosterOf = (doc: RawDoc) => JSON.parse(doc.body) as Roster;
 
-async function getJson(url: string): Promise<unknown> {
+export async function getJson(url: string): Promise<unknown> {
   const { body } = await httpGet(url, "application/json");
   try {
     return JSON.parse(body);
   } catch {
-    throw new Error("sansad-ls: response is not JSON"); // the parser's own message quotes the body, which holds phone numbers
+    throw new Error("sansad.in: response is not JSON"); // the parser's own message quotes the body, which holds phone numbers
   }
 }
 
@@ -216,7 +216,8 @@ export const sansadLs: SourceAdapter = {
       const base = { matchKey: `${SYSTEM}:${m.id}`, sourceUrl, person: hint, group: GROUP };
       const hindi = m.nameHi ? [{ name: m.nameHi, lang: "hi", script: "Deva" }] : [];
       const match = matchPerson(hint, people, ids);
-      if (!("personId" in match)) {
+      // A match by name and State only is sent as a create: run.ts flags it for review.
+      if (!("personId" in match) || (match.saveExternalId && !corroborated(hint, rows.get(match.personId)))) {
         persons.push({ ...base, entityType: "person", op: "create", after: {
           name: m.name, ...(m.dob ? { dateOfBirth: m.dob } : {}), stateCode: s.stateCode, constituency: m.seat, ...(hindi.length ? { aliases: hindi } : {}),
         } });
