@@ -207,7 +207,7 @@
 
 - `httpGet` rate limit and robots cache are module state, so per process: a second worker replica doubles the rate per host. Fine with one worker; move to Redis if the worker scales.
 - The per-host gate spaces request starts, not requests in flight: a slow request does not hold back the next. Adapters fetch sequentially today.
-- `retryAfterSec` is attached to the error but nothing uses it (gap or BullMQ delay). Pick up with the run guards in 8.8.
+- Resolved in 8.8: `retryAfterSec` is now the wait before the next `source-sync` attempt when it is longer than the backoff, at most 24 h (`retryDelay`, `worker/source-sync.ts`).
 - Robots rules are matched against the percent-encoded path; a non-ASCII or space rule never matches. No such rule on current sources.
 
 ## Deferred from: code review of 8-6-admin-hide (2026-12-16)
