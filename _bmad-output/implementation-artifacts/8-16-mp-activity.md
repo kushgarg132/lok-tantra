@@ -1,0 +1,143 @@
+# Story 8.16: MP Activity
+
+Status: ready-for-dev
+
+## Story
+
+As Ravi, I want each MP's attendance, questions, debates and private member bills, so that I can report on their work from the record.
+
+Implements CV-FR-11; D34 `activity`.
+
+## Acceptance Criteria
+
+As in `epics.md`, Story 8.16:
+
+1. `ActivityRecord` (personId, legislature, session, kind, value, provenance columns) by migration.
+2. Adapter `activity` (weekly) reads sansad.in and PRS. Both are in the `Source` register with licence and attribution. PRS records match MPs by name + Constituency + Lok Sabha number; unmatched rows go to review.
+3. The Person page shows an Activity section with each figure linked to its Source. Where a legislature publishes nothing, it shows "not published by this legislature".
+
+## Source check (2026-12-17)
+
+**PRS MP Track**
+- Licence: CC BY 4.0, stated in the site footer.
+- `robots.txt`: `Crawl-delay: 10`; `/mptrack` is not disallowed.
+- `GET https://prsindia.org/mptrack/download?id=25` returns `18 LS MP Track.csv` (UTF-8, about 220 KB, 545 rows) in **one request**. Columns:
+  - `mp_election_index`, a PRS id such as `180537`
+  - `mp_name`, `nature_membership`, `term_start_date` (`DD-MM-YYYY`), `term_end_date` (`In Office` or a date), `pc_name`, `state`, `mp_political_party`
+  - `debates`, `private_member_bills`, `questions`, `attendance` (percent): term-to-date totals
+  - national and state averages
+  - `mp_note`
+  - `mp_house` (`Lok Sabha`)
+- Ministers have `NA` for all four figures. Their `mp_note` reads "This MP is a minister … we do not report their participation … Data corresponds to the period from 24-06-2024 to 03-12-2026."
+- The note gives the CSV's period. The file has no other date.
+- `pc_name` uses sansad.in-style spellings. For example "Narsapuram" is already in `SEAT_ALIASES` in `adapters/sansad-ls.ts`.
+- Attendance **per session** appears only on each MP's page, under "Attendance details", with rows like "Monsoon Session 2026 36%". The URL is `/mptrack/18th-lok-sabha/<slug>`; the slug is on the list pages, not in the CSV.
+  - 543 pages at a 10 s crawl delay take about 90 minutes a week.
+  - The page also lists each debate and question with its date.
+- Columns not to store:
+  - `mp_age`, `mp_gender` and the education columns: Person fields with no story behind them.
+  - The averages.
+
+**sansad.in**
+- Already in the register as `sansad-ls` (Story 8.11), with licence "not stated" and `permissionStatus: unknown`.
+- No activity endpoint was found in this check.
+
+## Decision needed before dev (Kush)
+
+The ACs and CV-FR-11 ("per session") do not fit the data exactly:
+
+- **(a) CSV only (recommended for this story).**
+  - One request a week.
+  - Four figures per MP for the 18th Lok Sabha to date.
+  - `session` = "18th Lok Sabha, 24 Jun 2024 to 3 Dec 2026", read from the note.
+  - Per-session attendance moves to a follow-up.
+- **(b) CSV plus the MP pages for per-session attendance.**
+  - About 90 minutes of polite fetching a week.
+  - Needs the list pages to learn the slugs.
+- **sansad.in:** read nothing from it in this story unless the dev finds an activity endpoint in a 30-minute timebox. The AC's "reads sansad.in and PRS" then becomes "PRS; sansad.in had no activity feed (checked)". Record that in the completion notes.
+
+The tasks below assume (a). Under (b), add task 3b.
+
+## Tasks / Subtasks
+
+- [ ] 1. Migration `activity_record` (AC 1)
+  - [ ] Take the backup first: `backend/scripts/backup-db.sh pre-8-16`. The migration only adds a table, so this is not strictly required; take it anyway.
+  - [ ] `ActivityRecord`: `id`, `personId` (FK Restrict), `legislature` (`"LS-18"`), `session` (text label), `periodFrom`, `periodTo` (dates), `kind` (enum `ATTENDANCE_PCT | QUESTIONS | DEBATES | PMB`), `value` (Decimal, nullable), `note` (nullable: "minister, not reported"), `sourceId` (FK SetNull), `sourceUpdatedAt`, `lastCheckedAt`, `createdAt`, `updatedAt`.
+  - [ ] Add `@@unique([personId, legislature, session, kind])`.
+  - [ ] Add `ActivityRecord` to `FACT_ENTITIES` in `lib/data/suppression.ts`.
+  - [ ] Create it with `npm run db:migrate -w backend -- --create-only --name activity_record` against a local DB, then review the SQL.
+- [ ] 2. Source register (AC 2): a data-only migration that upserts a `prs-mptrack` Source:
+  - `publisher` "PRS Legislative Research"
+  - `licence` "CC BY 4.0", `permissionStatus` `open`
+  - `attributionText` "Data from PRS Legislative Research, prsindia.org, CC BY 4.0"
+  - `url` `https://prsindia.org/mptrack`
+  - Follow the 8.13 pattern for its Source row.
+- [ ] 3. Adapter `backend/src/lib/updater/adapters/activity.ts` (AC 2)
+  - [ ] `fetch()`: one `httpGet` of the CSV.
+    - `httpGet` honours `Crawl-delay` (`fetch.ts`).
+    - Copy only the needed columns into the doc body: id, name, PC, state, term start, the four figures and the note period. No age, gender or education ever reaches `parse()`, as with the contact fields in 8.11.
+  - [ ] `parse()`: one `activity` proposal per MP per kind. A strict `schema` through `proposalSchema("activity", …)`.
+    - The person hint has `system: "prs-mptrack"`, `value: mp_election_index`, `name`, `constituency`, `stateCode`.
+    - `group` is the State, for bulk approve (8.10).
+  - [ ] Matching (AC 2), in this order: name + Constituency + Lok Sabha number.
+    - First try ExternalId `prs-mptrack`.
+    - Then an open Tenure on the PC's Lok Sabha seat whose holder's name matches (`match.ts` `normalizeName`, `corroborated`).
+    - Unmatched or ambiguous rows go to `NEEDS_REVIEW`.
+    - Reuse `stateKey` and seat aliases from `sansad-ls.ts`. Export them instead of copying.
+  - [ ] Apply: a new `apply/activity.ts` upserts on the unique key and sets provenance columns. Wire it into `apply.ts` and `undo.ts` the way `vacancy.ts` is wired, with rules in `rules/activity.ts`.
+  - [ ] `recordCounts()`, `checkedScope` if it fits, `expectsItems: true`.
+  - [ ] Cadence weekly. Register in `adapters/index.ts` and as a `ScraperSource`.
+  - [ ] Privacy test (8.7) passes. `mp_note` is free text: put it in `freeTextFields`, or store only the parsed period.
+- [ ] 4. Person page (AC 3)
+  - [ ] `getPersonView` adds `activity` from `ActivityRecord`, filtered through `withSuppression`.
+  - [ ] Type `{ legislature, session, figures: { kind, value | null, note }[], provenance }[]`.
+  - [ ] `PersonTemplate` "activity" section:
+    - each figure with its `ProvenanceLine`;
+    - a minister's `NA` shows the note, never 0;
+    - a Person whose seat's legislature has no feed (Rajya Sabha, MLAs, anything not LS-18) shows "not published by this legislature". Add that string to `shared/src/copy.ts`.
+    - Today the section always says "not available" (8.14).
+- [ ] 5. Tests
+  - [ ] Adapter fixture: 5 CSV rows in `adapters/__fixtures__`, covering a minister, a matched member, an alias seat, an unmatched name and a namesake.
+  - [ ] parse, match, apply and undo.
+  - [ ] Suppression contract: the new reader path, plus `ActivityRecord` in `HIDDEN_WHOLE`.
+  - [ ] Template: figures, minister note, "not published".
+  - [ ] Rehearsal on a copy of the live DB: run counts, matched share, review count. Record them in the completion notes.
+- [ ] 6. Docs: `docs/etl-pipelines.md` gets the adapter row; CLAUDE.md gets one line.
+
+## Dev Notes
+
+- **Adapter rules, from CLAUDE.md and 8.7:**
+  - The network goes only through `httpGet`.
+  - Proposals pass a strict schema.
+  - No adapter runs in the API process. A manual import is a `source-sync` job, and `importTypes: ["csv"]` lets Kush upload the CSV by hand if PRS blocks the VM.
+- **Matching:** the person hint must carry the PC and State so `match.ts` can corroborate, because namesakes sit in Parliament (8.13 notes). The Lok Sabha number is fixed at 18 by the file (`mp_house`, `term_start_date`).
+- **Production data:**
+  - Most Lok Sabha Tenures are still waiting in the Review Queue (8.11 import, 1,601 open proposals).
+  - Until they are approved, PC-based matching finds few holders.
+  - Rehearse on a copy with the 8.11 import approved, as 8.13 did.
+- **Run guard:**
+  - A weekly re-run updates the numbers of about 545 × 4 records.
+  - Mark figure changes as `update` on an existing record. Check that the 8.8 `shrinkHold` and the update-ratio guard do not hold every weekly run.
+  - Figures always grow, so updates are expected; set the adapter's expected turnover if `guard.ts` supports it.
+- **Neutrality:** show the figures and the PRS national average only if a later story asks. No ranking and no colour coding.
+
+### References
+
+- `epics.md` Story 8.16
+- `architecture.md` D34
+- `prd.md` CV-FR-11
+- `8-11-current-lok-sabha-members.md`, `8-13-rajya-sabha-members.md`: adapter, Source row, rehearsal
+- `8-14-person-page.md`: Activity section placeholder
+- `backend/src/lib/updater/{types,contract,match,fetch}.ts`
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Completion Notes List
+
+### File List
+
+## Change Log
+
+- 2026-12-17: Story created with source check; status ready-for-dev pending the scope decision.
