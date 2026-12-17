@@ -18,6 +18,13 @@ const CARDS = [
     color: "border-amber-700/50 hover:border-amber-600",
   },
   {
+    href:  "/admin/imports",
+    title: "Manual import",
+    desc:  "Load a saved file of a source the updater cannot reach, through the same checks.",
+    icon:  "📥",
+    color: "border-sky-700/50 hover:border-sky-600",
+  },
+  {
     href:  "/admin/suppressions",
     title: "Hidden facts",
     desc:  "Hide a fact everywhere on a notice, list hidden facts, unhide them.",
@@ -102,6 +109,7 @@ export default function AdminPage() {
             <li>GET  /api/admin/updates — review queue (view=review|applied), /runs — held runs</li>
             <li>POST /api/admin/updates/:id/approve|reject|candidate|undo — review actions</li>
             <li>POST /api/admin/updates/runs/:runId/approve|reject — held run actions</li>
+            <li>POST /api/admin/imports — import a source file (GET lists import runs)</li>
             <li>GET  /api/sources/verify?url= — verify source credibility</li>
           </ul>
         </div>

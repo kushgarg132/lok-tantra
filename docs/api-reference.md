@@ -353,6 +353,15 @@ within 10 minutes (`FACT_REVALIDATE`), and its search document is deleted when E
 - `DELETE` is the undo; 404 if missing.
 - Each create and delete writes an `AuditLog` row (`suppression.create` / `suppression.delete`, failures too) and an `EntityEvent` on the Fact (`suppression.created` / `suppression.deleted`, source `admin`); neither carries the Fact's content.
 
+### `POST /api/admin/imports` · `GET /api/admin/imports` · `GET /api/admin/imports/adapters`
+
+Manual import of a source file (Story 8.8; how it runs: `docs/etl-pipelines.md`, section 4b).
+
+- `POST` is `multipart/form-data` with the header `x-loktantra-import: 1` (the CSRF defence; 400 without it, 415 when not multipart): one `file` part (at most 20 MB, else 413; csv, json, html, pdf or xlsx) and the fields `adapter`, `url` (http(s), max 500) and `key` (letters, digits, `_ . : / -`, max 200; default the file name without its extension; required when the adapter says `needsKey`). 202 `{ jobId, adapter, proposals, sha256 }`: checked and queued, not yet applied. 400 `{ error, reason }` for an unknown adapter, a type it does not take, content that does not match the type, or a file it cannot parse or that holds no change.
+- `GET` query: `limit` (1-100, default 50), `offset`. Returns the import runs, newest first: `{ data: [{ id, source, status, heldReason, startedAt, finishedAt, importMeta }], total, limit, offset }`.
+- `GET /adapters` returns `{ data: [{ id, importTypes, needsKey, keyHint }] }`, the adapters that take imports.
+- Every `POST` by an admin writes an `AuditLog` row (`updater.import`, refusals too), never with file content.
+
 ## Moderation APIs
 
 ### `GET /api/moderation/queue`

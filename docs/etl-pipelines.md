@@ -41,12 +41,12 @@ Media ingestion (profile photos, logos) is separate: queue `image-ingest`, on de
 
 | Queue | Jobs |
 |---|---|
-| `source-sync` | `run` `{ adapterId }`, one per scheduled adapter run |
+| `source-sync` | `run` `{ adapterId }`, one per scheduled adapter run; `import` (manual import, section 4b), 1 attempt |
 | `api-fetch` | `manual-sync` (admin "run" button: HEAD probe of a source), `dummy-job` |
 | `image-ingest` | `ingest-entity`, `refresh-stale` |
 | `neo4j-sync` | tenure sync events and the daily reconcile (own DLQ `neo4j-sync-dlq`) |
 
-Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100 completed and 1000 failed jobs.
+Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100 completed and 1000 failed jobs. On `source-sync` the wait is the source's `Retry-After` when it sent one and it is longer (at most 24 h; `retryDelay` in `worker/source-sync.ts`).
 
 ---
 
@@ -57,6 +57,9 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 | A run throws (HTTP error, timeout, DB) | retried 3×; then a tombstone in the `dlq` queue and a critical `AlertEvent` `dlq.source-sync` |
 | Unknown adapter id in a job | fails at once (no retry), `dlq` + alert |
 | A changed document parses to no valid item when its previous parse had items (`expectsItems`; count kept per document on `SourceSnapshot`) | run failed, nothing applied, snapshots not saved (the next run checks again), one open critical `AlertEvent` `updater.zero-items` per adapter, no retry |
+| A changed document parses to fewer than 80% of the items of its previous parse (`shrinkHold` in `guard.ts`, Story 8.8; needs a previous count, zero items is the row above) | run `held`, reason `rows <n> < 80% of <prev> (<key>)`, its clean proposals go to review, that document's snapshot is not saved (the next run checks it again); scheduled runs and imports alike |
+| The Review Queue has `REVIEW_QUEUE_PAUSE_AT` (default 50) or more open items and the adapter is marked `expansion: true` | the scheduled job finishes as `{ status: "paused", openReview }` without a run and logs it; other adapters and imports are never paused |
+| An import job whose file is gone (e.g. requeued by hand) | fails at once, `dlq` + alert: upload the file again |
 | Worker killed mid-run | the next run of that adapter closes the stale run and its unapplied proposals (`run interrupted`) |
 | A schedule cannot be registered | the other adapters still register; `AlertEvent` `updater.schedule` |
 | A proposal does not match its adapter's strict `schema` (Story 8.7) | run failed, nothing stored, no retry (the same output fails the same way): straight to `dlq`, which raises the alert; the error names the field path, never the value |
@@ -79,7 +82,8 @@ Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the adm
 - **Pick a candidate** (person proposals only) saves the `ExternalId` for the person hint. It is refused when the person already has another id in that system. A person create becomes `APPROVED` against the picked person, with no new row; it cannot be undone, because nothing was created. A person update is then applied to that person. An ExternalId that points at a deleted person can be re-pointed.
 - **Undo** (Applied tab) calls `apply/undo.ts`.
 - **Held runs** appear as one card each. Approve all applies the run's guard-held proposals, which are the ones with no failed checks. Proposals with their own failed checks stay in the list. A proposal that fails to apply moves to the list as `apply_failed`, with its reason in the note. Reject all rejects the guard-held ones and marks the run `rejected`. A run whose guard-held proposals were all handled one by one is closed too, and its alert is resolved.
-- Resolving a person clears that source's `SourceSnapshot` rows. The next scheduled run then re-parses every doc, and held `overlap`/`person_pending` tenures are re-checked.
+- **Runs held for their row count** (`UpdateRun.shrunk`, Story 8.8) may have no changes at all and always need the run-level decision. Approve all also accepts the lower count (`SourceSnapshot.itemCount`), so the next run re-parses the document and passes. Reject all keeps the old count: the next run holds again until the source recovers.
+- Resolving a person clears that source's `SourceSnapshot` rows (a document whose lower row count was not accepted keeps its count and only loses its hash). The next scheduled run then re-parses every doc, and held `overlap`/`person_pending` tenures are re-checked.
 
 Alerts appear in `/admin/observability` → Alerts:
 
@@ -88,6 +92,16 @@ Alerts appear in `/admin/observability` → Alerts:
 | `updater.held` (warning) | a run is held, one open alert per adapter | when that adapter has no held run left |
 | `updater.review-stale` (warning) | any review item is older than 7 days; checked after every `source-sync` job | when none is |
 
+## 4b. Manual import (Story 8.8)
+
+For a source the updater cannot reach. An ADMIN uploads a saved file at `/admin/imports` (API: `POST /api/admin/imports`, `routes/admin-imports.ts`; checks in `lib/updater/import.ts`).
+
+1. The API checks the upload: at most 20 MB; csv, json, html, pdf or xlsx, and a type the adapter lists in `importTypes`; extension, declared MIME type and content agree; `url` is http(s); a trial `parse()` gives at least one proposal inside the adapter's schema. Anything else is a 400 with the reason, which never quotes the file.
+2. The file is written to `IMPORT_DIR` (volume `imports` on the VM) under a random name, and an `import` job goes on `source-sync`. Concurrency 1 there keeps it apart from a scheduled run of the same adapter.
+3. The worker runs the normal pipeline (`runAdapter` with `docs`): schema, redaction, rules, guards, apply or Review Queue. The file is deleted after the run, whatever its result.
+
+The `UpdateRun` has `trigger: "import"` and `importMeta` (file name, size, sha256, url, key, uploader). The `Source` gets its `lastFetchedAt`, and every attempt writes an `updater.import` `AuditLog` row. The document key defaults to the file name without its extension; use the same key each time, because the 80% check compares with the previous parse of that key. `wikidata-offices` needs the office QID as key and takes the saved SPARQL JSON result.
+
 ## 5. Adding an adapter
 
 1. Implement `SourceAdapter` (`backend/src/lib/updater/types.ts`) in `backend/src/lib/updater/adapters/<id>.ts`: `id` (kebab-case), `cadence` (5-field cron), a strict Zod `schema` for the proposals `parse()` returns (`proposalSchema()` in `contract.ts`; `.strict()` everywhere, aliases as `after.aliases` via `aliasSchema`), `fetch()`, `parse(doc)`, `recordCounts()` for the run guard, `expectsItems`, and `freeTextFields` (top-level `after` keys holding free text; the runner passes them through `redactPII()`). The runner rejects any proposal outside the schema.
@@ -95,4 +109,5 @@ Alerts appear in `/admin/observability` → Alerts:
 2. Add rules for any new entity type in `backend/src/lib/updater/rules/` and an applier in `apply/`.
 3. Add it to `ADAPTERS`. The worker registers its schedule at the next start and removes schedules of adapters taken out.
 4. Add the adapter to `FIXTURES` in `adapters/__tests__/privacy-allowlist.test.ts` (the test fails until it has fixtures): `parse()` output must carry no phone, email, address, Aadhaar or PAN outside `freeTextFields`.
-5. Test `parse` with saved source responses in `adapters/__fixtures__/` (no live network in tests).
+5. Optional (Story 8.8): `importTypes` to allow manual imports (pdf and xlsx arrive as `doc.bytes`, text types as `doc.body`), `importKey` when `parse()` depends on the document key, `expansion: true` for a new State or District config that should pause while the Review Queue is full.
+6. Test `parse` with saved source responses in `adapters/__fixtures__/` (no live network in tests).

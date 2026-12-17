@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import { prisma } from "@/lib/db";
 import type { RawDoc } from "./types";
 
-export const hashDoc = (doc: RawDoc) => createHash("sha256").update(doc.body).digest("hex");
+export const hashDoc = (doc: RawDoc) => createHash("sha256").update(doc.bytes ?? doc.body).digest("hex");
 
 export type ChangedDoc = RawDoc & { prevItems: number | null };
 

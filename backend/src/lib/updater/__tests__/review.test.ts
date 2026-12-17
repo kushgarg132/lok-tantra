@@ -6,7 +6,7 @@ vi.mock("@/lib/db", () => ({ get prisma() { return fake.current.prisma; } }));
 vi.mock("@/lib/neo4j/sync-queue", () => ({ publishTenureSync: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
-import { approve, approveRun, pickCandidate, raiseReviewAlerts, refreshSource, reject, rejectRun, undoProposal, HELD_RULE, STALE_RULE } from "../review";
+import { approve, approveRun, openReviewCount, pickCandidate, raiseReviewAlerts, refreshSource, reject, rejectRun, undoProposal, HELD_RULE, STALE_RULE } from "../review";
 import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from "../review-errors";
 
 const SRC = "wikidata-offices";
@@ -292,5 +292,55 @@ describe("refreshSource", () => {
     ] });
     await refreshSource(SRC);
     expect(rows("sourceSnapshot").map((s) => s.id)).toEqual(["s2"]);
+  });
+});
+
+describe("runs held by the row count (Story 8.8)", () => {
+  const snapshot = (key: string, itemCount: number) => ({ id: `s-${key}`, source: SRC, key, url: URL, contentHash: "old", itemCount, fetchedAt: NOW });
+  const shrunkSeed = (changeProposal: P[] = []) => seed({
+    updateRun: [run("run-1"), { ...run("run-s", "held"), shrunk: [{ key: "a", items: 7, prevItems: 10 }] }],
+    sourceSnapshot: [snapshot("a", 10), snapshot("b", 5)],
+    changeProposal,
+    alertEvent: [{ id: "al-1", rule: HELD_RULE, severity: "warning", message: "held", context: { adapterId: SRC, runId: "run-s" }, resolvedAt: null, createdAt: NOW }],
+  });
+  const status = () => rows("updateRun").find((x) => x.id === "run-s")!.status;
+  const counts = () => rows("sourceSnapshot").map((s) => [s.key, s.itemCount, s.contentHash]);
+
+  it("approving an empty one accepts the lower count and keeps the hash, so the next run re-parses and passes", async () => {
+    shrunkSeed();
+    expect(await approveRun("run-s", "admin-1")).toMatchObject({ applied: [], failed: [] });
+    expect(status()).toBe("applied");
+    expect(counts()).toEqual([["a", 7, "old"], ["b", 5, "old"]]);
+    expect(rows("alertEvent")[0].resolvedAt).toEqual(expect.any(Date));
+  });
+
+  it("rejecting an empty one changes no snapshot", async () => {
+    shrunkSeed();
+    expect(await rejectRun("run-s", "admin-1")).toEqual({ rejected: 0 });
+    expect(status()).toBe("rejected");
+    expect(counts()).toEqual([["a", 10, "old"], ["b", 5, "old"]]);
+  });
+
+  it("handling its proposals one by one does not decide the run: the row count still needs an answer", async () => {
+    shrunkSeed([proposal("c1", { runId: "run-s" })]);
+    await reject("c1", "admin-1");
+    expect(status()).toBe("held");
+    expect(rows("alertEvent")[0].resolvedAt).toBeNull();
+  });
+
+  it("a source refresh keeps the previous count of a document not accepted, and still forces its re-parse", async () => {
+    shrunkSeed();
+    await refreshSource(SRC);
+    expect(counts()).toEqual([["a", 10, ""]]);
+    await rejectRun("run-s", "admin-1");
+    await refreshSource(SRC);
+    expect(counts()).toEqual([["a", 10, ""]]);
+  });
+});
+
+describe("openReviewCount", () => {
+  it("counts the items waiting for review", async () => {
+    seed({ changeProposal: [proposal("c1"), proposal("c2", { failedChecks: [] }), proposal("c3", { status: "REJECTED" })] });
+    expect(await openReviewCount()).toBe(2);
   });
 });

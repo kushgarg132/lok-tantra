@@ -174,7 +174,10 @@ function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
   async function act(kind: "approve" | "reject") {
-    if (!window.confirm(`${kind === "approve" ? "Apply" : "Reject"} all ${total} held change(s) of this run?`)) return;
+    // A run held for its row count may have no changes: the decision is then about the lower count alone (Story 8.8).
+    const question = total ? `${kind === "approve" ? "Apply" : "Reject"} all ${total} held change(s) of this run?`
+      : `${kind === "approve" ? "Accept" : "Reject"} this run? It has no held changes.`;
+    if (!window.confirm(question)) return;
     setBusy(true); setError(null);
     try {
       const res = await post<{ failed?: string[] }>(`/api/admin/updates/runs/${encodeURIComponent(r.id)}/${kind}`);

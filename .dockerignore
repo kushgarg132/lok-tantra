@@ -12,6 +12,7 @@ out
 .vscode
 .claude
 infra
+backend/tmp
 **/*.tsbuildinfo
 npm-debug.log*
 yarn-debug.log*

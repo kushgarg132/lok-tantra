@@ -117,6 +117,8 @@ docker compose -f docker-compose.vm.yml up -d backend worker
 curl -s https://loktantra.161.118.167.148.nip.io/api/health   # shows the new SHA
 ```
 
+The `imports` volume (`/data/imports`, `IMPORT_DIR`) is shared by `backend` and `worker`: the API leaves manual import files there and the worker deletes each after its run. It holds nothing worth a backup. Nginx must allow the 20 MB upload: `client_max_body_size 21m` for `/api/admin/imports` in `/etc/nginx/sites-available/loktantra.conf`.
+
 Run `migrate deploy` and `up -d` back to back: between them the old backend runs against the new schema. The migration is a separate step, not part of the container start, so a failed migration never leaves a half-started backend. Check the state any time with `... run --rm --no-deps backend npx prisma migrate status`.
 
 ---

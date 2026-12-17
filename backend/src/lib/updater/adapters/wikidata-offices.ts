@@ -129,6 +129,8 @@ export const wikidataOffices: SourceAdapter = {
     proposalSchema("tenure", "close", z.object({ endDate: z.string() }).strict()),
   ]),
   expectsItems: true,
+  importTypes: ["json"], // a saved SPARQL result of one office (Story 8.8)
+  importKey: "Wikidata QID of the office, e.g. Q192711",
 
   async fetch(): Promise<RawDoc[]> {
     const { positions } = await mappings();

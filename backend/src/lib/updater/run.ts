@@ -1,16 +1,17 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { createLogger } from "@/lib/observability/logger";
+import type { ImportMeta } from "@/types/import";
 import { applyProposals, origin } from "./apply/apply";
 import { applierFor } from "./apply/index";
 import type { Tx } from "./apply/types";
 import { assertProposals, redactFreeText } from "./contract";
 import { changedDocs, saveSnapshots } from "./fetch";
-import { guardRun } from "./guard";
+import { guardRun, shrinkHold, shrunkDocs } from "./guard";
 import { stableJson } from "./json";
 import { extKey, matchPerson, normalizeName, type PersonRow } from "./match";
 import { prepareRules, validate } from "./rules";
-import type { MatchCandidate, Proposal, RawDoc, RunStatus, SourceAdapter } from "./types";
+import type { MatchCandidate, Proposal, RawDoc, RunStatus, RunTrigger, SourceAdapter } from "./types";
 
 export { stableJson };
 
@@ -102,8 +103,11 @@ async function markChecked(adapter: SourceAdapter, runId: string, docs: RawDoc[]
   }
 }
 
-/** One adapter end to end: fetch → hash check → parse → match → validate → guard → apply or queue (Decision 8). */
-export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = {}) {
+/**
+ * One adapter end to end: fetch → hash check → parse → match → validate → guard → apply or queue (Decision 8).
+ * A manual import (Story 8.8) passes its own `docs` instead of fetching; everything after that is the same.
+ */
+export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; docs?: RawDoc[]; trigger?: RunTrigger; importMeta?: ImportMeta } = {}) {
   const now = opts.now ?? new Date();
   // A run still `running` was cut off (worker killed): close it so its PENDING proposals do not block re-proposal.
   // shortcut: assumes one worker process (source-sync concurrency 1); take a Redis lock per adapter before running several workers.
@@ -114,9 +118,12 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     await prisma.updateRun.updateMany({ where: { id: { in: ids } }, data: { status: "failed", finishedAt: now } });
     log.warn("closed interrupted runs", { source: adapter.id, runs: ids });
   }
-  const run = await prisma.updateRun.create({ data: { source: adapter.id, status: "running", startedAt: now } });
+  const run = await prisma.updateRun.create({ data: {
+    source: adapter.id, status: "running", startedAt: now, trigger: opts.trigger ?? "schedule",
+    ...(opts.importMeta ? { importMeta: opts.importMeta as unknown as Prisma.InputJsonValue } : {}),
+  } });
   try {
-    const docs = await adapter.fetch();
+    const docs = opts.docs ?? await adapter.fetch();
     const changed = await changedDocs(adapter.id, docs);
     const parsed: Proposal[] = [];
     const items = new Map<string, number>();
@@ -129,6 +136,8 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     }
     const emptied = changed.filter((d) => items.get(d.key) === 0 && (d.prevItems ?? 0) > 0);
     if (adapter.expectsItems && emptied.length) throw new ZeroItemsError(adapter.id, run.id, emptied.map((d) => ({ key: d.key, previousItems: d.prevItems! })));
+    const sizes = changed.map((d) => ({ key: d.key, items: items.get(d.key)!, prevItems: d.prevItems }));
+    const shrunk = shrunkDocs(sizes);
 
     // Skip repeats inside this run and proposals identical to one still open (Decision 7).
     const valid = parsed.filter(isValid);
@@ -181,7 +190,8 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
     ]);
 
     const clean = rows.filter((r) => r.status === "PENDING");
-    const heldReason = clean.length ? guardRun(clean, await adapter.recordCounts()) : null;
+    // The row-count hold does not depend on proposals: a page that lost rows may propose nothing at all.
+    const heldReason = [clean.length ? guardRun(clean, await adapter.recordCounts()) : null, shrinkHold(sizes)].filter(Boolean).join("; ") || null;
     let status: RunStatus = "applied", applied: string[] = [], failed: string[] = [];
     if (heldReason) {
       status = "held";
@@ -191,9 +201,10 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date } = 
       ({ applied, failed } = await applyProposals(clean.map((r) => r.id), { status: "AUTO_APPLIED" }));
     }
 
-    await saveSnapshots(adapter.id, changed, now, items);
+    // A shrunken doc keeps its old snapshot: the next run checks it again (its open proposals are not repeated).
+    await saveSnapshots(adapter.id, changed.filter((d) => !shrunk.some((x) => x.key === d.key)), now, items);
     const checked = await markChecked(adapter, run.id, status === "held" ? docs.filter((d) => !changed.some((c) => c.key === d.key)) : docs, now);
-    await prisma.updateRun.update({ where: { id: run.id }, data: { status, heldReason, finishedAt: new Date() } });
+    await prisma.updateRun.update({ where: { id: run.id }, data: { status, heldReason, finishedAt: new Date(), ...(shrunk.length ? { shrunk: shrunk as unknown as Prisma.InputJsonValue } : {}) } });
     const counts = {
       docs: docs.length, skipped: docs.length - changed.length, proposals: parsed.length, duplicates: parsed.length - fresh.length, unchanged,
       applied: applied.length, review: rows.length - clean.length + (heldReason ? clean.length : 0), failed: failed.length, checked,

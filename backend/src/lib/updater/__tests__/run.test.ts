@@ -313,3 +313,70 @@ describe("undo", () => {
     expect(fake.current.rows("person")[0].photoUrl).toBe("https://img/1");
   });
 });
+
+describe("row-count hold (Story 8.8)", () => {
+  const photo = (n: number) => ({ ...upd(String(n), "x", { photoUrl: `https://img/${n}` }), entityId: "p1" });
+  /** A doc of `n` items that proposes `props`. */
+  const sized = (docs: ReturnType<typeof doc>[], sizes: Record<string, number>) => {
+    const a = testAdapter(docs, { active: 0, total: 100 });
+    a.countItems = (d) => sizes[d.key];
+    return a;
+  };
+  const snap = (key: string) => fake.current.rows("sourceSnapshot").find((s) => s.key === key)!;
+
+  it.each(["schedule", "import"] as const)("holds a %s run whose document shrank, keeps only that document's old snapshot", async (trigger) => {
+    await runAdapter(sized([doc("a", []), doc("b", [])], { a: 10, b: 10 }));
+    const oldHash = snap("a").contentHash;
+    const docs = [doc("a", [photo(1)]), doc("b", [photo(2)])];
+    const importMeta = { fileName: "f.json", size: 1, sha256: "s", url: URL, key: "a", uploadedBy: "u" };
+    const a = sized(trigger === "import" ? [] : docs, { a: 7, b: 9 });
+    const r = await runAdapter(a, trigger === "import" ? { docs, trigger, importMeta } : {});
+    expect(r).toMatchObject({ status: "held", heldReason: "rows 7 < 80% of 10 (a)", counts: { applied: 0, review: 2 } });
+    expect(fake.current.rows("changeProposal").every((p) => p.status === "NEEDS_REVIEW")).toBe(true);
+    expect(fake.current.rows("updateRun")[1]).toMatchObject({ trigger, shrunk: [{ key: "a", items: 7, prevItems: 10 }], ...(trigger === "import" ? { importMeta } : {}) });
+    expect(snap("a")).toMatchObject({ itemCount: 10, contentHash: oldHash });
+    expect(snap("b")).toMatchObject({ itemCount: 9 });
+    const again = await runAdapter(sized(docs, { a: 7, b: 9 }));
+    expect(again).toMatchObject({ status: "held", counts: { skipped: 1, duplicates: 1 } });
+  });
+
+  it("holds a run with no proposals at all", async () => {
+    await runAdapter(sized([doc("a", [])], { a: 10 }));
+    const r = await runAdapter(sized([{ ...doc("a", []), body: "[ ]" }], { a: 7 }));
+    expect(r).toMatchObject({ status: "held", counts: { proposals: 0, review: 0 } });
+    expect(fake.current.rows("updateRun")[1]).toMatchObject({ status: "held", heldReason: "rows 7 < 80% of 10 (a)" });
+  });
+
+  it("joins both reasons when the run guard fires too", async () => {
+    await runAdapter(sized([doc("a", [])], { a: 10 }));
+    const a = sized([doc("a", [photo(1)])], { a: 7 });
+    a.recordCounts = async () => ({ active: 0, total: 1 });
+    expect((await runAdapter(a)).heldReason).toBe("update 1 > 25% of 1; rows 7 < 80% of 10 (a)");
+  });
+});
+
+describe("imported documents (Story 8.8)", () => {
+  it("runs the given docs instead of fetching, and records the import on the run and the Source", async () => {
+    const a = testAdapter([]);
+    a.fetch = async () => { throw new Error("must not fetch"); };
+    const importMeta = { fileName: "f.json", size: 9, sha256: "abc", url: URL, key: "a", uploadedBy: "admin-1" };
+    const now = new Date("2026-12-17T00:00:00Z");
+    const r = await runAdapter(a, { now, docs: [doc("a", [{ ...upd("1", "x", { photoUrl: "https://img/1" }), entityId: "p1" }])], trigger: "import", importMeta });
+    expect(r).toMatchObject({ status: "applied", counts: { applied: 1 } });
+    expect(fake.current.rows("updateRun")[0]).toMatchObject({ trigger: "import", importMeta });
+    expect(fake.current.rows("sourceSnapshot")[0]).toMatchObject({ key: "a", itemCount: 1 });
+    expect(fake.current.rows("source")[0]).toMatchObject({ name: "test-source", lastFetchedAt: now, fetchCount: 1 });
+  });
+
+  it("hashes the bytes of a binary document, so two files are not taken for the same one", async () => {
+    const bin = (b: number) => ({ key: "a", url: URL, body: "", bytes: new Uint8Array([b]), contentType: "application/pdf" });
+    const a = testAdapter([]);
+    a.parse = async (d) => { a.parsed.push(d.key); return []; };
+    a.expectsItems = false;
+    await runAdapter(a, { docs: [bin(1)] });
+    await runAdapter(a, { docs: [bin(1)] });
+    expect(a.parsed).toHaveLength(1);
+    await runAdapter(a, { docs: [bin(2)] });
+    expect(a.parsed).toHaveLength(2);
+  });
+});

@@ -52,6 +52,8 @@ describe("checkAdapter", () => {
     expect(() => checkAdapter({ ...ok, cadence: "a b c d e" })).toThrow(/cron/);
     expect(() => checkAdapter({ ...ok, cadence: "0 0 * * * *" })).toThrow(/cron/);
     expect(() => checkAdapter({ ...ok, freeTextFields: ["nope"] })).toThrow(/not a key/);
+    expect(() => checkAdapter({ ...ok, importTypes: ["csv", "pdf"] })).not.toThrow();
+    expect(() => checkAdapter({ ...ok, importTypes: ["docx" as never] })).toThrow(/importTypes "docx"/);
   });
 
   it("rejects a schema that lets unknown keys through, and a non-string free-text field", () => {

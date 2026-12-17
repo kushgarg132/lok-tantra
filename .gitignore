@@ -20,6 +20,9 @@ infra/k8s/02-secrets.yaml
 .vercel
 .claude/worktrees/
 
+# Manual import files (IMPORT_DIR default)
+backend/tmp/
+
 # Playwright / Lighthouse CI output
 frontend/test-results/
 frontend/playwright-report/

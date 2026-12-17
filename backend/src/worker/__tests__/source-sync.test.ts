@@ -1,17 +1,21 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { dirname, join } from "path";
 import { UnrecoverableError } from "bullmq";
 
-const { alertCreate, alertFind, instrument } = vi.hoisted(() => ({
+const { alertCreate, alertFind, instrument, openCount } = vi.hoisted(() => ({
+  openCount: vi.fn(),
   alertCreate: vi.fn(),
   alertFind: vi.fn(),
   instrument: vi.fn(async (fn: () => Promise<unknown>, _opts: unknown) => fn()),
 }));
 vi.mock("@/lib/etl/queue", () => ({ redisConnection: {} }));
-vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate, findFirst: alertFind } } }));
+vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate, findFirst: alertFind }, changeProposal: { count: openCount } } }));
 vi.mock("@/lib/observability/instrumentation", () => ({ withJobInstrumentation: instrument }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
-import { deadLettered, processSourceSync, registerSourceSchedules } from "@/worker/source-sync";
+import { deadLettered, processSourceSync, registerSourceSchedules, retryDelay, reviewQueuePauseAt } from "@/worker/source-sync";
 import { ZeroItemsError } from "@/lib/updater/run";
 import { AdapterSchemaError } from "@/lib/updater/contract";
 import { testAdapter } from "@/lib/updater/__tests__/test-adapter";
@@ -143,5 +147,84 @@ describe("registerSourceSchedules", () => {
     expect(q.removeJobScheduler).toHaveBeenCalledWith("source-sync:gone");
     expect(alertCreate).toHaveBeenCalledTimes(1);
     expect(alertCreate.mock.calls[0][0].data).toMatchObject({ rule: "updater.schedule", context: { failed: [{ key: "source-sync:alpha", error: "Invalid cron" }] } });
+  });
+});
+
+describe("expansion pause (CV-NFR-14, Story 8.8)", () => {
+  const exp = { ...a, expansion: true };
+  const go = (adapter: typeof a, name?: string) => {
+    const run = vi.fn().mockResolvedValue(result);
+    return processSourceSync({ id: "j", name, data: { adapterId: "alpha" } }, { adapters: [adapter], runAdapter: run as never, raiseReviewAlerts: async () => {} }).then((r) => ({ r, run }));
+  };
+  afterEach(() => { delete process.env.REVIEW_QUEUE_PAUSE_AT; });
+
+  it("pauses at 50 open items without a run, and runs at 49", async () => {
+    openCount.mockResolvedValue(50);
+    const paused = await go(exp, "run");
+    expect(paused.r).toEqual({ status: "paused", openReview: 50 });
+    expect(paused.run).not.toHaveBeenCalled();
+    expect(instrument).not.toHaveBeenCalled();
+    openCount.mockResolvedValue(49);
+    expect((await go(exp, "run")).run).toHaveBeenCalledTimes(1);
+  });
+
+  it("never pauses other adapters", async () => {
+    openCount.mockResolvedValue(500);
+    expect((await go(a, "run")).run).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the limit from REVIEW_QUEUE_PAUSE_AT, 50 when it is not a whole number above 0", async () => {
+    process.env.REVIEW_QUEUE_PAUSE_AT = "10";
+    openCount.mockResolvedValue(10);
+    expect((await go(exp)).r).toMatchObject({ status: "paused" });
+    for (const v of ["x", "0", "-5", "1.5", ""]) { process.env.REVIEW_QUEUE_PAUSE_AT = v; expect(reviewQueuePauseAt()).toBe(50); }
+  });
+});
+
+describe("import jobs (Story 8.8)", () => {
+  const importMeta = { fileName: "roster.json", size: 2, sha256: "s", url: "https://example.org/x", key: "k1", uploadedBy: "admin-1" };
+  let file: string;
+  beforeEach(() => { file = join(mkdtempSync(join(tmpdir(), "lt-import-job-")), "u.json"); writeFileSync(file, "[]"); });
+  afterEach(() => rmSync(dirname(file), { recursive: true, force: true }));
+  const job = () => ({ id: "j", name: "import", data: { adapterId: "alpha", path: file, key: "k1", url: importMeta.url, contentType: "application/json", ext: "json", importMeta } });
+  const deps = (run: unknown, adapter: typeof a & { expansion?: boolean } = a) => ({ adapters: [adapter], runAdapter: run as never, raiseReviewAlerts: async () => {} });
+
+  it("runs the adapter on the file, even a paused expansion one, and deletes the file", async () => {
+    openCount.mockResolvedValue(500);
+    const run = vi.fn().mockResolvedValue(result);
+    const exp = { ...a, expansion: true };
+    await processSourceSync(job(), deps(run, exp));
+    expect(run).toHaveBeenCalledWith(exp, { docs: [{ key: "k1", url: importMeta.url, body: "[]", contentType: "application/json" }], trigger: "import", importMeta });
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("raises the held alert like a scheduled run", async () => {
+    await processSourceSync(job(), deps(vi.fn().mockResolvedValue({ ...result, status: "held", heldReason: "rows 7 < 80% of 10 (k1)" })));
+    expect(alertCreate.mock.calls[0][0].data).toMatchObject({ rule: "updater.held" });
+  });
+
+  it("deletes the file when the run fails", async () => {
+    await expect(processSourceSync(job(), deps(vi.fn().mockRejectedValue(new Error("boom"))))).rejects.toThrow("boom");
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("fails for good when the file is gone, e.g. a requeued import", async () => {
+    rmSync(file);
+    const run = vi.fn();
+    const err = await processSourceSync(job(), deps(run)).catch((e) => e);
+    expect(err).toBeInstanceOf(UnrecoverableError);
+    expect(err.message).toBe("import file not readable (ENOENT), upload it again: roster.json");
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("retryDelay", () => {
+  it("is exponential from 5 s, or the source's Retry-After when longer, at most a day", () => {
+    const after = (retryAfterSec?: number) => Object.assign(new Error("HTTP 429"), { retryAfterSec });
+    expect([1, 2, 3].map((n) => retryDelay(n, "source", new Error("x")))).toEqual([5000, 10_000, 20_000]);
+    expect(retryDelay(1, "source", after())).toBe(5000);
+    expect(retryDelay(1, "source", after(120))).toBe(120_000);
+    expect(retryDelay(2, "source", after(1))).toBe(10_000);
+    expect(retryDelay(1, "source", after(10 ** 9))).toBe(86_400_000);
   });
 });

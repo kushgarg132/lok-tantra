@@ -190,7 +190,8 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
+  // Not on file uploads: Vercel refuses a request body over about 4 MB when middleware runs on it, and the API takes 20 MB (Story 8.8).
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/admin/imports).*)",
   ],
 };

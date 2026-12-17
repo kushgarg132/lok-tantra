@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { ImportType } from "@/types/import";
 import type { ScraperSource } from "@/types/observability";
 
 // Staged change pipeline (Architecture Decision 8, Story 5.1).
@@ -7,7 +8,10 @@ export type ProposalOp = "create" | "update" | "close" | "delete"; // "delete" o
 export type ProposalStatus = "PENDING" | "AUTO_APPLIED" | "NEEDS_REVIEW" | "APPROVED" | "REJECTED" | "FAILED";
 export type RunStatus = "running" | "applied" | "held" | "failed" | "rejected"; // "rejected": a held run rejected in review (5.3)
 
-export interface RawDoc { key: string; url: string; body: string; contentType: string }
+/** `bytes` only for binary documents (pdf, xlsx; Story 8.8), whose `body` is "". */
+export interface RawDoc { key: string; url: string; body: string; contentType: string; bytes?: Uint8Array }
+
+export type RunTrigger = "schedule" | "import"; // Story 8.8
 
 /** Identifies a person in a source, for match.ts. Dates are YYYY-MM-DD. */
 export interface PersonHint {
@@ -52,6 +56,12 @@ export interface SourceAdapter {
   freeTextFields?: readonly string[];
   /** Zero parsed items is a failure when the previous run had items (checked by Story 5.2). */
   expectsItems: boolean;
+  /** New State or District configs: paused while the Review Queue is full (CV-NFR-14, Story 8.8). */
+  expansion?: boolean;
+  /** File types a manual import of this source may have; without it the adapter takes no imports (Story 8.8). */
+  importTypes?: readonly ImportType[];
+  /** What the document key of an import is, when parse() depends on it: the `key` field is then required. */
+  importKey?: string;
   /** HTTP only; no DB writes, no AI. */
   fetch(): Promise<RawDoc[]>;
   parse(doc: RawDoc): Promise<Proposal[]>;

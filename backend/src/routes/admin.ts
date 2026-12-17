@@ -10,6 +10,7 @@ import { getMultiCounters } from "@/lib/observability/metrics";
 import type { QueueName } from "@/lib/observability/recovery";
 import { adminQueuesRoutes } from "@/routes/admin-queues";
 import { adminUpdatesRoutes } from "@/routes/admin-updates";
+import { adminImportsRoutes } from "@/routes/admin-imports";
 import { adminSuppressionsRoutes } from "@/routes/admin-suppressions";
 import { lenientJson } from "@/lib/http/lenient-json";
 
@@ -181,4 +182,5 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   await app.register(adminQueuesRoutes, { prefix: "/queues" });
   await app.register(adminUpdatesRoutes, { prefix: "/updates" });
   await app.register(adminSuppressionsRoutes, { prefix: "/suppressions" });
+  await app.register(adminImportsRoutes, { prefix: "/imports" });
 };

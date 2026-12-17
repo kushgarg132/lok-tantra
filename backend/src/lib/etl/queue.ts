@@ -24,8 +24,12 @@ const defaultQueueOptions: QueueOptions = {
 // Admin source probes (`manual-sync`) and the `dummy-job` smoke test
 export const apiFetchQueue = new Queue("api-fetch", defaultQueueOptions);
 
-// Data updater: one job per adapter run (Story 5.2); 3 attempts with backoff, then the worker's dlq
-export const sourceSyncQueue = new Queue("source-sync", defaultQueueOptions);
+// Data updater: one job per adapter run (Story 5.2); 3 attempts, then the worker's dlq. "source" backoff = the worker's
+// retryDelay (worker/source-sync.ts): what the source asked for in Retry-After, else the default exponential one.
+export const sourceSyncQueue = new Queue("source-sync", {
+  ...defaultQueueOptions,
+  defaultJobOptions: { ...defaultQueueOptions.defaultJobOptions, backoff: { type: "source" } },
+});
 
 // Queue for media ingestion: image fetch, validate, process, and store
 export const imageIngestQueue = new Queue("image-ingest", {

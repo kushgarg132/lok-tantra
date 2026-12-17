@@ -14,3 +14,19 @@ export function guardRun(proposals: { op: string }[], counts: { active: number; 
   if (updates > MAX_UPDATE_RATIO * counts.total) return `update ${updates} > 25% of ${counts.total}`;
   return null;
 }
+
+/** Row-count hold (V5, CV-FR-18): a document that lost more than a fifth of its items is probably a broken or partial source. */
+export const MIN_ROW_RATIO = 0.8;
+
+export interface DocCount { key: string; items: number; prevItems: number | null }
+
+/** The docs below MIN_ROW_RATIO of their previous parse. Zero items is the zero-items check's (run.ts). */
+export const shrunkDocs = (docs: DocCount[]) =>
+  docs.filter((d): d is DocCount & { prevItems: number } => d.prevItems !== null && d.prevItems > 0 && d.items > 0 && d.items / d.prevItems < MIN_ROW_RATIO);
+
+/** The held reason for shrunken documents, or null. */
+export function shrinkHold(docs: DocCount[]): string | null {
+  const [first, ...more] = shrunkDocs(docs);
+  if (!first) return null;
+  return `rows ${first.items} < 80% of ${first.prevItems} (${first.key})${more.length ? ` +${more.length} more` : ""}`;
+}

@@ -109,19 +109,27 @@ async function applyReviewed(id: string, reviewer: string, restore?: Restore) {
   throw new ReviewConflict(`proposal ${id} already handled`);
 }
 
+/** The docs the row-count hold fired on (Story 8.8). */
+const shrunkOf = (run: { shrunk: Prisma.JsonValue }) => (run.shrunk ?? []) as unknown as { key: string; items: number; prevItems: number }[];
+
 /** The next run re-parses every doc of the source, so held tenures waiting on a person are re-checked (Decision 6). */
 // shortcut: clears every doc of the source, per-doc keys when a source has hundreds of docs.
 export async function refreshSource(source: string) {
-  await prisma.sourceSnapshot.deleteMany({ where: { source } });
+  // A doc whose lower row count was not accepted keeps its previous count, else the refresh would switch the hold off (Story 8.8).
+  const runs = await prisma.updateRun.findMany({ where: { source, status: { in: ["held", "rejected"] } }, select: { shrunk: true } });
+  const keys = runs.flatMap((r) => shrunkOf(r).map((d) => d.key));
+  await prisma.sourceSnapshot.updateMany({ where: { source, key: { in: keys } }, data: { contentHash: "" } });
+  await prisma.sourceSnapshot.deleteMany({ where: { source, NOT: { key: { in: keys } } } });
 }
 
 /**
  * A held run with no guard-held proposal left is closed and its alert resolved. `status` is the run-level decision;
- * after single-item actions it is "applied" when any of its proposals applied, else "rejected".
+ * after single-item actions it is "applied" when any of its proposals applied, else "rejected". A run held for its
+ * row count waits for the run-level decision: its proposals do not answer whether the lower count is right (Story 8.8).
  */
 async function settleRun(runId: string, status?: "applied" | "rejected") {
-  const run = await prisma.updateRun.findUnique({ where: { id: runId }, select: { status: true, source: true } });
-  if (run?.status !== "held" || (await prisma.changeProposal.count({ where: { runId, ...HELD_ROW } }))) return;
+  const run = await prisma.updateRun.findUnique({ where: { id: runId }, select: { status: true, source: true, shrunk: true } });
+  if (run?.status !== "held" || (!status && shrunkOf(run).length) || (await prisma.changeProposal.count({ where: { runId, ...HELD_ROW } }))) return;
   const next = status ?? ((await prisma.changeProposal.count({ where: { runId, status: "APPROVED" } })) ? "applied" : "rejected");
   await prisma.updateRun.updateMany({ where: { id: runId, status: "held" }, data: { status: next } });
   await resolveHeldAlert(run.source);
@@ -223,7 +231,7 @@ export async function undoProposal(id: string, reviewer: string) {
 }
 
 async function heldRun(runId: string) {
-  const run = await prisma.updateRun.findUnique({ where: { id: runId }, select: { id: true, status: true, source: true } });
+  const run = await prisma.updateRun.findUnique({ where: { id: runId }, select: { id: true, status: true, source: true, shrunk: true } });
   if (!run) throw new ReviewNotFound(`run ${runId} not found`);
   if (run.status !== "held") throw new ReviewConflict(`run ${runId} is ${run.status}`);
   return run;
@@ -253,6 +261,8 @@ export async function approveRun(runId: string, reviewer: string) {
       where: { runId, status: "FAILED", appliedAt: null, failedChecks: { isEmpty: true } }, data: { status: "NEEDS_REVIEW", failedChecks: ["apply_failed"] },
     });
   }
+  // Accept the lower counts. The hash stays old, so the next run re-parses the doc, compares with this count and passes.
+  for (const d of shrunkOf(run)) await prisma.sourceSnapshot.updateMany({ where: { source: run.source, key: d.key, itemCount: d.prevItems }, data: { itemCount: d.items } });
   await settleRun(runId, "applied");
   if (res.applied.length && rows.some((r) => r.entityType === "person")) await refreshSource(run.source);
   return res;
@@ -264,6 +274,9 @@ export async function rejectRun(runId: string, reviewer: string, note?: string) 
   await settleRun(runId, "rejected");
   return { rejected: n.count };
 }
+
+/** Items waiting in the Review Queue, for the expansion pause (CV-NFR-14, Story 8.8). */
+export const openReviewCount = () => prisma.changeProposal.count({ where: OPEN });
 
 /** One open `updater.review-stale` alert while any review item is older than 7 days; resolved once none is. */
 export async function raiseReviewAlerts(now = new Date()) {

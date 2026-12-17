@@ -19,6 +19,8 @@ RUN npx prisma generate --schema backend/prisma/schema.prisma
 ENV NODE_ENV=production PORT=4000
 # tsx reads backend/tsconfig.json from the working directory for the @/ aliases.
 WORKDIR /app/backend
+# A new `imports` volume takes its owner from here, so the node user can write to it (Story 8.8).
+RUN mkdir -p /data/imports && chown node:node /data/imports
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

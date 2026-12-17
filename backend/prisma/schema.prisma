@@ -1124,6 +1124,9 @@ model UpdateRun {
   source     String
   status     String // "running" | "applied" | "held" | "failed"
   heldReason String?
+  trigger    String           @default("schedule") // "schedule" | "import" (Story 8.8)
+  importMeta Json? // import only: fileName, size, sha256, url, key, uploadedBy
+  shrunk     Json? // [{ key, items, prevItems }]: docs the 80% row-count hold fired on (Story 8.8)
   startedAt  DateTime
   finishedAt DateTime?
   proposals  ChangeProposal[]

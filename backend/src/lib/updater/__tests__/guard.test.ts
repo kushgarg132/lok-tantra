@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { guardRun } from "../guard";
+import { guardRun, shrinkHold } from "../guard";
 
 const ops = (op: string, n: number) => Array.from({ length: n }, () => ({ op }));
 
@@ -27,5 +27,25 @@ describe("guardRun", () => {
 
   it("ignores creates", () => {
     expect(guardRun(ops("create", 500), { active: 0, total: 0 })).toBeNull();
+  });
+});
+
+describe("shrinkHold (Story 8.8, V5)", () => {
+  const d = (items: number, prevItems: number | null, key = "doc") => ({ key, items, prevItems });
+
+  it("holds below 80% of the previous count, not at 80%", () => {
+    expect(shrinkHold([d(79, 100)])).toBe("rows 79 < 80% of 100 (doc)");
+    expect(shrinkHold([d(80, 100)])).toBeNull();
+    expect(shrinkHold([d(120, 100)])).toBeNull();
+    for (let n = 5; n <= 500; n += 5) expect(shrinkHold([d(n * 4 / 5, n)])).toBeNull(); // exactly 80%, no float surprise
+  });
+
+  it("needs a previous count, and leaves zero items to the zero-items check", () => {
+    expect(shrinkHold([d(1, null), d(1, 0), d(0, 100)])).toBeNull();
+    expect(shrinkHold([])).toBeNull();
+  });
+
+  it("names the first document and counts the others", () => {
+    expect(shrinkHold([d(10, 10, "ok"), d(1, 10, "a"), d(2, 10, "b"), d(3, 10, "c")])).toBe("rows 1 < 80% of 10 (a) +2 more");
   });
 });

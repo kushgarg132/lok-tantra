@@ -1,6 +1,7 @@
 import { parseExpression } from "cron-parser";
 import { z } from "zod";
 import { redactPII } from "./redact";
+import { IMPORT_TYPES } from "@/types/import";
 import type { Proposal, ProposalOp, SourceAdapter } from "./types";
 
 // Adapter contract helpers (Story 8.7, D17, P4): strict schemas, enforced by the runner.
@@ -83,6 +84,8 @@ export function checkAdapter(a: SourceAdapter): void {
   if (!KEBAB.test(a.id)) throw new Error(`adapter id must be kebab-case: ${a.id}`);
   const cronOk = a.cadence.trim().split(/\s+/).length === 5 && (() => { try { parseExpression(a.cadence); return true; } catch { return false; } })();
   if (!cronOk) throw new Error(`${a.id}: cadence must be a valid 5-field cron pattern`);
+  const badType = a.importTypes?.find((t) => !IMPORT_TYPES.includes(t));
+  if (badType !== undefined) throw new Error(`${a.id}: importTypes "${badType}" is not one of ${IMPORT_TYPES.join(", ")}`);
   const loose = looseAt(a.schema, "");
   if (loose) throw new Error(`${a.id}: schema must be .strict() objects only (loose at ${loose})`);
   const afters = branches(a.schema)

@@ -1,10 +1,12 @@
+import { readFile } from "fs/promises";
 import { UnrecoverableError, Worker, type Job, type Queue } from "bullmq";
 import { redisConnection } from "@/lib/etl/queue";
 import { prisma } from "@/lib/db";
 import { withJobInstrumentation } from "@/lib/observability/instrumentation";
 import { createLogger } from "@/lib/observability/logger";
 import { ADAPTERS } from "@/lib/updater/adapters";
-import { HELD_RULE, raiseReviewAlerts } from "@/lib/updater/review";
+import { buildDoc, removeUpload, type ImportJob } from "@/lib/updater/import";
+import { HELD_RULE, openReviewCount, raiseReviewAlerts } from "@/lib/updater/review";
 import { runAdapter, ZeroItemsError } from "@/lib/updater/run";
 import { AdapterSchemaError } from "@/lib/updater/contract";
 import type { SourceAdapter } from "@/lib/updater/types";
@@ -35,8 +37,16 @@ async function alertHeld(adapterId: string, runId: string, heldReason: string | 
   }
 }
 
+/** Open review items at which expansion adapters pause (CV-NFR-14): REVIEW_QUEUE_PAUSE_AT, else 50. */
+export function reviewQueuePauseAt(): number {
+  const v = process.env.REVIEW_QUEUE_PAUSE_AT?.trim() ?? "";
+  return /^\d+$/.test(v) && Number(v) >= 1 ? Number(v) : 50;
+}
+
+type SyncJob = Pick<Job, "id" | "data"> & { name?: string };
+
 export async function processSourceSync(
-  job: Pick<Job, "id" | "data">,
+  job: SyncJob,
   deps: SourceSyncDeps = { adapters: ADAPTERS, runAdapter },
 ) {
   const id = (job.data as { adapterId?: unknown } | undefined)?.adapterId;
@@ -44,18 +54,40 @@ export async function processSourceSync(
   if (!adapter) throw new UnrecoverableError(`unknown adapter: ${String(id)}`);
 
   try {
-    return await processRun(job, adapter, deps);
+    if (job.name === "import") return await processImport(job, adapter, deps);
+    if (adapter.expansion) {
+      const openReview = await openReviewCount();
+      if (openReview >= reviewQueuePauseAt()) {
+        log.warn("expansion adapter paused: review queue full", { adapterId: adapter.id, openReview, pauseAt: reviewQueuePauseAt() });
+        return { status: "paused" as const, openReview };
+      }
+    }
+    return await processRun(job, adapter, () => deps.runAdapter(adapter));
   } finally {
     // Every run checks the queue for items older than 7 days; an alert error never fails the job.
     await (deps.raiseReviewAlerts ?? raiseReviewAlerts)().catch((err: Error) => log.error("review alert check failed", { error: err.message }));
   }
 }
 
-async function processRun(job: Pick<Job, "id" | "data">, adapter: SourceAdapter, deps: SourceSyncDeps) {
+/** A manual import (Story 8.8): the normal run on the uploaded file, which is deleted afterwards whatever happens. */
+async function processImport(job: SyncJob, adapter: SourceAdapter, deps: SourceSyncDeps) {
+  const d = job.data as ImportJob;
+  try {
+    const file = await readFile(d.path).catch((e: NodeJS.ErrnoException) => {
+      throw new UnrecoverableError(`import file not readable (${e.code ?? "error"}), upload it again: ${d.importMeta.fileName}`);
+    });
+    const doc = buildDoc(d.ext, file, { key: d.key, url: d.url, contentType: d.contentType });
+    return await processRun(job, adapter, () => deps.runAdapter(adapter, { docs: [doc], trigger: "import", importMeta: d.importMeta }));
+  } finally {
+    await removeUpload(d.path).catch((e: Error) => log.error("import file not deleted", { path: d.path, error: e.message }));
+  }
+}
+
+async function processRun(job: SyncJob, adapter: SourceAdapter, run: () => ReturnType<typeof runAdapter>) {
   try {
     return await withJobInstrumentation(
       async () => {
-        const r = await deps.runAdapter(adapter);
+        const r = await run();
         if (r.status === "held") await alertHeld(adapter.id, r.runId, r.heldReason);
         return { ...r, recordsProcessed: r.counts.proposals };
       },
@@ -80,6 +112,14 @@ async function processRun(job: Pick<Job, "id" | "data">, adapter: SourceAdapter,
     }
     throw new UnrecoverableError(`${ZERO_ITEMS} ${e.message}`); // a retry would parse the same page
   }
+}
+
+const MAX_RETRY_AFTER_SEC = 24 * 3600;
+/** Wait before the next attempt: the source's Retry-After (httpGet puts it on the error) up to a day, else 5 s, 10 s, 20 s... */
+export function retryDelay(attemptsMade: number, _type?: string, err?: Error): number {
+  const backoff = 5000 * 2 ** (attemptsMade - 1);
+  const sec = (err as { retryAfterSec?: number } | undefined)?.retryAfterSec;
+  return sec === undefined ? backoff : Math.max(backoff, Math.min(sec, MAX_RETRY_AFTER_SEC) * 1000);
 }
 
 /** True when a failed job will not run again: retries used up, or unrecoverable (except zero-items, alerted above). */
@@ -120,7 +160,7 @@ export async function registerSourceSchedules(
 export function startSourceSyncWorker(): Worker {
   // concurrency 1: two runs of one adapter must not overlap within this process (Story 5.1 deferral; one worker on the VM).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const worker = new Worker(SOURCE_SYNC_QUEUE, (job) => processSourceSync(job), { connection: redisConnection as any, concurrency: 1, autorun: false });
+  const worker = new Worker(SOURCE_SYNC_QUEUE, (job) => processSourceSync(job), { connection: redisConnection as any, concurrency: 1, autorun: false, settings: { backoffStrategy: retryDelay } });
   worker.on("error", (err) => log.error("source-sync worker error", { error: err.message }));
   return worker;
 }
