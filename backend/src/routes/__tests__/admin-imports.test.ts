@@ -148,6 +148,9 @@ describe("GET", () => {
 
   it("lists the adapters that take imports", async () => {
     const res = await app.inject({ method: "GET", url: `${URL}/adapters`, headers: { cookie: admin } });
-    expect(res.json()).toEqual({ data: [{ id: "wikidata-offices", importTypes: ["json"], needsKey: true, keyHint: expect.stringContaining("QID") }] });
+    expect(res.json()).toEqual({ data: [
+      { id: "wikidata-offices", importTypes: ["json"], needsKey: true, keyHint: expect.stringContaining("QID") },
+      { id: "activity", importTypes: ["csv"], needsKey: false, keyHint: null },
+    ] });
   });
 });

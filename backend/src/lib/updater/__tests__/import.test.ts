@@ -121,6 +121,9 @@ describe("importAdapters", () => {
   it("lists only adapters that take imports", () => {
     expect(importAdapters([adapter({ importKey: "the year", importTypes: ["csv"] }), adapter({ id: "beta", importTypes: undefined })]))
       .toEqual([{ id: "alpha", importTypes: ["csv"], needsKey: true, keyHint: "the year" }]);
-    expect(importAdapters()).toEqual([expect.objectContaining({ id: "wikidata-offices", importTypes: ["json"], needsKey: true })]);
+    expect(importAdapters()).toEqual([
+      expect.objectContaining({ id: "wikidata-offices", importTypes: ["json"], needsKey: true }),
+      { id: "activity", importTypes: ["csv"], needsKey: false, keyHint: null },
+    ]);
   });
 });

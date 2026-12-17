@@ -44,6 +44,11 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       members: [{ id: "3", name: "Former Member", nameHi: "पूर्व सदस्य", dob: "1920-01-01", state: "Kerala", seat: "Kannur", terms: [2, 3] }], pending: [] }) }],
     seed: { stateUT: [{ id: "kl", name: "Kerala", code: "KL" }] },
   },
+  // fetch() keeps only the needed columns (activity.test.ts); this file still carries gender and education, which parse() drops.
+  activity: {
+    docs: [{ key: "ls-18", url: "https://prsindia.org/mptrack/18th-lok-sabha", contentType: "text/csv", body: readFileSync(join(__dirname, "../__fixtures__/activity/mp-track.csv"), "utf8") }],
+    seed: {},
+  },
 };
 
 describe("privacy allow-list", () => {

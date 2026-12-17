@@ -132,6 +132,7 @@ Run from the repo root.
 - A new coverage view uses `onRequest: requireCoveragePublic` (`lib/auth/guard.ts`); its page reads through `coverageGet` (`frontend/src/lib/api/coverage.ts`) and calls `notFound()` on null. A new top-level page path goes into `COVERAGE_PAGES`.
 - Fact blocks use `components/coverage/` (`ProvenanceLine`, `BetaBadge`, `StaleFlag`). Build person links from the view's `slug` (`personSlug` in `lib/data/person.ts`).
 - Places (Story 8.15): `/place/[code]` (P7 codes) reads `GET /api/views/jurisdiction/:code` (`getJurisdictionView`: children, Lok Sabha and Rajya Sabha seats as held, vacant or unknown); `/me` is the State → PC picker. The nav's Me hub and `/representatives` switch to `/me` with the flag (`hubs(coveragePublic)`, passed from the root layout). Static pages bake the nav at build, so changing `COVERAGE_PUBLIC` in Vercel needs a redeploy (as any Vercel env change does).
+- Activity (Story 8.16): the Person page's Activity section reads `ActivityRecord` (adapter `activity`, PRS MP Track, 18th Lok Sabha only). A figure not reported shows its note, never 0; a House without a feed shows `copy.notPublished`.
 
 ## Auth (Story 6.3)
 - The backend issues `lt_session` (HS256 JWT: `sub`, `role`, `email`; 30 days; httpOnly, SameSite=Lax, Path=/, Secure in production) from `POST /api/auth/login`, `/register` (201) and `/google`; `/logout` clears it; `GET /api/auth/me` returns `{ user }` or `{ user: null }`. `AUTH_JWT_SECRET` (32+ bytes) must be the same in `backend/.env` and `frontend/.env.local`.

@@ -30,7 +30,7 @@ const SEAT_ALIASES: Record<string, string> = {
   barrackpur: "barrackpore", sreerampur: "srerampur",
 };
 export const stateKey = (state: string) => STATE_ALIASES[key(state)] ?? key(state);
-const seatKey = (state: string, seat: string) => {
+export const seatKey = (state: string, seat: string) => {
   const c = key(seat);
   return `${stateKey(state)}|${SEAT_ALIASES[c] ?? c}`;
 };

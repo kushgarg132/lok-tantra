@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import Image from "next/image";
 import { copy } from "@shared/copy";
 import type { PositionLayer } from "@/types/provenance";
@@ -23,6 +23,12 @@ const HEADING: Record<Section, MessageKey> = {
 
 const period = (from: string, approximate: boolean, to: string | null) =>
   `${formatDate(from)}${approximate ? ` (${copy.approximate})` : ""} – ${to ? formatDate(to) : t("person.present")}`;
+
+const LS18_FROM = "2024-06-01";
+const NOTE: Record<string, MessageKey> = {
+  MINISTER: "person.activity.note.MINISTER", SPEAKER: "person.activity.note.SPEAKER",
+  LEADER_OF_OPPOSITION: "person.activity.note.LEADER_OF_OPPOSITION", NOT_REPORTED: "person.activity.note.NOT_REPORTED",
+};
 
 const item = "border-t border-line-soft py-3 first:border-t-0 first:pt-0";
 const list = "m-0 list-none p-0";
@@ -52,6 +58,35 @@ function content(section: Section, p: PersonView): ReactNode {
       </li>
     ))}</ul>
   );
+  if (section === "activity") {
+    if (!p.activity.length) {
+      // Only the 18th Lok Sabha has a feed (PRS MP Track); anyone else's House publishes nothing we can read.
+      const ls18 = p.tenures.some((x) => x.institution === "Lok Sabha" && (x.endDate === null || x.endDate >= LS18_FROM));
+      return <p className="m-0 text-ink-muted">{ls18 ? copy.notAvailable : copy.notPublished}</p>;
+    }
+    return (
+      <ul className={list}>{p.activity.map((a) => (
+        <li key={`${a.legislature}|${a.session}`} className={item}>
+          <p className="m-0 font-semibold">
+            {a.legislature.startsWith("LS-") ? t("person.activity.house", { n: ordinal(Number(a.legislature.slice(3))) }) : a.legislature}
+            {a.periodFrom && a.periodTo ? `, ${t("person.activity.period", { from: formatDate(a.periodFrom), to: formatDate(a.periodTo) })}` : ""}
+          </p>
+          <dl className="m-0 mt-1 grid grid-cols-[auto_1fr] gap-x-4">
+            {a.figures.map((f) => (
+              <Fragment key={f.kind}>
+                <dt>{t(`person.activity.${f.kind}`)}</dt>
+                {/* A figure that is not reported shows why, never 0. */}
+                <dd className={`m-0 ${f.value === null ? "text-ink-muted" : ""}`}>
+                  {f.value === null ? t(NOTE[f.note ?? ""] ?? "person.activity.note.NOT_REPORTED") : f.kind === "ATTENDANCE_PCT" ? `${f.value}%` : f.value}
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+          <ProvenanceLine provenance={a.provenance} />
+        </li>
+      ))}</ul>
+    );
+  }
   return <p className="m-0 text-ink-muted">{copy.notAvailable}</p>;
 }
 

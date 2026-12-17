@@ -60,6 +60,8 @@ export interface SourceAdapter {
   expectsItems: boolean;
   /** New State or District configs: paused while the Review Queue is full (CV-NFR-14, Story 8.8). */
   expansion?: boolean;
+  /** Updates allowed in one run, as a share of `recordCounts().total` (default MAX_UPDATE_RATIO in guard.ts). */
+  maxUpdateRatio?: number;
   /** File types a manual import of this source may have; without it the adapter takes no imports (Story 8.8). */
   importTypes?: readonly ImportType[];
   /** What the document key of an import is, when parse() depends on it: the `key` field is then required. */
@@ -75,5 +77,5 @@ export interface SourceAdapter {
    * Story 8.4 (AC 7): the stored rows a fetched doc confirms, with the matchKey a proposal about each would carry.
    * After a run, rows of checked docs get lastCheckedAt = run start, unless a proposal about them is still open.
    */
-  checkedScope?(doc: RawDoc): Promise<{ entityType: "tenure"; rows: { id: string; matchKey: string }[] }>;
+  checkedScope?(doc: RawDoc): Promise<{ entityType: "tenure" | "activity"; rows: { id: string; matchKey: string }[] }>; // activity: Person ids
 }

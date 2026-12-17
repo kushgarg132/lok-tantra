@@ -83,6 +83,16 @@ Runs weekly (Monday 03:30), about 5 requests to the public `sansad.in/api_rs/mem
 - If the Source corrects a member's State, the person changes but the term stays on the old State's seat: undo the term.
 - The biennial retirements close more than 10% of the Tenures, so that run is held. Approve the closes before the new Tenures.
 
+### `activity`: MP activity from PRS (Story 8.16)
+
+Runs weekly (Tuesday 04:45): one request for the PRS MP Track CSV of the 18th Lok Sabha (`prsindia.org/mptrack/download?id=25`, CC BY 4.0). sansad.in has no activity feed we can read.
+
+- `fetch()` keeps 11 columns: no age, gender or education reaches a proposal. PRS's free-text note is reduced to a code (`MINISTER`, `SPEAKER`, `LEADER_OF_OPPOSITION`, `NOT_REPORTED`) and the period it names.
+- One `activity` update per member; the entity id is the Person id. It writes four `ActivityRecord` rows (attendance %, questions, debates, private member's bills) for `LS-18` / `term`: totals for the House to date. A figure PRS does not report stays null with its note, never 0.
+- Matching: the saved `prs-mptrack` id, else the one member of that seat in the 18th Lok Sabha with that name (from their Tenures); otherwise the usual person match, then review. So matches wait until the Lok Sabha Tenures are approved.
+- Every member's figures change each week, so this adapter allows updates up to 110% of the members with figures (`maxUpdateRatio`). The first import has none stored and is always held for review. A count lower than the stored one (`figure_decrease`) needs a human.
+- Import: `/admin/imports` takes the CSV from the MP Track page's "Download Data", if PRS ever blocks the VM.
+
 **Matching by name** in the three Parliament adapters needs a birth date or Constituency that agrees, or for the Rajya Sabha a person already known from that House. A match by name and State only waits for review (`exists`).
 
 **Possible duplicates** (`lookalikes()` in `match.ts`, all adapters): a new person waits for review when a stored person has the same name, a similar name with the same birth date, State or Constituency, or initials that agree ("J.P. Nadda": two in any State, one in the same State). This is checked when the run proposes the person, before a spot-check is drawn, and again when the change is approved, because another import can store the same person in between. A change sent back that way shows the stored person; approving it again means "a new person". People who already have another id in the same system are skipped, unless the name is the same.

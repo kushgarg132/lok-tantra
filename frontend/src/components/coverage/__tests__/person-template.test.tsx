@@ -7,7 +7,7 @@ import { PersonTemplate } from "../PersonTemplate";
 const provenance = { source: { id: "s", publisher: "Lok Sabha Secretariat", url: "https://sansad.in", licence: "licence not stated" }, sourceUpdated: null, lastChecked: "2026-12-16T00:00:00.000Z" };
 const base: PersonView = {
   id: "p1", slug: "p1-asha-verma", name: { value: "Asha Verma", provenance }, aliases: [{ name: "आशा वर्मा", lang: "hi" }],
-  dateOfBirth: null, lokSabhaTerms: null, photo: null, rank: null, tenures: [], partyHistory: [],
+  dateOfBirth: null, lokSabhaTerms: null, photo: null, rank: null, tenures: [], partyHistory: [], activity: [],
 };
 const tenure: PersonView["tenures"][number] = { id: "t", title: "Member of Lok Sabha, Wayanad (Kerala)", institution: "Lok Sabha", layer: "PARLIAMENT", party: "Party A", termNo: 18,
   startDate: "2024-06-04", startDateApproximate: true, endDate: null, stale: true, provenance };
@@ -64,4 +64,29 @@ describe("PersonTemplate", () => {
 it("formats dates and ordinals", () => {
   expect(formatDate("2024-06-04")).toBe("4 Jun 2024");
   expect([1, 2, 3, 4, 11, 12, 13, 18, 21, 22].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "18th", "21st", "22nd"]);
+  describe("activity (Story 8.16)", () => {
+    const section = (html: string) => html.slice(html.indexOf("Activity in the House"));
+    const activity: PersonView["activity"] = [{ legislature: "LS-18", session: "term", periodFrom: "2024-06-24", periodTo: "2026-12-03", provenance, figures: [
+      { kind: "ATTENDANCE_PCT", value: 75.4, note: null }, { kind: "QUESTIONS", value: 0, note: null },
+      { kind: "DEBATES", value: null, note: "MINISTER" }, { kind: "PRIVATE_MEMBER_BILLS", value: null, note: null },
+    ] }];
+
+    it("shows each figure with its Source; a zero is a zero, a figure not reported says why", () => {
+      const html = section(render({ rank: "PARLIAMENT", tenures: [tenure], activity }));
+      expect(html).toContain(`18th Lok Sabha, ${formatDate("2024-06-24")} to ${formatDate("2026-12-03")}`);
+      expect(html).toMatch(/Attendance<\/dt><dd[^>]*>75.4%/);
+      expect(html).toMatch(/Questions asked<\/dt><dd[^>]*>0</);
+      expect(html).toMatch(/Debates joined<\/dt><dd[^>]*>not reported: a minister/);
+      expect(html).toMatch(/Private member&#x27;s bills<\/dt><dd[^>]*>not reported</);
+      expect(html).toContain("Lok Sabha Secretariat");
+    });
+
+    it("a House without a feed says not published; a member of the 18th Lok Sabha without figures says not available", () => {
+      expect(section(render({ rank: "PARLIAMENT", tenures: [{ ...tenure, institution: "Rajya Sabha" }] }))).toContain("not published by this legislature");
+      expect(section(render({ rank: "PARLIAMENT", tenures: [{ ...tenure, endDate: "2019-05-24", startDate: "2014-06-01" }] }))).toContain("not published by this legislature");
+      const ls18 = section(render({ rank: "PARLIAMENT", tenures: [tenure] }));
+      expect(ls18).toContain("not available");
+      expect(ls18).not.toContain("not published");
+    });
+  });
 });

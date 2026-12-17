@@ -200,6 +200,7 @@ model Source {
   provenance       DataProvenance[]
   tenures          Tenure[]
   aliases          PersonAlias[]
+  activity         ActivityRecord[]
 
   @@map("DataSource")
 }
@@ -483,6 +484,7 @@ model Person {
   criminalCases   Json? // [NEW] Declared criminal cases
   fieldProvenance Json? // Story 8.4: FieldProvenance (shared/src/types/provenance.ts), set by the updater applier only
   aliases         PersonAlias[]
+  activity        ActivityRecord[]
   electionResults ElectionResult[]     @relation("ElectionWinner")
   elections       ElectionCandidate[] // [NEW] Candidate Link
   createdAt       DateTime             @default(now())
@@ -1191,3 +1193,34 @@ model ReviewBatch {
   @@unique([runId, entityType, op, reviewGroup])
   @@index([approvedAt])
 }
+
+// Story 8.16 (CV-FR-11): an MP's activity in one legislature and session, one row per kind. `value` null with `note` set:
+// the Source does not report it for this member (a minister, the Speaker); the page says so and never shows 0.
+model ActivityRecord {
+  id              String       @id @default(cuid())
+  personId        String
+  person          Person       @relation(fields: [personId], references: [id], onDelete: Restrict)
+  legislature     String // "LS-18"
+  session         String // "term": the term to date
+  periodFrom      DateTime?
+  periodTo        DateTime?
+  kind            ActivityKind
+  value           Decimal?     @db.Decimal(7, 2)
+  note            String? // MINISTER | SPEAKER | LEADER_OF_OPPOSITION | NOT_REPORTED
+  sourceId        String?
+  source          Source?      @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourceUpdatedAt DateTime?
+  lastCheckedAt   DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([personId, legislature, session, kind])
+}
+
+enum ActivityKind {
+  ATTENDANCE_PCT
+  QUESTIONS
+  DEBATES
+  PRIVATE_MEMBER_BILLS
+}
+

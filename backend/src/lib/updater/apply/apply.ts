@@ -8,6 +8,9 @@ import { UNDO_NOTE, type Tx } from "./types";
 
 const log = createLogger("UPDATER");
 
+/** Entity types whose id is a Person id: applying one saves the Source's person id (ExternalId), as for a person. */
+const PERSON_KEYED = new Set(["person", "activity"]);
+
 /** Statuses a proposal may be applied from; anything else (applied, REJECTED, FAILED) is skipped. */
 const APPLICABLE = ["PENDING", "NEEDS_REVIEW", "APPROVED"];
 
@@ -66,7 +69,7 @@ async function applyOne(tx: Tx, p: ChangeProposal, ctx: Ctx) {
   let mapped = false; // this proposal saved the person's id, so its undo removes it
   if (hint && checkedAt === null && p.op === "update" && await savedId(tx, p)) {
     await tx.externalId.deleteMany({ where: { entityType: "person", entityId, system: hint.system, value: hint.value } });
-  } else if (hint && p.entityType === "person" && p.op !== "delete") {
+  } else if (hint && PERSON_KEYED.has(p.entityType) && p.op !== "delete") {
     // A rule-2 match, a candidate picked in review, or a new person: rule 1 matches it next time.
     const key = { system_value: { system: hint.system, value: hint.value } };
     const ext = await tx.externalId.findUnique({ where: key, select: { entityType: true, entityId: true } });

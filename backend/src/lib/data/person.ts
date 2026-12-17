@@ -4,7 +4,7 @@ import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { freshness } from "@shared/freshness";
 import { GAP_DAYS } from "@/lib/updater/coverage";
 import type { FieldProvenance, Provenance } from "@/types/provenance";
-import type { PersonPartySpell, PersonTenure, PersonView, SourcedField } from "@/types/views/person";
+import type { ActivityKind, PersonActivity, PersonPartySpell, PersonTenure, PersonView, SourcedField } from "@/types/views/person";
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
@@ -40,6 +40,27 @@ function partySpells(tenures: PersonTenure[]): PersonPartySpell[] {
   return out.reverse();
 }
 
+type ActivityRow = {
+  legislature: string; session: string; periodFrom: Date | null; periodTo: Date | null; kind: ActivityKind; value: { toString(): string } | null; note: string | null;
+  sourceUpdatedAt: Date | null; lastCheckedAt: Date | null; source: Parameters<typeof buildProvenance>[0];
+};
+/** Rows grouped by legislature and session (Story 8.16). The rows of one import share their Source, so the first one speaks for the group. */
+function activityOf(rows: ActivityRow[]): PersonActivity[] {
+  const out = new Map<string, PersonActivity>();
+  for (const r of rows) {
+    if (r.legislature == null || r.session == null || r.kind == null) continue;
+    const key = `${r.legislature}|${r.session}`;
+    if (!out.has(key)) out.set(key, {
+      legislature: r.legislature, session: r.session,
+      periodFrom: r.periodFrom ? ymd(r.periodFrom) : null, periodTo: r.periodTo ? ymd(r.periodTo) : null,
+      figures: [], provenance: buildProvenance(r.source, r.sourceUpdatedAt, r.lastCheckedAt),
+    });
+    // A hidden value is not a zero: it reads as not reported.
+    out.get(key)!.figures.push({ kind: r.kind, value: r.value == null ? null : Number(r.value), note: r.value == null ? (r.note ?? "NOT_REPORTED") : null });
+  }
+  return Array.from(out.values());
+}
+
 /** Everything the Person page shows (Story 8.14), with the Source of each Fact; null when not found or hidden. */
 export async function getPersonView(id: string, now = new Date()): Promise<PersonView | null> {
   const found = await prisma.person.findUnique({
@@ -59,9 +80,13 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
           position: { select: { id: true, title: true, layer: true, tier: true, institution: { select: { id: true, name: true } } } },
         },
       },
+      activity: {
+        orderBy: [{ legislature: "desc" }, { session: "asc" }, { kind: "asc" }],
+        select: { id: true, legislature: true, session: true, periodFrom: true, periodTo: true, kind: true, value: true, note: true, sourceUpdatedAt: true, lastCheckedAt: true, source: { select: SOURCE } },
+      },
     },
   });
-  const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution", "PoliticalParty"]);
+  const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution", "PoliticalParty", "ActivityRecord"]);
   const person = withSuppression(s, "Person", found);
   if (!person) return null;
 
@@ -109,5 +134,6 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
     tenures,
     // The party table has no Source: only for someone without a party on any Tenure.
     partyHistory: spells.length ? spells : stored,
+    activity: activityOf(withSuppression(s, "ActivityRecord", person.activity ?? [])),
   };
 }

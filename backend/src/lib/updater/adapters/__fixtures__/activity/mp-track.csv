@@ -1,0 +1,6 @@
+mp_election_index,mp_name,mp_gender,educational_qualification,term_start_date,pc_name,state,mp_political_party,debates,private_member_bills,questions,attendance,mp_note,mp_house
+101,Asha Verma,Female,Post Graduate,24-06-2024,Wayanad,Kerala,Party A,5,1,12,0.753968254,"Data corresponds to the period from 24-06-2024 to 03-12-2026.",Lok Sabha
+102,Ravi Kumar,Male,Graduate,24-06-2024,Mavelikkara (SC),Kerala,Party B,0,0,40,0.9,"Data corresponds to the period from 24-06-2024 to 03-12-2026.",Lok Sabha
+103,Mina Pillai,Female,Graduate,24-06-2024,Kannur,Kerala,Party A,NA,NA,NA,NA,"This MP is a minister, so we do not report their participation in Parliament. Data corresponds to the period from 24-06-2024 to 03-12-2026.",Lok Sabha
+104,Unknown Name,Male,Doctorate,24-06-2024,Kollam,Kerala,Party C,2,0,7,0.5,"Data corresponds to the period from 24-06-2024 to 03-12-2026.",Lok Sabha
+105,Same Name,Male,Graduate,24-06-2024,Kozhikode,Kerala,Party B,1,0,3,0.6,"Data corresponds to the period from 24-06-2024 to 03-12-2026.",Lok Sabha

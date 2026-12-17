@@ -1,6 +1,6 @@
 // In-memory stand-in for the Prisma calls the updater makes, with transaction rollback.
 // Test-only: it supports equality, `in`, `not`, `lt`, `lte`, `isEmpty`, JSON `path`/`equals`, `OR` and `NOT` (same-row only, no relations) filters and
-// `select: { field: true }`, nothing else (orderBy, take and skip are ignored).
+// `select: { field: true }` and `groupBy({ by })`, nothing else (orderBy, take and skip are ignored).
 
 import { Prisma } from "@prisma/client";
 
@@ -82,10 +82,15 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
       const i = t(name).findIndex((x) => matches(x, a.where)); if (i < 0) throw new Error(`${name} to delete not found`);
       const [r] = t(name).splice(i, 1); return r;
     },
+    groupBy: async (a: { by: string[]; where?: Where }) => {
+      const seen = new Map<string, Record<string, unknown>>();
+      for (const r of t(name).filter((x) => matches(x, a.where))) seen.set(JSON.stringify(a.by.map((k) => r[k])), pick(r, Object.fromEntries(a.by.map((k) => [k, true]))));
+      return Array.from(seen.values());
+    },
     deleteMany: async (a: { where: Where }) => { const before = t(name).length; db[name] = t(name).filter((x) => !matches(x, a.where)); return { count: before - t(name).length }; },
   });
 
-  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch", "vacancy", "position", "stateUT"];
+  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch", "vacancy", "position", "stateUT", "activityRecord"];
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.$transaction = async (arg: unknown) => {
     const saved = structuredClone(db);

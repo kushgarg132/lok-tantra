@@ -114,17 +114,22 @@ async function markChecked(adapter: SourceAdapter, runId: string, docs: RawDoc[]
       update: { lastFetchedAt: now, fetchCount: { increment: 1 } }, select: { id: true },
     });
     if (!adapter.checkedScope) return 0;
-    const rows = (await Promise.all(docs.map((d) => adapter.checkedScope!(d)))).flatMap((s) => s.rows);
+    const scopes = await Promise.all(docs.map((d) => adapter.checkedScope!(d)));
+    const rows = scopes.flatMap((s) => s.rows), entityType = scopes[0]?.entityType ?? "tenure";
     if (!rows.length) return 0;
     const disputed = await prisma.changeProposal.findMany({
-      where: { source: adapter.id, entityType: "tenure", OR: [{ status: { in: ["PENDING", "NEEDS_REVIEW"] } }, { runId, status: "FAILED" }] },
+      where: { source: adapter.id, entityType, OR: [{ status: { in: ["PENDING", "NEEDS_REVIEW"] } }, { runId, status: "FAILED" }] },
       select: { matchKey: true, entityId: true },
     });
     const keys = new Set(disputed.map((d) => d.matchKey));
     const ids = new Set(disputed.flatMap((d) => (d.entityId ? [d.entityId] : [])));
     const confirmed = rows.filter((r) => !keys.has(r.matchKey) && !ids.has(r.id)).map((r) => r.id);
     if (!confirmed.length) return 0;
-    const { count } = await prisma.tenure.updateMany({ where: { id: { in: confirmed } }, data: { lastCheckedAt: now, sourceId: source.id } });
+    const data = { lastCheckedAt: now, sourceId: source.id };
+    // Activity scopes are Person ids: their stored figures are confirmed (Story 8.16).
+    const { count } = entityType === "activity"
+      ? await prisma.activityRecord.updateMany({ where: { personId: { in: confirmed } }, data })
+      : await prisma.tenure.updateMany({ where: { id: { in: confirmed } }, data });
     return count;
   } catch (e) {
     log.error("lastCheckedAt update failed", { source: adapter.id, runId, error: e instanceof Error ? e.message : String(e) });
@@ -223,7 +228,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
 
     const clean = rows.filter((r) => r.status === "PENDING");
     // The row-count hold does not depend on proposals: a page that lost rows may propose nothing at all.
-    const heldReason = [clean.length ? guardRun(clean, await adapter.recordCounts()) : null, shrinkHold(sizes)].filter(Boolean).join("; ") || null;
+    const heldReason = [clean.length ? guardRun(clean, await adapter.recordCounts(), adapter.maxUpdateRatio) : null, shrinkHold(sizes)].filter(Boolean).join("; ") || null;
     let status: RunStatus = "applied", applied: string[] = [], failed: string[] = [];
     if (heldReason) {
       status = "held";

@@ -20,6 +20,17 @@ export type PersonTenure = {
 /** `sources`: one per Source behind the joined terms; empty for the party table, which has none. */
 export type PersonPartySpell = { id: string; party: string; from: string; fromApproximate: boolean; to: string | null; sources: Provenance[] };
 
+export type ActivityKind = "ATTENDANCE_PCT" | "QUESTIONS" | "DEBATES" | "PRIVATE_MEMBER_BILLS";
+/** Figures for one legislature and session (Story 8.16). `value` null: not reported, `note` says why (e.g. MINISTER). */
+export type PersonActivity = {
+  legislature: string; // "LS-18"
+  session: string; // "term": the House to date
+  periodFrom: string | null;
+  periodTo: string | null;
+  figures: { kind: ActivityKind; value: number | null; note: string | null }[];
+  provenance: Provenance | null;
+};
+
 /** GET /api/views/person/:id (Story 8.14). Lists are latest first. */
 export type PersonView = {
   id: string;
@@ -32,4 +43,5 @@ export type PersonView = {
   rank: PositionLayer | null; // Layer of the latest Office; null without one
   tenures: PersonTenure[];
   partyHistory: PersonPartySpell[];
+  activity: PersonActivity[]; // empty: none stored (the page tells a House without a feed from a missing import)
 };

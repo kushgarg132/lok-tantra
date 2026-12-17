@@ -116,6 +116,9 @@ const tenures = {
   h: ten("h-ten", 2015, person.v, pos.v, "HIDDEN"),
 };
 person.v.tenures = [tenures.v, tenures.hiddenOffice, tenures.h];
+const act = (id: string, legislature: string) => ({ id, personId: "v-person", legislature, session: "term", kind: "QUESTIONS", value: 3, note: null,
+  periodFrom: null, periodTo: null, sourceId: null, source: null, sourceUpdatedAt: null, lastCheckedAt: null });
+Object.assign(person.v, { activity: [act("v-act", "LS-18"), act("h-act", "HIDDEN")] }); // Story 8.16
 person.h.tenures = [tenures.hiddenPerson];
 pos.v.tenures = [tenures.v, tenures.hiddenPerson, tenures.h];
 inst.v.children = [inst.h];
@@ -137,6 +140,7 @@ const HIDDEN_WHOLE: [string, string][] = [
   ["Court", "h-court"], ["LandmarkCase", "h-case"], ["ElectionSummary", "h-es"], ["PartyElectionResult", "h-per"],
   ["StateElectionResult", "h-ser"], ["StateAssemblyElection", "h-sae"], ["StateUT", "h-sut"], ["TimelineEvent", "h-ev"],
   ["Ministry", "h-min"], ["BureaucraticLevel", "h-bl"], ["CivilService", "h-cs"], ["Jurisdiction", "h-j"],
+  ["ActivityRecord", "h-act"],
 ];
 Object.assign(fake.rows, {
   suppression: [

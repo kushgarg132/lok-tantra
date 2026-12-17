@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
 export const FACT_ENTITIES = [
   "Person", "Tenure", "Position", "Institution", "PoliticalParty", "ElectionSummary", "PartyElectionResult",
   "StateElectionResult", "StateAssemblyElection", "StateUT", "Court", "LandmarkCase", "TimelineEvent", "Ministry",
-  "BureaucraticLevel", "CivilService", "Jurisdiction",
+  "BureaucraticLevel", "CivilService", "Jurisdiction", "ActivityRecord",
 ] as const;
 export type FactEntity = (typeof FACT_ENTITIES)[number];
 

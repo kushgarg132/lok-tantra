@@ -20,6 +20,12 @@ describe("guardRun", () => {
     expect(guardRun(ops("update", 1), { active: 0, total: 0 })).toMatch(/^update 1/);
   });
 
+  it("an adapter may allow more updates (Story 8.16)", () => {
+    expect(guardRun(ops("update", 110), { active: 100, total: 100 }, 1.1)).toBeNull();
+    expect(guardRun(ops("update", 111), { active: 100, total: 100 }, 1.1)).toBe("update 111 > 110% of 100");
+    expect(guardRun(ops("update", 1), { active: 0, total: 0 }, 1.1)).toMatch(/^update 1/);
+  });
+
   it("holds on invalid counts", () => {
     expect(guardRun(ops("update", 1), { active: NaN, total: 100 })).toMatch(/^counts_invalid/);
     expect(guardRun(ops("close", 1), { active: -1, total: 100 })).toMatch(/^counts_invalid/);
