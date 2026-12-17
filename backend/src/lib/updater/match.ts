@@ -9,24 +9,36 @@ const LATIN_ACCENTS = new RegExp(`[${String.fromCharCode(0x300)}-${String.fromCh
 // Anything but a letter, mark or digit of any script, or a space ("u" flag via RegExp: tsc targets ES5).
 const NOT_NAME_CHAR = new RegExp("[^\\p{L}\\p{M}\\p{N}\\s]", "gu");
 
-/** Lowercase, no Latin accents, punctuation and honorifics; letters of every script are kept. */
-export function normalizeName(name: string): string {
-  return name.normalize("NFKD").replace(LATIN_ACCENTS, "").toLowerCase()
-    .replace(NOT_NAME_CHAR, " ").split(/\s+/).filter((w) => w && !HONORIFICS.has(w)).join(" ");
+/** Remembers results per name: an import compares thousands of new names with every stored one (Story 8.12). */
+function memo<T>(f: (s: string) => T): (s: string) => T {
+  const seen = new Map<string, T>();
+  return (s) => {
+    let v = seen.get(s);
+    if (v === undefined) {
+      if (seen.size >= 20_000) seen.clear();
+      seen.set(s, (v = f(s)));
+    }
+    return v;
+  };
 }
 
-const grams = (s: string) => {
+/** Lowercase, no Latin accents, punctuation and honorifics; letters of every script are kept. */
+export const normalizeName = memo((name) =>
+  name.normalize("NFKD").replace(LATIN_ACCENTS, "").toLowerCase()
+    .replace(NOT_NAME_CHAR, " ").split(/\s+/).filter((w) => w && !HONORIFICS.has(w)).join(" "));
+
+const grams = memo((name) => {
   const out = new Set<string>();
-  for (const w of s.split(" ").filter(Boolean)) {
+  for (const w of normalizeName(name).split(" ").filter(Boolean)) {
     const p = `  ${w} `; // pg_trgm padding: two spaces before, one after each word
     for (let i = 0; i + 3 <= p.length; i++) out.add(p.slice(i, i + 3));
   }
   return out;
-};
+});
 
 /** pg_trgm-style similarity of two names: |A∩B| / |A∪B| over padded 3-grams of the normalized names. */
 export function trigramSimilarity(a: string, b: string): number {
-  const A = grams(normalizeName(a)), B = grams(normalizeName(b));
+  const A = grams(a), B = grams(b);
   if (A.size === 0 || B.size === 0) return 0;
   let common = 0;
   A.forEach((g) => { if (B.has(g)) common++; });
@@ -58,7 +70,7 @@ function compare(hint: PersonHint, p: PersonRow) {
 
 /**
  * People who may be the same person as a new hint under another spelling (Story 8.11): same birth date, seat or State plus
- * a similar enough name. Not those in `taken`: they already have another id in the hint's system.
+ * a similar enough name, less similar for the same seat ("Lalan Singh" is Rajiv Ranjan Singh). Not those in `taken`: they already have another id in the hint's system.
  */
 export function lookalikes(hint: PersonHint, people: PersonRow[], taken: ReadonlySet<string>): PersonRow[] {
   const name = normalizeName(hint.name), state = norm(hint.stateCode), seat = norm(hint.constituency);
@@ -71,7 +83,7 @@ export function lookalikes(hint: PersonHint, people: PersonRow[], taken: Readonl
     const sameSeat = sameState && !!seat && norm(p.constituency) === seat;
     // Sources disagree on birth dates: a similar name in the same seat still needs a human.
     if (hint.dateOfBirth && dob) return hint.dateOfBirth === dob ? score >= 0.3 : sameSeat && score >= 0.5;
-    return sameSeat || (sameState && score >= 0.5);
+    return sameState && score >= (sameSeat ? 0.25 : 0.5);
   });
 }
 
@@ -87,11 +99,14 @@ export function matchPerson(hint: PersonHint, people: PersonRow[], externalIds: 
   const byId = externalIds.get(extKey(hint.system, hint.value));
   if (byId) return { personId: byId, saveExternalId: false };
 
+  // A person with another id in the same system is another person to that Source, whatever the name.
+  const system = extKey(hint.system, "").slice(0, -2);
+  const hasOtherId = (id: string) => Array.from(externalIds).some(([k, v]) => v === id && k.startsWith(system));
   const name = normalizeName(hint.name);
   const hits = name ? people.filter((p) => {
     if (normalizeName(p.name) !== name) return false;
     const c = compare(hint, p);
-    return c.agree && !c.conflict;
+    return c.agree && !c.conflict && !hasOtherId(p.id);
   }) : [];
   if (hits.length === 1) return { personId: hits[0].id, saveExternalId: true };
 

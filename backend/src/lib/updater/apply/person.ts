@@ -4,7 +4,7 @@ import { normalizeName } from "../match";
 import type { ApplyMeta, EntityApplier, Fields, Tx } from "./types";
 
 // Fields an updater may write on a Person (Story 5.1); anything else in `after` is refused.
-const FIELDS = ["name", "dateOfBirth", "photoUrl", "stateCode", "constituency", "assets", "criminalCases"] as const;
+const FIELDS = ["name", "dateOfBirth", "photoUrl", "stateCode", "constituency", "assets", "criminalCases", "lokSabhaTerms"] as const;
 const SELECT = Object.fromEntries(FIELDS.map((f) => [f, true])) as Record<(typeof FIELDS)[number], true>;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -60,13 +60,14 @@ function commonsFilePage(url: string): string {
  * fetched yet: "unknown" and null until a Commons metadata step exists (story 8.4, Open Question 3). Never invented.
  */
 async function fieldProvenance(tx: Tx, personId: string | null, after: Fields, meta: ApplyMeta): Promise<FieldProvenance | undefined> {
-  const touched = (["name", "dateOfBirth", "photoUrl"] as const).filter((k) => k in after);
+  const touched = (["name", "dateOfBirth", "lokSabhaTerms", "photoUrl"] as const).filter((k) => k in after);
   if (!touched.length || !meta.checkedAt) return undefined;
   const current = personId ? (await tx.person.findUnique({ where: { id: personId }, select: { fieldProvenance: true } }))?.fieldProvenance : null;
   const fp: FieldProvenance = { ...((current ?? {}) as FieldProvenance) };
   const entry = { sourceId: meta.sourceId, sourceUpdated: null, lastChecked: meta.checkedAt.toISOString() };
   if (touched.includes("name")) fp.name = entry;
   if (touched.includes("dateOfBirth")) fp.dateOfBirth = entry;
+  if (touched.includes("lokSabhaTerms")) fp.lokSabhaTerms = entry;
   if (touched.includes("photoUrl")) {
     if (typeof after.photoUrl === "string") fp.photo = { ...entry, licence: "unknown", author: null, url: commonsFilePage(after.photoUrl) };
     else delete fp.photo;

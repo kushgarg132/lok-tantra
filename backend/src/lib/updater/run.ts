@@ -54,7 +54,7 @@ async function turnedDown(source: string, matchKeys: string[]): Promise<Set<stri
 }
 
 /** Resolves the target person, or records why it cannot be (Story 5.1 Decision 1, AC 4). */
-function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>, taken: Map<string, Set<string>>, hintsSeen: Set<string>, namesSeen: Set<string>) {
+function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>, taken: Map<string, Set<string>>, hintsSeen: Set<string>, namesSeen: Set<string>, claimed: Map<string, string>) {
   const { p } = s;
   if (p.entityType === "person" && p.op === "create") {
     if (!p.person) { s.failedChecks.push("no_hint"); return; }
@@ -75,8 +75,14 @@ function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>,
   }
   if (!p.person || s.entityId) return;
   const m = matchPerson(p.person, people, extMap);
-  if ("personId" in m) s.entityId = m.personId;
-  else { s.failedChecks.push(m.failed); s.candidates = m.candidates; }
+  if ("personId" in m) {
+    const key = extKey(p.person.system, p.person.value), first = claimed.get(m.personId) ?? key;
+    claimed.set(m.personId, first);
+    if (first === key) { s.entityId = m.personId; return; }
+    // Two ids of the Source matched one stored person in this run: a human decides whose record it is.
+    s.failedChecks.push("possible_duplicate");
+    s.candidates = people.filter((x) => x.id === m.personId).map((x) => ({ personId: x.id, name: x.name, score: 1 }));
+  } else { s.failedChecks.push(m.failed); s.candidates = m.candidates; }
 }
 
 /** True when an update would write the values already stored (dropped before the guard). */
@@ -190,12 +196,12 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     for (const e of ext) taken.set(e.system, (taken.get(e.system) ?? new Set()).add(e.entityId));
 
     const extra = await prepareRules(fresh.filter(isValid), { now });
-    const hintsSeen = new Set<string>(), namesSeen = new Set<string>();
+    const hintsSeen = new Set<string>(), namesSeen = new Set<string>(), claimed = new Map<string, string>(); // claimed: person -> the id matched to it
     const staged: Staged[] = [];
     let unchanged = 0;
     for (const p of fresh) {
       const s: Staged = { p, entityId: p.entityId ?? null, failedChecks: validate(p, { now, extra }), candidates: null };
-      if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, taken, hintsSeen, namesSeen);
+      if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, taken, hintsSeen, namesSeen, claimed);
       if (await isNoOp(s)) { unchanged++; continue; }
       staged.push(s);
     }

@@ -17,6 +17,7 @@ type FieldSource = { sourceId: string; sourceUpdated: string | null; lastChecked
 export type FieldProvenance = {
   name?: FieldSource;
   dateOfBirth?: FieldSource;
+  lokSabhaTerms?: FieldSource;
   party?: FieldSource;
   photo?: FieldSource & { licence: string; author: string | null; url: string };
 };

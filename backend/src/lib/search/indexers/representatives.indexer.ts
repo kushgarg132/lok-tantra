@@ -4,6 +4,7 @@ import { IDX } from "../indices";
 import { embedTexts } from "../embeddings";
 import type { IndexedDocument } from "../types";
 import { prisma } from "@/lib/db";
+import { LISTED } from "@/lib/data/representatives";
 
 async function bulkIndex(client: Client, docs: IndexedDocument[], vectors: (number[] | null)[]): Promise<number> {
   if (docs.length === 0) return 0;
@@ -24,6 +25,7 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
     // Story 8.5: hidden rows are not indexed.
     const s = await loadSuppressions(["Person", "PoliticalParty", "Institution"]);
     const people = withNested(s, "PoliticalParty", withSuppression(s, "Person", await prisma.person.findMany({
+      where: LISTED,
       select: {
         id:          true,
         name:        true,

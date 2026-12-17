@@ -72,13 +72,19 @@ describe("matchPerson", () => {
   });
 });
 
+it("a name match never takes a person who has another id in the same system", () => {
+  const hint = { system: "s", value: "2", name: "Rahul Gandhi", stateCode: "KL" };
+  expect(matchPerson(hint, people, new Map([[extKey("s", "1"), "p2"]]))).toMatchObject({ failed: "unmatched" });
+  expect(matchPerson(hint, people, new Map([[extKey("sx", "1"), "p2"]]))).toEqual({ personId: "p2", saveExternalId: true });
+});
+
 describe("lookalikes (Story 8.11)", () => {
   const hint = (o = {}) => ({ system: "s", value: "1", name: "Nitin Jairam Gadkari", stateCode: "MH", constituency: "Nagpur", dateOfBirth: "1957-05-27", ...o });
   const ids = (h: ReturnType<typeof hint>, ps: PersonRow[], taken: string[] = []) => lookalikes(h, ps, new Set(taken)).map((p) => p.id);
 
   it("finds the same seat, and a similar name with the same birth date or State", () => {
     expect(ids(hint(), [
-      row("seat", "Someone Else", { stateCode: "MH", constituency: "Nagpur" }), row("state", "Nitin Gadkari", { stateCode: "MH" }),
+      row("seat", "N. J. Gadkari", { stateCode: "MH", constituency: "Nagpur" }), row("seat2", "Vilas Muttemwar", { stateCode: "MH", constituency: "Nagpur" }), row("state", "Nitin Gadkari", { stateCode: "MH" }),
       row("dob", "Nitin Gadkari", { dateOfBirth: new Date("1957-05-27") }), row("no", "Sharad Pawar", { stateCode: "MH" }), row("far", "Nitin Gadkari", { stateCode: "BR" }),
     ])).toEqual(["seat", "state", "dob"]);
   });

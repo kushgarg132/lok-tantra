@@ -475,6 +475,7 @@ model Person {
   state           String?
   constituency    String?
   chamber         String?
+  lokSabhaTerms   Int[]                @default([]) // numbers of the Lok Sabhas the person sat in, without seat or party (Story 8.12)
   level           String?
   profile         Json?
   socialLinks     Json? // [NEW] Facebook, Twitter, Instagram, Website

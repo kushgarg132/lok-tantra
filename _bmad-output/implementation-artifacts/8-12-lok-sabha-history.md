@@ -1,6 +1,6 @@
 # Story 8.12: Lok Sabha History
 
-Status: backlog (source decision needed, see below)
+Status: review
 
 ## Story
 
@@ -8,9 +8,19 @@ As Priya, I want every Lok Sabha since the 1st on record, so that I can show how
 
 ## Acceptance Criteria
 
-1. `sansad-ls` also loads former members (1st–17th Lok Sabha) as closed Tenures.
-2. Constituencies that no longer exist (pre-2008 delimitation) become closed PC Jurisdictions and seat Positions with `validTo`.
-3. Each PC seat Position's `historyFrom` is the earliest Lok Sabha loaded for it; a duplicate-Person query stays at zero.
+Changed 2026-12-17 (option A below); the original criteria about Tenures, closed Constituencies and `historyFrom` moved to Story 10.8.
+
+1. Adapter `sansad-ls-history` loads the members of the 1st–17th Lok Sabha as Persons with the numbers of the Lok Sabhas they sat in (`Person.lokSabhaTerms`), without seat or party.
+2. No wrong seat, party or date is stored or shown; former members without an Office stay out of the representatives list.
+3. No Person has two sansad.in ids; namesakes wait for review.
+
+## Tasks
+
+- [x] Column `Person.lokSabhaTerms`, its rule and field provenance, Source row (additive migration)
+- [x] Adapter with review groups, waiting for the current members
+- [x] Matcher: a name match never takes a person with another id in the same system
+- [x] Former members left out of the representatives list, search index and photo import
+- [x] Rehearsal on a copy of the live data, docs, plan changes
 
 ## Source facts (checked 2026-12-17)
 
@@ -39,12 +49,30 @@ Other sources:
 | Wikipedia lists | All 17 exist (CC BY-SA). The 2nd is marked "disputed" and has 3 references |
 | TCPD Lok Dhaba | Excluded by the PRD unless permission is given; its site refused the connection |
 
-## Decision needed
+## Decision
+
+Kush answered "continue" on 2026-12-17 to the question that recommended A; A was taken. Changing to B later loses nothing.
 
 - **A. Split (recommended).** 8.12 loads the people and which Lok Sabhas each sat in, without seat or party. Story 10.8 adds seat and party from the ECI reports, and takes over AC 2 and AC 3. Nothing wrong is published. Needs a place to store a term without a seat.
 - **B. ECI first.** Kush downloads the reports of the 17 general elections; 8.12 parses them for the winners. Meets all three criteria, but brings forward most of Story 10.8, including old PDF formats.
 - **C. Partial.** Load only the 4,882 terms whose seat is the member's latest, after a check against Wikidata. Half the history is missing, and some seats are still wrong.
 
+## Dev Agent Record
+
+- **A column, not Tenures without a seat.** A general "Member of Lok Sabha" Position would have shown about 9,400 undated holders on profile pages, in Coverage and in the graph. The list of Houses is a fact about the person, and Parliament's own list (`lsExpr`) equals the 18 rosters for all 5,427 people.
+- **Rehearsal** (copy of the live data, 8.11 approved first): 5,414 changes, run held, 94 for single review. The largest group (1,762 people) took 11 s to approve and 40 s to undo. Afterwards 5,320 people had their Houses, 524 to 557 per House; the rest were the 94 and the 13 of 8.11. A second run proposed nothing new.
+- **Found by the rehearsal and fixed:** two members named Surendra Prasad Yadav were merged into one person. The same gap existed for every adapter that matches by name.
+- The import of 5,414 changes takes about 20 s in the worker, with one block of 6 s.
+- **For Story 10.6:** 23 groups of one name, one State and no common House in the rosters. Some are one man with two ids at the Source (for example Shree Narayan Das, Darbhanga).
+- Known limit: a current member who waits as a possible duplicate in 8.11 gets `lokSabhaTerms` in the first weekly run after the decision.
+
+### File List
+
+New: `backend/prisma/migrations/20261217170000_person_lok_sabha_terms/migration.sql`, `backend/src/lib/updater/adapters/sansad-ls-history.ts`, `backend/src/lib/updater/adapters/__tests__/sansad-ls-history.test.ts`
+
+Modified: `backend/prisma/schema.prisma`, `backend/src/lib/updater/{match,run}.ts`, `backend/src/lib/updater/{apply,rules}/person.ts`, `backend/src/lib/updater/adapters/{index,sansad-ls}.ts`, `backend/src/lib/data/representatives.ts`, `backend/src/lib/search/indexers/representatives.indexer.ts`, `backend/src/lib/media/ingestion.ts`, `shared/src/types/provenance.ts`, `docs/etl-pipelines.md`, `_bmad-output/planning-artifacts/epics.md`, tests
+
 ## Change Log
 
-- 2026-12-17: Sources checked; story waits for a decision.
+- 2026-12-17: Sources checked.
+- 2026-12-17: Option A implemented; status review.

@@ -18,4 +18,10 @@ export const personRules: Rule[] = [
   },
   (p) => (p.after.assets != null && !assetsSchema.safeParse(p.after.assets).success ? "assets_invalid" : null),
   (p) => (p.after.criminalCases != null && !casesSchema.safeParse(p.after.criminalCases).success ? "cases_invalid" : null),
+  (p) => ("lokSabhaTerms" in p.after && !termsValid(p.after.lokSabhaTerms) ? "terms_invalid" : null),
 ];
+
+/** House numbers, ascending without repeats. Empty only when an undo restores it. */
+function termsValid(v: unknown): boolean {
+  return Array.isArray(v) && v.length > 0 && v.every((n, i) => Number.isInteger(n) && n >= 1 && n <= 99 && (i === 0 || n > v[i - 1]));
+}

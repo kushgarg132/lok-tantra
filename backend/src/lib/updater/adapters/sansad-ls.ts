@@ -17,7 +17,7 @@ export interface Event { period: string; text: string }
 export interface Member { id: string; name: string; nameHi: string | null; party: string; state: string; seat: string; status: string; dob: string | null; events?: Event[] }
 export interface Roster { members: Member[]; vacant: { state: string; seat: string }[] }
 
-const text = (v: unknown) => (typeof v === "string" ? v.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim() : "");
+export const text = (v: unknown) => (typeof v === "string" ? v.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim() : "");
 const key = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/\((sc|st)\)/g, "").replace(/[^a-z0-9]/g, "");
 
 /** Names sansad.in spells differently from the seeded States and seats (checked 2026-12-17). Keys and values are key()s. */
@@ -29,9 +29,10 @@ const SEAT_ALIASES: Record<string, string> = {
   vadakara: "vatakara", mandsour: "mandsaur", tiruvallur: "thiruvallur", viluppuram: "villupuram", hardwar: "haridwar", arambag: "arambagh",
   barrackpur: "barrackpore", sreerampur: "srerampur",
 };
+export const stateKey = (state: string) => STATE_ALIASES[key(state)] ?? key(state);
 const seatKey = (state: string, seat: string) => {
-  const s = key(state), c = key(seat);
-  return `${STATE_ALIASES[s] ?? s}|${SEAT_ALIASES[c] ?? c}`;
+  const c = key(seat);
+  return `${stateKey(state)}|${SEAT_ALIASES[c] ?? c}`;
 };
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -114,13 +115,20 @@ async function getJson(url: string): Promise<unknown> {
   }
 }
 
-type Raw = Record<string, unknown>;
-async function roster(locale: "en" | "hi"): Promise<Raw[]> {
-  const r = await getJson(`${API}?loksabha=${CURRENT_LS}&page=1&size=1000&locale=${locale}`) as { metaDatasDto?: { totalElements?: number }; membersDtoList?: Raw[] };
+export type Raw = Record<string, unknown>;
+/** The raw rows hold phones and home addresses: callers copy a fixed list of fields and never log or store a row. */
+export async function roster(locale: "en" | "hi", ls = CURRENT_LS): Promise<Raw[]> {
+  const r = await getJson(`${API}?loksabha=${ls}&page=1&size=1000&locale=${locale}`) as { metaDatasDto?: { totalElements?: number }; membersDtoList?: Raw[] };
   if (!Array.isArray(r?.membersDtoList)) throw new Error("sansad-ls: response has no membersDtoList");
   if (r.membersDtoList.length !== r.metaDatasDto?.totalElements) throw new Error(`sansad-ls: got ${r.membersDtoList.length} of ${r.metaDatasDto?.totalElements} members`);
   return r.membersDtoList;
 }
+
+/** Member id -> Hindi name, or null for a name that is not in Hindi script only. */
+export const hindiNames = (rows: Raw[]) => new Map(rows.map((m) => {
+  const name = text(m.mpFirstLastName).replace(/[\u200b-\u200d]/g, "");
+  return [String(m.mpsno), /[\u0900-\u097f]/.test(name) && !/[A-Za-z]/.test(name) ? name : null] as const;
+}));
 
 async function events(id: string): Promise<Event[]> {
   const r = await getJson(`${API}/positionHeld?mpCode=${encodeURIComponent(id)}&locale=en`);
@@ -160,7 +168,7 @@ export const sansadLs: SourceAdapter = {
   async fetch(): Promise<RawDoc[]> {
     const db = await stored();
     const en = await roster("en");
-    const hi = new Map((await roster("hi")).map((m) => [String(m.mpsno), text(m.mpFirstLastName).replace(/[\u200b-\u200d]/g, "")]));
+    const hi = hindiNames(await roster("hi"));
     const vacant = await getJson(`${API}/vacantConstituency?loksabha=${CURRENT_LS}&locale=en`);
     if (!Array.isArray(vacant)) throw new Error("sansad-ls: no list of vacant constituencies");
     // A term that waits in the queue with nothing wrong needs no second look at its dates.
@@ -169,9 +177,9 @@ export const sansadLs: SourceAdapter = {
     })).map((p) => p.matchKey));
     const members: Member[] = [];
     for (const m of en) {
-      const id = String(m.mpsno), status = text(m.status), t = db.tenures.get(id), nameHi = hi.get(id) ?? "";
+      const id = String(m.mpsno), status = text(m.status), t = db.tenures.get(id);
       const row: Member = {
-        id, name: text(m.mpFirstLastName), nameHi: /[\u0900-\u097f]/.test(nameHi) && !/[A-Za-z]/.test(nameHi) ? nameHi : null,
+        id, name: text(m.mpFirstLastName), nameHi: hi.get(id) ?? null,
         party: text(m.partyFname), state: text(m.stateName), seat: text(m.constName), status, dob: text(m.dob) || null,
       };
       // An ended term is always read again until it is stored: its end dates the Vacancy.

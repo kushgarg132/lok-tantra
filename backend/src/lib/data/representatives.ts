@@ -1,6 +1,13 @@
 import { prisma } from "@/lib/db";
 import { getActivePositionForPerson } from "@/lib/data/tenure";
+import { CURRENT_LS } from "@/lib/updater/adapters/sansad-ls";
 import { loadSuppressions, notHidden, withSuppression, withNested } from "@/lib/data/suppression";
+
+/**
+ * People the lists and search show: not the former members imported only with the Lok Sabhas they sat in (Story 8.12),
+ * who have no Office, State or party on record yet.
+ */
+export const LISTED = { OR: [{ lokSabhaTerms: { isEmpty: true } }, { lokSabhaTerms: { has: CURRENT_LS } }, { chamber: { not: null } }, { designation: { not: null } }] };
 
 const LIST_SELECT = {
   id: true, name: true, designation: true, state: true, constituency: true,
@@ -36,7 +43,7 @@ export async function findPartyId(party: string): Promise<string | null | false>
 /** GET /representatives: one page plus the total, hidden Persons left out of both. */
 export async function listRepresentatives(where: Record<string, unknown>, limit: number, offset: number) {
   const s = await loadSuppressions(["Person", "PoliticalParty"]);
-  const w = notHidden(s, "Person", where);
+  const w = notHidden(s, "Person", { AND: [where, LISTED] });
   const [rows, total] = await prisma.$transaction([
     prisma.person.findMany({ where: w, select: LIST_SELECT, orderBy: { name: "asc" }, take: limit, skip: offset }),
     prisma.person.count({ where: w }),

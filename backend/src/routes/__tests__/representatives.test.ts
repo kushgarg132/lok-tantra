@@ -25,6 +25,7 @@ vi.mock("@/lib/services/discovery.service", () => ({
   },
 }));
 
+import { LISTED } from "@/lib/data/representatives";
 import { testApp } from "./helpers";
 
 let app: FastifyInstance;
@@ -44,7 +45,7 @@ describe("GET /api/representatives", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: rows, total: 7, limit: 50, offset: 0 });
     expect(m.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { state: "Delhi", chamber: "lok_sabha" }, take: 50, skip: 0, orderBy: { name: "asc" },
+      where: { AND: [{ state: "Delhi", chamber: "lok_sabha" }, LISTED] }, take: 50, skip: 0, orderBy: { name: "asc" },
     }));
   });
 
@@ -55,8 +56,8 @@ describe("GET /api/representatives", () => {
     const res = await get("/api/representatives?party=BJP&q=modi&limit=10&offset=20");
     expect(res.json()).toEqual({ data: [], total: 0, limit: 10, offset: 20 });
     const arg = m.findMany.mock.calls[0][0];
-    expect(arg.where.partyId).toBe("party-1");
-    expect(arg.where.OR).toHaveLength(4);
+    expect(arg.where.AND[0].partyId).toBe("party-1");
+    expect(arg.where.AND[0].OR).toHaveLength(4);
     expect(arg.take).toBe(10);
     expect(arg.skip).toBe(20);
   });

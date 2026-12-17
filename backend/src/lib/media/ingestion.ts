@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { LISTED } from "@/lib/data/representatives";
 import { validateImageBuffer, validateSourceUrl } from "./validator";
 import { processOriginal, generateVariant } from "./processor";
 import { uploadObject, buildStorageKey } from "./storage";
@@ -75,7 +76,7 @@ export async function batchIngestPersonMedia(
   const persons = await prisma.person.findMany({
     where: personIds
       ? { id: { in: personIds } }
-      : { photoUrl: null },
+      : { photoUrl: null, ...LISTED },
     select: { id: true, name: true },
     take: 500,
   });

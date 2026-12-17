@@ -1264,9 +1264,10 @@ Stories 8.1–8.10 are brownfield foundations the rest of Part II stands on; the
 **As** Priya, **I want** every Lok Sabha since the 1st on record, **so that** I can show how Parliament changed.
 **Implements:** CV-FR-5 (history), CV-FR-8 (LS depth); M4.
 ##### Acceptance Criteria
-1. `sansad-ls` also loads former members (1st–17th Lok Sabha) as closed Tenures.
-2. Constituencies that no longer exist (pre-2008 delimitation) become closed PC Jurisdictions and seat Positions with `validTo`.
-3. Each PC seat Position's `historyFrom` is the earliest Lok Sabha loaded for it; a duplicate-Person query stays at zero.
+*(Changed 2026-12-17: sansad.in repeats a member's latest seat and party in every earlier House, so closed Tenures, closed Constituencies and `historyFrom` moved to 10.8.)*
+1. Adapter `sansad-ls-history` loads the members of the 1st–17th Lok Sabha as Persons with the numbers of the Lok Sabhas they sat in (`Person.lokSabhaTerms`), without seat or party.
+2. No wrong seat, party or date is stored or shown; former members without an Office stay out of the representatives list.
+3. No Person has two sansad.in ids; namesakes wait for review.
 
 #### Story 8.13 — Rajya Sabha Members
 **As** Aman, **I want** my State's Rajya Sabha members listed, **so that** I know who represents my State in the upper house.
@@ -1473,6 +1474,8 @@ Stories 8.1–8.10 are brownfield foundations the rest of Part II stands on; the
 1. Adapter `eci-stats` (manual import only) parses the ECI statistical report formats (constituency-wise detailed results, xlsx and PDF tables; the format per year is listed in the story file) with one fixture per format; candidate names and parties go through the allow-list and privacy test.
 2. All Lok Sabha general election results load through it, matched with 10.6.
 3. A 30-row sample is checked against the source and recorded; the duplicate-rate query does not rise.
+4. *(From 8.12.)* Winners of the 1st–17th Lok Sabha become closed Tenures with seat, party and `termNo`, checked against `Person.lokSabhaTerms`.
+5. *(From 8.12.)* Constituencies that no longer exist (pre-2008 delimitation) become closed PC Jurisdictions and seat Positions with `validTo`; each PC seat Position's `historyFrom` is the earliest Lok Sabha loaded for it.
 
 #### Story 10.9 — Assembly Results History
 **As** Priya, **I want** Assembly results and MLAs since 2004, **so that** Time Travel works for assemblies.

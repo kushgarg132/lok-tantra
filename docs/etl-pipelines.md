@@ -57,7 +57,17 @@ Runs daily at 02:45. `fetch()` builds one document from four public `sansad.in/a
 - A Vacancy closes the run after the new member's Tenure is stored.
 - For the 19th Lok Sabha, changing `CURRENT_LS` is not enough: the adapter does not close the Tenures of the old House yet. Add that first (Elections, Epic 10).
 
-**Possible duplicates** (`lookalikes()` in `match.ts`, all adapters): a new person waits for review when a stored person has the same name, the same State and Constituency, or a similar name with the same birth date or State. People who already have another id in the same system are skipped, unless the name is the same.
+### `sansad-ls-history`: who sat in which Lok Sabha (Story 8.12)
+
+Runs weekly (Sunday 03:15). It reads the rosters of the 1st to the 18th Lok Sabha (`member?loksabha=<n>`, English and Hindi, 36 requests) and writes one field, `Person.lokSabhaTerms`, for example `[2, 4, 5, 6, 7]`.
+
+- **No seat, party or Tenure.** `sansad.in` repeats a member's latest seat and party in every earlier House, so both would be wrong. They come from the ECI reports (Story 10.8).
+- It does nothing until at least 90% of the current members are stored, so approve the `sansad-ls` import first. A current member is never created here.
+- The first import is held by the run guard. Its groups are the people already on record and the former members by their last House.
+- About 90 people wait for a single review: they share a name with a stored person or with another member. Two different Parliament ids are never put on one person. If both belong to the same man, approve both; merging is Story 10.6.
+- The public lists and the search index leave these former members out (`LISTED` in `lib/data/representatives.ts`), because they have no Office, State or party on record yet.
+
+**Possible duplicates** (`lookalikes()` in `match.ts`, all adapters): a new person waits for review when a stored person has the same name, or a similar name with the same birth date, State or Constituency. People who already have another id in the same system are skipped, unless the name is the same.
 
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 

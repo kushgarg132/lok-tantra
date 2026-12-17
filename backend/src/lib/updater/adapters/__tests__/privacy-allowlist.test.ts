@@ -34,6 +34,11 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       ], vacant: [{ state: "Kerala", seat: "Kannur" }] }) }],
     seed: { position: ["Wayanad", "Kannur"].map((name) => ({ id: `pos-${name}`, slug: "lok-sabha", seatNo: 1, jurisdiction: { name, parent: { name: "Kerala", stateUT: { code: "KL" } } } })) },
   },
+  "sansad-ls-history": {
+    docs: [{ key: "ls-1-18", url: "https://sansad.in/ls/members", contentType: "application/json", body: JSON.stringify({
+      members: [{ id: "3", name: "Former Member", nameHi: "पूर्व सदस्य", dob: "1920-01-01", state: "Kerala", seat: "Kannur", terms: [2, 3] }], pending: [] }) }],
+    seed: { stateUT: [{ id: "kl", name: "Kerala", code: "KL" }] },
+  },
 };
 
 describe("privacy allow-list", () => {
