@@ -18,7 +18,7 @@ import { lenientJson } from "@/lib/http/lenient-json";
 // lib/observability/recovery and lib/observability/diagnostics import lib/etl/queue, which opens
 // Redis at import: they and lib/etl/queue are imported lazily inside the handlers.
 
-const SOURCES = ["ADR_MYNETA", "ECI_PORTAL", "PRS_INDIA", "SUPREME_COURT", "INDIA_CODE_API", "IMAGE_INGEST", "WIKIDATA"] as const;
+const SOURCES = ["ADR_MYNETA", "ECI_PORTAL", "PRS_INDIA", "SUPREME_COURT", "INDIA_CODE_API", "IMAGE_INGEST", "WIKIDATA", "SANSAD"] as const;
 const COUNTER_KEYS = SOURCES.flatMap((s) => [
   `scraper.${s}.runs.success`,
   `scraper.${s}.runs.failed`,

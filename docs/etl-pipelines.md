@@ -32,10 +32,30 @@ The worker runs separately from the API: `npm run worker -w backend` (compose se
 
 ## 2. Adapters
 
-Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `wikidata-offices` (Story 5.4; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). Stories 5.6–5.11 add `myneta`, `prs-bills`, `india-code`, `eci-results` and `sci-judgments`.
+Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `sansad-ls` (Story 8.11, below) and `wikidata-offices` (Story 5.4; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). Stories 5.6–5.11 add `myneta`, `prs-bills`, `india-code`, `eci-results` and `sci-judgments`.
 Media ingestion (profile photos, logos) is separate: queue `image-ingest`, on demand.
 
 ---
+
+### `sansad-ls`: members of the current Lok Sabha (Story 8.11)
+
+Runs daily at 02:45. `fetch()` builds one document from four public `sansad.in/api_ls` endpoints:
+
+| Endpoint | Gives |
+|---|---|
+| `member?loksabha=18&locale=en` and `hi` | roster: name, party, State, Constituency, status, birth date |
+| `member/vacantConstituency` | vacant seats |
+| `member/positionHeld?mpCode=` | dates of election, resignation and death, one request per member |
+
+- The API also returns phones, home addresses, emails and family details. `fetch()` copies a fixed list of fields, so these never reach a proposal or the database. Do not log or store a raw response.
+- `positionHeld` is asked only for members whose term is not stored, or has just ended. The first run takes about 10 minutes, later runs a few seconds.
+- It writes people (with a Hindi alias), Tenures (`partyName`, `termNo` 18) and Vacancies. Ids: `sansad-ls` for a person, `sansad-ls-term` (`<member>:18`) for a Tenure.
+- "June 2024" is stored as 2024-06-01 with `startDateApproximate`. A missing or unreadable date goes to review.
+- An unknown State or Constituency stops the run. Add the new spelling to `STATE_ALIASES` or `SEAT_ALIASES` in the adapter.
+- The first import is held by the run guard: approve it by group (§4a), people before Tenures.
+- For the 19th Lok Sabha, change `CURRENT_LS`. The change of House closes far more than 10% of the Tenures, so that run is held too.
+
+**Possible duplicates** (`lookalikes()` in `match.ts`, all adapters): a new person waits for review when a stored person has the same name, the same State and Constituency, or a similar name with the same birth date or State. People who already have another id in the same system are skipped, unless the name is the same.
 
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 
@@ -78,7 +98,7 @@ Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the adm
 
 - **Approve** applies the proposal through `applyProposals` as `APPROVED`. The rules are not re-run, because approving is the human override. The applier still refuses bad rows; when it does, the item goes back to review with the reason (HTTP 422).
 - **Edit then approve** may only change keys already in `after` whose value is text, boolean or null, and must keep the type. An empty value may take text or a boolean. The identity keys `personQid`, `personId`, `positionId` and `statementId` are locked. The original values are kept in `reviewNote` (`edited: {...}`). An edit that does not apply is put back. Reviewer notes are stored as `note: <text>`.
-- **Reject** sets the item to `REJECTED`. Rejection is not sticky: the next changed doc can propose the same change again.
+- **Reject** sets the item to `REJECTED`. A rejected or undone change does not come back while the Source repeats the same data (`turnedDown()` in `run.ts`); different data for the same item is proposed again.
 - **Pick a candidate** (person proposals only) saves the `ExternalId` for the person hint. It is refused when the person already has another id in that system. A person create becomes `APPROVED` against the picked person, with no new row; it cannot be undone, because nothing was created. A person update is then applied to that person. An ExternalId that points at a deleted person can be re-pointed.
 - **Undo** (Applied tab) calls `apply/undo.ts`.
 - **Held runs** appear as one card each, with the run's guard-held proposals (the ones with no failed checks) in groups; see bulk approval below. Proposals with their own failed checks stay in the list. Reject all rejects the guard-held ones and marks the run `rejected`. A run whose guard-held proposals were all handled one by one is closed too, and its alert is resolved.
@@ -87,7 +107,7 @@ Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the adm
   1. Start the spot-check: 10 random proposals, or all when there are fewer. A group is drawn once.
   2. Approve each one. A rejection, an edit, a match to another person or an undo fails the check: the rest then appears in the review list one by one, and Reject all still covers it.
   3. Approve the rest. It goes through the applier, 200 per transaction. One that fails to apply moves to the list as `apply_failed`, with its reason in the note. After an interruption, approve again to take up what is left.
-  4. The Applied tab lists the batch with Undo batch. It undoes each bulk-approved change (not the spot-checked ones) with the rules of a single undo, and lists what it could not undo. Undo tenures before the people they belong to.
+  4. The Applied tab lists the batch with Undo batch. It undoes each bulk-approved change (not the spot-checked ones) with the rules of a single undo, and lists what it could not undo. It answers 409 while a run or another undo of the same source is in progress. Undo tenures before the people they belong to.
   Approve people before their tenures: a tenure needs its person.
 - Resolving a person clears the content hash of that source's `SourceSnapshot` rows and keeps their item counts, so the zero-items check and the row-count hold stay on. The next scheduled run then re-parses every doc, and held `overlap`/`person_pending` tenures are re-checked.
 

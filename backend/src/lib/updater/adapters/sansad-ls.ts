@@ -1,0 +1,270 @@
+import { prisma } from "@/lib/db";
+import { z } from "zod";
+import { aliasSchema, proposalSchema } from "../contract";
+import { httpGet } from "../fetch";
+import { extKey, matchPerson, normalizeName, type PersonRow } from "../match";
+import type { PersonHint, Proposal, RawDoc, SourceAdapter } from "../types";
+
+// Members of the current Lok Sabha from sansad.in (Story 8.11). The API also returns phones, home addresses and emails:
+// fetch() copies only the fields below into its document, so contact data never reaches parse(), a proposal or a log.
+
+export const CURRENT_LS = 18;
+export const SYSTEM = "sansad-ls", TERM_SYSTEM = "sansad-ls-term";
+const API = "https://sansad.in/api_ls/member";
+const GROUP = `${CURRENT_LS}th Lok Sabha`;
+
+export interface Event { period: string; text: string }
+export interface Member { id: string; name: string; nameHi: string | null; party: string; state: string; seat: string; status: string; dob: string | null; events?: Event[] }
+export interface Roster { members: Member[]; vacant: { state: string; seat: string }[] }
+
+const text = (v: unknown) => (typeof v === "string" ? v.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim() : "");
+const key = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/\((sc|st)\)/g, "").replace(/[^a-z0-9]/g, "");
+
+/** Names sansad.in spells differently from the seeded States and seats (checked 2026-12-17). Keys and values are key()s. */
+const STATE_ALIASES: Record<string, string> = {
+  keralam: "kerala", nctofdelhi: "delhi", andamanandnicobarislands: "andamanandnicobar", dadraandnagarhavelianddamananddiu: "dadranagarhavelianddamandiu",
+};
+const SEAT_ALIASES: Record<string, string> = {
+  anakapalle: "anakapalli", narsapuram: "narasapuram", surguja: "sarguja", kodarma: "koderma", chikkballapur: "chikballapur", mavelikkara: "mavelikara",
+  vadakara: "vatakara", mandsour: "mandsaur", tiruvallur: "thiruvallur", viluppuram: "villupuram", hardwar: "haridwar", arambag: "arambagh",
+  barrackpur: "barrackpore", sreerampur: "srerampur",
+};
+const seatKey = (state: string, seat: string) => {
+  const s = key(state), c = key(seat);
+  return `${STATE_ALIASES[s] ?? s}|${SEAT_ALIASES[c] ?? c}`;
+};
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** The first date of a period or sentence: "23-Nov-2024 - ", "01 December, 2026", "03.11.2026", "June 2024" (approximate: the 1st). */
+export function firstDate(s: string): { date: string; approximate: boolean } | null {
+  const make = (y: string, m: number, d: string | null) => {
+    if (m < 1 || m > 12) return null;
+    const date = `${y}-${String(m).padStart(2, "0")}-${(d ?? "1").padStart(2, "0")}`;
+    const t = new Date(`${date}T00:00:00Z`);
+    return isNaN(t.getTime()) || !t.toISOString().startsWith(date) ? null : { date, approximate: d === null };
+  };
+  const month = (w: string) => MONTHS.indexOf(w.slice(0, 3).toLowerCase()) + 1;
+  const full = /\b(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})[.,]*[\s-]+(\d{4})\b/.exec(s);
+  if (full) return make(full[3], month(full[2]), full[1]);
+  const num = /\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b/.exec(s);
+  if (num) return make(num[3], Number(num[2]), num[1]);
+  const my = /\b([A-Za-z]{3,9})[.,]*[\s-]+(\d{4})\b/.exec(s);
+  return my ? make(my[2], month(my[1]), null) : null;
+}
+
+/** When the member's term in this Lok Sabha began, from "Elected to 18th Lok Sabha" (month) or a bye-election (day); not "Elected Speaker, 18th Lok Sabha". */
+export function termStart(events: Event[]) {
+  const re = new RegExp(`elected\\b.*\\bto\\s+(?:the\\s+)?${CURRENT_LS}\\s*th Lok Sabha`, "i");
+  return events.filter((e) => re.test(e.text)).map((e) => firstDate(e.period)).find(Boolean) ?? null;
+}
+
+/** When a term ended: the latest death, resignation or disqualification after `start`. Committee resignations do not count. */
+export function termEnd(events: Event[], start: string): string | null {
+  const ends = events
+    .filter((e) => /passed away|\bdied\b|expired|resigned|disqualified|ceased to be|vacated/i.test(e.text) && !/committee|minister|council|party/i.test(e.text))
+    .map((e) => firstDate(e.period) ?? firstDate(e.text))
+    .flatMap((d) => (d && !d.approximate && d.date >= start ? [d.date] : []));
+  return ends.sort().at(-1) ?? null;
+}
+
+const matchKeyOf = (id: string) => `${TERM_SYSTEM}:${id}:${CURRENT_LS}`;
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+
+/** The stored side: seats, mapped members and their Tenures, open vacancies. Read only. */
+async function stored() {
+  const [people, terms, seats, vacancies] = await Promise.all([
+    prisma.externalId.findMany({ where: { system: SYSTEM, entityType: "person" }, select: { value: true, entityId: true } }),
+    prisma.externalId.findMany({ where: { system: TERM_SYSTEM, entityType: "tenure" }, select: { value: true, entityId: true } }),
+    prisma.position.findMany({
+      where: { institution: { slug: "lok-sabha" }, seatNo: { not: null } },
+      select: { id: true, jurisdiction: { select: { name: true, parent: { select: { name: true, stateUT: { select: { code: true } } } } } } },
+    }),
+    prisma.vacancy.findMany({ where: { endsOn: null }, select: { id: true, positionId: true } }),
+  ]);
+  const tenures = terms.length ? await prisma.tenure.findMany({
+    where: { id: { in: terms.map((t) => t.entityId) } }, select: { id: true, positionId: true, startDate: true, endDate: true, partyName: true },
+  }) : [];
+  const byId = new Map(tenures.map((t) => [t.id, t]));
+  return {
+    people: new Map(people.map((p) => [p.value, p.entityId])),
+    /** Member id -> Tenure in the current Lok Sabha. */
+    tenures: new Map(terms.flatMap((t) => {
+      const [id, no] = t.value.split(":"), row = byId.get(t.entityId);
+      return row && Number(no) === CURRENT_LS ? [[id, row] as const] : [];
+    })),
+    seats: new Map(seats.map((s) => [seatKey(s.jurisdiction!.parent!.name, s.jurisdiction!.name), {
+      positionId: s.id, seat: s.jurisdiction!.name, state: s.jurisdiction!.parent!.name, stateCode: s.jurisdiction!.parent!.stateUT?.code ?? "",
+    }])),
+    vacancies: new Map(vacancies.map((v) => [v.positionId, v.id])),
+  };
+}
+
+const rosterOf = (doc: RawDoc) => JSON.parse(doc.body) as Roster;
+
+async function getJson(url: string): Promise<unknown> {
+  return JSON.parse((await httpGet(url, "application/json")).body);
+}
+
+type Raw = Record<string, unknown>;
+async function roster(locale: "en" | "hi"): Promise<Raw[]> {
+  const r = await getJson(`${API}?loksabha=${CURRENT_LS}&page=1&size=1000&locale=${locale}`) as { metaDatasDto?: { totalElements?: number }; membersDtoList?: Raw[] };
+  if (!Array.isArray(r?.membersDtoList)) throw new Error("sansad-ls: response has no membersDtoList");
+  if (r.membersDtoList.length !== r.metaDatasDto?.totalElements) throw new Error(`sansad-ls: got ${r.membersDtoList.length} of ${r.metaDatasDto?.totalElements} members`);
+  return r.membersDtoList;
+}
+
+async function events(id: string): Promise<Event[]> {
+  const r = await getJson(`${API}/positionHeld?mpCode=${encodeURIComponent(id)}&locale=en`);
+  if (!Array.isArray(r)) throw new Error(`sansad-ls: no position list for member ${id}`);
+  // Only the lines termStart and termEnd read: the rest is committee work.
+  return (r as Raw[]).map((e) => ({ period: text(e.period), text: text(e.positionHeld) }))
+    .filter((e) => /lok sabha|passed away|died|expired|resigned|disqualified|ceased|vacated/i.test(e.text));
+}
+
+const person = z.object({
+  name: z.string().optional(), dateOfBirth: z.string().optional(), stateCode: z.string().optional(), constituency: z.string().optional(), aliases: z.array(aliasSchema).optional(),
+}).strict();
+const ref = z.object({ system: z.string(), value: z.string() }).strict();
+
+export const sansadLs: SourceAdapter = {
+  id: "sansad-ls",
+  scraperSource: "SANSAD",
+  cadence: "45 2 * * *",
+  schema: z.union([
+    proposalSchema("person", "create", person.required({ name: true }), true),
+    proposalSchema("person", "update", person, true),
+    proposalSchema("tenure", "create", z.object({
+      label: z.string(), personRef: ref, positionId: z.string(), partyName: z.string(), termNo: z.number(), mechanism: z.literal("elected"),
+      startDate: z.string().nullable(), endDate: z.string().nullable(), startDateApproximate: z.boolean(), externalRef: ref,
+    }).strict()),
+    proposalSchema("tenure", "update", z.object({ label: z.string(), partyName: z.string() }).strict()),
+    proposalSchema("tenure", "close", z.object({ endDate: z.string() }).strict()),
+    proposalSchema("vacancy", "create", z.object({ label: z.string(), positionId: z.string(), startsOn: z.string().nullable() }).strict()),
+    proposalSchema("vacancy", "close", z.object({ label: z.string(), endsOn: z.string().nullable() }).strict()),
+  ]),
+  expectsItems: true,
+
+  /**
+   * One document: the roster (English and Hindi), the vacant seats, and the dated events of members whose term is not
+   * stored yet or has ended. The first run asks once per member (about 10 minutes at 1 request/s), later runs hardly any.
+   */
+  async fetch(): Promise<RawDoc[]> {
+    const db = await stored();
+    const en = await roster("en");
+    const hi = new Map((await roster("hi")).map((m) => [String(m.mpsno), text(m.mpFirstLastName).replace(/[\u200b-\u200d]/g, "")]));
+    const vacant = await getJson(`${API}/vacantConstituency?loksabha=${CURRENT_LS}&locale=en`);
+    if (!Array.isArray(vacant)) throw new Error("sansad-ls: no list of vacant constituencies");
+    // A term that waits in the queue with nothing wrong needs no second look at its dates.
+    const waiting = new Set((await prisma.changeProposal.findMany({
+      where: { source: "sansad-ls", entityType: "tenure", status: "NEEDS_REVIEW", failedChecks: { isEmpty: true } }, select: { matchKey: true },
+    })).map((p) => p.matchKey));
+    const members: Member[] = [];
+    for (const m of en) {
+      const id = String(m.mpsno), status = text(m.status), t = db.tenures.get(id), nameHi = hi.get(id) ?? "";
+      const row: Member = {
+        id, name: text(m.mpFirstLastName), nameHi: /[\u0900-\u097f]/.test(nameHi) && !/[A-Za-z]/.test(nameHi) ? nameHi : null,
+        party: text(m.partyFname), state: text(m.stateName), seat: text(m.constName), status, dob: text(m.dob) || null,
+      };
+      // An ended term is always read again until it is stored: its end dates the Vacancy.
+      if (t ? !t.endDate && status !== "Sitting" : status !== "Sitting" || !waiting.has(matchKeyOf(id))) row.events = await events(id);
+      members.push(row);
+    }
+    members.sort((a, b) => Number(a.id) - Number(b.id));
+    const body: Roster = { members, vacant: (vacant as Raw[]).map((v) => ({ state: text(v.state), seat: text(v.constituency) })) };
+    return [{ key: `ls-${CURRENT_LS}`, url: "https://sansad.in/ls/members", body: JSON.stringify(body), contentType: "application/json" }];
+  },
+
+  async parse(doc: RawDoc): Promise<Proposal[]> {
+    const { members, vacant } = rosterOf(doc);
+    const db = await stored();
+    const people = await prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true } }) as PersonRow[];
+    const rows = new Map(people.map((p) => [p.id, p]));
+    const aliases = new Set((await prisma.personAlias.findMany({ where: { lang: { in: ["en", "hi"] } }, select: { personId: true, name: true } })).map((a) => `${a.personId}|${a.name}`));
+    const ids = new Map(Array.from(db.people, ([v, id]) => [extKey(SYSTEM, v), id]));
+    // An unknown seat is a renamed or new Constituency: stop, rather than drop its member.
+    const seatOf = (x: { state: string; seat: string }) => {
+      const s = db.seats.get(seatKey(x.state, x.seat));
+      if (!s) throw new Error(`sansad-ls: unknown constituency ${x.seat} (${x.state})`);
+      return s;
+    };
+    const persons: Proposal[] = [], terms: Proposal[] = [], closes: Proposal[] = [], vacancies: Proposal[] = [];
+    const sittingFrom = new Map<string, string | null>(), endedOn = new Map<string, string>();
+
+    for (const m of members) {
+      const s = seatOf(m), sourceUrl = `https://sansad.in/ls/members/biography/${m.id}`, sitting = m.status === "Sitting";
+      const label = `${m.name}, ${s.seat} (${s.state})`;
+      const hint: PersonHint = { system: SYSTEM, value: m.id, name: m.name, stateCode: s.stateCode, constituency: m.seat, ...(m.dob ? { dateOfBirth: m.dob } : {}) };
+      const base = { matchKey: `${SYSTEM}:${m.id}`, sourceUrl, person: hint, group: GROUP };
+      const hindi = m.nameHi ? [{ name: m.nameHi, lang: "hi", script: "Deva" }] : [];
+      const match = matchPerson(hint, people, ids);
+      if (!("personId" in match)) {
+        persons.push({ ...base, entityType: "person", op: "create", after: {
+          name: m.name, ...(m.dob ? { dateOfBirth: m.dob } : {}), stateCode: s.stateCode, constituency: m.seat, ...(hindi.length ? { aliases: hindi } : {}),
+        } });
+      } else {
+        const p = rows.get(match.personId);
+        const names = [...(p && normalizeName(p.name) !== normalizeName(m.name) ? [{ name: m.name, lang: "en", script: "Latn" }] : []), ...hindi]
+          .filter((a) => !aliases.has(`${match.personId}|${a.name}`));
+        const after = {
+          ...(p && !p.dateOfBirth && m.dob ? { dateOfBirth: m.dob } : {}), ...(p?.stateCode !== s.stateCode ? { stateCode: s.stateCode } : {}),
+          ...(p?.constituency !== m.seat ? { constituency: m.seat } : {}), ...(names.length ? { aliases: names } : {}),
+        };
+        // A name match with nothing new is still sent: applying it saves the member id. `aliases` keeps it from being a no-op.
+        if (Object.keys(after).length || match.saveExternalId) persons.push({ ...base, entityType: "person", op: "update", after: match.saveExternalId ? { aliases: [], ...after } : after });
+      }
+
+      const t = db.tenures.get(m.id), matchKey = matchKeyOf(m.id), start = t ? ymd(t.startDate) : termStart(m.events ?? [])?.date ?? null;
+      const end = t?.endDate ? ymd(t.endDate) : sitting || !m.events ? null : termEnd(m.events, start ?? "0000");
+      if (sitting) sittingFrom.set(s.positionId, t || m.events ? start : "waiting");
+      else if (end && end > (endedOn.get(s.positionId) ?? "")) endedOn.set(s.positionId, end);
+      if (!t) {
+        if (!m.events) continue; // its proposal already waits in the queue
+        terms.push({ entityType: "tenure", op: "create", matchKey, sourceUrl, group: GROUP, after: {
+          label, personRef: { system: SYSTEM, value: m.id }, positionId: s.positionId, partyName: m.party, termNo: CURRENT_LS, mechanism: "elected",
+          // An ended term without a readable end is flagged (end_invalid), never taken as open.
+          startDate: start, endDate: sitting ? null : end ?? m.status, startDateApproximate: termStart(m.events)?.approximate ?? false,
+          externalRef: { system: TERM_SYSTEM, value: `${m.id}:${CURRENT_LS}` },
+        } });
+        continue;
+      }
+      if (!t.endDate && !sitting) closes.push({ entityType: "tenure", op: "close", matchKey, sourceUrl, group: GROUP, entityId: t.id, after: { endDate: end ?? m.status } });
+      if (m.party && m.party !== t.partyName) terms.push({ entityType: "tenure", op: "update", matchKey, sourceUrl, group: GROUP, entityId: t.id, after: { label, partyName: m.party } });
+    }
+
+    const vacantNow = new Set<string>();
+    for (const v of vacant) {
+      const s = seatOf(v);
+      vacantNow.add(s.positionId);
+      if (db.vacancies.has(s.positionId)) continue;
+      // A seat listed as vacant that also has a sitting member is a contradiction: no date, so it goes to review (no_start).
+      vacancies.push({ entityType: "vacancy", op: "create", matchKey: `vacancy:${s.positionId}`, sourceUrl: doc.url, group: GROUP, after: {
+        label: `${s.seat} (${s.state})`, positionId: s.positionId, startsOn: sittingFrom.has(s.positionId) ? null : endedOn.get(s.positionId) ?? null,
+      } });
+    }
+    db.seats.forEach((s) => {
+      const id = db.vacancies.get(s.positionId);
+      if (sittingFrom.get(s.positionId) === "waiting") return; // closes once the new member's Tenure is approved
+      if (id && !vacantNow.has(s.positionId)) vacancies.push({ entityType: "vacancy", op: "close", matchKey: `vacancy:${s.positionId}`, sourceUrl: doc.url, group: GROUP, entityId: id,
+        after: { label: `${s.seat} (${s.state})`, endsOn: sittingFrom.get(s.positionId) ?? null } });
+    });
+    return [...persons, ...closes, ...terms, ...vacancies]; // people first: tenures need them
+  },
+
+  countItems: (doc) => rosterOf(doc).members.length,
+
+  /** A sitting member confirms an open Tenure, an ended one a closed Tenure. */
+  async checkedScope(doc) {
+    const { tenures } = await stored();
+    return { entityType: "tenure", rows: rosterOf(doc).members.flatMap((m) => {
+      const t = tenures.get(m.id);
+      return t && (m.status === "Sitting") === !t.endDate ? [{ id: t.id, matchKey: matchKeyOf(m.id) }] : [];
+    }) };
+  },
+
+  // Before the first import both are 0, so its updates of people already stored make the guard hold the run: it is
+  // approved in bulk after a spot-check (Story 8.10).
+  async recordCounts() {
+    const rows = Array.from((await stored()).tenures.values());
+    return { active: rows.filter((t) => !t.endDate).length, total: rows.length };
+  },
+};

@@ -8,7 +8,8 @@ export type ScraperSource =
   | "SUPREME_COURT"
   | "INDIA_CODE_API"
   | "IMAGE_INGEST"
-  | "WIKIDATA";
+  | "WIKIDATA"
+  | "SANSAD";
 
 export interface ScraperHealth {
   source:               ScraperSource;

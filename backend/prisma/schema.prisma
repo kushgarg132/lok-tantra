@@ -434,6 +434,8 @@ model Tenure {
   endDate              DateTime?
   startDateApproximate Boolean   @default(false)
   mechanism            String? // "elected", "appointed", "succeeded", "reshuffled"
+  partyName            String? // the member's party in this term, as the Source writes it (Story 8.11)
+  termNo               Int? // number of the House: 18 = 18th Lok Sabha (Story 8.11)
   // Provenance (Story 8.4, D11): null for hand-entered or seeded Tenures.
   sourceId             String?
   sourceUpdatedAt      DateTime? // the Source's own change date, when it publishes one

@@ -25,6 +25,15 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       ext("position", "pos-spk", "wikidata", "Q3344881"), ext("position", "pos-cec", "wikidata", "Q3522413"),
     ] },
   },
+  // fetch() itself drops the API's contact fields: sansad-ls.test.ts proves it with raw rows that carry them.
+  "sansad-ls": {
+    docs: [{ key: "ls-18", url: "https://sansad.in/ls/members", contentType: "application/json", body: JSON.stringify({
+      members: [
+        { id: "1", name: "Asha Verma", nameHi: "आशा वर्मा", party: "Party A", state: "Kerala", seat: "Wayanad", status: "Sitting", dob: "1960-01-01", events: [{ period: "June 2024", text: "Elected to 18th Lok Sabha" }] },
+        { id: "2", name: "Old Holder", nameHi: null, party: "Party B", state: "Kerala", seat: "Kannur", status: "Resigned", dob: null, events: [{ period: "June 2024", text: "Elected to 18th Lok Sabha" }, { period: "03 Nov 2026", text: "Resigned" }] },
+      ], vacant: [{ state: "Kerala", seat: "Kannur" }] }) }],
+    seed: { position: ["Wayanad", "Kannur"].map((name) => ({ id: `pos-${name}`, slug: "lok-sabha", seatNo: 1, jurisdiction: { name, parent: { name: "Kerala", stateUT: { code: "KL" } } } })) },
+  },
 };
 
 describe("privacy allow-list", () => {

@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { assertTenureDates } from "@/lib/services/tenure-dates";
 import { createLogger } from "@/lib/observability/logger";
+import { personRefOf } from "../match";
 import type { EntityApplier, Fields, Tx } from "./types";
 
 const log = createLogger("UPDATER");
@@ -11,6 +12,7 @@ const log = createLogger("UPDATER");
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const date = (v: unknown) => (typeof v === "string" ? new Date(`${v}T00:00:00Z`) : v == null ? null : undefined);
 const SELECT = { id: true, personId: true, positionId: true, startDate: true, endDate: true, startDateApproximate: true, mechanism: true } as const;
+const OWN = { ...SELECT, partyName: true, termNo: true } as const;
 type Row = Prisma.TenureGetPayload<{ select: typeof SELECT }>;
 
 // sync-queue opens Redis at import: load it (once) only when a committed write must be published.
@@ -27,24 +29,25 @@ const publish = (action: "upsert" | "delete", row: Row | { id: string }) => () =
 
 async function personFor(tx: Tx, after: Fields): Promise<string> {
   if (typeof after.personId === "string") return after.personId; // undo of a delete carries the old row
-  const qid = after.personQid;
-  if (typeof qid !== "string") throw new Error("tenure: create needs personQid or personId");
-  const ext = await tx.externalId.findUnique({ where: { system_value: { system: "wikidata", value: qid } }, select: { entityType: true, entityId: true } });
-  if (!ext || ext.entityType !== "person") throw new Error(`person_unresolved: no person mapped to wikidata ${qid}`);
+  const ref = personRefOf(after);
+  if (!ref) throw new Error("tenure: create needs personRef, personQid or personId");
+  const ext = await tx.externalId.findUnique({ where: { system_value: ref }, select: { entityType: true, entityId: true } });
+  if (!ext || ext.entityType !== "person") throw new Error(`person_unresolved: no person mapped to ${ref.system} ${ref.value}`);
   return ext.entityId;
 }
 
 export const tenureApplier: EntityApplier = {
-  inputKeys: ["personQid"],
+  inputKeys: ["personQid", "personRef", "label"], // label: what the reviewer reads
 
   async load(tx, id) {
-    const t = await tx.tenure.findUnique({ where: { id }, select: SELECT });
+    const t = await tx.tenure.findUnique({ where: { id }, select: OWN });
     if (!t) return null;
-    // statementId lets undo of an undone create restore the Wikidata mapping.
-    const ext = await tx.externalId.findFirst({ where: { entityType: "tenure", entityId: id, system: "wikidata-stmt" }, select: { value: true } });
+    // The source's id of the term lets undo of an undone create restore the mapping.
+    const ext = await tx.externalId.findFirst({ where: { entityType: "tenure", entityId: id }, select: { system: true, value: true } });
     return {
       personId: t.personId, positionId: t.positionId, startDate: ymd(t.startDate), endDate: t.endDate ? ymd(t.endDate) : null,
-      startDateApproximate: t.startDateApproximate, ...(ext ? { statementId: ext.value } : {}),
+      startDateApproximate: t.startDateApproximate, partyName: t.partyName, termNo: t.termNo,
+      ...(!ext ? {} : ext.system === "wikidata-stmt" ? { statementId: ext.value } : { externalRef: ext }),
     };
   },
 
@@ -60,11 +63,11 @@ export const tenureApplier: EntityApplier = {
       assertTenureDates(startDate, endDate);
       const row = await tx.tenure.create({ data: {
         personId: await personFor(tx, after), positionId: after.positionId, startDate, endDate,
-        startDateApproximate: after.startDateApproximate === true, mechanism: typeof after.mechanism === "string" ? after.mechanism : null, ...prov,
+        startDateApproximate: after.startDateApproximate === true, mechanism: typeof after.mechanism === "string" ? after.mechanism : null,
+        partyName: typeof after.partyName === "string" ? after.partyName : null, termNo: typeof after.termNo === "number" ? after.termNo : null, ...prov,
       }, select: SELECT });
-      if (typeof after.statementId === "string") {
-        await tx.externalId.create({ data: { entityType: "tenure", entityId: row.id, system: "wikidata-stmt", value: after.statementId } });
-      }
+      const ref = typeof after.statementId === "string" ? { system: "wikidata-stmt", value: after.statementId } : after.externalRef as { system: string; value: string } | undefined;
+      if (ref) await tx.externalId.create({ data: { entityType: "tenure", entityId: row.id, system: ref.system, value: ref.value } });
       return { entityId: row.id, afterCommit: publish("upsert", row) };
     }
     if (!p.entityId) throw new Error(`tenure: ${p.op} needs an entityId`);
@@ -73,7 +76,7 @@ export const tenureApplier: EntityApplier = {
       return { entityId: p.entityId, afterCommit: publish("delete", { id: p.entityId }) };
     }
     if (p.op !== "close" && p.op !== "update") throw new Error(`tenure: op ${p.op} not supported`);
-    const allowed = p.op === "close" ? ["endDate"] : ["startDate", "endDate", "startDateApproximate"];
+    const allowed = p.op === "close" ? ["endDate"] : ["startDate", "endDate", "startDateApproximate", "partyName", "label"];
     const unknown = Object.keys(after).filter((k) => !allowed.includes(k));
     if (unknown.length) throw new Error(`tenure: ${p.op} cannot write ${unknown.join(", ")}`);
     if (p.op === "close" && typeof after.endDate !== "string") throw new Error("tenure: close needs endDate");
@@ -85,6 +88,7 @@ export const tenureApplier: EntityApplier = {
     if ("startDate" in after) data.startDate = date(after.startDate) ?? undefined;
     if ("endDate" in after) data.endDate = date(after.endDate);
     if ("startDateApproximate" in after) data.startDateApproximate = after.startDateApproximate === true;
+    if ("partyName" in after) data.partyName = typeof after.partyName === "string" ? after.partyName : null;
     assertTenureDates(data.startDate as Date | undefined ?? current.startDate, "endDate" in data ? (data.endDate as Date | null) : current.endDate);
     const row = await tx.tenure.update({ where: { id: p.entityId }, data, select: SELECT });
     return { entityId: row.id, afterCommit: publish("upsert", row) };

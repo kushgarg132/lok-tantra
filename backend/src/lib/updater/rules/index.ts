@@ -1,10 +1,11 @@
 import type { Proposal, Rule, RuleContext } from "../types";
 import { personRules } from "./person";
 import { prepareTenureRules, tenureRules } from "./tenure";
+import { prepareVacancyRules, vacancyRules } from "./vacancy";
 
-const RULES: Record<string, Rule[]> = { person: personRules, tenure: tenureRules };
+const RULES: Record<string, Rule[]> = { person: personRules, tenure: tenureRules, vacancy: vacancyRules };
 /** Per entity type: loads what its rules need from the DB once per run (rules stay pure). Gets the run's valid proposals. */
-const PREPARE: Record<string, (all: Proposal[], ctx: RuleContext) => Promise<unknown>> = { tenure: prepareTenureRules };
+const PREPARE: Record<string, (all: Proposal[], ctx: RuleContext) => Promise<unknown>> = { tenure: prepareTenureRules, vacancy: prepareVacancyRules };
 
 export const rulesFor = (entityType: string): Rule[] => RULES[entityType] ?? [];
 

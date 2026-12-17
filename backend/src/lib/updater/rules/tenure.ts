@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/db";
-import { normalizeName } from "../match";
+import { extKey, lookalikes, matchPerson, normalizeName, personRefOf, type PersonRow } from "../match";
 import type { Proposal, Rule, RuleContext } from "../types";
 import { personRules } from "./person";
 
-// Tenure rules (Story 5.4). Proposal `after`: { personQid?, personId?, positionId, startDate, endDate, startDateApproximate, statementId }.
+// Tenure rules (Story 5.4). Proposal `after`: { personQid? | personRef? | personId?, positionId, startDate, endDate, ... }.
 
 export interface TenureRuleData {
   /** Open tenures in the DB per position, minus those this run closes with a close that passes its own checks. */
@@ -12,12 +12,12 @@ export interface TenureRuleData {
   closeStarts: Map<string, string>;
   /** Open (no end) tenure creates of this run per position. */
   openCreates: Map<string, number>;
-  /** Wikidata person QIDs the applier can resolve: already mapped, or a create in this run that will apply. */
+  /** extKey() of the people the applier can resolve: already mapped, or a create in this run that will apply. */
   resolvable: Set<string>;
 }
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
-const day = (s: unknown) => {
+export const day = (s: unknown) => {
   if (typeof s !== "string" || !YMD.test(s)) return null;
   const d = new Date(`${s}T00:00:00Z`);
   return isNaN(d.getTime()) || !d.toISOString().startsWith(s) ? null : d;
@@ -36,9 +36,9 @@ export const tenureRules: Rule[] = [
     return (d.openByPosition.get(pos(p))?.length ?? 0) > 0 || (d.openCreates.get(pos(p)) ?? 0) > 1 ? "overlap" : null;
   },
   (p, ctx) => {
-    const d = data(ctx), qid = p.after.personQid;
+    const d = data(ctx), ref = personRefOf(p.after);
     if (!d || p.op !== "create" || p.after.personId) return null;
-    return typeof qid === "string" && d.resolvable.has(qid) ? null : "person_pending";
+    return ref && d.resolvable.has(extKey(ref.system, ref.value)) ? null : "person_pending";
   },
 ];
 
@@ -70,20 +70,26 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   // A statement without start or end is not an open term, just missing data (no_start).
   for (const p of tenures) if (p.op === "create" && p.after.endDate == null && day(p.after.startDate)) openCreates.set(pos(p), (openCreates.get(pos(p)) ?? 0) + 1);
 
-  // A person create applies only when its QID is unmapped and no existing person has the same normalized name (run.ts `possible_duplicate`).
-  const qids = Array.from(new Set(tenures.map((p) => p.after.personQid).filter((q): q is string => typeof q === "string")));
-  const creates = all.filter((p) => p.entityType === "person" && p.op === "create" && p.person?.system === "wikidata");
+  // A person create applies only when its id is unmapped and no existing person may be the same one (run.ts `possible_duplicate`).
+  const refs = tenures.flatMap((p) => personRefOf(p.after) ?? []);
+  const systems = Array.from(new Set(refs.map((r) => r.system)));
+  const hinted = all.filter((p) => p.entityType === "person" && p.person && systems.includes(p.person.system));
+  const creates = hinted.filter((p) => p.op === "create"), updates = hinted.filter((p) => p.op === "update");
   const [mapped, people] = await Promise.all([
-    qids.length ? prisma.externalId.findMany({ where: { system: "wikidata", entityType: "person", value: { in: qids } }, select: { value: true } }) : [],
-    creates.length ? prisma.person.findMany({ select: { name: true } }) : [],
+    systems.length ? prisma.externalId.findMany({ where: { entityType: "person", system: { in: systems } }, select: { system: true, value: true, entityId: true } }) : [],
+    hinted.length ? prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true } }) as Promise<PersonRow[]> : [],
   ]);
-  const resolvable = new Set(mapped.map((m) => m.value));
-  const names = new Set(people.map((x) => normalizeName(x.name)));
+  const resolvable = new Set(mapped.map((m) => extKey(m.system, m.value)));
+  const names = new Set<string>();
   for (const c of creates) {
-    const q = c.person!.value, n = normalizeName(c.person!.name);
+    const h = c.person!, key = extKey(h.system, h.value), n = normalizeName(h.name);
     const valid = personRules.every((r) => r(c, ctx) === null); // a person create held for its own checks will not apply this run
-    if (!resolvable.has(q) && n && !names.has(n) && valid) resolvable.add(q);
-    if (n) names.add(n); // a second QID with the same name is a possible_duplicate (run.ts)
+    const taken = new Set(mapped.filter((m) => m.system === h.system).map((m) => m.entityId));
+    if (!resolvable.has(key) && n && !names.has(n) && valid && !lookalikes(h, people, taken).length) resolvable.add(key);
+    if (n) names.add(n); // a second id with the same name is a possible_duplicate (run.ts)
   }
+  // An update that run.ts matches by name saves the id when it applies, before the tenures of the run.
+  const ids = new Map(mapped.map((m) => [extKey(m.system, m.value), m.entityId]));
+  for (const u of updates) if ("personId" in matchPerson(u.person!, people, ids) && personRules.every((r) => r(u, ctx) === null)) resolvable.add(extKey(u.person!.system, u.person!.value));
   return { openByPosition, closeStarts, openCreates, resolvable };
 }
