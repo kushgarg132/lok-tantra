@@ -16,6 +16,7 @@ export async function undo(proposalId: string, reviewedBy: string, runId?: strin
   if (p.status !== "AUTO_APPLIED" && p.status !== "APPROVED") throw new Error(`proposal ${proposalId} is ${p.status}, not applied`);
   if (!p.entityId) throw new Error(`proposal ${proposalId} has no entityId`);
   const done = await prisma.changeProposal.findFirst({ where: { reviewNote: `${UNDO_NOTE}${p.id}`, appliedAt: { not: null } }, select: { id: true } });
+  if (done && p.batchId) await prisma.changeProposal.updateMany({ where: { id: p.id }, data: { batchId: null } }); // an undo killed before it left its batch
   if (done) throw new Error(`proposal ${proposalId} already undone by ${done.id}`);
 
   const after = p.after as Fields;

@@ -4,7 +4,7 @@ baseline_commit: 34c042cbf9abdab9855ecaf3a07e31be9c5bb404
 
 # Story 8.10: Bulk Approve with Spot-Check
 
-Status: review
+Status: done
 
 <!-- Created by the bmad-create-story workflow 2026-12-17 from epics.md Part II (Story 8.10 and its users 8.11, 10.5, 10.7, 10.10), CV-FR-21, architecture.md D21, review-epics-part2-quality.md M8 and M19, and a read of lib/updater/{review,run,guard,match,contract,types}.ts, rules/, apply/, routes/admin-updates.ts, UpdateReview.tsx and the Prisma schema. -->
 
@@ -27,6 +27,20 @@ so that first imports do not take weeks.
 - [x] Task 4: `review.ts`: held runs list their groups; "Approve all" no longer applies unseen changes; a blocked group's changes show in the review list (AC: 1)
 - [x] Task 5: Routes with audit; `UpdateReview.tsx` (AC: 1, 2)
 - [x] Task 6: Tests, a real-Postgres check, docs
+
+### Review Findings
+
+Code review 2026-12-17 (fresh-context reviewer, three lenses, 18 mutants, real Postgres 16). No wrong data on the normal paths.
+
+- [x] [Review][Patch, high] A rejected or undone change came back by itself when the same data was parsed again, which every approval of a person causes. The last human decision now stands until the Source sends different data. This replaces "rejection is not sticky" of Story 5.3 [backend/src/lib/updater/run.ts]
+- [x] [Review][Patch] Two undos of one batch at once each reported the other's work as failures: 409 while a run or undo of the source is in progress. The time limit in the comment is now the measured one [backend/src/lib/updater/bulk.ts]
+- [x] [Review][Patch] The Applied tab showed only the 20 newest batches: now 100, with a count of the rest [frontend/src/components/admin/UpdateReview.tsx]
+- [x] [Review][Patch] Two leftovers of a killed approval or undo are picked up by the next try [backend/src/lib/updater/bulk.ts, apply/undo.ts]
+- [x] [Review][Patch] A person update matched to someone else passed the spot-check [backend/src/lib/updater/review.ts]
+- [x] [Review][Patch] "N could not apply" disappeared with its card: shown at page level [frontend/src/components/admin/UpdateReview.tsx]
+- [x] [Review][Patch] Batch undo runs newest first; the audit row has the whole batch's count after an interruption; tests for the group's boundary [backend/src/lib/updater/bulk.ts]
+- [x] [Review][Defer] Bulk approval and undo run inside the request: about 2,000 undos fit in Nginx's 60 s. Move to a queue job before 10.7 and 10.10
+- [x] [Review][Defer] A run held by the guard is the only way into bulk approval. 8.11's first import is held; 10.5 and 10.7 need a "wait for review" marker per row, so that one run can apply some rows and queue others
 
 ## Dev Notes
 
@@ -72,3 +86,4 @@ Modified: `backend/prisma/schema.prisma`, `backend/src/lib/updater/{contract,rev
 
 - 2026-12-17: Story created.
 - 2026-12-17: Implemented; status review.
+- 2026-12-17: Code review: patches applied, 2 items deferred; status done.

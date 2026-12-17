@@ -84,7 +84,7 @@ describe.skipIf(!url)("updater against a real Postgres", () => {
     const sample = (await groups())!.find((g) => g.reviewGroup === "RJ")!.batch!;
     expect([sample.state, sample.pending.length]).toEqual(["checking", 10]);
     for (const p of sample.pending) await approve(p.id, "it");
-    expect(await approveBatch(rj.batchId, "it")).toEqual({ applied: 15, failed: 0 });
+    expect(await approveBatch(rj.batchId, "it")).toEqual({ applied: 15, failed: 0, total: 15 });
     expect(await prisma.person.count({ where: { name: { startsWith: "IT RJ" } } })).toBe(25);
 
     // A rejected sample: the rest of Bihar moves to the review list, one by one.

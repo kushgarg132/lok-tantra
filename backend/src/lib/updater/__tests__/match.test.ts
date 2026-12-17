@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { extKey, matchPerson, normalizeName, trigramSimilarity, type PersonRow } from "../match";
+import { extKey, lookalikes, matchPerson, normalizeName, trigramSimilarity, type PersonRow } from "../match";
 
 const row = (id: string, name: string, extra: Partial<PersonRow> = {}): PersonRow =>
   ({ id, name, dateOfBirth: null, stateCode: null, constituency: null, ...extra });
@@ -69,5 +69,24 @@ describe("matchPerson", () => {
     expect(nameOnly.candidates).toHaveLength(3);
     expect(nameOnly.candidates[0]).toEqual({ personId: "p1", name: "Narendra Modi", score: 1 });
     expect(nameOnly.candidates[0].score).toBeGreaterThanOrEqual(nameOnly.candidates[1].score);
+  });
+});
+
+describe("lookalikes (Story 8.11)", () => {
+  const hint = (o = {}) => ({ system: "s", value: "1", name: "Nitin Jairam Gadkari", stateCode: "MH", constituency: "Nagpur", dateOfBirth: "1957-05-27", ...o });
+  const ids = (h: ReturnType<typeof hint>, ps: PersonRow[], taken: string[] = []) => lookalikes(h, ps, new Set(taken)).map((p) => p.id);
+
+  it("finds the same seat, and a similar name with the same birth date or State", () => {
+    expect(ids(hint(), [
+      row("seat", "Someone Else", { stateCode: "MH", constituency: "Nagpur" }), row("state", "Nitin Gadkari", { stateCode: "MH" }),
+      row("dob", "Nitin Gadkari", { dateOfBirth: new Date("1957-05-27") }), row("no", "Sharad Pawar", { stateCode: "MH" }), row("far", "Nitin Gadkari", { stateCode: "BR" }),
+    ])).toEqual(["seat", "state", "dob"]);
+  });
+
+  it("not someone with another birth date, or another id in the same system; an exact name always counts", () => {
+    const other = { stateCode: "MH", constituency: "Nagpur" };
+    expect(ids(hint(), [row("a", "Nitin Gadkari", { ...other, dateOfBirth: new Date("1990-01-01") })])).toEqual([]);
+    expect(ids(hint(), [row("a", "Nitin Gadkari", other)], ["a"])).toEqual([]);
+    expect(ids(hint(), [row("a", "Nitin Jairam Gadkari", { dateOfBirth: new Date("1990-01-01") })], ["a"])).toEqual(["a"]);
   });
 });

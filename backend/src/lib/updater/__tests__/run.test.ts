@@ -388,3 +388,34 @@ describe("imported documents (Story 8.8)", () => {
     expect(a.parsed).toHaveLength(2);
   });
 });
+
+describe("changes a human turned down (Story 8.10 review)", () => {
+  const make = (after: Record<string, unknown> = { name: "New Person" }): Proposal =>
+    ({ entityType: "person", op: "create", matchKey: "myneta:9", person: { system: "myneta", value: "9", name: "New Person" }, after, sourceUrl: URL });
+  /** Parsed again although unchanged, as after an approval. */
+  const run = async (p = make()) => { await refreshSource("test-source"); return runAdapter(testAdapter([doc("a", [p])])); };
+  const people = () => fake.current.rows("person").length;
+
+  it("an undone create does not come back with the same data, only with different data", async () => {
+    await run();
+    expect(people()).toBe(3);
+    await undo(fake.current.rows("changeProposal")[0].id, "kush");
+    expect((await run()).counts).toMatchObject({ applied: 0, duplicates: 1 });
+    expect(people()).toBe(2);
+    expect((await run(make({ name: "New Person", stateCode: "RJ" }))).counts.applied).toBe(1);
+  });
+
+  it("a rejected change stays rejected", async () => {
+    fake.current.rows("changeProposal").push({ ...make(), id: "r1", source: "test-source", status: "REJECTED", appliedAt: null, reviewNote: null, createdAt: new Date(0) } as never);
+    expect((await run()).counts).toMatchObject({ applied: 0, duplicates: 1 });
+  });
+
+  it("only the last decision counts: a value applied again later is not blocked by an old rejection", async () => {
+    const set = (photoUrl: string) => ({ ...upd("1", "x", { photoUrl }), entityId: "p1" });
+    const old = { ...set("https://img/1"), source: "test-source", appliedAt: null, reviewNote: null };
+    fake.current.rows("changeProposal").push(
+      { ...old, id: "r1", status: "REJECTED", createdAt: new Date(0) } as never, { ...old, ...set("https://img/2"), id: "r2", status: "APPROVED", createdAt: new Date(1) } as never);
+    const r = await runAdapter(testAdapter([doc("a", [set("https://img/1")])], { active: 0, total: 100 }));
+    expect(r.counts.applied).toBe(1);
+  });
+});

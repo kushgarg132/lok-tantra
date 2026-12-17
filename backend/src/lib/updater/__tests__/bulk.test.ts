@@ -24,7 +24,9 @@ const runStatus = () => rows("updateRun").find((r) => r.id === "run-h")!.status;
 const G = { runId: "run-h", entityType: "person", op: "create", reviewGroup: "IN-RJ" };
 
 /** 25 people of Rajasthan, plus rows that are not of the group. */
-function seed(n = 25, others: P[] = [create("bihar", { reviewGroup: "IN-BR" }), create("dup", { failedChecks: ["possible_duplicate"] })]) {
+function seed(n = 25, others: P[] = [create("bihar", { reviewGroup: "IN-BR" }), create("dup", { failedChecks: ["possible_duplicate"] }),
+  create("otherRun", { runId: "run-x" }), create("otherOp", { op: "update", entityId: "existing", after: { photoUrl: "https://img/1" } }),
+  create("otherType", { entityType: "tenure" }), create("refused", { status: "REJECTED" })]) {
   fake.current = fakePrisma({
     updateRun: [{ id: "run-h", source: SRC, status: "held", heldReason: "x", shrunk: null, startedAt: NOW, finishedAt: NOW }],
     changeProposal: [...Array.from({ length: n }, (_, i) => create(`p${i}`)), ...others],
@@ -78,12 +80,14 @@ describe("approveBatch", () => {
     await expect(approveBatch(batchId, "kush")).rejects.toThrow("1 of 10 spot-check items are still open");
     expect(rows("person")).toHaveLength(10);
     await approve(sample[0], "kush");
-    expect(await approveBatch(batchId, "kush")).toEqual({ applied: 15, failed: 0 });
+    expect(await approveBatch(batchId, "kush")).toEqual({ applied: 15, failed: 0, total: 15 });
     expect(rows("person")).toHaveLength(26);
     const bulk = rows("changeProposal").filter((p) => p.batchId === batchId);
     expect(bulk).toHaveLength(15);
     expect(bulk.every((p) => p.status === "APPROVED" && p.reviewedBy === "kush" && !sample.includes(p.id))).toBe(true);
-    expect([prop("bihar").status, prop("dup").status]).toEqual(["NEEDS_REVIEW", "NEEDS_REVIEW"]);
+    for (const id of ["bihar", "dup", "otherRun", "otherOp", "otherType"]) expect(prop(id)).toMatchObject({ status: "NEEDS_REVIEW", batchId: null });
+    expect(prop("refused")).toMatchObject({ status: "REJECTED", batchId: null });
+    expect(rows("reviewBatch")[0]).toMatchObject({ approvedBy: "kush", approvedAt: expect.any(Date) });
     expect(runStatus()).toBe("held"); // Bihar still waits
     expect(rows("sourceSnapshot")[0]).toMatchObject({ contentHash: "", itemCount: 27 });
   });
@@ -121,7 +125,7 @@ describe("approveBatch", () => {
     const { batchId, sample } = await passed();
     const bad = rows("changeProposal").find((p) => /^p\d+$/.test(p.id) && !sample.includes(p.id))!;
     bad.after = {}; // a person create without a name
-    expect(await approveBatch(batchId, "kush")).toEqual({ applied: 14, failed: 1 });
+    expect(await approveBatch(batchId, "kush")).toEqual({ applied: 14, failed: 1, total: 14 });
     expect(prop(bad.id)).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["apply_failed"], batchId: null, reviewNote: expect.stringMatching(/name/) });
   });
 
@@ -135,7 +139,7 @@ describe("approveBatch", () => {
     await expect(approveBatch(batchId, "kush")).rejects.toThrow("tx timeout");
     expect(rows("changeProposal").filter((p) => p.batchId)).toHaveLength(200);
     fake.current.hooks.failOn = () => {};
-    expect(await approveBatch(batchId, "kush")).toEqual({ applied: 5, failed: 0 });
+    expect(await approveBatch(batchId, "kush")).toEqual({ applied: 5, failed: 0, total: 205 });
     expect(rows("changeProposal").filter((p) => p.batchId)).toHaveLength(205);
   });
 });
@@ -160,5 +164,44 @@ describe("undoBatch", () => {
     await undoProposal(b.id, "kush");
     expect(await undoBatch(batchId, "kush")).toEqual({ undone: 13, failed: 1, reasons: [{ id: a.id, matchKey: a.matchKey, reason: expect.stringMatching(/changed since/) }] });
     expect(rows("changeProposal").filter((p) => p.batchId === batchId).map((p) => p.id)).toEqual([a.id]);
+  });
+  it("refuses while a run or another undo of the source is in progress", async () => {
+    const { batchId } = await applied();
+    rows("updateRun").push({ id: "now", source: SRC, status: "running" });
+    await expect(undoBatch(batchId, "kush")).rejects.toThrow("in progress");
+    expect(rows("person")).toHaveLength(26);
+  });
+
+  it("an unexpected error stops it, and the run is marked failed", async () => {
+    const { batchId } = await applied();
+    fake.current.hooks.failOn = (m, op) => { if (m === "changeProposal" && op === "create") throw Object.assign(new TypeError("db gone"), {}); };
+    await expect(undoBatch(batchId, "kush")).rejects.toThrow("db gone");
+    expect(rows("updateRun").at(-1)!.status).toBe("failed");
+  });
+
+  it("a change whose undo was cut short leaves the batch on the next try", async () => {
+    const { batchId } = await applied();
+    const a = rows("changeProposal").find((p) => p.batchId === batchId)!;
+    await undoProposal(a.id, "kush");
+    a.batchId = batchId; // killed before this was cleared
+    expect(await undoBatch(batchId, "kush")).toMatchObject({ undone: 14, failed: 1 });
+    expect(rows("changeProposal").filter((p) => p.batchId === batchId)).toEqual([]);
+  });
+});
+
+describe("interruptions and re-matches", () => {
+  it("a refusal cut short returns to review when the approval is repeated", async () => {
+    const { batchId, sample } = await passed();
+    const bad = rows("changeProposal").find((p) => /^p\d+$/.test(p.id) && !sample.includes(p.id))!;
+    Object.assign(bad, { status: "FAILED", batchId });
+    expect(await approveBatch(batchId, "kush")).toEqual({ applied: 14, failed: 0, total: 14 });
+    expect(prop(bad.id)).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["apply_failed"], batchId: null });
+  });
+
+  it("an update matched to another person fails the spot-check", async () => {
+    seed(0, [create("u1", { op: "update", after: { photoUrl: "https://img/1" }, entityId: "existing" })]);
+    await drawSpotCheck({ ...G, op: "update" }, "kush");
+    await pickCandidate("u1", "existing", "kush");
+    expect(await state()).toBe("blocked");
   });
 });

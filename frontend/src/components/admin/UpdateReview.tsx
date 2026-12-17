@@ -11,9 +11,10 @@ import type {
 const PAGE = 50;
 /** Held runs shown at once; the rest wait until these are handled (a count is shown). */
 const RUNS = 20;
-const ENTITY_TYPES = ["person", "tenure"];
+const BATCHES = 100;
+const ENTITY_TYPES = ["person", "tenure", "vacancy"];
 /** Identity and input keys: the API refuses edits to them. */
-const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "invalid"]);
+const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "label", "invalid"]);
 
 const CHECK_LABELS: Record<string, string> = {
   no_start: "No start date", start_future: "Start in the future", close_without_end: "Close without end date",
@@ -173,13 +174,14 @@ function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDo
 const groupText = (g: Pick<ReviewGroup, "entityType" | "op" | "reviewGroup">) => `${g.entityType}.${g.op}${g.reviewGroup ? ` · ${g.reviewGroup}` : ""}`;
 
 /** One group of a held run: draw the spot-check, approve its items one by one, then the rest together (Story 8.10). */
-export function GroupRow({ runId, g, onDone }: { runId: string; g: ReviewGroup; onDone: () => void }) {
+export function GroupRow({ runId, g, onDone }: { runId: string; g: ReviewGroup; onDone: (notice?: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const b = g.batch;
   async function run(fn: () => Promise<string | null>) {
     setBusy(true); setMessage(null);
-    try { setMessage(await fn()); } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); onDone(); }
+    let notice: string | undefined;
+    try { notice = (await fn()) ?? undefined; } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); onDone(notice); }
   }
   const draw = () => run(async () => {
     await post(`/api/admin/updates/runs/${encodeURIComponent(runId)}/spot-check`, { entityType: g.entityType, op: g.op, reviewGroup: g.reviewGroup });
@@ -209,7 +211,7 @@ export function GroupRow({ runId, g, onDone }: { runId: string; g: ReviewGroup; 
           )}
         </span>
       </div>
-      {b?.state === "checking" && <ul className="space-y-3">{b.pending.map((p) => <ProposalCard key={p.id} p={p} view="review" onDone={onDone} />)}</ul>}
+      {b?.state === "checking" && <ul className="space-y-3">{b.pending.map((p) => <ProposalCard key={p.id} p={p} view="review" onDone={() => onDone()} />)}</ul>}
       {message && <p role="alert" className="text-xs text-red-300">{message}</p>}
     </li>
   );
@@ -242,7 +244,7 @@ export function BatchRow({ b, onDone }: { b: AppliedBatch; onDone: () => void })
   );
 }
 
-export function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: () => void }) {
+export function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: (notice?: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -301,6 +303,8 @@ export default function UpdateReview() {
   const [runs, setRuns] = useState<HeldRun[]>([]);
   const [runsTotal, setRunsTotal] = useState(0);
   const [batches, setBatches] = useState<AppliedBatch[]>([]);
+  const [batchesTotal, setBatchesTotal] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null); // outlives the card it came from
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -313,11 +317,11 @@ export default function UpdateReview() {
       const [l, r, b] = await Promise.all([
         apiFetch<ProposalListResponse>(`/api/admin/updates?${q}`),
         view === "review" ? apiFetch<HeldRunListResponse>(`/api/admin/updates/runs?limit=${RUNS}`) : Promise.resolve({ data: [] as HeldRun[], total: 0 }),
-        view === "applied" ? apiFetch<AppliedBatchListResponse>(`/api/admin/updates/batches?limit=${RUNS}`) : Promise.resolve({ data: [] as AppliedBatch[] }),
+        view === "applied" ? apiFetch<AppliedBatchListResponse>(`/api/admin/updates/batches?limit=${BATCHES}`) : Promise.resolve({ data: [] as AppliedBatch[], total: 0 }),
       ]);
       // The last items of a page were handled: step back to the last page that has items.
       if (offset > 0 && l.data.length === 0 && l.total > 0) { setOffset(Math.floor((l.total - 1) / PAGE) * PAGE); return; }
-      setList(l); setRuns(r.data); setRunsTotal(r.total); setBatches(b.data);
+      setList(l); setRuns(r.data); setRunsTotal(r.total); setBatches(b.data); setBatchesTotal(b.total);
     } catch (e) { setError(errorText(e)); } finally { setLoading(false); }
   }, [view, source, entityType, offset]);
 
@@ -351,11 +355,16 @@ export default function UpdateReview() {
 
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
 
+      {notice && <p role="status" className="text-sm text-orange-300">{notice}</p>}
+
       {view === "review" && runs.length > 0 && (
-        <ul className="space-y-3">{runs.map((r) => <HeldRunCard key={r.id} r={r} onDone={load} />)}</ul>
+        <ul className="space-y-3">{runs.map((r) => <HeldRunCard key={r.id} r={r} onDone={(n) => { setNotice(n ?? null); load(); }} />)}</ul>
       )}
       {view === "applied" && batches.length > 0 && (
         <ul className="space-y-3">{batches.map((b) => <BatchRow key={b.id} b={b} onDone={load} />)}</ul>
+      )}
+      {view === "applied" && batchesTotal > batches.length && (
+        <p className="text-xs text-slate-400">{batchesTotal - batches.length} older bulk approval(s) are not listed.</p>
       )}
       {view === "review" && runsTotal > runs.length && (
         <p className="text-xs text-orange-300">{runsTotal - runs.length} more held run(s) appear once these are handled.</p>

@@ -56,6 +56,30 @@ function compare(hint: PersonHint, p: PersonRow) {
   return { agree: both.some(([a, b]) => a === b), conflict: both.some(([a, b]) => a !== b) };
 }
 
+/**
+ * People who may be the same person as a new hint under another spelling (Story 8.11): same birth date, seat or State plus
+ * a similar enough name. Not those in `taken`: they already have another id in the hint's system.
+ */
+export function lookalikes(hint: PersonHint, people: PersonRow[], taken: ReadonlySet<string>): PersonRow[] {
+  const name = normalizeName(hint.name), state = norm(hint.stateCode), seat = norm(hint.constituency);
+  if (!name) return [];
+  return people.filter((p) => {
+    if (normalizeName(p.name) === name) return true;
+    if (taken.has(p.id)) return false;
+    const dob = p.dateOfBirth ? ymd(p.dateOfBirth) : "";
+    if (hint.dateOfBirth && dob) return hint.dateOfBirth === dob && trigramSimilarity(hint.name, p.name) >= 0.3;
+    if (!state || norm(p.stateCode) !== state) return false;
+    return (!!seat && norm(p.constituency) === seat) || trigramSimilarity(hint.name, p.name) >= 0.5;
+  });
+}
+
+/** The source id a tenure's `after` names its person by: `personRef`, or a Wikidata `personQid`. */
+export function personRefOf(after: Record<string, unknown>): { system: string; value: string } | null {
+  if (typeof after.personQid === "string") return { system: "wikidata", value: after.personQid };
+  const r = after.personRef as { system?: unknown; value?: unknown } | null | undefined;
+  return typeof r?.system === "string" && typeof r.value === "string" ? { system: r.system, value: r.value } : null;
+}
+
 /** `externalIds` maps extKey(system, value) → personId for the hints of this run. */
 export function matchPerson(hint: PersonHint, people: PersonRow[], externalIds: Map<string, string>): MatchResult {
   const byId = externalIds.get(extKey(hint.system, hint.value));

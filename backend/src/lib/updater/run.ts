@@ -4,12 +4,12 @@ import { createLogger } from "@/lib/observability/logger";
 import type { ImportMeta } from "@/types/import";
 import { applyProposals, origin } from "./apply/apply";
 import { applierFor } from "./apply/index";
-import type { Tx } from "./apply/types";
+import { UNDO_NOTE, type Tx } from "./apply/types";
 import { assertProposals, redactFreeText } from "./contract";
 import { changedDocs, saveSnapshots } from "./fetch";
 import { guardRun, shrinkHold, shrunkDocs } from "./guard";
 import { stableJson } from "./json";
-import { extKey, matchPerson, normalizeName, type PersonRow } from "./match";
+import { extKey, lookalikes, matchPerson, normalizeName, trigramSimilarity, type PersonRow } from "./match";
 import { prepareRules, validate } from "./rules";
 import type { MatchCandidate, Proposal, RawDoc, RunStatus, RunTrigger, SourceAdapter } from "./types";
 
@@ -33,8 +33,28 @@ const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after">) => `${p.mat
 /** Checks that can clear without a human (a seat freed later, a person approved later): such held proposals are re-checked. */
 const RECHECK = new Set(["overlap", "person_pending"]);
 
+/**
+ * Keys of proposals a human turned down: the last decision on that matchKey and op was a rejection or an undo. The Source
+ * repeating the same data does not bring them back (Story 8.10 review); different data is proposed again.
+ */
+async function turnedDown(source: string, matchKeys: string[]): Promise<Set<string>> {
+  if (!matchKeys.length) return new Set();
+  const rows = await prisma.changeProposal.findMany({
+    where: { source, matchKey: { in: matchKeys }, status: { in: ["REJECTED", "AUTO_APPLIED", "APPROVED"] } },
+    select: { id: true, matchKey: true, op: true, after: true, status: true, reviewNote: true, createdAt: true },
+  });
+  const undone = new Set(rows.filter((r) => r.reviewNote?.startsWith(UNDO_NOTE)).map((r) => r.reviewNote!.slice(UNDO_NOTE.length)));
+  const last = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) {
+    if (r.reviewNote?.startsWith(UNDO_NOTE)) continue;
+    const k = `${r.matchKey}|${r.op}`, prev = last.get(k);
+    if (!prev || r.createdAt >= prev.createdAt) last.set(k, r);
+  }
+  return new Set(Array.from(last.values()).filter((r) => r.status === "REJECTED" || undone.has(r.id)).map((r) => proposalKey(r as unknown as Proposal)));
+}
+
 /** Resolves the target person, or records why it cannot be (Story 5.1 Decision 1, AC 4). */
-function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>, hintsSeen: Set<string>, namesSeen: Set<string>) {
+function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>, taken: Map<string, Set<string>>, hintsSeen: Set<string>, namesSeen: Set<string>) {
   const { p } = s;
   if (p.entityType === "person" && p.op === "create") {
     if (!p.person) { s.failedChecks.push("no_hint"); return; }
@@ -44,10 +64,10 @@ function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>,
       s.failedChecks.push("exists");
       if ("personId" in m) s.candidates = people.filter((x) => x.id === m.personId).map((x) => ({ personId: x.id, name: x.name, score: 1 }));
     } else {
-      // Same normalized name, nothing to tell them apart: a human decides whether it is the same person (Story 5.4).
+      // Same or similar name, nothing to tell them apart: a human decides whether it is the same person (Stories 5.4, 8.11).
       const n = normalizeName(p.person.name);
-      const same = n ? people.filter((x) => normalizeName(x.name) === n) : [];
-      if (same.length || namesSeen.has(n)) { s.failedChecks.push("possible_duplicate"); s.candidates = same.slice(0, 3).map((x) => ({ personId: x.id, name: x.name, score: 1 })); }
+      const same = lookalikes(p.person, people, taken.get(p.person.system) ?? new Set());
+      if (same.length || namesSeen.has(n)) { s.failedChecks.push("possible_duplicate"); s.candidates = same.slice(0, 3).map((x) => ({ personId: x.id, name: x.name, score: Math.round(trigramSimilarity(p.person!.name, x.name) * 1000) / 1000 })); }
       if (n) namesSeen.add(n); // two new people with one name in a run: the second waits for a human
     }
     hintsSeen.add(key);
@@ -147,7 +167,8 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     }) : [];
     const recheck = (o: (typeof open)[number]) => o.status === "NEEDS_REVIEW" && o.failedChecks.length > 0 && o.failedChecks.every((c) => RECHECK.has(c));
     const superseded = open.filter(recheck).map((o) => o.id);
-    const seen = new Set(open.filter((o) => !recheck(o)).map((o) => proposalKey(o as Pick<Proposal, "matchKey" | "op" | "after">)));
+    const seen = await turnedDown(adapter.id, valid.map((p) => p.matchKey));
+    for (const o of open) if (!recheck(o)) seen.add(proposalKey(o as Pick<Proposal, "matchKey" | "op" | "after">));
     const fresh = parsed.filter((p) => {
       if (!valid.includes(p)) return true; // validate() reports it as after_invalid
       const k = proposalKey(p);
@@ -160,11 +181,13 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     const [people, ext] = hints.length ? await Promise.all([
       prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true } }) as Promise<PersonRow[]>,
       prisma.externalId.findMany({
-        where: { entityType: "person", OR: hints.map((h) => ({ system: h.system, value: h.value })) },
+        where: { entityType: "person", system: { in: Array.from(new Set(hints.map((h) => h.system))) } },
         select: { system: true, value: true, entityId: true },
       }),
     ]) : [[] as PersonRow[], []];
     const extMap = new Map(ext.map((e) => [extKey(e.system, e.value), e.entityId]));
+    const taken = new Map<string, Set<string>>(); // system -> people who already have an id in it
+    for (const e of ext) taken.set(e.system, (taken.get(e.system) ?? new Set()).add(e.entityId));
 
     const extra = await prepareRules(fresh.filter(isValid), { now });
     const hintsSeen = new Set<string>(), namesSeen = new Set<string>();
@@ -172,7 +195,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     let unchanged = 0;
     for (const p of fresh) {
       const s: Staged = { p, entityId: p.entityId ?? null, failedChecks: validate(p, { now, extra }), candidates: null };
-      if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, hintsSeen, namesSeen);
+      if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, taken, hintsSeen, namesSeen);
       if (await isNoOp(s)) { unchanged++; continue; }
       staged.push(s);
     }

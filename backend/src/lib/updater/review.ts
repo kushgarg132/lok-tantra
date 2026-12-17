@@ -9,7 +9,7 @@ import type { PersonHint } from "./types";
 // Review Queue (Story 5.3): human decisions on held proposals. Domain rows are written only through applyProposals.
 
 /** Identity and input keys: an edit cannot point a proposal at another person, office or statement. */
-const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "invalid"]);
+const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "label", "invalid"]);
 export const STALE_RULE = "updater.review-stale";
 export const HELD_RULE = "updater.held";
 const STALE_DAYS = 7;
@@ -221,7 +221,10 @@ export async function pickCandidate(id: string, personId: string, reviewer: stri
     if (!n.count) throw new ReviewConflict(`proposal ${id} already handled`);
   });
 
-  if (!isCreate) await applyReviewed(id, reviewer);
+  if (!isCreate) {
+    await applyReviewed(id, reviewer);
+    await prisma.changeProposal.update({ where: { id }, data: { reviewNote: `${MATCHED_NOTE} ${personId}` } }); // fails a spot-check it was drawn for
+  }
   await settleRun(p.runId);
   await refreshSource(p.source);
   const candidates = (p.candidates ?? []) as { personId: string }[];
