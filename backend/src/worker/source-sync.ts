@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { withJobInstrumentation } from "@/lib/observability/instrumentation";
 import { createLogger } from "@/lib/observability/logger";
 import { ADAPTERS } from "@/lib/updater/adapters";
-import { buildDoc, removeUpload, type ImportJob } from "@/lib/updater/import";
+import { buildDoc, removeUpload, sweepUploads, uploadPath, type ImportJob } from "@/lib/updater/import";
 import { HELD_RULE, openReviewCount, raiseReviewAlerts } from "@/lib/updater/review";
 import { runAdapter, ZeroItemsError } from "@/lib/updater/run";
 import { AdapterSchemaError } from "@/lib/updater/contract";
@@ -72,14 +72,15 @@ export async function processSourceSync(
 /** A manual import (Story 8.8): the normal run on the uploaded file, which is deleted afterwards whatever happens. */
 async function processImport(job: SyncJob, adapter: SourceAdapter, deps: SourceSyncDeps) {
   const d = job.data as ImportJob;
+  const stored = uploadPath(d.path);
   try {
-    const file = await readFile(d.path).catch((e: NodeJS.ErrnoException) => {
+    const file = await readFile(stored).catch((e: NodeJS.ErrnoException) => {
       throw new UnrecoverableError(`import file not readable (${e.code ?? "error"}), upload it again: ${d.importMeta.fileName}`);
     });
     const doc = buildDoc(d.ext, file, { key: d.key, url: d.url, contentType: d.contentType });
     return await processRun(job, adapter, () => deps.runAdapter(adapter, { docs: [doc], trigger: "import", importMeta: d.importMeta }));
   } finally {
-    await removeUpload(d.path).catch((e: Error) => log.error("import file not deleted", { path: d.path, error: e.message }));
+    await removeUpload(stored).catch((e: Error) => log.error("import file not deleted", { path: stored, error: e.message }));
   }
 }
 
@@ -162,5 +163,6 @@ export function startSourceSyncWorker(): Worker {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const worker = new Worker(SOURCE_SYNC_QUEUE, (job) => processSourceSync(job), { connection: redisConnection as any, concurrency: 1, autorun: false, settings: { backoffStrategy: retryDelay } });
   worker.on("error", (err) => log.error("source-sync worker error", { error: err.message }));
+  sweepUploads().then((n) => { if (n) log.warn("old import files deleted", { files: n }); }, (e: Error) => log.error("import files not swept", { error: e.message }));
   return worker;
 }

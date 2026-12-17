@@ -184,8 +184,8 @@ describe("expansion pause (CV-NFR-14, Story 8.8)", () => {
 describe("import jobs (Story 8.8)", () => {
   const importMeta = { fileName: "roster.json", size: 2, sha256: "s", url: "https://example.org/x", key: "k1", uploadedBy: "admin-1" };
   let file: string;
-  beforeEach(() => { file = join(mkdtempSync(join(tmpdir(), "lt-import-job-")), "u.json"); writeFileSync(file, "[]"); });
-  afterEach(() => rmSync(dirname(file), { recursive: true, force: true }));
+  beforeEach(() => { file = join(mkdtempSync(join(tmpdir(), "lt-import-job-")), "u.json"); writeFileSync(file, "[]"); process.env.IMPORT_DIR = dirname(file); });
+  afterEach(() => { rmSync(dirname(file), { recursive: true, force: true }); delete process.env.IMPORT_DIR; });
   const job = () => ({ id: "j", name: "import", data: { adapterId: "alpha", path: file, key: "k1", url: importMeta.url, contentType: "application/json", ext: "json", importMeta } });
   const deps = (run: unknown, adapter: typeof a & { expansion?: boolean } = a) => ({ adapters: [adapter], runAdapter: run as never, raiseReviewAlerts: async () => {} });
 
@@ -206,6 +206,14 @@ describe("import jobs (Story 8.8)", () => {
   it("deletes the file when the run fails", async () => {
     await expect(processSourceSync(job(), deps(vi.fn().mockRejectedValue(new Error("boom"))))).rejects.toThrow("boom");
     expect(existsSync(file)).toBe(false);
+  });
+
+  it("neither reads nor deletes a path outside IMPORT_DIR", async () => {
+    process.env.IMPORT_DIR = join(dirname(file), "imports");
+    const run = vi.fn();
+    await expect(processSourceSync(job(), deps(run))).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(run).not.toHaveBeenCalled();
+    expect(existsSync(file)).toBe(true);
   });
 
   it("fails for good when the file is gone, e.g. a requeued import", async () => {

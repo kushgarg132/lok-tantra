@@ -1,9 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 import { z } from "zod";
 
-vi.mock("@/lib/db", () => ({ prisma: {} }));
+const snapFind = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/db", () => ({ prisma: { sourceSnapshot: { findMany: snapFind } } }));
 
-import { buildDoc, checkUpload, importAdapters, ImportInvalid, type Upload } from "../import";
+import { buildDoc, checkUpload, importAdapters, ImportInvalid, sweepUploads, uploadPath, type Upload } from "../import";
+import { hashDoc } from "../fetch";
 import { proposalSchema } from "../contract";
 import { testAdapter } from "./test-adapter";
 import type { Proposal, SourceAdapter } from "../types";
@@ -17,6 +22,8 @@ const up = (o: Partial<Upload> = {}): Upload => ({
   adapter: "alpha", file: Buffer.from("a,b\n1,2"), fileName: "roster.csv", declaredMime: "text/csv", url: "https://example.org/x", ...o,
 });
 const reason = (u: Upload, a = adapter()) => checkUpload(u, [a]).then(() => "accepted", (e) => { if (!(e instanceof ImportInvalid)) throw e; return e.message; });
+
+beforeEach(() => { snapFind.mockReset().mockResolvedValue([]); });
 
 describe("checkUpload", () => {
   it("accepts each type when extension, MIME and content agree", async () => {
@@ -65,6 +72,14 @@ describe("checkUpload", () => {
     expect(await reason(up(), adapter({ parse: async () => [] }))).toMatch(/nothing to import/);
   });
 
+  it("refuses a file already processed for its key, and takes it again once the hash is cleared", async () => {
+    const { doc } = await checkUpload(up(), [adapter()]);
+    snapFind.mockResolvedValue([{ key: "roster", contentHash: hashDoc(doc), itemCount: 1 }]);
+    expect(await reason(up())).toMatch(/already processed/);
+    snapFind.mockResolvedValue([{ key: "roster", contentHash: "", itemCount: 1 }]);
+    expect(await reason(up())).toBe("accepted");
+  });
+
   it("does not blame the file for a database error", async () => {
     const down = Object.assign(new Error("db down"), { name: "PrismaClientInitializationError" });
     await expect(checkUpload(up(), [adapter({ parse: async () => { throw down; } })])).rejects.toBe(down);
@@ -77,6 +92,28 @@ describe("buildDoc", () => {
     const pdf = Buffer.from("%PDF-1.4");
     expect(buildDoc("pdf", pdf, d)).toEqual({ ...d, body: "", bytes: pdf });
     expect(buildDoc("json", Buffer.from("\ufeff[1]"), d)).toEqual({ ...d, body: "[1]" });
+  });
+});
+
+describe("stored files", () => {
+  let dir: string;
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "lt-sweep-")); process.env.IMPORT_DIR = dir; });
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }); delete process.env.IMPORT_DIR; });
+
+  it("resolves any job path inside IMPORT_DIR", () => {
+    for (const p of ["/etc/u.csv", "../../u.csv", join(dir, "u.csv")]) expect(uploadPath(p)).toBe(join(dir, "u.csv"));
+  });
+
+  it("sweeps only files older than 7 days, and a missing folder is nothing to sweep", async () => {
+    const now = Date.now(), day = 86_400;
+    for (const [name, days] of [["old.csv", 8], ["new.csv", 6]] as const) {
+      writeFileSync(join(dir, name), "x");
+      utimesSync(join(dir, name), now / 1000 - days * day, now / 1000 - days * day);
+    }
+    expect(await sweepUploads(now)).toBe(1);
+    expect(readdirSync(dir)).toEqual(["new.csv"]);
+    process.env.IMPORT_DIR = join(dir, "none");
+    expect(await sweepUploads(now)).toBe(0);
   });
 });
 

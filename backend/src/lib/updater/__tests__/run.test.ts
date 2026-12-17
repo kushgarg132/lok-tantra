@@ -6,6 +6,7 @@ vi.mock("@/lib/db", () => ({ get prisma() { return fake.current.prisma; } }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
 import { runAdapter, ZeroItemsError } from "../run";
+import { refreshSource } from "../review";
 import { applyProposals } from "../apply/apply";
 import { undo } from "../apply/undo";
 import { doc, testAdapter } from "./test-adapter";
@@ -338,6 +339,13 @@ describe("row-count hold (Story 8.8)", () => {
     expect(snap("b")).toMatchObject({ itemCount: 9 });
     const again = await runAdapter(sized(docs, { a: 7, b: 9 }));
     expect(again).toMatchObject({ status: "held", counts: { skipped: 1, duplicates: 1 } });
+  });
+
+  it("still guards the row count after a person approval refreshed the source", async () => {
+    await runAdapter(sized([doc("a", [])], { a: 10 }));
+    await refreshSource("test-source");
+    expect(await runAdapter(sized([doc("a", [])], { a: 3 }))).toMatchObject({ status: "held", heldReason: "rows 3 < 80% of 10 (a)" });
+    await expect(runAdapter(sized([doc("a", [])], { a: 0 }))).rejects.toBeInstanceOf(ZeroItemsError);
   });
 
   it("holds a run with no proposals at all", async () => {

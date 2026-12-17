@@ -124,14 +124,14 @@ describe("pickCandidate", () => {
     candidates: [{ personId: "p2", name: "Ram Nath Kovind", score: 1 }], ...o,
   });
 
-  it("maps a person create to the picked person: ExternalId saved, no new row, snapshots cleared", async () => {
+  it("maps a person create to the picked person: ExternalId saved, no new row, snapshot hashes cleared", async () => {
     seed({ changeProposal: [dup()], sourceSnapshot: [{ id: "s1", source: SRC, key: "Q1", url: URL, contentHash: "h", itemCount: 3, fetchedAt: NOW }] });
     const r = await pickCandidate("c1", "p2", "admin-1");
     expect(r).toEqual({ fromCandidates: true });
     expect(rows("externalId")).toContainEqual(expect.objectContaining({ entityType: "person", entityId: "p2", system: "wikidata", value: "Q20" }));
     expect(prop("c1")).toMatchObject({ status: "APPROVED", entityId: "p2", appliedAt: expect.any(Date), reviewedBy: "admin-1" });
     expect(rows("person")).toHaveLength(2);
-    expect(rows("sourceSnapshot")).toEqual([]);
+    expect(rows("sourceSnapshot")).toEqual([expect.objectContaining({ contentHash: "", itemCount: 3 })]);
   });
 
   it("refuses when the ExternalId already maps to another existing person, and writes nothing", async () => {
@@ -285,13 +285,13 @@ describe("raiseReviewAlerts", () => {
 });
 
 describe("refreshSource", () => {
-  it("deletes only the source's snapshots", async () => {
+  it("clears only the source's hashes and keeps the counts, so the row guards stay on", async () => {
     seed({ sourceSnapshot: [
       { id: "s1", source: SRC, key: "a", url: URL, contentHash: "h", itemCount: 1, fetchedAt: NOW },
       { id: "s2", source: "other", key: "a", url: URL, contentHash: "h", itemCount: 1, fetchedAt: NOW },
     ] });
     await refreshSource(SRC);
-    expect(rows("sourceSnapshot").map((s) => s.id)).toEqual(["s2"]);
+    expect(rows("sourceSnapshot").map((s) => [s.id, s.contentHash, s.itemCount])).toEqual([["s1", "", 1], ["s2", "h", 1]]);
   });
 });
 
@@ -314,6 +314,14 @@ describe("runs held by the row count (Story 8.8)", () => {
     expect(rows("alertEvent")[0].resolvedAt).toEqual(expect.any(Date));
   });
 
+  it("approving an old one leaves the count of a newer parse alone", async () => {
+    shrunkSeed();
+    rows("sourceSnapshot")[0].fetchedAt = new Date(NOW.getTime() + 1);
+    await approveRun("run-s", "admin-1");
+    expect(status()).toBe("applied");
+    expect(counts()[0]).toEqual(["a", 10, "old"]);
+  });
+
   it("rejecting an empty one changes no snapshot", async () => {
     shrunkSeed();
     expect(await rejectRun("run-s", "admin-1")).toEqual({ rejected: 0 });
@@ -326,15 +334,6 @@ describe("runs held by the row count (Story 8.8)", () => {
     await reject("c1", "admin-1");
     expect(status()).toBe("held");
     expect(rows("alertEvent")[0].resolvedAt).toBeNull();
-  });
-
-  it("a source refresh keeps the previous count of a document not accepted, and still forces its re-parse", async () => {
-    shrunkSeed();
-    await refreshSource(SRC);
-    expect(counts()).toEqual([["a", 10, ""]]);
-    await rejectRun("run-s", "admin-1");
-    await refreshSource(SRC);
-    expect(counts()).toEqual([["a", 10, ""]]);
   });
 });
 

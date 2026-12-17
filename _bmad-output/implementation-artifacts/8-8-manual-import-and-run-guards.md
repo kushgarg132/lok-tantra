@@ -4,7 +4,7 @@ baseline_commit: 0962126a01e5ee421ffde9c20a2cac2b35027ef9
 
 # Story 8.8: Manual Import and Run Guards
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-16 from epics.md Part II (Story 8.8), architecture.md Part II (D34 manual import, P4, V5, D35 for what comes later), CV-PRD CV-FR-18 and CV-NFR-14, review-epics-part2-quality.md (M3, M7), implementation-readiness-report-2026-12-16-rev2.md, the 8.6 and 8.7 story files and their reviews, deferred-work.md, and a read of backend/src/lib/updater/{run,guard,types,contract,fetch,review}.ts, backend/src/worker/source-sync.ts, routes/admin*.ts, prisma/schema.prisma (UpdateRun, SourceSnapshot, Source, ChangeProposal) and docker-compose.vm.yml on 2026-12-16. Depends on 8.7 (adapter contract, done). 8.13 (Rajya Sabha seeded roster), 11.1 (`lgd`), 9.x/11.x (`expansion` configs) build on it. -->
 
@@ -56,6 +56,17 @@ so that unreachable Sources still get in and no bad run lands.
   - [x] 6.1 `docs/etl-pipelines.md`: manual import (who, how, what is checked, where the file goes, that it is a normal run), the 80% hold row in the failure table, the queue pause, `REVIEW_QUEUE_PAUSE_AT`. `docs/api-reference.md`: the import endpoints. `docs/deployment.md`: the `imports` volume. `CLAUDE.md` Architecture Notes: one line on manual import through the queue and the two guards.
   - [x] 6.2 `deferred-work.md`: resolve the 8.7 item "`retryAfterSec` ... Pick up with the run guards in 8.8" either by using it (a 429/503 with Retry-After sets the BullMQ job's delay for the retry, `job.moveToDelayed` / custom backoff) or by moving it on with a reason; do not leave it silently.
   - [x] 6.3 Typecheck, tests, lint in both workspaces; frontend build; `check:boundaries`; `prisma migrate deploy` in the VM deploy command already runs the migration.
+
+### Review Findings
+
+Code review 2026-12-17 (three lenses run inline, no subagents). Baseline: 1002 backend and 195 frontend tests pass.
+
+- [x] [Review][Decision] A person approval switches off the row-count hold and the zero-items check for the whole source — `refreshSource` deletes every other `SourceSnapshot` row, so the next run has no previous count. Reproduced: after a refresh, 10 → 3 items and 10 → 0 items both end `applied`. Fix: keep the rows and clear only `contentHash`. That changes two existing assertions in `review.test.ts` (they expect the rows to be deleted), which AC 5 says stay unchanged. **Kush, 2026-12-17: fix it** (AC 5 exception approved). [backend/src/lib/updater/review.ts:117]
+- [x] [Review][Patch] Approving an old held run after the source recovered lowers the newer baseline: 10 → 7 held, 10 applied, approve sets 7, then 6 rows pass [backend/src/lib/updater/review.ts:265]
+- [x] [Review][Patch] Re-importing a file that was already processed answers 202 "N proposed changes", then the run skips the unchanged document and shows `applied` with nothing done (e.g. after a rejected held run) [backend/src/lib/updater/import.ts:74]
+- [x] [Review][Patch] Import files are left in `IMPORT_DIR` for good when the job never reaches `processImport`: queue drained from admin, adapter removed, or job stalled twice. Sweep files older than 7 days at worker start [backend/src/worker/source-sync.ts:73]
+- [x] [Review][Patch] The worker reads and then deletes whatever path the job data holds; resolve the file name inside `IMPORT_DIR` instead [backend/src/worker/source-sync.ts:76]
+- [x] [Review][Defer] An import sets `Tenure.lastCheckedAt` to the import time even when the file was saved long before [backend/src/lib/updater/run.ts:206] — deferred, follows AC 2 ("a run like a scheduled one"); needs a "file saved on" field
 
 ## Dev Notes
 
@@ -147,3 +158,4 @@ Modified: `.dockerignore`, `.gitignore`, `CLAUDE.md`, `backend/.env.example`, `b
 ### Change Log
 
 - 2026-12-17: Story 8.8 implemented; status review.
+- 2026-12-17: Code review: 1 decision (fixed), 4 patches applied, 1 deferred; 1007 backend and 195 frontend tests pass; status done.

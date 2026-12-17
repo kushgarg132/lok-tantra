@@ -112,14 +112,13 @@ async function applyReviewed(id: string, reviewer: string, restore?: Restore) {
 /** The docs the row-count hold fired on (Story 8.8). */
 const shrunkOf = (run: { shrunk: Prisma.JsonValue }) => (run.shrunk ?? []) as unknown as { key: string; items: number; prevItems: number }[];
 
-/** The next run re-parses every doc of the source, so held tenures waiting on a person are re-checked (Decision 6). */
+/**
+ * The next run re-parses every doc of the source, so held tenures waiting on a person are re-checked (Decision 6).
+ * Only the hash goes: without the item count the next run would skip the zero-items check and the row-count hold (Story 8.8).
+ */
 // shortcut: clears every doc of the source, per-doc keys when a source has hundreds of docs.
 export async function refreshSource(source: string) {
-  // A doc whose lower row count was not accepted keeps its previous count, else the refresh would switch the hold off (Story 8.8).
-  const runs = await prisma.updateRun.findMany({ where: { source, status: { in: ["held", "rejected"] } }, select: { shrunk: true } });
-  const keys = runs.flatMap((r) => shrunkOf(r).map((d) => d.key));
-  await prisma.sourceSnapshot.updateMany({ where: { source, key: { in: keys } }, data: { contentHash: "" } });
-  await prisma.sourceSnapshot.deleteMany({ where: { source, NOT: { key: { in: keys } } } });
+  await prisma.sourceSnapshot.updateMany({ where: { source }, data: { contentHash: "" } });
 }
 
 /**
@@ -231,7 +230,7 @@ export async function undoProposal(id: string, reviewer: string) {
 }
 
 async function heldRun(runId: string) {
-  const run = await prisma.updateRun.findUnique({ where: { id: runId }, select: { id: true, status: true, source: true, shrunk: true } });
+  const run = await prisma.updateRun.findUnique({ where: { id: runId }, select: { id: true, status: true, source: true, shrunk: true, startedAt: true } });
   if (!run) throw new ReviewNotFound(`run ${runId} not found`);
   if (run.status !== "held") throw new ReviewConflict(`run ${runId} is ${run.status}`);
   return run;
@@ -262,7 +261,10 @@ export async function approveRun(runId: string, reviewer: string) {
     });
   }
   // Accept the lower counts. The hash stays old, so the next run re-parses the doc, compares with this count and passes.
-  for (const d of shrunkOf(run)) await prisma.sourceSnapshot.updateMany({ where: { source: run.source, key: d.key, itemCount: d.prevItems }, data: { itemCount: d.items } });
+  // A snapshot saved after this run started is a newer parse (the source recovered): its count stands.
+  for (const d of shrunkOf(run)) await prisma.sourceSnapshot.updateMany({
+    where: { source: run.source, key: d.key, itemCount: d.prevItems, fetchedAt: { lte: run.startedAt } }, data: { itemCount: d.items },
+  });
   await settleRun(runId, "applied");
   if (res.applied.length && rows.some((r) => r.entityType === "person")) await refreshSource(run.source);
   return res;

@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({ auditEvent: vi.fn(), add: vi.fn(), extFind: vi.fn(
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent, queryAuditLog: vi.fn(), getAuditStats: vi.fn() }));
 vi.mock("@/lib/etl/queue", () => ({ sourceSyncQueue: { add: m.add } }));
 vi.mock("@/lib/db", () => ({ prisma: {
-  externalId: { findMany: m.extFind }, tenure: { findMany: async () => [] },
+  externalId: { findMany: m.extFind }, tenure: { findMany: async () => [] }, sourceSnapshot: { findMany: async () => [] },
   updateRun: { findMany: m.runFind, count: m.runCount }, $transaction: (a: Promise<unknown>[]) => Promise.all(a),
 } }));
 

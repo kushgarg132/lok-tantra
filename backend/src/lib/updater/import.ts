@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "crypto";
-import { mkdir, rm, writeFile } from "fs/promises";
+import { mkdir, readdir, rm, stat, writeFile } from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/db";
 import { IMPORT_TYPES, type ImportMeta, type ImportType } from "@/types/import";
 import { ADAPTERS } from "./adapters";
 import { AdapterSchemaError, assertProposals } from "./contract";
+import { changedDocs } from "./fetch";
 import type { Proposal, RawDoc, SourceAdapter } from "./types";
 
 // Manual import (Story 8.8, D34): an admin uploads a file of a Source we cannot fetch. The API checks it here and queues
@@ -83,6 +84,8 @@ export async function checkUpload(u: Upload, adapters: readonly SourceAdapter[] 
     throw new ImportInvalid(`${adapter.id} could not parse this file`); // a parser's own message may quote the content
   }
   if (!proposals.length) throw new ImportInvalid("nothing to import: the file holds no change for this adapter");
+  // The run skips a document it has already processed, so queueing it would report success and do nothing.
+  if (!(await changedDocs(adapter.id, [doc])).length) throw new ImportInvalid("this file was already processed for this key: look for its changes in the Review Queue");
   return { adapter: adapter.id, type, doc, proposals: proposals.length, size: u.file.length, sha256: sha256(u.file) };
 }
 
@@ -99,7 +102,22 @@ export async function storeUpload(file: Buffer, type: ImportType): Promise<strin
   return target;
 }
 
+/** The stored file of a job, always inside IMPORT_DIR whatever path the job data holds. */
+export const uploadPath = (file: string) => path.join(importDir(), path.basename(file));
+
 export const removeUpload = (file: string) => rm(file, { force: true });
+
+const UPLOAD_MAX_AGE_MS = 7 * 86_400_000;
+/** Deletes files whose job never ran (queue drained, adapter removed, worker killed twice). Returns how many. */
+export async function sweepUploads(now = Date.now()): Promise<number> {
+  const names = await readdir(importDir()).catch((e: NodeJS.ErrnoException) => { if (e.code === "ENOENT") return []; throw e; });
+  let n = 0;
+  for (const name of names) {
+    const file = path.join(importDir(), name);
+    if (now - (await stat(file)).mtimeMs > UPLOAD_MAX_AGE_MS) { await removeUpload(file); n++; }
+  }
+  return n;
+}
 
 export async function listImports(q: { limit: number; offset: number }) {
   const where = { trigger: "import" };

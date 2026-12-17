@@ -216,3 +216,7 @@
 - A Fact copied into another entity's search document (party name, institution name, current role inside a `person-` doc) stays searchable until a reindex, and nothing schedules a reindex after a hide. ES is off on the VM; D15 moves search to Postgres.
 - A failed search drop after a field hide is only logged; field-hidden docs pass the retriever's whole-row hit filter. ES off on the VM.
 - Requests refused by Zod (400) or the JSON content-type hook (415) on `/api/admin/suppressions` are not audited, as on `/api/admin/updates`.
+
+## Deferred from: code review of 8-8-manual-import-and-run-guards (2026-12-17)
+
+- An import marks the Tenures it confirms as checked at the import time (`Tenure.lastCheckedAt`, `Source.lastFetchedAt`), even when the file was saved long before, so freshness can read newer than it is. Needs a "file saved on" field on the import form; matters once imports feed public freshness labels.
