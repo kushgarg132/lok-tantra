@@ -8,6 +8,7 @@ vi.mock("@/lib/db", () => ({ prisma: {
 import { getCoverage } from "../coverage";
 
 const NOW = new Date("2026-12-17T10:00:00Z");
+const TODAY = new Date("2026-12-17T00:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
 const area = (kind: string, code: string, parent: unknown = null, o = {}) => ({ id: `j-${code}`, kind, code, name: `Name ${code}`, validFrom: null, validTo: null, parent, ...o });
 const IN = area("INDIA", "IN"), RJ = area("STATE", "IN-RJ", IN), BR = area("STATE", "IN-BR", IN);
@@ -36,12 +37,21 @@ describe("getCoverage", () => {
     expect(await one([pos({ tenures: [ten()] }), pos({ vacancies: [vac()] })])).toEqual([2, 1, 1, 1]);
     expect(await one([pos({ tenures: [ten()] }), pos({ tenures: [ten()], vacancies: [vac()] })])).toEqual([2, 1, 1, 1]);
     expect(await one([pos({ tenures: [ten()] }), pos({ vacancies: [vac({ sourceId: null })] })])).toEqual([2, 0, 1, 0.5]);
+    expect(await one([pos({ vacancies: [vac({ lastCheckedAt: null })] })])).toEqual([1, 0, 0, 0]);
     expect(await one([pos({ vacancies: [vac()] })])).toEqual([1, 1, 0, null]);
   });
 
   it("closed and future Tenures do not cover an Office", async () => {
     expect(await one([pos({ tenures: [ten({ endDate: daysAgo(1) })] }), pos({ tenures: [ten({ startDate: daysAgo(-1) })] }), pos({ tenures: [ten({ endDate: daysAgo(-30) })] })]))
       .toEqual([3, 0, 1, 1 / 3]);
+  });
+
+  it("counts a holder for the whole of the first and last day, Indian time", async () => {
+    const day = new Date("2026-12-17T00:00:00Z");
+    expect(await one([pos({ tenures: [ten({ endDate: day })] }), pos({ tenures: [ten({ startDate: day })] })])).toEqual([2, 0, 2, 1]);
+    m.positions.mockResolvedValue([pos({ tenures: [ten({ startDate: day })] })]);
+    const r = await getCoverage({}, new Date("2026-12-16T19:00:00Z")); // 00:30 on the 17th in India
+    expect(r!.layers[0].covered).toBe(1);
   });
 
   it("a Tenure without a Source or a check does not cover it, also when an older sourced one is still open", async () => {
@@ -54,14 +64,14 @@ describe("getCoverage", () => {
   it("asks the database only for open Tenures and Vacancies (a Vacancy ends the day it is filled)", async () => {
     await run([]);
     const { tenures, vacancies } = m.positions.mock.calls[0][0].select;
-    expect(tenures.where).toEqual({ startDate: { lte: NOW }, OR: [{ endDate: null }, { endDate: { gte: NOW } }] });
-    expect(vacancies.where).toEqual({ startsOn: { lte: NOW }, OR: [{ endsOn: null }, { endsOn: { gt: NOW } }] });
+    expect(tenures.where).toEqual({ startDate: { lte: TODAY }, OR: [{ endDate: null }, { endDate: { gte: TODAY } }] });
+    expect(vacancies.where).toEqual({ startsOn: { lte: TODAY }, OR: [{ endsOn: null }, { endsOn: { gt: TODAY } }] });
   });
 
   it("groups by Layer, Tier and State; seats roll up to their State, India-wide Offices have none", async () => {
     const r = await run([
-      pos({ tenures: [ten({ lastCheckedAt: daysAgo(5) })] }), pos(),
-      pos({ jurisdiction: area("AC", "AC-1", area("DISTRICT", "D-1", BR)), tenures: [ten({ lastCheckedAt: daysAgo(9) })] }),
+      pos({ tenures: [ten({ lastCheckedAt: daysAgo(9) })] }), pos(),
+      pos({ jurisdiction: area("AC", "AC-1", area("DISTRICT", "D-1", BR)), tenures: [ten({ lastCheckedAt: daysAgo(5) })] }),
       pos({ jurisdiction: IN }), pos({ layer: "UNION", jurisdiction: null }),
       pos({ layer: "STATE", tier: "B", jurisdiction: RJ }), pos({ layer: "STATE", jurisdiction: RJ, tenures: [ten()] }),
     ]);
@@ -85,8 +95,16 @@ describe("getCoverage", () => {
 
   it("leaves out hidden Facts: an Office, its State, and a holder", async () => {
     const hide = (entityType: string, entityId: string) => ({ entityType, entityId, field: "*" });
-    const rows = [pos({ id: "o-hidden" }), pos({ jurisdiction: area("PC", "PC-B", BR) }), pos({ tenures: [ten({ personId: "p-hidden" })] }), pos({ tenures: [ten({ id: "t-hidden" })] }), pos({ tenures: [ten()] })];
-    expect(await one(rows, [hide("Position", "o-hidden"), hide("Jurisdiction", "j-IN-BR"), hide("Person", "p-hidden"), hide("Tenure", "t-hidden")])).toEqual([3, 0, 1, 1 / 3]);
+    const rows = [pos({ id: "o-hidden" }), pos({ institution: { id: "i-hidden", establishedOn: null, abolishedOn: null } }), pos({ jurisdiction: area("PC", "PC-HIDDEN", RJ) }), pos({ jurisdiction: area("PC", "PC-B", BR) }), pos({ tenures: [ten({ personId: "p-hidden" })] }), pos({ tenures: [ten({ id: "t-hidden" })] }), pos({ tenures: [ten()] })];
+    expect(await one(rows, [hide("Position", "o-hidden"), hide("Institution", "i-hidden"), hide("Jurisdiction", "j-PC-HIDDEN"), hide("Jurisdiction", "j-IN-BR"), hide("Person", "p-hidden"), hide("Tenure", "t-hidden")])).toEqual([3, 0, 1, 1 / 3]);
+  });
+
+  it("a hidden field never breaks the report, and a hidden State code is not shown", async () => {
+    const hide = (entityType: string, entityId: string, field: string) => ({ entityType, entityId, field });
+    const r = await run([pos({ id: "o1", tenures: [ten()] })], [
+      hide("Position", "o1", "institutionId"), hide("Position", "o1", "jurisdictionId"), hide("Position", "o1", "layer"), hide("Position", "o1", "tier"), hide("Jurisdiction", "j-IN-RJ", "code"),
+    ]);
+    expect(r.states).toEqual([{ layer: "PARLIAMENT", tier: "A", state: { code: null, name: "Name IN-RJ" }, positions: 1, vacant: 0, covered: 1, coverage: 1 }]);
   });
 
   it("narrows to one Institution and its seats; null when it is unknown", async () => {

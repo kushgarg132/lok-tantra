@@ -4,7 +4,7 @@ baseline_commit: 0835c62ca8b0bcc8dd37c897485cadc7f4aead24
 
 # Story 8.9: Coverage Query and Admin Report
 
-Status: review
+Status: done
 
 <!-- Created by the bmad-create-story workflow 2026-12-17 from epics.md Part II (Story 8.9 and its users 8.11, 8.13, 9.x, 10.x, 11.x, 13.1), CV-PRD Glossary (Coverage, Vacant) and CV-FR-5/17, architecture.md V2 and D36, a read of lib/data/{suppression,tenure,tenure-rules,provenance,jurisdiction}.ts, routes/admin.ts and the Prisma schema, and live row counts. -->
 
@@ -28,6 +28,17 @@ so that every feed's target can be checked as it lands.
 - [x] Task 2: `GET /api/admin/coverage` under the ADMIN guard, Zod query, 404 for an unknown institution; card on `/admin` (AC: 2)
 - [x] Task 3: Tests: vacancies, closed Tenures, missing Sources, State roll-up, closed Offices, route guard (AC: 1, 2)
 - [x] Task 4: `docs/api-reference.md`; typecheck, full suites, lint
+
+### Review Findings
+
+Code review 2026-12-17 (fresh-context reviewer, three lenses, mutants in a detached worktree). No blockers.
+
+- [x] [Review][Patch] Hiding one Position field (`institutionId`) made the whole report a 500; hidden `jurisdictionId`, `layer` or `tier` miscounted. Only whole-row hides apply to a Position here [backend/src/lib/data/coverage.ts]
+- [x] [Review][Patch] A hidden `Jurisdiction.code` was still returned; `code` is now null then [backend/src/lib/data/coverage.ts]
+- [x] [Review][Patch] Whole-day dates were compared with the clock time, so a Tenure ending today did not count; uses `todayInIndia()` like the graph and profile routes [backend/src/lib/data/coverage.ts]
+- [x] [Review][Patch] Four test gaps found by mutants (hidden Institution, hidden own Jurisdiction, unchecked Vacancy, oldest date order) [backend/src/lib/data/__tests__/coverage.test.ts]
+
+Note for 9.3, 9.9, 10.9 and 10.12: a State / Tier A row mixes CM, Governor, MLAs and others. Their own targets need the `institution` filter, so each body needs its own Institution.
 
 ## Dev Notes
 
@@ -76,3 +87,4 @@ Modified: `backend/src/routes/admin.ts`, `backend/src/routes/__tests__/admin.tes
 
 - 2026-12-17: Story created.
 - 2026-12-17: Implemented; status review.
+- 2026-12-17: Code review: 4 patches applied; status done.
