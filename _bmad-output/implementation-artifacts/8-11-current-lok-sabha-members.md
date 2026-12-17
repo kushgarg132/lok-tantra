@@ -4,7 +4,7 @@ baseline_commit: 4ed19ed8cddee74cf08fbdf60fb02996974933af
 
 # Story 8.11: Current Lok Sabha Members
 
-Status: review
+Status: done
 
 <!-- Created by the bmad-create-story workflow 2026-12-17 from epics.md Part II (Story 8.11 and its users 8.12, 8.14, 8.15), CV-FR-5, CV-FR-12, architecture.md D11, D18, D20, D34, the updater code, the live sansad.in API and a read-only look at the stored people. -->
 
@@ -31,6 +31,22 @@ so that I can see my MP.
 - [x] Task 5: Adapter `sansad-ls` with tests (AC: 1, 3, 5)
 - [x] Task 6: Rehearsal on a copy of the live data: duplicates, Coverage, second run (AC: 2, 4, 5)
 - [x] Task 7: Docs, deploy, first import into the Review Queue
+
+### Review Findings
+
+Code review 2026-12-17 (fresh-context reviewer, 19 mutants, fake Prisma, 7 live requests). No wrong data in the waiting import, and none of the fixes changes it.
+
+- [x] [Review][Patch, high] An imported Tenure could not be undone: `load()` did not return `mechanism` [backend/src/lib/updater/apply/tenure.ts]
+- [x] [Review][Patch] A move to another seat or a return to the House was ignored and the old term confirmed. A move now waits for review; a return gets a second term, `<member>:18:2` [backend/src/lib/updater/adapters/sansad-ls.ts]
+- [x] [Review][Patch] The docs were wrong about the 19th Lok Sabha: changing `CURRENT_LS` closes nothing [docs/etl-pipelines.md]
+- [x] [Review][Patch] A different birth date hid a possible duplicate in the same seat [backend/src/lib/updater/match.ts]
+- [x] [Review][Patch] A Vacancy could take an earlier holder's end date, or close while the winner still waited for review. It now closes the run after the Tenure is stored [backend/src/lib/updater/adapters/sansad-ls.ts]
+- [x] [Review][Patch] The JSON parser's message could quote a phone number into logs and alerts [backend/src/lib/updater/adapters/sansad-ls.ts]
+- [x] [Review][Patch] Tests for undo of an import and for the cases above
+- [x] [Review][Defer] A waiting new person whose row changes at the Source is created by the next run, because the guard counts only closes and updates. Same "wait for review" marker as 8.10's deferred item
+- [x] [Review][Defer] Undoing a wrong person match keeps the ExternalId, so the next changed roster applies the fields again (older design; Story 10.6)
+- [x] [Review][Defer] A rejected or undone term is asked for again every day, one request per member
+- [x] [Review][Defer] Closing the 18th Lok Sabha's Tenures when the 19th begins (Epic 10)
 
 ## Dev Notes
 
@@ -82,3 +98,4 @@ Modified: `backend/prisma/schema.prisma`, `backend/src/lib/updater/{match,review
 
 - 2026-12-17: Story created.
 - 2026-12-17: Implemented; status review.
+- 2026-12-17: Code review: patches applied, 4 items deferred; status done.

@@ -67,9 +67,11 @@ export function lookalikes(hint: PersonHint, people: PersonRow[], taken: Readonl
     if (normalizeName(p.name) === name) return true;
     if (taken.has(p.id)) return false;
     const dob = p.dateOfBirth ? ymd(p.dateOfBirth) : "";
-    if (hint.dateOfBirth && dob) return hint.dateOfBirth === dob && trigramSimilarity(hint.name, p.name) >= 0.3;
-    if (!state || norm(p.stateCode) !== state) return false;
-    return (!!seat && norm(p.constituency) === seat) || trigramSimilarity(hint.name, p.name) >= 0.5;
+    const score = trigramSimilarity(hint.name, p.name), sameState = !!state && norm(p.stateCode) === state;
+    const sameSeat = sameState && !!seat && norm(p.constituency) === seat;
+    // Sources disagree on birth dates: a similar name in the same seat still needs a human.
+    if (hint.dateOfBirth && dob) return hint.dateOfBirth === dob ? score >= 0.3 : sameSeat && score >= 0.5;
+    return sameSeat || (sameState && score >= 0.5);
   });
 }
 

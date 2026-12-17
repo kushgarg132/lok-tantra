@@ -85,7 +85,8 @@ describe("lookalikes (Story 8.11)", () => {
 
   it("not someone with another birth date, or another id in the same system; an exact name always counts", () => {
     const other = { stateCode: "MH", constituency: "Nagpur" };
-    expect(ids(hint(), [row("a", "Nitin Gadkari", { ...other, dateOfBirth: new Date("1990-01-01") })])).toEqual([]);
+    expect(ids(hint(), [row("a", "Nitin Gadkari", { stateCode: "MH", dateOfBirth: new Date("1990-01-01") })])).toEqual([]);
+    expect(ids(hint(), [row("a", "Nitin Gadkari", { ...other, dateOfBirth: new Date("1990-01-01") }), row("b", "Vilas Muttemwar", { ...other, dateOfBirth: new Date("1949-03-22") })])).toEqual(["a"]); // Sources disagree on birth dates
     expect(ids(hint(), [row("a", "Nitin Gadkari", other)], ["a"])).toEqual([]);
     expect(ids(hint(), [row("a", "Nitin Jairam Gadkari", { dateOfBirth: new Date("1990-01-01") })], ["a"])).toEqual(["a"]);
   });

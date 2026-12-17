@@ -67,7 +67,9 @@ export function termEnd(events: Event[], start: string): string | null {
   return ends.sort().at(-1) ?? null;
 }
 
-const matchKeyOf = (id: string) => `${TERM_SYSTEM}:${id}:${CURRENT_LS}`;
+/** Source id of a member's n-th term in this Lok Sabha: `<member>:18`, then `<member>:18:2` after a return to the House. */
+const termId = (id: string, n = 1) => `${id}:${CURRENT_LS}${n > 1 ? `:${n}` : ""}`;
+const matchKeyOf = (id: string, n = 1) => `${TERM_SYSTEM}:${termId(id, n)}`;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 /** The stored side: seats, mapped members and their Tenures, open vacancies. Read only. */
@@ -85,13 +87,15 @@ async function stored() {
     where: { id: { in: terms.map((t) => t.entityId) } }, select: { id: true, positionId: true, startDate: true, endDate: true, partyName: true },
   }) : [];
   const byId = new Map(tenures.map((t) => [t.id, t]));
+  const latest = new Map<string, (typeof tenures)[number] & { n: number }>();
+  for (const t of terms) {
+    const [id, no, n = "1"] = t.value.split(":"), row = byId.get(t.entityId);
+    if (row && Number(no) === CURRENT_LS && Number(n) > (latest.get(id)?.n ?? 0)) latest.set(id, { ...row, n: Number(n) });
+  }
   return {
     people: new Map(people.map((p) => [p.value, p.entityId])),
-    /** Member id -> Tenure in the current Lok Sabha. */
-    tenures: new Map(terms.flatMap((t) => {
-      const [id, no] = t.value.split(":"), row = byId.get(t.entityId);
-      return row && Number(no) === CURRENT_LS ? [[id, row] as const] : [];
-    })),
+    /** Member id -> latest Tenure in the current Lok Sabha, with its number `n`. */
+    tenures: latest,
     seats: new Map(seats.map((s) => [seatKey(s.jurisdiction!.parent!.name, s.jurisdiction!.name), {
       positionId: s.id, seat: s.jurisdiction!.name, state: s.jurisdiction!.parent!.name, stateCode: s.jurisdiction!.parent!.stateUT?.code ?? "",
     }])),
@@ -102,7 +106,12 @@ async function stored() {
 const rosterOf = (doc: RawDoc) => JSON.parse(doc.body) as Roster;
 
 async function getJson(url: string): Promise<unknown> {
-  return JSON.parse((await httpGet(url, "application/json")).body);
+  const { body } = await httpGet(url, "application/json");
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new Error("sansad-ls: response is not JSON"); // the parser's own message quotes the body, which holds phone numbers
+  }
 }
 
 type Raw = Record<string, unknown>;
@@ -166,7 +175,8 @@ export const sansadLs: SourceAdapter = {
         party: text(m.partyFname), state: text(m.stateName), seat: text(m.constName), status, dob: text(m.dob) || null,
       };
       // An ended term is always read again until it is stored: its end dates the Vacancy.
-      if (t ? !t.endDate && status !== "Sitting" : status !== "Sitting" || !waiting.has(matchKeyOf(id))) row.events = await events(id);
+      // So is a member who sits again after a term that ended.
+      if (t ? !t.endDate !== (status === "Sitting") : status !== "Sitting" || !waiting.has(matchKeyOf(id))) row.events = await events(id);
       members.push(row);
     }
     members.sort((a, b) => Number(a.id) - Number(b.id));
@@ -188,10 +198,11 @@ export const sansadLs: SourceAdapter = {
       return s;
     };
     const persons: Proposal[] = [], terms: Proposal[] = [], closes: Proposal[] = [], vacancies: Proposal[] = [];
-    const sittingFrom = new Map<string, string | null>(), endedOn = new Map<string, string>();
+    const sitting = new Map<string, string | null>(); // seat -> start of its stored open term, null while that is not stored
+    const endedOn = new Map<string, string | null>(); // seat -> latest end of a term, null when one end is unknown
 
     for (const m of members) {
-      const s = seatOf(m), sourceUrl = `https://sansad.in/ls/members/biography/${m.id}`, sitting = m.status === "Sitting";
+      const s = seatOf(m), sourceUrl = `https://sansad.in/ls/members/biography/${m.id}`, sits = m.status === "Sitting";
       const label = `${m.name}, ${s.seat} (${s.state})`;
       const hint: PersonHint = { system: SYSTEM, value: m.id, name: m.name, stateCode: s.stateCode, constituency: m.seat, ...(m.dob ? { dateOfBirth: m.dob } : {}) };
       const base = { matchKey: `${SYSTEM}:${m.id}`, sourceUrl, person: hint, group: GROUP };
@@ -213,22 +224,28 @@ export const sansadLs: SourceAdapter = {
         if (Object.keys(after).length || match.saveExternalId) persons.push({ ...base, entityType: "person", op: "update", after: match.saveExternalId ? { aliases: [], ...after } : after });
       }
 
-      const t = db.tenures.get(m.id), matchKey = matchKeyOf(m.id), start = t ? ymd(t.startDate) : termStart(m.events ?? [])?.date ?? null;
-      const end = t?.endDate ? ymd(t.endDate) : sitting || !m.events ? null : termEnd(m.events, start ?? "0000");
-      if (sitting) sittingFrom.set(s.positionId, t || m.events ? start : "waiting");
-      else if (end && end > (endedOn.get(s.positionId) ?? "")) endedOn.set(s.positionId, end);
-      if (!t) {
+      const t = db.tenures.get(m.id);
+      const moved = !!t && !t.endDate && sits && t.positionId !== s.positionId, returned = !!t?.endDate && sits;
+      const n = (t?.n ?? 0) + (returned ? 1 : 0) || 1, matchKey = matchKeyOf(m.id, n);
+      const elected = termStart(m.events ?? []);
+      // After a return only an election later than the ended term counts; without one a human sets the date (no_start).
+      const start = returned ? (elected && elected.date > ymd(t.endDate!) ? elected.date : null) : t ? ymd(t.startDate) : elected?.date ?? null;
+      const end = sits ? null : t?.endDate ? ymd(t.endDate) : termEnd(m.events ?? [], start ?? "0000");
+      if (sits) sitting.set(s.positionId, t && !moved && !returned ? start : null);
+      else endedOn.set(s.positionId, end && endedOn.get(s.positionId) !== null ? [end, endedOn.get(s.positionId) ?? ""].sort()[1] : null);
+      if (!t || returned) {
         if (!m.events) continue; // its proposal already waits in the queue
         terms.push({ entityType: "tenure", op: "create", matchKey, sourceUrl, group: GROUP, after: {
           label, personRef: { system: SYSTEM, value: m.id }, positionId: s.positionId, partyName: m.party, termNo: CURRENT_LS, mechanism: "elected",
           // An ended term without a readable end is flagged (end_invalid), never taken as open.
-          startDate: start, endDate: sitting ? null : end ?? m.status, startDateApproximate: termStart(m.events)?.approximate ?? false,
-          externalRef: { system: TERM_SYSTEM, value: `${m.id}:${CURRENT_LS}` },
+          startDate: start, endDate: sits ? null : end ?? m.status, startDateApproximate: elected?.approximate ?? false,
+          externalRef: { system: TERM_SYSTEM, value: termId(m.id, n) },
         } });
         continue;
       }
-      if (!t.endDate && !sitting) closes.push({ entityType: "tenure", op: "close", matchKey, sourceUrl, group: GROUP, entityId: t.id, after: { endDate: end ?? m.status } });
-      if (m.party && m.party !== t.partyName) terms.push({ entityType: "tenure", op: "update", matchKey, sourceUrl, group: GROUP, entityId: t.id, after: { label, partyName: m.party } });
+      // A move to another seat has no date at the Source: flagged (end_invalid). Once closed, the new seat is a return.
+      if (moved || (!t.endDate && !sits)) closes.push({ entityType: "tenure", op: "close", matchKey, sourceUrl, group: GROUP, entityId: t.id, after: { endDate: moved ? `now sits for ${s.seat}` : end ?? m.status } });
+      if (!moved && m.party && m.party !== t.partyName) terms.push({ entityType: "tenure", op: "update", matchKey, sourceUrl, group: GROUP, entityId: t.id, after: { label, partyName: m.party } });
     }
 
     const vacantNow = new Set<string>();
@@ -238,26 +255,27 @@ export const sansadLs: SourceAdapter = {
       if (db.vacancies.has(s.positionId)) continue;
       // A seat listed as vacant that also has a sitting member is a contradiction: no date, so it goes to review (no_start).
       vacancies.push({ entityType: "vacancy", op: "create", matchKey: `vacancy:${s.positionId}`, sourceUrl: doc.url, group: GROUP, after: {
-        label: `${s.seat} (${s.state})`, positionId: s.positionId, startsOn: sittingFrom.has(s.positionId) ? null : endedOn.get(s.positionId) ?? null,
+        label: `${s.seat} (${s.state})`, positionId: s.positionId, startsOn: sitting.has(s.positionId) ? null : endedOn.get(s.positionId) ?? null,
       } });
     }
     db.seats.forEach((s) => {
       const id = db.vacancies.get(s.positionId);
-      if (sittingFrom.get(s.positionId) === "waiting") return; // closes once the new member's Tenure is approved
+      if (sitting.get(s.positionId) === null) return; // closes the run after the new member's Tenure is stored
       if (id && !vacantNow.has(s.positionId)) vacancies.push({ entityType: "vacancy", op: "close", matchKey: `vacancy:${s.positionId}`, sourceUrl: doc.url, group: GROUP, entityId: id,
-        after: { label: `${s.seat} (${s.state})`, endsOn: sittingFrom.get(s.positionId) ?? null } });
+        after: { label: `${s.seat} (${s.state})`, endsOn: sitting.get(s.positionId) ?? null } });
     });
     return [...persons, ...closes, ...terms, ...vacancies]; // people first: tenures need them
   },
 
   countItems: (doc) => rosterOf(doc).members.length,
 
-  /** A sitting member confirms an open Tenure, an ended one a closed Tenure. */
+  /** A sitting member confirms an open Tenure of the same seat, an ended one a closed Tenure. */
   async checkedScope(doc) {
-    const { tenures } = await stored();
+    const { tenures, seats } = await stored();
     return { entityType: "tenure", rows: rosterOf(doc).members.flatMap((m) => {
       const t = tenures.get(m.id);
-      return t && (m.status === "Sitting") === !t.endDate ? [{ id: t.id, matchKey: matchKeyOf(m.id) }] : [];
+      const confirmed = t && (m.status === "Sitting" ? !t.endDate && seats.get(seatKey(m.state, m.seat))?.positionId === t.positionId : !!t.endDate);
+      return confirmed ? [{ id: t.id, matchKey: matchKeyOf(m.id, t.n) }] : [];
     }) };
   },
 

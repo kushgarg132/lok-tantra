@@ -53,7 +53,9 @@ Runs daily at 02:45. `fetch()` builds one document from four public `sansad.in/a
 - "June 2024" is stored as 2024-06-01 with `startDateApproximate`. A missing or unreadable date goes to review.
 - An unknown State or Constituency stops the run. Add the new spelling to `STATE_ALIASES` or `SEAT_ALIASES` in the adapter.
 - The first import is held by the run guard: approve it by group (§4a), people before Tenures.
-- For the 19th Lok Sabha, change `CURRENT_LS`. The change of House closes far more than 10% of the Tenures, so that run is held too.
+- A member who sits again after a term that ended gets a second term (`<member>:18:2`). A move to another seat waits for review: set the end date of the old term, and the next run proposes the new one.
+- A Vacancy closes the run after the new member's Tenure is stored.
+- For the 19th Lok Sabha, changing `CURRENT_LS` is not enough: the adapter does not close the Tenures of the old House yet. Add that first (Elections, Epic 10).
 
 **Possible duplicates** (`lookalikes()` in `match.ts`, all adapters): a new person waits for review when a stored person has the same name, the same State and Constituency, or a similar name with the same birth date or State. People who already have another id in the same system are skipped, unless the name is the same.
 

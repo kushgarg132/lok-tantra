@@ -46,7 +46,7 @@ export const tenureApplier: EntityApplier = {
     const ext = await tx.externalId.findFirst({ where: { entityType: "tenure", entityId: id }, select: { system: true, value: true } });
     return {
       personId: t.personId, positionId: t.positionId, startDate: ymd(t.startDate), endDate: t.endDate ? ymd(t.endDate) : null,
-      startDateApproximate: t.startDateApproximate, partyName: t.partyName, termNo: t.termNo,
+      startDateApproximate: t.startDateApproximate, mechanism: t.mechanism, partyName: t.partyName, termNo: t.termNo,
       ...(!ext ? {} : ext.system === "wikidata-stmt" ? { statementId: ext.value } : { externalRef: ext }),
     };
   },

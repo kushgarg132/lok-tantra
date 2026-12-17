@@ -39,7 +39,7 @@ const doc = (members = MEMBERS, vacant: Roster["vacant"] = [{ state: "Jammu and 
 const run = (d = doc()) => runAdapter(sansadLs, { now: NOW, docs: [d] });
 const rows = (n: string) => fake.current.rows(n);
 const props = (f: Row = {}) => rows("changeProposal").filter((p) => Object.entries(f).every(([k, v]) => p[k] === v));
-const person = (o: Row) => ({ dateOfBirth: null, stateCode: null, constituency: null, ...o });
+const person = (o: Row & { id: string }) => ({ dateOfBirth: null, stateCode: null, constituency: null, ...o });
 const seed = (o: Record<string, unknown[]> = {}) => { fake.current = fakePrisma({ position: SEATS, ...o } as never); };
 const tenureOf = (id: string) => rows("tenure").find((t) => t.id === rows("externalId").find((e) => e.system === "sansad-ls-term" && e.value === `${id}:18`)?.entityId)!;
 const ymd = (d: unknown) => (d as Date | null)?.toISOString().slice(0, 10) ?? null;
@@ -165,7 +165,47 @@ describe("changes after the first import", () => {
   it("a bye-election fills the seat and closes the Vacancy", async () => {
     await next([...MEMBERS.map((m) => bare(m)), mp("7", "Fresh Winner", "Jammu and Kashmir", "Srinagar", { events: [{ period: "15 Dec 2026", text: "Elected in bye-election to 18th Lok Sabha" }] })], []);
     expect(tenureOf("7")).toMatchObject({ positionId: "pos-sgr", endDate: null });
+    expect(rows("vacancy")[0].endsOn).toBeNull(); // not before the Tenure is stored: it could be waiting for review
+    await next([...MEMBERS.map((m) => bare(m)), bare(mp("7", "Fresh Winner", "Jammu and Kashmir", "Srinagar"))], []);
     expect(rows("vacancy")[0].endsOn).toEqual(new Date("2026-12-15"));
+  });
+
+  it("a Vacancy stays open while the winner waits as a possible duplicate", async () => {
+    rows("person").push(person({ id: "x", name: "Fresh Winer", stateCode: "JK" }));
+    const winner = mp("7", "Fresh Winner", "Jammu and Kashmir", "Srinagar", { events: [{ period: "15 Dec 2026", text: "Elected in bye-election to 18th Lok Sabha" }] });
+    for (const w of [winner, { ...winner, party: "Party C" }]) await next([...MEMBERS.map((m) => bare(m)), w], []);
+    expect(tenureOf("7")).toBeUndefined();
+    expect(rows("vacancy")[0].endsOn).toBeNull();
+  });
+
+  it("a member who now sits for another seat waits for review, and the old term is not confirmed", async () => {
+    const before = tenureOf("1").lastCheckedAt;
+    await next(MEMBERS.map((m) => bare(m, m.id === "1" ? { state: "Jammu and Kashmir", seat: "Srinagar" } : {})), [{ state: "Chhattisgarh", seat: "Raipur" }]);
+    expect(props({ matchKey: "sansad-ls-term:1:18", op: "close" })).toEqual([expect.objectContaining({ status: "NEEDS_REVIEW", failedChecks: ["end_invalid"] })]);
+    expect(props({ matchKey: "vacancy:pos-rpr" })[0].failedChecks).toEqual(["no_start"]);
+    expect(tenureOf("1")).toMatchObject({ endDate: null, lastCheckedAt: before });
+  });
+
+  it("a member who returns to the House gets a second term", async () => {
+    const back = (events: Member["events"]) => next(MEMBERS.map((m) => (m.id === "6" ? { ...m, status: "Sitting", events } : bare(m))), []);
+    await back(MEMBERS[5].events); // seat restored, no new election: a human sets the date
+    expect(props({ matchKey: "sansad-ls-term:6:18:2" })[0]).toMatchObject({ op: "create", failedChecks: ["no_start"] });
+    await back([...MEMBERS[5].events!, { period: "15 Dec 2026", text: "Re-elected to 18th Lok Sabha" }].reverse());
+    const terms = rows("tenure").filter((t) => t.positionId === "pos-sgr").map((t) => [ymd(t.startDate), ymd(t.endDate)]);
+    expect(terms).toEqual([["2024-06-01", "2026-11-03"], ["2026-12-15", null]]);
+    const n = rows("changeProposal").filter((p) => p.entityType === "tenure").length;
+    await next(MEMBERS.map((m) => bare(m, m.id === "6" ? { status: "Sitting" } : {})), []);
+    expect(rows("changeProposal").filter((p) => p.entityType === "tenure")).toHaveLength(n);
+  });
+
+  it("a Vacancy does not take an earlier holder's end when the last end is unknown", async () => {
+    await next(MEMBERS.map((m) => (m.id === "5" ? { ...m, status: "Resigned" } : bare(m))), [{ state: "Jammu and Kashmir", seat: "Srinagar" }, { state: "Maharashtra", seat: "Nanded" }]);
+    expect(props({ matchKey: "vacancy:pos-ndd" })[0]).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["no_start"] });
+  });
+
+  it("every imported change can be undone: vacancy, then terms, then people", async () => {
+    for (const type of ["vacancy", "tenure", "person"]) for (const p of props({ entityType: type })) await undoProposal(p.id as string, "kush");
+    expect([rows("vacancy"), rows("tenure"), rows("person")].map((r) => r.length)).toEqual([0, 0, 0]);
   });
 });
 
@@ -200,6 +240,11 @@ describe("fetch", () => {
     expect(asked()).toBe(1);
     await runAdapter(sansadLs, { now: NOW });
     expect(asked()).toBe(1);
+  });
+
+  it("does not quote a broken response: it can hold a phone number", async () => {
+    http.get.mockResolvedValue({ body: '{"phone":["9800000001",]}' });
+    await expect(sansadLs.fetch()).rejects.toThrow(/^sansad-ls: response is not JSON$/);
   });
 
   it("refuses a partial roster", async () => {
