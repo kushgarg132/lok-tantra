@@ -27,7 +27,7 @@ As Priya, I want every Lok Sabha since the 1st on record, so that I can show how
 | Total | 9,442 | 4,882 (52%) |
 
 - Even the latest seat is not always right: Indira Gandhi is listed under Rajampet for the 7th Lok Sabha.
-- 127 rows of the 1st to 12th have no seat. Birth dates are nearly absent in the 1st and still missing for 201 of 545 members in the 12th.
+- 105 rows of the 1st to 12th have no seat. Birth dates are nearly absent in the 1st and still missing for 201 of 545 members in the 12th.
 - `positionHeld` gives an election year per House for some members, never a seat. It is empty for several older members.
 
 Other sources:
