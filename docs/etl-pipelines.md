@@ -64,7 +64,9 @@ Runs weekly (Sunday 03:15). It reads the rosters of the 1st to the 18th Lok Sabh
 - **No seat, party or Tenure.** `sansad.in` repeats a member's latest seat and party in every earlier House, so both would be wrong. They come from the ECI reports (Story 10.8).
 - It does nothing until at least 90% of the current members are stored, so approve the `sansad-ls` import first. A current member is never created here.
 - The first import is held by the run guard. Its groups are the people already on record and the former members by their last House.
-- About 90 people wait for a single review: they share a name with a stored person or with another member. Two different Parliament ids are never put on one person. If both belong to the same man, approve both; merging is Story 10.6.
+- About 90 people wait for a single review: they share a name with a stored person or with another member. Two different Parliament ids are never put on one person: approving the second fails. When two ids match one stored person in a run, both wait as `possible_duplicate`: pick the stored person for the right one and reject the other; merging is Story 10.6.
+- A House with fewer than 400 members in the answer stops the run. `sansad.in` answers an unknown House with an empty list, which would erase that House from everyone.
+- Undoing a match by name also removes the Parliament id it saved, so the same match is not applied again.
 - The public lists and the search index leave these former members out (`LISTED` in `lib/data/representatives.ts`), because they have no Office, State or party on record yet.
 
 ### `rajya-sabha`: sitting members (Story 8.13)

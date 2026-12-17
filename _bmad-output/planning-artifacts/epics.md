@@ -1282,7 +1282,7 @@ Stories 8.1–8.10 are brownfield foundations the rest of Part II stands on; the
 **As** Aman, **I want** one clear page per Person, **so that** I see their offices and party history with sources.
 **Implements:** CV-FR-9, CV-NFR-1, CV-NFR-3, CV-NFR-8; UX-DR26, UX-DR27, UX-DR28; V8; C4.
 ##### Acceptance Criteria
-1. `GET /api/views/person/:id` returns Person, aliases, Tenures, party history and `provenance` per Fact via `lib/data/person.ts`.
+1. `GET /api/views/person/:id` returns Person, aliases, `lokSabhaTerms` (shown as the Lok Sabhas the person sat in, 8.12), Tenures, party history and `provenance` per Fact via `lib/data/person.ts`.
 2. Route `/p/[slug]` (supersedes D29's `/p/[id]-[slug]`, same URLs) where `slug` = `<id>-<name>` (the id is parsed from the slug; a wrong name part redirects to the canonical slug).
 3. `PersonTemplate` (one layout per Office rank), `ProvenanceLine` on every Fact block without a tap, and `BetaBadge` and `StaleFlag` driven by `freshness()`.
 4. A photo shows only when `fieldProvenance.photo` has a licence, with author and licence shown beside it; otherwise a neutral placeholder.
@@ -1475,7 +1475,7 @@ Stories 8.1–8.10 are brownfield foundations the rest of Part II stands on; the
 1. Adapter `eci-stats` (manual import only) parses the ECI statistical report formats (constituency-wise detailed results, xlsx and PDF tables; the format per year is listed in the story file) with one fixture per format; candidate names and parties go through the allow-list and privacy test.
 2. All Lok Sabha general election results load through it, matched with 10.6.
 3. A 30-row sample is checked against the source and recorded; the duplicate-rate query does not rise.
-4. *(From 8.12.)* Winners of the 1st–17th Lok Sabha become closed Tenures with seat, party and `termNo`, checked against `Person.lokSabhaTerms`.
+4. *(From 8.12.)* Winners of the 1st–17th Lok Sabha become closed Tenures with seat, party and `termNo`, checked against `Person.lokSabhaTerms`. *(From the 8.12 review.)* The people of 8.12 have no State or seat and often no birth date, so a name plus the House number in `lokSabhaTerms` is a matching key; `LISTED` (the public list) is revisited, because every former member then has a Tenure.
 5. *(From 8.12.)* Constituencies that no longer exist (pre-2008 delimitation) become closed PC Jurisdictions and seat Positions with `validTo`; each PC seat Position's `historyFrom` is the earliest Lok Sabha loaded for it.
 
 #### Story 10.9 — Assembly Results History

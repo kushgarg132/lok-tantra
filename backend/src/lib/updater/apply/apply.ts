@@ -26,6 +26,13 @@ export const origin = (url: string) => { try { return new URL(url).origin; } cat
 
 interface Ctx { status: "AUTO_APPLIED" | "APPROVED"; reviewedBy?: string; sourceIds: Map<string, string>; runStarts: Map<string, Date> }
 
+/** Whether the proposal that `p` undoes saved the person's id in the Source. */
+async function savedId(tx: Tx, p: ChangeProposal): Promise<boolean> {
+  const original = p.reviewNote!.slice(UNDO_NOTE.length);
+  const e = await tx.entityEvent.findFirst({ where: { entityId: p.entityId!, payload: { path: ["proposalId"], equals: original } }, select: { payload: true } });
+  return (e?.payload as { mapped?: boolean } | null)?.mapped === true;
+}
+
 async function applyOne(tx: Tx, p: ChangeProposal, ctx: Ctx) {
   // Claim the row first: a concurrent approval of the same proposal finds nothing to claim.
   const claimed = await tx.changeProposal.updateMany({
@@ -55,14 +62,23 @@ async function applyOne(tx: Tx, p: ChangeProposal, ctx: Ctx) {
 
   if (p.op === "delete") await tx.externalId.deleteMany({ where: { entityType: p.entityType, entityId } });
   const hint = p.person as PersonHint | null;
-  if (hint && p.entityType === "person" && p.op !== "delete") {
+  let mapped = false; // this proposal saved the person's id, so its undo removes it
+  if (hint && checkedAt === null && p.op === "update" && await savedId(tx, p)) {
+    await tx.externalId.deleteMany({ where: { entityType: "person", entityId, system: hint.system, value: hint.value } });
+  } else if (hint && p.entityType === "person" && p.op !== "delete") {
     // A rule-2 match, a candidate picked in review, or a new person: rule 1 matches it next time.
     const key = { system_value: { system: hint.system, value: hint.value } };
     const ext = await tx.externalId.findUnique({ where: key, select: { entityType: true, entityId: true } });
     if (ext && (ext.entityType !== "person" || ext.entityId !== entityId)) {
       throw new Error(`ExternalId ${hint.system}:${hint.value} already maps to ${ext.entityType} ${ext.entityId}`);
     }
-    if (!ext) await tx.externalId.create({ data: { entityType: "person", entityId, system: hint.system, value: hint.value } });
+    if (!ext) {
+      // Checked here too: two proposals matched to one person can both wait in the queue, in different runs.
+      const other = await tx.externalId.findFirst({ where: { entityType: "person", entityId, system: hint.system }, select: { value: true } });
+      if (other) throw new Error(`person ${entityId} already has ${hint.system} id ${other.value}`);
+      await tx.externalId.create({ data: { entityType: "person", entityId, system: hint.system, value: hint.value } });
+      mapped = true;
+    }
   }
 
   // Legacy entity-level provenance (deprecated, Story 8.4): still written, never shown.
@@ -72,7 +88,7 @@ async function applyOne(tx: Tx, p: ChangeProposal, ctx: Ctx) {
   } });
   await tx.entityEvent.create({ data: {
     entityType: p.entityType, entityId, eventType: `updater.${p.op}`, source: p.source,
-    payload: { before: before as Prisma.InputJsonValue, after: p.after as Prisma.InputJsonValue, proposalId: p.id, runId: p.runId } as Prisma.InputJsonObject,
+    payload: { before: before as Prisma.InputJsonValue, after: p.after as Prisma.InputJsonValue, proposalId: p.id, runId: p.runId, ...(mapped ? { mapped } : {}) } as Prisma.InputJsonObject,
   } });
   await tx.changeProposal.update({ where: { id: p.id }, data: {
     status: ctx.status, entityId, reviewedBy: ctx.reviewedBy ?? p.reviewedBy,

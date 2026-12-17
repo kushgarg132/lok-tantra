@@ -1,6 +1,6 @@
 # Story 8.12: Lok Sabha History
 
-Status: review
+Status: done
 
 ## Story
 
@@ -66,6 +66,17 @@ Kush answered "continue" on 2026-12-17 to the question that recommended A; A was
 - **For Story 10.6:** 23 groups of one name, one State and no common House in the rosters. Some are one man with two ids at the Source (for example Shree Narayan Das, Darbhanga).
 - Known limit: a current member who waits as a possible duplicate in 8.11 gets `lokSabhaTerms` in the first weekly run after the decision.
 
+### Review Findings (2026-12-17)
+
+- [x] High: a former office holder known only by a Tenure dropped out of the public list. `LISTED` now also accepts anyone with a Tenure.
+- [x] High: an empty answer for one House erased that House from everyone. `fetch()` stops under 400 members.
+- [x] Medium: one person could get two Parliament ids when two proposals waited in different runs. The applier refuses the second.
+- [x] Medium: an undone name match was applied again. Its undo now removes the id it saved. Changes applied before this fix keep the id.
+- [x] Low: of two ids matching one person in a run, only the second was flagged. Both are now.
+- [x] Found while building 8.13: a match by name and State only is now a possible duplicate for a human, not an update.
+- [x] Low: test gaps closed (list filter on Postgres, indexer and photo import, terms rule, birth date, groups, record counts, 10% gate, seat threshold).
+- [x] Decision for 10.8 (House number as a matching key) and the display in 8.14 written into the epics.
+
 ### File List
 
 New: `backend/prisma/migrations/20261217170000_person_lok_sabha_terms/migration.sql`, `backend/src/lib/updater/adapters/sansad-ls-history.ts`, `backend/src/lib/updater/adapters/__tests__/sansad-ls-history.test.ts`
@@ -76,3 +87,4 @@ Modified: `backend/prisma/schema.prisma`, `backend/src/lib/updater/{match,run}.t
 
 - 2026-12-17: Sources checked.
 - 2026-12-17: Option A implemented; status review.
+- 2026-12-17: Review findings fixed; status done.

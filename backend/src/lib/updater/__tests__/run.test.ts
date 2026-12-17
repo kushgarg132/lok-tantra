@@ -204,6 +204,7 @@ describe("applyProposals", () => {
   it("marks a proposal that throws FAILED and still applies the rest", async () => {
     const props = ["p1", "p2", "p1"].map((id, i) => ({ ...upd(String(i), "x", { photoUrl: `https://img/${i}` }), entityId: id }));
     props[1] = { ...props[1], after: { notAField: 1 } };
+    props[2] = { ...props[2], person: props[0].person }; // one person, one id
     const r = await runAdapter(testAdapter([doc("a", props)], { active: 0, total: 100 }));
     expect(r.counts).toMatchObject({ applied: 2, failed: 1, review: 0 });
     const rows = fake.current.rows("changeProposal");

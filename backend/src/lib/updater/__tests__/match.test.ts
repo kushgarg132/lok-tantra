@@ -84,7 +84,7 @@ describe("lookalikes (Story 8.11)", () => {
 
   it("finds the same seat, and a similar name with the same birth date or State", () => {
     expect(ids(hint(), [
-      row("seat", "N. J. Gadkari", { stateCode: "MH", constituency: "Nagpur" }), row("seat2", "Vilas Muttemwar", { stateCode: "MH", constituency: "Nagpur" }), row("state", "Nitin Gadkari", { stateCode: "MH" }),
+      row("seat", "N. J. Gadkari", { stateCode: "MH", constituency: "Nagpur" }), row("seat2", "Vilas Muttemwar", { stateCode: "MH", constituency: "Nagpur" }), row("seat3", "Nitish Kumar", { stateCode: "MH", constituency: "Nagpur" }), row("state", "Nitin Gadkari", { stateCode: "MH" }),
       row("dob", "Nitin Gadkari", { dateOfBirth: new Date("1957-05-27") }), row("no", "Sharad Pawar", { stateCode: "MH" }), row("far", "Nitin Gadkari", { stateCode: "BR" }),
     ])).toEqual(["seat", "state", "dob"]);
   });

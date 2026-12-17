@@ -7,7 +7,7 @@ import { loadSuppressions, notHidden, withSuppression, withNested } from "@/lib/
  * People the lists and search show: not the former members imported only with the Lok Sabhas they sat in (Story 8.12),
  * who have no Office, State or party on record yet.
  */
-export const LISTED = { OR: [{ lokSabhaTerms: { isEmpty: true } }, { lokSabhaTerms: { has: CURRENT_LS } }, { chamber: { not: null } }, { designation: { not: null } }] };
+export const LISTED = { OR: [{ lokSabhaTerms: { isEmpty: true } }, { lokSabhaTerms: { has: CURRENT_LS } }, { chamber: { not: null } }, { designation: { not: null } }, { tenures: { some: {} } }] };
 
 const LIST_SELECT = {
   id: true, name: true, designation: true, state: true, constituency: true,

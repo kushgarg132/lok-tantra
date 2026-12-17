@@ -15,6 +15,9 @@ export interface Former { id: string; name: string; nameHi: string | null; dob: 
 /** `pending`: members of the current House that `sansad-ls` has not stored yet. It creates them, not this adapter. */
 export interface History { members: Former[]; pending: string[] }
 
+/** Every real roster has 524 to 590 members. */
+const MIN_MEMBERS = 400;
+
 const historyOf = (doc: RawDoc) => JSON.parse(doc.body) as History;
 /** Review groups by the member's latest House, each small enough to approve and undo in one request. */
 const groupOf = (terms: number[]) => { const last = terms[terms.length - 1]; return last <= 6 ? "Last sat in the 1st-6th Lok Sabha" : last <= 12 ? "Last sat in the 7th-12th Lok Sabha" : "Last sat in the 13th-17th Lok Sabha"; };
@@ -34,7 +37,13 @@ export const sansadLsHistory: SourceAdapter = {
 
   async fetch(): Promise<RawDoc[]> {
     const mapped = await mappedIds();
-    const current = await roster("en");
+    const house = async (ls: number) => {
+      const rows = await roster("en", ls);
+      // sansad.in answers an unknown or broken House with an empty list: it would erase that House from everyone.
+      if (rows.length < MIN_MEMBERS) throw new Error(`sansad-ls-history: only ${rows.length} members for Lok Sabha ${ls}`);
+      return rows;
+    };
+    const current = await house(CURRENT_LS);
     const pending = current.map((m) => String(m.mpsno)).filter((id) => !mapped.has(id)).sort();
     // Before the current members are approved, their stored namesakes would all be flagged as possible duplicates here.
     if (pending.length > current.length / 10) {
@@ -43,7 +52,7 @@ export const sansadLsHistory: SourceAdapter = {
     }
     const members = new Map<string, Former>();
     for (let ls = 1; ls <= CURRENT_LS; ls++) {
-      const en: Raw[] = ls === CURRENT_LS ? current : await roster("en", ls);
+      const en: Raw[] = ls === CURRENT_LS ? current : await house(ls);
       const hi = hindiNames(await roster("hi", ls));
       for (const m of en) {
         const id = String(m.mpsno);

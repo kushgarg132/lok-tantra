@@ -20,6 +20,12 @@ describe("person rules", () => {
     expect(validate(prop({ dateOfBirth: "1889-11-14" }), { now })).toEqual([]);
   });
 
+  it("Lok Sabha numbers are whole, in range, sorted and not repeated", () => {
+    const check = (lokSabhaTerms: unknown) => validate(prop({ lokSabhaTerms }), { now });
+    expect([check([1, 5, 18]), check([0]), check([5, 5]), check([5, 1]), check(["5"]), check("5")])
+      .toEqual([[], ...Array(5).fill(["terms_invalid"])]);
+  });
+
   it("rejects a non-object after and an adapter delete", () => {
     expect(validate({ ...prop({}), after: null as never }, { now })).toEqual(["after_invalid"]);
     expect(validate({ ...prop({}), after: [] as never }, { now })).toEqual(["after_invalid"]);

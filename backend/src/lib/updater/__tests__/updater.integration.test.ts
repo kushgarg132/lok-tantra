@@ -65,6 +65,23 @@ describe.skipIf(!url)("updater against a real Postgres", () => {
     expect(await prisma.externalId.count({ where: { entityId: person.id } })).toBe(0);
   });
 
+  it("Story 8.12: the representatives list leaves out former members with nothing but their Lok Sabhas", async () => {
+    const { listRepresentatives } = await import("@/lib/data/representatives");
+    const inst = await prisma.institution.create({ data: { slug: "it-inst", name: "IT Inst", type: "x", branch: "x", level: "central", description: "x" } });
+    const pos = await prisma.position.create({ data: { title: "IT Office", institutionId: inst.id, layer: "UNION", tier: "A" } });
+    const add = (name: string, o = {}) => prisma.person.create({ data: { name, ...o } });
+    await add("IT L former", { lokSabhaTerms: [5] });
+    await add("IT L current", { lokSabhaTerms: [5, 18] });
+    await add("IT L none");
+    await add("IT L minister", { lokSabhaTerms: [5], designation: "Minister" });
+    await add("IT L office holder", { lokSabhaTerms: [5], tenures: { create: { positionId: pos.id, startDate: new Date("1970-01-01") } } });
+    const { rows, total } = await listRepresentatives({ name: { startsWith: "IT L " } }, 10, 0);
+    expect([total, rows.map((r: { name: string }) => r.name)]).toEqual([4, ["IT L current", "IT L minister", "IT L none", "IT L office holder"]]);
+    await prisma.person.deleteMany({ where: { name: { startsWith: "IT L " } } });
+    await prisma.position.delete({ where: { id: pos.id } });
+    await prisma.institution.delete({ where: { id: inst.id } });
+  });
+
   it("Story 8.10: a held group is spot-checked, bulk-approved and undone as one batch", async () => {
     const { listHeldRuns, listProposals, approve, reject } = await import("../review");
     const { drawSpotCheck } = await import("../spot-check");
