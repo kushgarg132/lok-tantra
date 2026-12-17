@@ -199,7 +199,7 @@ const FACT_READERS: Record<string, Check> = {
   "parties.getPartyWithMembers": { visible: [() => parties.getPartyWithMembers("V")], hidden: [() => parties.getPartyWithMembers("H")] },
   "parties.listParties": { visible: [() => parties.listParties(10, 0)] },
   "parties.getPartiesForView": { visible: [() => parties.getPartiesForView()] },
-  "person.getPersonView": { visible: [() => person_.getPersonView("v-person")], hidden: [() => person_.getPersonView("h-person")], absentKeys: ["photoUrl"] },
+  "person.getPersonView": { visible: [() => person_.getPersonView("v-person")], hidden: [() => person_.getPersonView("h-person")] }, // field hides: person-view.test.ts
   "profiles.getOfficeProfile": {
     visible: [() => profiles.getOfficeProfile("v-pos", D), () => profiles.getOfficeProfile("v-inst", D)],
     hidden: [() => profiles.getOfficeProfile("h-pos", D), () => profiles.getOfficeProfile("h-inst", D)],

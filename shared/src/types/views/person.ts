@@ -17,7 +17,8 @@ export type PersonTenure = {
   provenance: Provenance | null;
 };
 
-export type PersonPartySpell = { id: string; party: string; from: string; fromApproximate: boolean; to: string | null; provenance: Provenance | null };
+/** `sources`: one per Source behind the joined terms; empty for the party table, which has none. */
+export type PersonPartySpell = { id: string; party: string; from: string; fromApproximate: boolean; to: string | null; sources: Provenance[] };
 
 /** GET /api/views/person/:id (Story 8.14). Lists are latest first. */
 export type PersonView = {
@@ -27,7 +28,7 @@ export type PersonView = {
   aliases: { name: string; lang: string }[];
   dateOfBirth: SourcedField<string> | null;
   lokSabhaTerms: SourcedField<number[]> | null;
-  photo: { url: string; licence: string; author: string | null; page: string } | null; // only with a known licence (V8)
+  photo: { url: string; licence: string; author: string | null; page: string } | null; // only with a known licence (V8) and https addresses
   rank: PositionLayer | null; // Layer of the latest Office; null without one
   tenures: PersonTenure[];
   partyHistory: PersonPartySpell[];

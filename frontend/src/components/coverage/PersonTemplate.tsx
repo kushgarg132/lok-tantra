@@ -6,7 +6,7 @@ import type { PersonView } from "@/types/views/person";
 import { focusRing, labelCaps } from "@/components/ui/focus";
 import { t, type MessageKey } from "@/lib/i18n";
 import { BetaBadge, StaleFlag } from "./badges";
-import { formatDate, ordinal } from "./format";
+import { formatDate, ordinal, safeHref } from "./format";
 import { ProvenanceLine } from "./ProvenanceLine";
 
 type Section = "offices" | "lokSabhas" | "parties" | "candidates" | "affidavits" | "activity";
@@ -48,7 +48,7 @@ function content(section: Section, p: PersonView): ReactNode {
       <li key={x.id} className={item}>
         <p className="m-0 font-semibold">{x.party}</p>
         <p className="m-0">{period(x.from, x.fromApproximate, x.to)}</p>
-        <ProvenanceLine provenance={x.provenance} />
+        {x.sources.length ? x.sources.map((s) => <ProvenanceLine key={s.source.id} provenance={s} />) : <ProvenanceLine provenance={null} />}
       </li>
     ))}</ul>
   );
@@ -61,11 +61,12 @@ export function PersonTemplate({ person: p }: { person: PersonView }) {
     <article className="mx-auto max-w-3xl px-4 py-8 font-body text-ink md:py-12">
       <header className="flex flex-col gap-4 sm:flex-row">
         <figure className="m-0 w-32 shrink-0">
+          {/* unoptimized: the photo comes straight from its https host; next/image would throw on a host outside remotePatterns. */}
           {p.photo ? (
             <>
-              <Image preload src={p.photo.url} alt={t("person.photoOf", { name: p.name.value })} width={128} height={160} className="h-40 w-32 rounded-card border border-line-soft object-cover" />
+              <Image preload unoptimized src={p.photo.url} alt={t("person.photoOf", { name: p.name.value })} width={128} height={160} className="h-40 w-32 rounded-card border border-line-soft object-cover" />
               <figcaption className="mt-1 text-xs text-ink-muted">
-                {p.photo.author ?? t("person.authorNotStated")}, <a href={p.photo.page} className={`text-ink-muted underline ${focusRing}`}>{p.photo.licence}</a>
+                {p.photo.author ?? t("person.authorNotStated")}, <a href={safeHref(p.photo.page)} className={`text-ink-muted underline ${focusRing}`}>{p.photo.licence}</a>
               </figcaption>
             </>
           ) : (

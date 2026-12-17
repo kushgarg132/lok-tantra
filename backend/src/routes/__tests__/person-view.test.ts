@@ -33,13 +33,28 @@ describe("getPersonView", () => {
     const p = await view();
     expect(p.name).toEqual({ value: "Asha Verma", provenance: {
       source: { id: "s1", publisher: "Lok Sabha Secretariat", url: "https://sansad.in", licence: "licence not stated" }, sourceUpdated: null, lastChecked: "2026-12-16T00:00:00.000Z" } });
-    expect(p).toMatchObject({ slug: "p1-asha-verma", dateOfBirth: { value: "1960-02-03", provenance: null }, lokSabhaTerms: { value: [18, 16] }, aliases: [{ name: "आशा वर्मा", lang: "hi" }], rank: null, partyHistory: [] });
+    expect(p).toMatchObject({ slug: "p1-asha-verma", dateOfBirth: null, lokSabhaTerms: { value: [18, 16] }, aliases: [{ name: "आशा वर्मा", lang: "hi" }], rank: null, partyHistory: [] });
+  });
+
+  it("shows a date of birth only with its Source", async () => {
+    const f = { sourceId: "s1", sourceUpdated: null, lastChecked: "2026-12-16T00:00:00.000Z" };
+    expect((await view({ fieldProvenance: { dateOfBirth: f } })).dateOfBirth).toMatchObject({ value: "1960-02-03", provenance: { lastChecked: f.lastChecked } });
+    expect((await view({ fieldProvenance: { dateOfBirth: { ...f, sourceId: "gone" } } })).dateOfBirth).toBeNull();
+  });
+
+  it("an unreadable date in fieldProvenance means no provenance, not a 500", async () => {
+    const p = await view({ fieldProvenance: { name: { sourceId: "s1", sourceUpdated: "soon", lastChecked: "garbage" } } });
+    expect(p.name).toEqual({ value: "Asha Verma", provenance: null });
   });
 
   it("shows a photo only with a known licence", async () => {
     const photo = (licence: string) => ({ fieldProvenance: { photo: { sourceId: "s1", sourceUpdated: null, lastChecked: "2026-12-16", licence, author: "A. Photographer", url: "https://commons/x" } } });
     expect([(await view()).photo, (await view(photo("unknown"))).photo, (await view(photo(""))).photo]).toEqual([null, null, null]);
     expect((await view(photo("CC BY-SA 4.0"))).photo).toEqual({ url: "https://img/x.jpg", licence: "CC BY-SA 4.0", author: "A. Photographer", page: "https://commons/x" });
+    expect((await view({ ...photo("CC BY-SA 4.0"), photoUrl: "http://img/x.jpg" })).photo).toBeNull();
+    const js = photo("CC BY-SA 4.0");
+    js.fieldProvenance.photo.url = "javascript:alert(1)";
+    expect((await view(js)).photo).toBeNull();
   });
 
   it("flags an Office not confirmed in time, never an ended one; hides our seat number", async () => {
@@ -54,6 +69,14 @@ describe("getPersonView", () => {
     expect((await view({ tenures: [ten("a", "2022-01-01", null, { position, lastCheckedAt: new Date("2026-01-01") })] })).tenures).toEqual([]);
   });
 
+  it("leaves out an Office whose Position or Institution, or a field it needs, is hidden", async () => {
+    const tenures = [ten("a", "2022-01-01", null)];
+    for (const [entityType, entityId, field] of [["Position", "pos", "*"], ["Position", "pos", "title"], ["Institution", "rs", "name"]]) {
+      db.suppressions.mockResolvedValue([{ entityType, entityId, field }]);
+      expect((await view({ tenures })).tenures, `${entityType}.${field}`).toEqual([]);
+    }
+  });
+
   it("joins consecutive terms with one party, keeps a return to an old party apart", async () => {
     const p = await view({ tenures: [
       ten("e", "2024-01-01", null), ten("d", "2019-01-01", "2023-12-31", { partyName: "Party B" }), ten("c", "2014-06-01", "2018-01-01", { partyName: null }),
@@ -62,17 +85,35 @@ describe("getPersonView", () => {
     expect(p.partyHistory.map((x) => [x.party, x.from, x.to])).toEqual([["Party A", "2024-01-01", null], ["Party B", "2019-01-01", "2023-12-31"], ["Party A", "2009-01-01", "2018-12-31"]]);
   });
 
-  it("falls back to the party table, without a Source", async () => {
-    const p = await view({ partyHistory: [{ id: "h", validFrom: new Date("2000-01-01"), validTo: null, party: { id: "x", name: "Party X" } }] });
-    expect(p.partyHistory).toEqual([{ id: "h", party: "Party X", from: "2000-01-01", fromApproximate: false, to: null, provenance: null }]);
+  it("a gap starts a new spell; another party's term in between does not split one; every Source is listed", async () => {
+    const other = { ...src, id: "s2", publisher: "Rajya Sabha Secretariat" };
+    const p = await view({ tenures: [
+      ten("d", "2020-01-01", "2024-12-31"), ten("c", "2016-01-01", "2017-01-01", { partyName: "Alliance" }),
+      ten("b", "2014-06-20", "2019-06-01", { source: other }), ten("a", "2009-06-01", "2014-06-01"),
+    ] });
+    expect(p.partyHistory.map((x) => [x.party, x.from, x.to, x.sources.map((s) => s.source.id)])).toEqual([
+      ["Party A", "2020-01-01", "2024-12-31", ["s1"]], ["Alliance", "2016-01-01", "2017-01-01", ["s1"]], ["Party A", "2009-06-01", "2019-06-01", ["s1", "s2"]],
+    ]);
   });
 
-  it.each(["dateOfBirth", "lokSabhaTerms", "photoUrl", "aliases", "fieldProvenance"])("a hidden %s leaves the page standing", async (field) => {
+  it("falls back to the party table, without a Source", async () => {
+    const p = await view({ partyHistory: [{ id: "h", validFrom: new Date("2000-01-01"), validTo: null, party: { id: "x", name: "Party X" } }] });
+    expect(p.partyHistory).toEqual([{ id: "h", party: "Party X", from: "2000-01-01", fromApproximate: false, to: null, sources: [] }]);
+  });
+
+  it.each(["dateOfBirth", "lokSabhaTerms", "photoUrl", "aliases", "fieldProvenance"])("a hidden %s is left out and the page stands", async (field) => {
+    // Every field shows before the hide: a licensed photo and a sourced birth date.
+    const f = { sourceId: "s1", sourceUpdated: null, lastChecked: "2026-12-16T00:00:00.000Z" };
+    const full = { fieldProvenance: { name: f, dateOfBirth: f, photo: { ...f, licence: "CC BY-SA 4.0", author: null, url: "https://commons/x" } } };
+    const before = await view(full);
+    expect([before.dateOfBirth, before.lokSabhaTerms, before.photo, before.name.provenance].every(Boolean)).toBe(true);
     db.suppressions.mockResolvedValue([{ entityType: "Person", entityId: "p1", field }]);
-    const p = await view();
+    const p = await view(full);
     expect(p.name.value).toBe("Asha Verma");
     if (field === "dateOfBirth" || field === "lokSabhaTerms") expect(p[field]).toBeNull();
     if (field === "aliases") expect(p.aliases).toEqual([]);
+    if (field === "photoUrl") expect(p.photo).toBeNull();
+    if (field === "fieldProvenance") expect([p.name.provenance, p.dateOfBirth, p.photo]).toEqual([null, null, null]);
   });
 });
 

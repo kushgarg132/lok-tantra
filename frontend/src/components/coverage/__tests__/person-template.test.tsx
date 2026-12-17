@@ -27,7 +27,7 @@ describe("PersonTemplate", () => {
   it("shows Source and check date on every Fact, without a control to open", () => {
     const html = render({
       rank: "PARLIAMENT", tenures: [tenure], dateOfBirth: { value: "1960-02-03", provenance }, lokSabhaTerms: { value: [18, 2], provenance },
-      partyHistory: [{ id: "t", party: "Party A", from: "2024-06-04", fromApproximate: false, to: null, provenance: null }],
+      partyHistory: [{ id: "t", party: "Party A", from: "2024-06-04", fromApproximate: false, to: null, sources: [] }],
     });
     expect(html.match(/we checked: 16 Dec 2026/g)).toHaveLength(4); // name, birth date, Office, Lok Sabhas
     expect(html).toContain("Source: not available"); // the party has none
@@ -50,6 +50,14 @@ describe("PersonTemplate", () => {
     const html = render({ photo: { url: "https://img/x.jpg", licence: "CC BY-SA 4.0", author: "A. Photographer", page: "https://commons/x" } });
     expect(html).toContain('alt="Photo of Asha Verma"');
     expect(html).toMatch(/A\. Photographer, <a href="https:\/\/commons\/x"[^>]*>CC BY-SA 4\.0/);
+  });
+
+  it("a joined party spell lists each Source; a stored javascript: address is never a link", () => {
+    const other = { ...provenance, source: { ...provenance.source, id: "s2", publisher: "Rajya Sabha Secretariat", url: "javascript:alert(1)" } };
+    const html = render({ partyHistory: [{ id: "x", party: "Party A", from: "2009-06-01", fromApproximate: false, to: null, sources: [provenance, other] }] });
+    expect(html).toContain("Lok Sabha Secretariat");
+    expect(html).toContain("Rajya Sabha Secretariat");
+    expect(html).not.toContain("javascript:");
   });
 });
 

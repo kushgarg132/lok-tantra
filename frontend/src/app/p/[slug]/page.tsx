@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { coveragePublic } from "@shared/flags";
 import { PersonTemplate } from "@/components/coverage/PersonTemplate";
 import { coverageGet } from "@/lib/api/coverage";
@@ -29,6 +29,6 @@ export default async function PersonPage({ params }: Params) {
   const { slug } = await params;
   const person = await load(slug);
   if (!person) notFound();
-  if (slug !== person.slug) redirect(`/p/${person.slug}`);
+  if (slug !== person.slug) permanentRedirect(`/p/${person.slug}`);
   return <PersonTemplate person={person} />;
 }

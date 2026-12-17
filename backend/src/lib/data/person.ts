@@ -2,10 +2,13 @@ import { prisma } from "@/lib/db";
 import { buildProvenance } from "@/lib/data/provenance";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { freshness } from "@shared/freshness";
-import type { FieldProvenance } from "@/types/provenance";
+import { GAP_DAYS } from "@/lib/updater/coverage";
+import type { FieldProvenance, Provenance } from "@/types/provenance";
 import type { PersonPartySpell, PersonTenure, PersonView, SourcedField } from "@/types/views/person";
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+const https = (u: string | null | undefined): u is string => !!u && /^https:\/\//i.test(u);
 const SOURCE = { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true } as const;
 
 /** `<id>-<name>`: the id decides, the name is for people. A name without Latin letters leaves the id alone. */
@@ -14,16 +17,24 @@ export function personSlug(id: string, name: string): string {
   return words ? `${id}-${words}` : id;
 }
 
-/** Party per stretch of consecutive Tenures: a minister's seat and Office with one party are one spell. Input and output are latest first. */
+/**
+ * Party spells from the Tenures (input latest first, output latest first). Terms of one party join when the next starts
+ * within GAP_DAYS of the spell's end (a House ends, the next begins); a longer gap starts a new spell. A term of another
+ * party in between (a minister's post, an alliance label) does not split a spell. A joined spell lists every Source.
+ */
 function partySpells(tenures: PersonTenure[]): PersonPartySpell[] {
+  const latest = new Map<string, PersonPartySpell>();
   const out: PersonPartySpell[] = [];
   for (const t of [...tenures].reverse()) {
     if (!t.party) continue;
-    const last = out[out.length - 1];
-    if (last?.party === t.party) {
-      if (last.to !== null && (t.endDate === null || t.endDate > last.to)) Object.assign(last, { to: t.endDate, provenance: t.provenance });
+    const spell = latest.get(t.party);
+    if (spell && (spell.to === null || days(spell.to, t.startDate) <= GAP_DAYS)) {
+      if (spell.to !== null && (t.endDate === null || t.endDate > spell.to)) spell.to = t.endDate;
+      if (t.provenance && !spell.sources.some((x) => x.source.id === t.provenance!.source.id)) spell.sources.push(t.provenance);
     } else {
-      out.push({ id: t.id, party: t.party, from: t.startDate, fromApproximate: t.startDateApproximate, to: t.endDate, provenance: t.provenance });
+      const next = { id: t.id, party: t.party, from: t.startDate, fromApproximate: t.startDateApproximate, to: t.endDate, sources: t.provenance ? [t.provenance] : [] };
+      latest.set(t.party, next);
+      out.push(next);
     }
   }
   return out.reverse();
@@ -55,12 +66,14 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
   if (!person) return null;
 
   const tenures = withSuppression(s, "Tenure", person.tenures ?? []).flatMap((t): PersonTenure[] => {
-    const { position: p } = t;
-    if (s.has("Position", p.id) || s.has("Institution", p.institution.id)) return [];
+    // A hidden Position or Institution, or a hidden field the row needs, leaves the Office out.
+    const p = withSuppression(s, "Position", t.position);
+    const inst = p && withSuppression(s, "Institution", p.institution);
+    if (!p || !inst || p.title == null || p.layer == null || inst.name == null) return [];
     const age = freshness(p.layer, p.tier, t.lastCheckedAt, now);
     if (t.endDate === null && age === "hidden") return [];
     return [{
-      id: t.id, institution: p.institution.name, layer: p.layer,
+      id: t.id, institution: inst.name, layer: p.layer,
       title: p.title.replace(/ \(seat \d+\)$/, ""), // a Rajya Sabha seat number is a slot of ours, not a fact (Story 8.3)
       party: t.partyName, termNo: t.termNo, startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate,
       endDate: t.endDate ? ymd(t.endDate) : null,
@@ -72,22 +85,25 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
   const fp = (person.fieldProvenance ?? {}) as FieldProvenance;
   const sourceIds = [fp.name, fp.dateOfBirth, fp.lokSabhaTerms].flatMap((f) => (f ? [f.sourceId] : []));
   const sources = new Map((sourceIds.length ? await prisma.source.findMany({ where: { id: { in: sourceIds } }, select: SOURCE }) : []).map((x) => [x.id, x]));
-  const sourced = <T>(value: T, f: FieldProvenance["name"]): SourcedField<T> => ({
-    value, provenance: f ? buildProvenance(sources.get(f.sourceId) ?? null, f.sourceUpdated ? new Date(f.sourceUpdated) : null, new Date(f.lastChecked)) : null,
-  });
+  // The JSON column is not validated: an unreadable date means no provenance, not a 500.
+  const date = (v: string | null | undefined) => { const d = v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) ? d : null; };
+  const provenanceOf = (f: FieldProvenance["name"]): Provenance | null =>
+    f ? buildProvenance(sources.get(f.sourceId) ?? null, date(f.sourceUpdated), date(f.lastChecked)) : null;
+  const sourced = <T>(value: T, f: FieldProvenance["name"]): SourcedField<T> => ({ value, provenance: provenanceOf(f) });
 
   const spells = partySpells(tenures);
   const stored = (person.partyHistory ?? []).flatMap((h): PersonPartySpell[] => {
     const party = withSuppression(s, "PoliticalParty", h.party);
-    return party ? [{ id: h.id, party: party.name, from: ymd(h.validFrom), fromApproximate: false, to: h.validTo ? ymd(h.validTo) : null, provenance: null }] : [];
+    return party ? [{ id: h.id, party: party.name, from: ymd(h.validFrom), fromApproximate: false, to: h.validTo ? ymd(h.validTo) : null, sources: [] }] : [];
   });
   return {
     id: person.id, slug: personSlug(person.id, person.name),
     name: sourced(person.name, fp.name),
     aliases: (person.aliases ?? []).filter((a) => a.name !== person.name),
-    dateOfBirth: person.dateOfBirth ? sourced(ymd(person.dateOfBirth), fp.dateOfBirth) : null,
+    // A date of birth only with its Source: the seeded ones have none (as with the seeded assets and cases).
+    dateOfBirth: person.dateOfBirth && provenanceOf(fp.dateOfBirth) ? sourced(ymd(person.dateOfBirth), fp.dateOfBirth) : null,
     lokSabhaTerms: person.lokSabhaTerms?.length ? sourced([...person.lokSabhaTerms].sort((a, b) => b - a), fp.lokSabhaTerms) : null,
-    photo: person.photoUrl && fp.photo?.licence && fp.photo.licence !== "unknown"
+    photo: https(person.photoUrl) && https(fp.photo?.url) && fp.photo?.licence && fp.photo.licence !== "unknown"
       ? { url: person.photoUrl, licence: fp.photo.licence, author: fp.photo.author, page: fp.photo.url } : null,
     rank: (tenures.find((t) => t.endDate === null) ?? tenures[0])?.layer ?? null,
     tenures,

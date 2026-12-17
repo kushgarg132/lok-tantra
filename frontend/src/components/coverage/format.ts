@@ -8,3 +8,6 @@ export function ordinal(n: number): string {
   const suffix = n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
   return `${n}${suffix}`;
 }
+
+/** An address safe for href: http(s) only, so a stored `javascript:` value is never a live link. */
+export const safeHref = (url: string): string | undefined => (/^https?:\/\//i.test(url) ? url : undefined);

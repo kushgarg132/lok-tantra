@@ -1,6 +1,6 @@
 # Story 8.14: Person Page
 
-Status: review
+Status: done
 
 ## Story
 
@@ -16,6 +16,20 @@ As in `epics.md`, Story 8.14 (1 to 7).
 - [x] `getPersonView` and `GET /api/views/person/:id`, suppression contract extended (AC 1, 7)
 - [x] `/p/[slug]` with redirect to the canonical slug (AC 2)
 - [x] `PersonTemplate`, `ProvenanceLine`, `BetaBadge`, `StaleFlag` (AC 3, 4, 5)
+
+### Review Findings
+
+- [x] [Review][Decision] Date of birth shown without a Source — resolved: shown only with its Source (Kush, 2026-12-17). all 137 people with a date of birth in production have no `fieldProvenance.dateOfBirth`, so the page shows it with "Source: not available". The seeded `assets` and `criminalCases` were left out for the same reason (no filing behind them).
+- [x] [Review][Decision] Party spells join across gaps and overlaps — resolved: terms join only within `GAP_DAYS` (30); another party's term in between does not split a spell; a joined spell lists every Source (`sources`) (Kush, 2026-12-17). `partySpells` extends a spell over any gap (A 2009–13, no party 2013–20, A 2020–24 shows as one A spell 2009–24), an overlapping Tenure under another label splits it (A, B, A), and a joined spell keeps only the latest Tenure's Source while `from` comes from the earliest.
+- [x] [Review][Patch] A malformed `fieldProvenance` date gives a 500: `new Date(f.lastChecked)` Invalid Date reaches `toISOString()` [backend/src/lib/data/person.ts:61]
+- [x] [Review][Patch] A photo on a host outside `images.remotePatterns`, or on `http:`, makes `next/image` throw and the whole page 500 [frontend/src/components/coverage/PersonTemplate.tsx:64]
+- [x] [Review][Patch] `source.url` and `photo.page` go into `href` unchecked; a `javascript:` value is a live link [frontend/src/components/coverage/ProvenanceLine.tsx:15]
+- [x] [Review][Patch] Field-level suppressions on Position and Institution are not applied (only whole-row hides are checked) [backend/src/lib/data/person.ts:56]
+- [x] [Review][Patch] The hidden `photoUrl` and `fieldProvenance` tests assert nothing that would catch a leak (fixture has no `fp.photo`; `absentKeys: ["photoUrl"]` is a key the view never emits) [backend/src/routes/__tests__/person-view.test.ts]
+- [x] [Review][Patch] No frontend test for the page guard: `notFound` without a session, the canonical redirect, and the middleware `X-Robots-Tag` (AC 6, AC 2) [frontend/src/app/p/[slug]/page.tsx]
+- [x] [Review][Patch] The canonical redirect is a 307; use `permanentRedirect` [frontend/src/app/p/[slug]/page.tsx:32]
+- [x] [Review][Defer] "Current" means `endDate === null`: a future start reads "– present" and sets the rank, a future end reads as ended [backend/src/lib/data/person.ts:55] — deferred, no such rows today (0 of the Tenures)
+- [x] [Review][Defer] An id with a hyphen is unreachable at `/p/<id>-<name>` (`slug.split("-")[0]`) [frontend/src/app/p/[slug]/page.tsx:16] — deferred, all 203 Person ids are cuids
 
 ## Dev Agent Record
 
@@ -43,3 +57,4 @@ Modified: `backend/src/lib/auth/guard.ts`, `backend/src/routes/views/index.ts`, 
 ## Change Log
 
 - 2026-12-17: Implemented; status review.
+- 2026-12-17: Code review (Blind Hunter, Edge Case Hunter, Acceptance Auditor): 2 decisions and 7 patches applied, 2 deferred; status done.

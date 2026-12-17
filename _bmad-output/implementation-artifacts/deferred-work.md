@@ -220,3 +220,8 @@
 ## Deferred from: code review of 8-8-manual-import-and-run-guards (2026-12-17)
 
 - An import marks the Tenures it confirms as checked at the import time (`Tenure.lastCheckedAt`, `Source.lastFetchedAt`), even when the file was saved long before, so freshness can read newer than it is. Needs a "file saved on" field on the import form; matters once imports feed public freshness labels.
+
+## Deferred from: code review of 8-14-person-page (2026-12-17)
+
+- The Person view treats a Tenure as current when `endDate` is null. A future `startDate` shows "– present" and sets the page's rank; a future `endDate` (scheduled retirement) shows as ended and is never flagged stale. No such rows today; compare against `now` when feeds store announced terms.
+- `/p/[slug]` takes the id as `slug.split("-")[0]`, so an id containing `-` cannot be reached. All Person ids are cuids today; revisit if hand-seeded ids appear.
