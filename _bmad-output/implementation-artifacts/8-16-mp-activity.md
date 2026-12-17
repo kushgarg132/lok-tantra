@@ -147,7 +147,7 @@ Claude Opus 5.5
 - `mp_note` is never stored: reduced to a note code and the period. `fetch()` keeps 11 columns (no age, gender, education).
 - Person page: a House without a feed (no 18th Lok Sabha Tenure) shows `copy.notPublished`; an 18th Lok Sabha member without stored figures shows "not available".
 - Rehearsal (live fetch + parse against the live DB, read only, 2026-12-17, after deploy): 545 rows; 61 not reported (58 minister, 1 Speaker, 1 Leader of Opposition, 1 other); period 2024-06-24 to 2026-12-03; 0 matched, because the 8.11 Lok Sabha Tenures are still in the Review Queue. A full copy rehearsal with 8.11 approved was not done.
-- Seat check instead: 12 of 545 PRS seats did not map to the 543 seeded PCs (spellings and the Dadra UT name). Added 10 seat aliases and 1 State alias to `sansad-ls.ts`; re-check after the fix below.
+- Seat check instead: 12 of 545 PRS seats did not map to the 543 seeded PCs (spellings and the Dadra UT name). Added 10 seat aliases and 1 State alias to `sansad-ls.ts`; after redeploy all 545 rows map to a seeded PC.
 - Pre-migration backup: `~/backups/loktantra/loktantra-20261217-183638-pre-8-16.dump`.
 
 ### File List
