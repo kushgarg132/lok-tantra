@@ -9,6 +9,7 @@ const m = vi.hoisted(() => {
     getAuditStats:     vi.fn(),
     getScraperHealth:  vi.fn(),
     getDataFreshness:  vi.fn(),
+    getCoverage:       vi.fn(),
     evaluateAlerts:    vi.fn(),
     getRecentAlerts:   vi.fn(),
     getMultiCounters:  vi.fn(),
@@ -33,6 +34,7 @@ vi.mock("@/lib/updater/review", () => ({
 }));
 vi.mock("@/lib/observability/scraper-run", () => ({ getScraperHealth: m.getScraperHealth }));
 vi.mock("@/lib/observability/freshness", () => ({ getDataFreshness: m.getDataFreshness }));
+vi.mock("@/lib/data/coverage", () => ({ getCoverage: m.getCoverage }));
 vi.mock("@/lib/observability/alert-engine", () => ({
   evaluateAlerts: m.evaluateAlerts,
   getRecentAlerts: m.getRecentAlerts,
@@ -362,5 +364,30 @@ describe("Bull Board at /api/admin/queues", () => {
       expect((await get(`/api/admin/queues/api/queues/${name}/job-data-schema`)).statusCode).toBe(200);
     }
     expect((await get("/api/admin/queues/api/queues/image-ingest/job-data-schema")).statusCode).toBe(404);
+  });
+});
+
+describe("GET /api/admin/coverage (Story 8.9)", () => {
+  const get = (q = "", cookie?: string) => app.inject({ method: "GET", url: `/api/admin/coverage${q}`, headers: cookie ? { cookie } : {} });
+
+  it("needs ADMIN", async () => {
+    expect((await get()).statusCode).toBe(401);
+    expect((await get("", moderator)).statusCode).toBe(403);
+    expect(m.getCoverage).not.toHaveBeenCalled();
+  });
+
+  it("returns the report, narrowed by institution and seats", async () => {
+    const report = { generatedAt: "2026-12-17T00:00:00.000Z", layers: [], tiers: [], states: [] };
+    m.getCoverage.mockResolvedValue(report);
+    const all = await get("", admin);
+    expect([all.statusCode, all.json()]).toEqual([200, report]);
+    await get("?institution=lok-sabha&seats=true", admin);
+    expect(m.getCoverage.mock.calls).toEqual([[{ institution: undefined, seatsOnly: false }], [{ institution: "lok-sabha", seatsOnly: true }]]);
+  });
+
+  it("is 404 for an unknown institution and 400 for a bad query", async () => {
+    m.getCoverage.mockResolvedValue(null);
+    expect((await get("?institution=nope", admin)).statusCode).toBe(404);
+    expect((await get("?seats=maybe", admin)).statusCode).toBe(400);
   });
 });

@@ -353,6 +353,14 @@ within 10 minutes (`FACT_REVALIDATE`), and its search document is deleted when E
 - `DELETE` is the undo; 404 if missing.
 - Each create and delete writes an `AuditLog` row (`suppression.create` / `suppression.delete`, failures too) and an `EntityEvent` on the Fact (`suppression.created` / `suppression.deleted`, source `admin`); neither carries the Fact's content.
 
+### `GET /api/admin/coverage`
+
+Coverage (Story 8.9): Offices with a sourced current holder ÷ (Offices − vacant Offices). ADMIN only.
+
+- Query: `institution` (optional slug; 404 if unknown) limits the report to one Institution; `seats=true` counts only seats, e.g. `?institution=lok-sabha&seats=true` leaves out the Speaker's Office.
+- Returns `{ generatedAt, layers, tiers, states }`. Every row has `positions`, `vacant`, `covered` and `coverage` (0 to 1, not rounded; null when there is nothing to cover). `layers` adds `oldestLastChecked` of the counted holders; `tiers` is per Layer and Tier; `states` is per State, Layer and Tier, with `state: null` for India-wide Offices.
+- Sourced means a Source and a `lastCheckedAt`. A Vacancy without both does not count as vacant. Closed Offices and hidden Facts are left out.
+
 ### `POST /api/admin/imports` · `GET /api/admin/imports` · `GET /api/admin/imports/adapters`
 
 Manual import of a source file (Story 8.8; how it runs: `docs/etl-pipelines.md`, section 4b).

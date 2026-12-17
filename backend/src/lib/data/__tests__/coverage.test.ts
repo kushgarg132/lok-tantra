@@ -1,0 +1,101 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const m = vi.hoisted(() => ({ suppressions: vi.fn(), positions: vi.fn(), institution: vi.fn() }));
+vi.mock("@/lib/db", () => ({ prisma: {
+  suppression: { findMany: m.suppressions }, position: { findMany: m.positions }, institution: { findUnique: m.institution },
+} }));
+
+import { getCoverage } from "../coverage";
+
+const NOW = new Date("2026-12-17T10:00:00Z");
+const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
+const area = (kind: string, code: string, parent: unknown = null, o = {}) => ({ id: `j-${code}`, kind, code, name: `Name ${code}`, validFrom: null, validTo: null, parent, ...o });
+const IN = area("INDIA", "IN"), RJ = area("STATE", "IN-RJ", IN), BR = area("STATE", "IN-BR", IN);
+let n = 0;
+const ten = (o = {}) => ({ id: `t${++n}`, personId: `p${n}`, startDate: daysAgo(900), endDate: null, sourceId: "src", lastCheckedAt: daysAgo(1), ...o });
+const vac = (o = {}) => ({ sourceId: "src", lastCheckedAt: daysAgo(1), ...o });
+const pos = (o = {}) => ({
+  id: `o${++n}`, layer: "PARLIAMENT", tier: "A", institution: { id: "ls", establishedOn: null, abolishedOn: null },
+  jurisdiction: area("PC", `PC-${n}`, RJ), tenures: [] as unknown[], vacancies: [] as unknown[], ...o,
+});
+const run = async (rows: unknown[], hidden: unknown[] = []) => {
+  m.positions.mockResolvedValue(rows); m.suppressions.mockResolvedValue(hidden);
+  return (await getCoverage({}, NOW))!;
+};
+/** The only Layer row, without the ratio noise. */
+const one = async (rows: unknown[], hidden: unknown[] = []) => {
+  const { layers } = await run(rows, hidden);
+  expect(layers).toHaveLength(1);
+  return [layers[0].positions, layers[0].vacant, layers[0].covered, layers[0].coverage];
+};
+
+beforeEach(() => { vi.clearAllMocks(); });
+
+describe("getCoverage", () => {
+  it("a sourced Vacancy leaves both sides, even with a Tenure still open; an unsourced one is a shortfall", async () => {
+    expect(await one([pos({ tenures: [ten()] }), pos({ vacancies: [vac()] })])).toEqual([2, 1, 1, 1]);
+    expect(await one([pos({ tenures: [ten()] }), pos({ tenures: [ten()], vacancies: [vac()] })])).toEqual([2, 1, 1, 1]);
+    expect(await one([pos({ tenures: [ten()] }), pos({ vacancies: [vac({ sourceId: null })] })])).toEqual([2, 0, 1, 0.5]);
+    expect(await one([pos({ vacancies: [vac()] })])).toEqual([1, 1, 0, null]);
+  });
+
+  it("closed and future Tenures do not cover an Office", async () => {
+    expect(await one([pos({ tenures: [ten({ endDate: daysAgo(1) })] }), pos({ tenures: [ten({ startDate: daysAgo(-1) })] }), pos({ tenures: [ten({ endDate: daysAgo(-30) })] })]))
+      .toEqual([3, 0, 1, 1 / 3]);
+  });
+
+  it("a Tenure without a Source or a check does not cover it, also when an older sourced one is still open", async () => {
+    expect(await one([
+      pos({ tenures: [ten({ sourceId: null })] }), pos({ tenures: [ten({ lastCheckedAt: null })] }),
+      pos({ tenures: [ten(), ten({ startDate: daysAgo(10), sourceId: null })] }), pos({ tenures: [ten()] }),
+    ])).toEqual([4, 0, 1, 0.25]);
+  });
+
+  it("asks the database only for open Tenures and Vacancies (a Vacancy ends the day it is filled)", async () => {
+    await run([]);
+    const { tenures, vacancies } = m.positions.mock.calls[0][0].select;
+    expect(tenures.where).toEqual({ startDate: { lte: NOW }, OR: [{ endDate: null }, { endDate: { gte: NOW } }] });
+    expect(vacancies.where).toEqual({ startsOn: { lte: NOW }, OR: [{ endsOn: null }, { endsOn: { gt: NOW } }] });
+  });
+
+  it("groups by Layer, Tier and State; seats roll up to their State, India-wide Offices have none", async () => {
+    const r = await run([
+      pos({ tenures: [ten({ lastCheckedAt: daysAgo(5) })] }), pos(),
+      pos({ jurisdiction: area("AC", "AC-1", area("DISTRICT", "D-1", BR)), tenures: [ten({ lastCheckedAt: daysAgo(9) })] }),
+      pos({ jurisdiction: IN }), pos({ layer: "UNION", jurisdiction: null }),
+      pos({ layer: "STATE", tier: "B", jurisdiction: RJ }), pos({ layer: "STATE", jurisdiction: RJ, tenures: [ten()] }),
+    ]);
+    expect(r.generatedAt).toBe(NOW.toISOString());
+    expect(r.layers.map((l) => [l.layer, l.positions, l.covered, l.oldestLastChecked])).toEqual([
+      ["UNION", 1, 0, null], ["PARLIAMENT", 4, 2, daysAgo(9).toISOString()], ["STATE", 2, 1, daysAgo(1).toISOString()],
+    ]);
+    expect(r.tiers.map((t) => [t.layer, t.tier, t.coverage])).toEqual([["UNION", "A", 0], ["PARLIAMENT", "A", 0.5], ["STATE", "A", 1], ["STATE", "B", 0]]);
+    expect(r.states.map((x) => [x.state?.code ?? null, x.layer, x.tier, x.positions, x.covered])).toEqual([
+      [null, "UNION", "A", 1, 0], [null, "PARLIAMENT", "A", 1, 0], ["IN-BR", "PARLIAMENT", "A", 1, 1],
+      ["IN-RJ", "PARLIAMENT", "A", 2, 1], ["IN-RJ", "STATE", "A", 1, 1], ["IN-RJ", "STATE", "B", 1, 0],
+    ]);
+  });
+
+  it("leaves out Offices that do not exist today", async () => {
+    expect(await one([
+      pos(), pos({ institution: { id: "x", establishedOn: null, abolishedOn: daysAgo(1) } }),
+      pos({ jurisdiction: area("PC", "PC-OLD", RJ, { validTo: daysAgo(1) }) }), pos({ jurisdiction: area("PC", "PC-NEW", RJ, { validFrom: daysAgo(-1) }) }),
+    ])).toEqual([1, 0, 0, 0]);
+  });
+
+  it("leaves out hidden Facts: an Office, its State, and a holder", async () => {
+    const hide = (entityType: string, entityId: string) => ({ entityType, entityId, field: "*" });
+    const rows = [pos({ id: "o-hidden" }), pos({ jurisdiction: area("PC", "PC-B", BR) }), pos({ tenures: [ten({ personId: "p-hidden" })] }), pos({ tenures: [ten({ id: "t-hidden" })] }), pos({ tenures: [ten()] })];
+    expect(await one(rows, [hide("Position", "o-hidden"), hide("Jurisdiction", "j-IN-BR"), hide("Person", "p-hidden"), hide("Tenure", "t-hidden")])).toEqual([3, 0, 1, 1 / 3]);
+  });
+
+  it("narrows to one Institution and its seats; null when it is unknown", async () => {
+    m.positions.mockResolvedValue([]); m.suppressions.mockResolvedValue([]);
+    m.institution.mockResolvedValue({ id: "ls" });
+    expect(await getCoverage({ institution: "lok-sabha", seatsOnly: true }, NOW)).toMatchObject({ layers: [], tiers: [], states: [] });
+    expect(m.positions.mock.calls[0][0].where).toEqual({ institutionId: "ls", seatNo: { not: null } });
+    m.institution.mockResolvedValue(null);
+    expect(await getCoverage({ institution: "nope" }, NOW)).toBeNull();
+    expect(m.positions).toHaveBeenCalledTimes(1);
+  });
+});

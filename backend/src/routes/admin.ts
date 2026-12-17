@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth/guard";
 import { queryAuditLog, getAuditStats } from "@/lib/audit/service";
 import { getScraperHealth } from "@/lib/observability/scraper-run";
 import { getDataFreshness } from "@/lib/observability/freshness";
+import { getCoverage } from "@/lib/data/coverage";
 import { evaluateAlerts, getRecentAlerts, ALERT_RULES } from "@/lib/observability/alert-engine";
 import { getMultiCounters } from "@/lib/observability/metrics";
 import type { QueueName } from "@/lib/observability/recovery";
@@ -59,6 +60,19 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
     const { view = "logs", since, ...q } = req.query;
     if (view === "stats") return getAuditStats(since);
     return queryAuditLog({ ...q, since });
+  });
+
+  // Bounded by Layers × Tiers × States, so not paginated (Story 8.9).
+  app.get("/coverage", {
+    schema: {
+      querystring: z.object({
+        institution: z.string().trim().min(1).max(100).optional(),
+        seats:       z.enum(["true", "false"]).default("false"),
+      }),
+    },
+  }, async (req, reply) => {
+    const report = await getCoverage({ institution: req.query.institution, seatsOnly: req.query.seats === "true" });
+    return report ?? reply.code(404).send({ error: "Not found" });
   });
 
   app.get("/observability", async () => {

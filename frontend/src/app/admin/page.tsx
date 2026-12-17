@@ -32,6 +32,14 @@ const CARDS = [
     color: "border-rose-700/50 hover:border-rose-600",
   },
   {
+    href:  "/api/admin/coverage",
+    title: "Coverage",
+    desc:  "Share of offices with a sourced current holder, per layer, tier and state (JSON).",
+    icon:  "🗺",
+    color: "border-teal-700/50 hover:border-teal-600",
+    external: true,
+  },
+  {
     href:  "/admin/observability",
     title: "Observability",
     desc:  "Scraper health, ETL runs, queue depths, alerts, logs, and data freshness monitoring.",
@@ -99,6 +107,7 @@ export default function AdminPage() {
         <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900/30 p-4 text-xs text-slate-600">
           <strong className="text-slate-500">API endpoints:</strong>
           <ul className="mt-2 space-y-1 font-mono">
+            <li>GET  /api/admin/coverage — coverage report (?institution=lok-sabha&amp;seats=true)</li>
             <li>GET  /api/admin/observability — dashboard snapshot</li>
             <li>GET  /api/admin/observability/diagnostics — system checks</li>
             <li>POST /api/admin/observability/recovery — requeue / drain</li>

@@ -62,6 +62,7 @@ import { testApp } from "@/routes/__tests__/helpers";
 import { DiscoveryService } from "@/lib/services/discovery.service";
 import { GraphService } from "@/lib/services/graph.service";
 import * as constitution from "../constitution";
+import * as coverage from "../coverage";
 import * as elections from "../elections";
 import * as institutions from "../institutions";
 import * as judiciary from "../judiciary";
@@ -88,6 +89,7 @@ const inst = {
 };
 const pos = {
   v: { id: "v-pos", title: "Visible office", seatNo: null, layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
+    jurisdiction: { id: "v-state", kind: "STATE", code: "IN-V", name: "Visible state", validFrom: null, validTo: null, parent: null }, vacancies: [],
     constitutionalBasis: "HIDDEN basis", powerStatements: null, appointedBy: null, removableBy: null, tenures: [] as unknown[] },
   h: { id: "h-pos", title: "HIDDEN office", seatNo: null, layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
     constitutionalBasis: null, powerStatements: null, appointedBy: null, removableBy: null, tenures: [] },
@@ -169,6 +171,8 @@ const FACT_READERS: Record<string, Check> = {
   "constitution.searchCasesBrief": { visible: [() => constitution.searchCasesBrief("x")] },
   "constitution.getLandmarkCasesForView": { visible: [() => constitution.getLandmarkCasesForView()] },
   "constitution.withVisibleCases": { visible: [() => constitution.withVisibleCases([{ id: "v-a", cases: [{ id: "v-case", name: "Visible case" }, { id: "h-case", name: "HIDDEN case" }] }])] },
+  // The holders of v-pos are a Tenure with no Source and hidden ones, so only its counts and State name show.
+  "coverage.getCoverage": { visible: [() => coverage.getCoverage(), () => coverage.getCoverage({ institution: "v" })], hidden: [() => coverage.getCoverage({ institution: "h" })] },
   "elections.getElectionSummaries": { visible: [() => elections.getElectionSummaries()] },
   "elections.getPartyElectionResults": { visible: [() => elections.getPartyElectionResults()] },
   "elections.getLatestPartyResults": { visible: [() => elections.getLatestPartyResults()] },

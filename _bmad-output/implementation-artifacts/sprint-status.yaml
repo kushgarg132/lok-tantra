@@ -126,7 +126,7 @@ development_status:
   8-6-admin-hide: done
   8-7-adapter-contract-privacy-test-and-polite-fetch: done
   8-8-manual-import-and-run-guards: done
-  8-9-coverage-query-and-admin-report: backlog
+  8-9-coverage-query-and-admin-report: review
   8-10-bulk-approve-with-spot-check: backlog
   8-11-current-lok-sabha-members: backlog
   8-12-lok-sabha-history: backlog
