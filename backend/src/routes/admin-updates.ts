@@ -5,6 +5,8 @@ import { auditEvent } from "@/lib/audit/service";
 import {
   approve, approveRun, listHeldRuns, listProposals, pickCandidate, reject, rejectRun, undoProposal,
 } from "@/lib/updater/review";
+import { approveBatch, listBatches, undoBatch } from "@/lib/updater/bulk";
+import { drawSpotCheck } from "@/lib/updater/spot-check";
 import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from "@/lib/updater/review-errors";
 
 // Review Queue API (Story 5.3). Registered inside adminRoutes with prefix "/updates": the ADMIN guard covers it.
@@ -28,7 +30,7 @@ function outcome(e: unknown): [number, { error: string; reason?: string }] | nul
 /** Runs one review action and writes its AuditLog row, success or failure (AC 5). */
 async function act<T>(
   req: FastifyRequest, reply: FastifyReply,
-  audit: { action: string; resource: "ChangeProposal" | "UpdateRun"; resourceId: string; payload?: Record<string, unknown> },
+  audit: { action: string; resource: "ChangeProposal" | "UpdateRun" | "ReviewBatch"; resourceId: string; payload?: Record<string, unknown> },
   fn: () => Promise<T>,
 ) {
   const base = { ...audit, userId: req.user!.id, ipAddress: req.ip };
@@ -101,7 +103,27 @@ export const adminUpdatesRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post("/runs/:runId/approve", { schema: { params: z.object({ runId: Id }) } }, async (req, reply) => act(req, reply, {
     action: "updates.run_approve", resource: "UpdateRun", resourceId: req.params.runId,
-  }, () => approveRun(req.params.runId, req.user!.id)));
+  }, () => approveRun(req.params.runId)));
+
+  // Bulk approval of one group of a held run, only after its spot-check (Story 8.10).
+  app.post("/runs/:runId/spot-check", {
+    schema: {
+      params: z.object({ runId: Id }),
+      body: z.object({ entityType: z.string().min(1).max(50), op: z.string().min(1).max(20), reviewGroup: z.string().max(100).default("") }),
+    },
+  }, async (req, reply) => act(req, reply, {
+    action: "updates.spot_check", resource: "UpdateRun", resourceId: req.params.runId, payload: req.body,
+  }, () => drawSpotCheck({ runId: req.params.runId, ...req.body }, req.user!.id)));
+
+  app.get("/batches", { schema: { querystring: z.object(Page) } }, async (req) => listBatches(req.query));
+
+  app.post("/batches/:id/approve", { schema: { params: z.object({ id: Id }) } }, async (req, reply) => act(req, reply, {
+    action: "updates.bulk_approve", resource: "ReviewBatch", resourceId: req.params.id,
+  }, () => approveBatch(req.params.id, req.user!.id)));
+
+  app.post("/batches/:id/undo", { schema: { params: z.object({ id: Id }) } }, async (req, reply) => act(req, reply, {
+    action: "updates.bulk_undo", resource: "ReviewBatch", resourceId: req.params.id,
+  }, () => undoBatch(req.params.id, req.user!.id)));
 
   app.post("/runs/:runId/reject", {
     schema: { params: z.object({ runId: Id }), body: z.object({ note: Note }).default({}) },

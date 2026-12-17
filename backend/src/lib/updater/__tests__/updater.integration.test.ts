@@ -64,4 +64,41 @@ describe.skipIf(!url)("updater against a real Postgres", () => {
     expect(await prisma.person.findUnique({ where: { id: person.id } })).toBeNull();
     expect(await prisma.externalId.count({ where: { entityId: person.id } })).toBe(0);
   });
+
+  it("Story 8.10: a held group is spot-checked, bulk-approved and undone as one batch", async () => {
+    const { listHeldRuns, listProposals, approve, reject } = await import("../review");
+    const { drawSpotCheck } = await import("../spot-check");
+    const { approveBatch, listBatches, undoBatch } = await import("../bulk");
+    const people = (g: string, n: number) => Array.from({ length: n }, (_, i) => ({
+      entityType: "person", op: "create" as const, matchKey: `it:${g}${i}`, person: { system: "it", value: `${g}${i}`, name: `IT ${g} ${i}` }, after: { name: `IT ${g} ${i}` }, sourceUrl: SRC, group: g,
+    }));
+    // NaN counts make the run guard hold the run.
+    const r = await runAdapter(testAdapter([doc("bulk", [...people("RJ", 25), ...people("BR", 12)])], { active: NaN, total: NaN }));
+    expect(r.status).toBe("held");
+    const groups = async () => (await listHeldRuns({ limit: 20, offset: 0 })).data.find((x) => x.id === r.runId)?.groups;
+    expect((await groups())?.map((g) => [g.reviewGroup, g.open, g.batch])).toEqual([["BR", 12, null], ["RJ", 25, null]]);
+
+    const G = { runId: r.runId, entityType: "person", op: "create" };
+    const rj = await drawSpotCheck({ ...G, reviewGroup: "RJ" }, "it");
+    await expect(drawSpotCheck({ ...G, reviewGroup: "RJ" }, "it")).rejects.toThrow("already drawn");
+    const sample = (await groups())!.find((g) => g.reviewGroup === "RJ")!.batch!;
+    expect([sample.state, sample.pending.length]).toEqual(["checking", 10]);
+    for (const p of sample.pending) await approve(p.id, "it");
+    expect(await approveBatch(rj.batchId, "it")).toEqual({ applied: 15, failed: 0 });
+    expect(await prisma.person.count({ where: { name: { startsWith: "IT RJ" } } })).toBe(25);
+
+    // A rejected sample: the rest of Bihar moves to the review list, one by one.
+    const br = await drawSpotCheck({ ...G, reviewGroup: "BR" }, "it");
+    const review = () => listProposals({ view: "review", limit: 100, offset: 0 });
+    expect((await review()).total).toBe(0);
+    await reject((await groups())!.find((g) => g.reviewGroup === "BR")!.batch!.pending[0].id, "it");
+    expect((await groups())!.map((g) => [g.reviewGroup, g.open, g.batch?.state])).toEqual([["BR", 11, "blocked"]]);
+    expect((await review()).total).toBe(11);
+    await expect(approveBatch(br.batchId, "it")).rejects.toThrow("spot-check failed");
+
+    expect((await listBatches({ limit: 50, offset: 0 })).data).toEqual([expect.objectContaining({ id: rj.batchId, reviewGroup: "RJ", changes: 15, approvedBy: "it" })]);
+    expect(await undoBatch(rj.batchId, "it")).toEqual({ undone: 15, failed: 0, reasons: [] });
+    expect(await prisma.person.count({ where: { name: { startsWith: "IT RJ" } } })).toBe(10);
+    expect((await listBatches({ limit: 50, offset: 0 })).total).toBe(0);
+  });
 });

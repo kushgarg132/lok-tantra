@@ -187,36 +187,11 @@ describe("held runs", () => {
     alertEvent: [{ id: "al-1", rule: HELD_RULE, severity: "warning", message: "held", context: { adapterId: SRC, runId: "run-h" }, resolvedAt: null, createdAt: NOW }],
   });
 
-  it("approve-all applies the guard-held proposals, leaves the ones with their own checks, and resolves the alert", async () => {
+  it("approve-all applies nothing unseen: changes go through their spot-check first (Story 8.10)", async () => {
     heldSeed();
-    const r = await approveRun("run-h", "admin-1");
-    expect(r).toMatchObject({ applied: ["h1", "h2"], failed: [] });
-    expect([prop("h1").status, prop("h2").status, prop("h3").status]).toEqual(["APPROVED", "APPROVED", "NEEDS_REVIEW"]);
-    expect(rows("tenure").map((t) => t.endDate)).toEqual([new Date("2015-01-01T00:00:00Z"), new Date("2016-01-01T00:00:00Z")]);
-    expect(rows("updateRun").find((x) => x.id === "run-h")!.status).toBe("applied");
-    expect(rows("alertEvent")[0].resolvedAt).toEqual(expect.any(Date));
-    await expect(approveRun("run-h", "admin-1")).rejects.toBeInstanceOf(ReviewConflict);
-  });
-
-  it("approve-all moves a proposal that fails to the review list as apply_failed, with its reason", async () => {
-    heldSeed();
-    prop("h2").after = { endDate: "2000-01-01" }; // before its start: the applier refuses
-    const r = await approveRun("run-h", "admin-1");
-    expect(r).toMatchObject({ applied: ["h1"], failed: ["h2"] });
-    expect(prop("h2")).toMatchObject({ status: "NEEDS_REVIEW", appliedAt: null, failedChecks: ["apply_failed"], reviewNote: expect.any(String) });
-    expect(rows("updateRun").find((x) => x.id === "run-h")!.status).toBe("applied");
-  });
-
-  it("approve-all returns proposals marked FAILED to review when the apply throws partway", async () => {
-    heldSeed();
-    prop("h2").after = { endDate: "2000-01-01" };
-    let calls = 0;
-    fake.current.hooks.failOn = (model, op) => { // claims h1, h2; marks h2 FAILED; the retry's claim dies on a DB error
-      if (model === "changeProposal" && op === "updateMany" && ++calls === 4) throw Object.assign(new Error("tx timeout"), { code: "P2028" });
-    };
-    await expect(approveRun("run-h", "admin-1")).rejects.toThrow("tx timeout");
-    fake.current.hooks.failOn = () => {};
-    expect(prop("h2")).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["apply_failed"] });
+    await expect(approveRun("run-h")).rejects.toThrow("2 held change(s) need their spot-check first");
+    expect([prop("h1").status, prop("h2").status]).toEqual(["NEEDS_REVIEW", "NEEDS_REVIEW"]);
+    expect(rows("updateRun").find((x) => x.id === "run-h")!.status).toBe("held");
   });
 
   it("a held run whose proposals are all handled one by one is settled and its alert resolved", async () => {
@@ -308,7 +283,7 @@ describe("runs held by the row count (Story 8.8)", () => {
 
   it("approving an empty one accepts the lower count and keeps the hash, so the next run re-parses and passes", async () => {
     shrunkSeed();
-    expect(await approveRun("run-s", "admin-1")).toMatchObject({ applied: [], failed: [] });
+    expect(await approveRun("run-s")).toBeUndefined();
     expect(status()).toBe("applied");
     expect(counts()).toEqual([["a", 7, "old"], ["b", 5, "old"]]);
     expect(rows("alertEvent")[0].resolvedAt).toEqual(expect.any(Date));
@@ -317,7 +292,7 @@ describe("runs held by the row count (Story 8.8)", () => {
   it("approving an old one leaves the count of a newer parse alone", async () => {
     shrunkSeed();
     rows("sourceSnapshot")[0].fetchedAt = new Date(NOW.getTime() + 1);
-    await approveRun("run-s", "admin-1");
+    await approveRun("run-s");
     expect(status()).toBe("applied");
     expect(counts()[0]).toEqual(["a", 10, "old"]);
   });

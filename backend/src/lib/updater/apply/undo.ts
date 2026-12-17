@@ -9,8 +9,9 @@ import { UNDO_NOTE, type Fields, type Tx } from "./types";
  * Undo an applied proposal through the same path (Decision 8): a new APPROVED proposal whose `after`
  * is the original `before`. Undo of a create deletes the row; undo of that delete re-creates it (new id).
  * Refused when already undone, or when the fields changed since (a newer change must be undone first).
+ * `runId`: the run of a batch undo (Story 8.10), opened and closed by the caller.
  */
-export async function undo(proposalId: string, reviewedBy: string) {
+export async function undo(proposalId: string, reviewedBy: string, runId?: string) {
   const p = await prisma.changeProposal.findUniqueOrThrow({ where: { id: proposalId } });
   if (p.status !== "AUTO_APPLIED" && p.status !== "APPROVED") throw new Error(`proposal ${proposalId} is ${p.status}, not applied`);
   if (!p.entityId) throw new Error(`proposal ${proposalId} has no entityId`);
@@ -32,7 +33,7 @@ export async function undo(proposalId: string, reviewedBy: string) {
     : p.op === "delete" ? { op: "create", entityId: null, after: before }
     : { op: "update", entityId: p.entityId, after: Object.fromEntries(Object.keys(after).map((k) => [k, before[k] ?? null])) };
 
-  const run = await prisma.updateRun.create({ data: { source: p.source, status: "running", startedAt: new Date() } });
+  const run = runId ? { id: runId } : await prisma.updateRun.create({ data: { source: p.source, status: "running", startedAt: new Date() } });
   try {
     const r = await prisma.changeProposal.create({ data: {
       runId: run.id, source: p.source, entityType: p.entityType, op: reverse.op, matchKey: p.matchKey, entityId: reverse.entityId,
@@ -44,10 +45,11 @@ export async function undo(proposalId: string, reviewedBy: string) {
       const why = (await prisma.changeProposal.findUnique({ where: { id: r.id }, select: { reviewNote: true } }))?.reviewNote;
       throw new Error(`undo of ${p.id} failed: ${why ?? "not applied"}`);
     }
-    await prisma.updateRun.update({ where: { id: run.id }, data: { status: "applied", finishedAt: new Date() } });
+    if (p.batchId) await prisma.changeProposal.updateMany({ where: { id: p.id }, data: { batchId: null } });
+    if (!runId) await prisma.updateRun.update({ where: { id: run.id }, data: { status: "applied", finishedAt: new Date() } });
     return r.id;
   } catch (e) {
-    await prisma.updateRun.update({ where: { id: run.id }, data: { status: "failed", finishedAt: new Date() } }).catch(() => {});
+    if (!runId) await prisma.updateRun.update({ where: { id: run.id }, data: { status: "failed", finishedAt: new Date() } }).catch(() => {});
     throw e;
   }
 }

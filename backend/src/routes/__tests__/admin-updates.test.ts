@@ -4,7 +4,10 @@ import type { FastifyInstance } from "fastify";
 const m = vi.hoisted(() => ({
   listProposals: vi.fn(), listHeldRuns: vi.fn(), approve: vi.fn(), reject: vi.fn(), pickCandidate: vi.fn(),
   undoProposal: vi.fn(), approveRun: vi.fn(), rejectRun: vi.fn(), auditEvent: vi.fn(),
+  drawSpotCheck: vi.fn(), approveBatch: vi.fn(), undoBatch: vi.fn(), listBatches: vi.fn(),
 }));
+vi.mock("@/lib/updater/spot-check", () => ({ drawSpotCheck: m.drawSpotCheck }));
+vi.mock("@/lib/updater/bulk", () => ({ approveBatch: m.approveBatch, undoBatch: m.undoBatch, listBatches: m.listBatches }));
 vi.mock("@/lib/updater/review", () => ({
   listProposals: m.listProposals, listHeldRuns: m.listHeldRuns, approve: m.approve, reject: m.reject, pickCandidate: m.pickCandidate,
   undoProposal: m.undoProposal, approveRun: m.approveRun, rejectRun: m.rejectRun,
@@ -33,6 +36,8 @@ describe("guard", () => {
     ["GET", "/api/admin/updates"], ["GET", "/api/admin/updates/runs"], ["POST", "/api/admin/updates/c1/approve"],
     ["POST", "/api/admin/updates/c1/reject"], ["POST", "/api/admin/updates/c1/candidate"], ["POST", "/api/admin/updates/c1/undo"],
     ["POST", "/api/admin/updates/runs/r1/approve"], ["POST", "/api/admin/updates/runs/r1/reject"],
+    ["POST", "/api/admin/updates/runs/r1/spot-check"], ["GET", "/api/admin/updates/batches"],
+    ["POST", "/api/admin/updates/batches/b1/approve"], ["POST", "/api/admin/updates/batches/b1/undo"],
   ] as const)("%s %s needs ADMIN", async (method, url) => {
     expect((await app.inject({ method, url })).statusCode).toBe(401);
     expect((await app.inject({ method, url, headers: { cookie: moderator } })).statusCode).toBe(403);
@@ -125,14 +130,49 @@ describe("actions", () => {
   it("candidate, undo and run actions reach their service functions", async () => {
     m.pickCandidate.mockResolvedValue({ fromCandidates: true });
     m.undoProposal.mockResolvedValue({ undoneBy: "c9" });
-    m.approveRun.mockResolvedValue({ applied: ["a"], failed: [], skipped: [] });
+    m.approveRun.mockResolvedValue(undefined);
     m.rejectRun.mockResolvedValue({ rejected: 3 });
     expect((await post("/api/admin/updates/c1/candidate", { personId: "p2" })).json()).toEqual({ fromCandidates: true });
     expect((await post("/api/admin/updates/c1/undo")).json()).toEqual({ undoneBy: "c9" });
-    expect((await post("/api/admin/updates/runs/r1/approve")).json()).toEqual({ applied: ["a"], failed: [], skipped: [] });
+    expect((await post("/api/admin/updates/runs/r1/approve")).json()).toEqual({ ok: true });
     expect((await post("/api/admin/updates/runs/r1/reject", { note: "broken page" })).json()).toEqual({ rejected: 3 });
     expect(m.pickCandidate).toHaveBeenCalledWith("c1", "p2", "user-admin");
     expect(m.rejectRun).toHaveBeenCalledWith("r1", "user-admin", "broken page");
     expect(m.auditEvent.mock.calls.map((c) => c[0].action)).toEqual(["updates.pick_candidate", "updates.undo", "updates.run_approve", "updates.run_reject"]);
+  });
+});
+
+describe("bulk approval (Story 8.10)", () => {
+  it("draws a spot-check for one group", async () => {
+    m.drawSpotCheck.mockResolvedValue({ batchId: "b1", sample: 10, total: 400 });
+    const res = await post("/api/admin/updates/runs/r1/spot-check", { entityType: "person", op: "create", reviewGroup: "IN-RJ" });
+    expect(res.json()).toEqual({ batchId: "b1", sample: 10, total: 400 });
+    expect(m.drawSpotCheck).toHaveBeenCalledWith({ runId: "r1", entityType: "person", op: "create", reviewGroup: "IN-RJ" }, "user-admin");
+    expect((await post("/api/admin/updates/runs/r1/spot-check", { op: "create" })).statusCode).toBe(400);
+  });
+
+  it("a bulk approval writes one audit row with the count; so does the undo", async () => {
+    m.approveBatch.mockResolvedValue({ applied: 390, failed: 0 });
+    m.undoBatch.mockResolvedValue({ undone: 390, failed: 0, reasons: [] });
+    expect((await post("/api/admin/updates/batches/b1/approve")).json()).toEqual({ applied: 390, failed: 0 });
+    expect(m.auditEvent).toHaveBeenCalledTimes(1);
+    expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      action: "updates.bulk_approve", resource: "ReviewBatch", resourceId: "b1", userId: "user-admin", result: "success", payload: { result: { applied: 390, failed: 0 } },
+    }));
+    await post("/api/admin/updates/batches/b1/undo");
+    expect(m.auditEvent).toHaveBeenLastCalledWith(expect.objectContaining({ action: "updates.bulk_undo", payload: { result: { undone: 390, failed: 0, reasons: [] } } }));
+  });
+
+  it("answers 422 with the reason while the spot-check is open or failed", async () => {
+    m.approveBatch.mockRejectedValue(new ReviewRejected("3 of 10 spot-check items are still open"));
+    const res = await post("/api/admin/updates/batches/b1/approve");
+    expect([res.statusCode, res.json().reason]).toEqual([422, "3 of 10 spot-check items are still open"]);
+  });
+
+  it("lists batches, at most 100 a page", async () => {
+    m.listBatches.mockResolvedValue({ data: [], total: 0, limit: 50, offset: 0 });
+    expect((await get("/api/admin/updates/batches")).statusCode).toBe(200);
+    expect(m.listBatches).toHaveBeenCalledWith({ limit: 50, offset: 0 });
+    expect((await get("/api/admin/updates/batches?limit=101")).statusCode).toBe(400);
   });
 });

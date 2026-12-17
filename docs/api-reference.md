@@ -353,6 +353,17 @@ within 10 minutes (`FACT_REVALIDATE`), and its search document is deleted when E
 - `DELETE` is the undo; 404 if missing.
 - Each create and delete writes an `AuditLog` row (`suppression.create` / `suppression.delete`, failures too) and an `EntityEvent` on the Fact (`suppression.created` / `suppression.deleted`, source `admin`); neither carries the Fact's content.
 
+### Bulk approval: `/api/admin/updates/runs/:runId/spot-check` · `/api/admin/updates/batches`
+
+Story 8.10. ADMIN only; POSTs need a JSON content type (else 415). Each POST writes one `AuditLog` row.
+
+- `POST /runs/:runId/spot-check` body `{ entityType, op, reviewGroup? }`: draws the group's sample. Returns `{ batchId, sample, total }`. 404 for an unknown run or empty group, 409 when already drawn or the run is not held.
+- `POST /batches/:id/approve`: applies the rest of the group. Returns `{ applied, failed }`. 422 with the reason while the spot-check is open or after it failed.
+- `POST /batches/:id/undo`: returns `{ undone, failed, reasons }` (`reasons`: the first 20). 409 when nothing is left to undo.
+- `GET /batches` (`limit` 1-100, `offset`): bulk approvals with changes that still stand.
+- `GET /runs` rows carry `groups`: `{ entityType, op, reviewGroup, open, batch }`, with `batch.state` `checking`, `passed` or `blocked` and the sampled proposals still `pending`.
+- `POST /runs/:runId/approve` no longer applies changes: it accepts a run whose changes are all handled, else 422.
+
 ### `GET /api/admin/coverage`
 
 Coverage (Story 8.9): Offices with a sourced current holder ÷ (Offices − vacant Offices). ADMIN only.

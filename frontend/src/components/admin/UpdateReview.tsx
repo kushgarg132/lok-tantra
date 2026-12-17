@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch, ApiError } from "@/lib/api/client";
-import type { HeldRun, HeldRunListResponse, ProposalListResponse, ReviewError, ReviewProposal } from "@/types/updater";
+import type {
+  AppliedBatch, AppliedBatchListResponse, BatchUndoResult, HeldRun, HeldRunListResponse, ProposalListResponse, ReviewError, ReviewGroup, ReviewProposal,
+} from "@/types/updater";
 
 // Review Queue (Story 5.3): held source changes, approve / edit / reject / match, held runs, undo of applied changes.
 
@@ -168,21 +170,89 @@ function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDo
   );
 }
 
-function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: () => void }) {
+const groupText = (g: Pick<ReviewGroup, "entityType" | "op" | "reviewGroup">) => `${g.entityType}.${g.op}${g.reviewGroup ? ` · ${g.reviewGroup}` : ""}`;
+
+/** One group of a held run: draw the spot-check, approve its items one by one, then the rest together (Story 8.10). */
+export function GroupRow({ runId, g, onDone }: { runId: string; g: ReviewGroup; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const b = g.batch;
+  async function run(fn: () => Promise<string | null>) {
+    setBusy(true); setMessage(null);
+    try { setMessage(await fn()); } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); onDone(); }
+  }
+  const draw = () => run(async () => {
+    await post(`/api/admin/updates/runs/${encodeURIComponent(runId)}/spot-check`, { entityType: g.entityType, op: g.op, reviewGroup: g.reviewGroup });
+    return null;
+  });
+  const approveRest = () => {
+    if (!window.confirm(`Apply the other ${g.open} change(s) of ${groupText(g)}?`)) return;
+    run(async () => {
+      const r = await post<{ applied: number; failed: number }>(`/api/admin/updates/batches/${encodeURIComponent(b!.id)}/approve`);
+      return r.failed ? `${r.applied} applied. ${r.failed} could not apply and are in the review list.` : null;
+    });
+  };
+  return (
+    <li className="border-t border-orange-900/50 pt-2 space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-mono text-slate-300">{groupText(g)}</span>
+        <span className="text-slate-500">{g.open} waiting</span>
+        <span className="ml-auto">
+          {!b ? (
+            <button disabled={busy} onClick={draw} className="px-3 py-1.5 rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-200 disabled:opacity-50">Start spot-check</button>
+          ) : b.state === "passed" ? (
+            <button disabled={busy} onClick={approveRest} className="px-3 py-1.5 rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">Approve the other {g.open}</button>
+          ) : b.state === "blocked" ? (
+            <span className="text-red-300">Spot-check failed: review the rest in the list below, or reject the run</span>
+          ) : (
+            <span className="text-slate-400">Spot-check: {b.size - b.pending.length} of {b.size} approved</span>
+          )}
+        </span>
+      </div>
+      {b?.state === "checking" && <ul className="space-y-3">{b.pending.map((p) => <ProposalCard key={p.id} p={p} view="review" onDone={onDone} />)}</ul>}
+      {message && <p role="alert" className="text-xs text-red-300">{message}</p>}
+    </li>
+  );
+}
+
+/** A bulk approval, undone as one batch (Story 8.10). */
+export function BatchRow({ b, onDone }: { b: AppliedBatch; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  async function undo() {
+    if (!window.confirm(`Undo all ${b.changes} change(s) of this batch? Created rows are deleted.`)) return;
+    setBusy(true); setMessage(null);
+    try {
+      const r = await post<BatchUndoResult>(`/api/admin/updates/batches/${encodeURIComponent(b.id)}/undo`);
+      if (r.failed) setMessage(`${r.undone} undone. ${r.failed} could not be undone, e.g. ${r.reasons[0].matchKey}: ${r.reasons[0].reason}`);
+    } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); onDone(); }
+  }
+  return (
+    <li className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold text-slate-200">Bulk approval</span>
+        <span className="font-mono text-slate-300">{groupText(b)}</span>
+        <span className="text-slate-500">{b.source}</span>
+        <span className="text-slate-400">{b.changes} change(s)</span>
+        {b.approvedAt && <span className="text-slate-500">{new Date(b.approvedAt).toLocaleString()}</span>}
+        <button disabled={busy} onClick={undo} className="ml-auto px-3 py-1.5 rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-200 disabled:opacity-50">Undo batch</button>
+      </div>
+      {message && <p role="alert" className="text-red-300">{message}</p>}
+    </li>
+  );
+}
+
+export function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
   async function act(kind: "approve" | "reject") {
     // A run held for its row count may have no changes: the decision is then about the lower count alone (Story 8.8).
-    const question = total ? `${kind === "approve" ? "Apply" : "Reject"} all ${total} held change(s) of this run?`
-      : `${kind === "approve" ? "Accept" : "Reject"} this run? It has no held changes.`;
+    const question = total ? `Reject all ${total} held change(s) of this run?` : `${kind === "approve" ? "Accept" : "Reject"} this run? It has no held changes.`;
     if (!window.confirm(question)) return;
     setBusy(true); setError(null);
-    try {
-      const res = await post<{ failed?: string[] }>(`/api/admin/updates/runs/${encodeURIComponent(r.id)}/${kind}`);
-      if (res.failed?.length) setError(`${res.failed.length} change(s) could not apply and are back in the review list.`);
-    } catch (e) { setError(errorText(e)); } finally { setBusy(false); onDone(); }
+    try { await post(`/api/admin/updates/runs/${encodeURIComponent(r.id)}/${kind}`); } catch (e) { setError(errorText(e)); } finally { setBusy(false); onDone(); }
   }
   return (
     <li className="rounded-xl border border-orange-800/60 bg-orange-950/20 p-4 space-y-2">
@@ -209,8 +279,12 @@ function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: () => void }) {
           ))}
         </ul>
       )}
+      {r.groups.length > 0 && (
+        <ul className="space-y-2">{r.groups.map((g) => <GroupRow key={groupText(g)} runId={r.id} g={g} onDone={onDone} />)}</ul>
+      )}
       <div className="flex gap-2">
-        <button disabled={busy} onClick={() => act("approve")} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">Approve all</button>
+        {/* Changes are approved by group, after a spot-check; the run itself only once none is left. */}
+        {total === 0 && <button disabled={busy} onClick={() => act("approve")} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">Accept run</button>}
         <button disabled={busy} onClick={() => act("reject")} className="px-3 py-1.5 text-xs rounded-sm bg-red-900 hover:bg-red-800 text-red-200 disabled:opacity-50">Reject all</button>
       </div>
       {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
@@ -226,6 +300,7 @@ export default function UpdateReview() {
   const [list, setList] = useState<ProposalListResponse | null>(null);
   const [runs, setRuns] = useState<HeldRun[]>([]);
   const [runsTotal, setRunsTotal] = useState(0);
+  const [batches, setBatches] = useState<AppliedBatch[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -235,13 +310,14 @@ export default function UpdateReview() {
     if (source) q.set("source", source);
     if (entityType) q.set("entityType", entityType);
     try {
-      const [l, r] = await Promise.all([
+      const [l, r, b] = await Promise.all([
         apiFetch<ProposalListResponse>(`/api/admin/updates?${q}`),
         view === "review" ? apiFetch<HeldRunListResponse>(`/api/admin/updates/runs?limit=${RUNS}`) : Promise.resolve({ data: [] as HeldRun[], total: 0 }),
+        view === "applied" ? apiFetch<AppliedBatchListResponse>(`/api/admin/updates/batches?limit=${RUNS}`) : Promise.resolve({ data: [] as AppliedBatch[] }),
       ]);
       // The last items of a page were handled: step back to the last page that has items.
       if (offset > 0 && l.data.length === 0 && l.total > 0) { setOffset(Math.floor((l.total - 1) / PAGE) * PAGE); return; }
-      setList(l); setRuns(r.data); setRunsTotal(r.total);
+      setList(l); setRuns(r.data); setRunsTotal(r.total); setBatches(b.data);
     } catch (e) { setError(errorText(e)); } finally { setLoading(false); }
   }, [view, source, entityType, offset]);
 
@@ -277,6 +353,9 @@ export default function UpdateReview() {
 
       {view === "review" && runs.length > 0 && (
         <ul className="space-y-3">{runs.map((r) => <HeldRunCard key={r.id} r={r} onDone={load} />)}</ul>
+      )}
+      {view === "applied" && batches.length > 0 && (
+        <ul className="space-y-3">{batches.map((b) => <BatchRow key={b.id} b={b} onDone={load} />)}</ul>
       )}
       {view === "review" && runsTotal > runs.length && (
         <p className="text-xs text-orange-300">{runsTotal - runs.length} more held run(s) appear once these are handled.</p>

@@ -38,7 +38,7 @@ const pick = (r: Row, select?: Record<string, boolean>) =>
 
 let seq = 0;
 const DEFAULTS: Record<string, () => Record<string, unknown>> = {
-  changeProposal: () => ({ before: null, candidates: null, person: null, entityId: null, aiGenerated: false, aiPending: false, reviewedBy: null, reviewNote: null, appliedAt: null, createdAt: new Date() }),
+  changeProposal: () => ({ before: null, candidates: null, person: null, entityId: null, aiGenerated: false, aiPending: false, reviewGroup: "", batchId: null, reviewedBy: null, reviewNote: null, appliedAt: null, createdAt: new Date() }),
   alertEvent: () => ({ context: null, resolvedAt: null, createdAt: new Date() }),
   person: () => ({ dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null, fieldProvenance: null }),
   source: () => ({ lastFetchedAt: null, fetchCount: 0, status: "active", permissionStatus: "unknown" }),
@@ -84,7 +84,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     deleteMany: async (a: { where: Where }) => { const before = t(name).length; db[name] = t(name).filter((x) => !matches(x, a.where)); return { count: before - t(name).length }; },
   });
 
-  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent"];
+  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch"];
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.$transaction = async (arg: unknown) => {
     const saved = structuredClone(db);

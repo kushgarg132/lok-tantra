@@ -185,7 +185,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
       after: (s.failedChecks.includes("after_invalid") ? { invalid: stableJson(s.p.after) ?? null } : s.p.after) as Prisma.InputJsonValue,
       person: (s.p.person ?? undefined) as Prisma.InputJsonValue | undefined,
       status: s.failedChecks.length ? "NEEDS_REVIEW" : "PENDING", failedChecks: s.failedChecks,
-      candidates: (s.candidates ?? undefined) as Prisma.InputJsonValue | undefined, sourceUrl: String(s.p.sourceUrl),
+      candidates: (s.candidates ?? undefined) as Prisma.InputJsonValue | undefined, sourceUrl: String(s.p.sourceUrl), reviewGroup: s.p.group ?? "",
     }, select: { id: true, op: true, status: true } })),
     ]);
 

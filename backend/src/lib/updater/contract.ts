@@ -24,7 +24,7 @@ export const personHintSchema = z.object({
 export const proposalSchema = (entityType: string, op: ProposalOp, after: z.ZodTypeAny, person = false) =>
   z.object({
     entityType: z.literal(entityType), op: z.literal(op), matchKey: z.string(), entityId: z.string().optional(),
-    ...(person ? { person: personHintSchema } : {}), after, sourceUrl: z.string(),
+    ...(person ? { person: personHintSchema } : {}), after, sourceUrl: z.string(), group: z.string().max(100).optional(),
   }).strict();
 
 /** Throws AdapterSchemaError on the first proposal the adapter's schema rejects. */

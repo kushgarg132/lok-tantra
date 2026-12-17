@@ -32,6 +32,8 @@ export interface Proposal {
   person?: PersonHint;
   after: Record<string, unknown>;
   sourceUrl: string;
+  /** What a bulk approval may cover together, e.g. a State or an election (Story 8.10). */
+  group?: string;
 }
 
 /** Other spellings an adapter may send for a person (Story 8.4; `after.aliases` on person proposals, wired into the adapter contract by 8.7). */

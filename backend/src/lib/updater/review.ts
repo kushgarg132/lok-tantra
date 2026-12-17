@@ -3,15 +3,13 @@ import { prisma } from "@/lib/db";
 import { applyProposals } from "./apply/apply";
 import { undo } from "./apply/undo";
 import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from "./review-errors";
+import { groupKey, groupWhere, HELD_ROW, MATCHED_NOTE, OPEN, spotChecks } from "./spot-check";
 import type { PersonHint } from "./types";
 
 // Review Queue (Story 5.3): human decisions on held proposals. Domain rows are written only through applyProposals.
 
 /** Identity and input keys: an edit cannot point a proposal at another person, office or statement. */
 const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "invalid"]);
-const OPEN = { status: "NEEDS_REVIEW", appliedAt: null } as const;
-/** Clean proposals held by the run guard: reviewed as one item with their run (Decision 2). */
-const HELD_ROW = { ...OPEN, failedChecks: { isEmpty: true } } as const;
 export const STALE_RULE = "updater.review-stale";
 export const HELD_RULE = "updater.held";
 const STALE_DAYS = 7;
@@ -25,11 +23,14 @@ const SELECT = {
 export type Edits = Record<string, string | boolean | null>;
 
 export async function listProposals(q: { view: "review" | "applied"; source?: string; entityType?: string; limit: number; offset: number }) {
+  // A held run's clean proposals wait on its card, until a failed spot-check leaves them to be reviewed one by one.
+  const blocked = q.view === "review"
+    ? (await spotChecks(await prisma.reviewBatch.findMany({ where: { run: { status: "held" } } }))).filter((b) => b.state === "blocked") : [];
   const where: Prisma.ChangeProposalWhereInput = {
     ...(q.source ? { source: q.source } : {}),
     ...(q.entityType ? { entityType: q.entityType } : {}),
     ...(q.view === "review"
-      ? { ...OPEN, NOT: { failedChecks: { isEmpty: true }, run: { status: "held" } } }
+      ? { ...OPEN, OR: [{ NOT: { failedChecks: { isEmpty: true }, run: { status: "held" } } }, ...blocked.map(groupWhere)] }
       : { status: { in: ["AUTO_APPLIED", "APPROVED"] }, appliedAt: { not: null } }),
   };
   const [data, total, sources] = await prisma.$transaction([
@@ -56,13 +57,27 @@ export async function listHeldRuns(q: { limit: number; offset: number }) {
     }),
     prisma.updateRun.count({ where }),
   ]);
-  const counts = runs.length ? await prisma.changeProposal.groupBy({
-    by: ["runId", "op"], where: { runId: { in: runs.map((r) => r.id) }, ...HELD_ROW }, _count: { _all: true }, orderBy: { runId: "asc" },
+  const ids = runs.map((r) => r.id);
+  // "person" sorts before "tenure": approve people first, their tenures need them.
+  const groups = ids.length ? await prisma.changeProposal.groupBy({
+    by: ["runId", "entityType", "op", "reviewGroup"], where: { runId: { in: ids }, ...HELD_ROW }, _count: { _all: true },
+    orderBy: [{ entityType: "asc" }, { op: "asc" }, { reviewGroup: "asc" }],
   }) : [];
-  const data = runs.map((r) => ({
-    ...r,
-    counts: Object.fromEntries(counts.filter((c) => c.runId === r.id).map((c) => [c.op, (c._count as { _all: number })._all])),
-  }));
+  const checks = new Map((await spotChecks(ids.length ? await prisma.reviewBatch.findMany({ where: { runId: { in: ids } } }) : [])).map((b) => [groupKey(b), b]));
+  const waiting = Array.from(checks.values()).filter((b) => b.state === "checking").flatMap((b) => b.pending);
+  const samples = waiting.length ? await prisma.changeProposal.findMany({ where: { id: { in: waiting } }, select: SELECT, orderBy: { id: "asc" } }) : [];
+  const data = runs.map((r) => {
+    const mine = groups.filter((g) => g.runId === r.id).map((g) => {
+      const b = checks.get(groupKey(g));
+      return {
+        entityType: g.entityType, op: g.op, reviewGroup: g.reviewGroup, open: g._count._all,
+        batch: b ? { id: b.id, state: b.state, size: b.sampleIds.length, pending: samples.filter((s) => b.pending.includes(s.id)) } : null,
+      };
+    });
+    const counts: Record<string, number> = {};
+    for (const g of mine) counts[g.op] = (counts[g.op] ?? 0) + g.open;
+    return { ...r, counts, groups: mine };
+  });
   return { data, total, limit: q.limit, offset: q.offset };
 }
 
@@ -78,7 +93,6 @@ async function openProposal(id: string) {
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 /** Reviewer notes are stored prefixed, so they can never read as the system's markers ("undo of …", "matched to …"). */
 const noteText = (note?: string) => (note ? `note: ${note}` : "");
-export const MATCHED_NOTE = "matched to existing person";
 
 /** What to put back when an edited proposal does not apply. */
 interface Restore { after: Prisma.InputJsonValue; reviewNote: string | null }
@@ -126,7 +140,7 @@ export async function refreshSource(source: string) {
  * after single-item actions it is "applied" when any of its proposals applied, else "rejected". A run held for its
  * row count waits for the run-level decision: its proposals do not answer whether the lower count is right (Story 8.8).
  */
-async function settleRun(runId: string, status?: "applied" | "rejected") {
+export async function settleRun(runId: string, status?: "applied" | "rejected") {
   const run = await prisma.updateRun.findUnique({ where: { id: runId }, select: { status: true, source: true, shrunk: true } });
   if (run?.status !== "held" || (!status && shrunkOf(run).length) || (await prisma.changeProposal.count({ where: { runId, ...HELD_ROW } }))) return;
   const next = status ?? ((await prisma.changeProposal.count({ where: { runId, status: "APPROVED" } })) ? "applied" : "rejected");
@@ -215,13 +229,13 @@ export async function pickCandidate(id: string, personId: string, reviewer: stri
 }
 
 /** Undo through apply/undo.ts. Its refusals (plain Errors) are 422; Prisma "not found" is 404; anything else stays a 500. */
-export async function undoProposal(id: string, reviewer: string) {
+export async function undoProposal(id: string, reviewer: string, runId?: string) {
   const p = await prisma.changeProposal.findUnique({ where: { id }, select: { op: true, reviewNote: true } });
   if (!p) throw new ReviewNotFound(`proposal ${id} not found`);
   // A candidate pick created nothing: undoing it as a create would delete the person who already existed.
   if (p.op === "create" && p.reviewNote?.startsWith(MATCHED_NOTE)) throw new ReviewRejected("matched to an existing person, nothing was created to undo");
   try {
-    return { undoneBy: await undo(id, reviewer) };
+    return { undoneBy: await undo(id, reviewer, runId) };
   } catch (e) {
     if ((e as { code?: string })?.code === "P2025") throw new ReviewNotFound(`proposal ${id} not found`);
     if (e instanceof Error && e.constructor === Error) throw new ReviewRejected(e.message);
@@ -243,31 +257,19 @@ async function resolveHeldAlert(source: string) {
 }
 
 /**
- * Applies the guard-held proposals of a run. Proposals with their own failed checks stay in review; one that fails here
- * gets `apply_failed` (with its reason in reviewNote), so it leaves the run card for the review list.
+ * The run-level approval: accepts the lower row counts of a run whose changes are all handled. The changes themselves
+ * go through their groups' spot-checks (bulk.ts, Story 8.10), so nothing is applied in bulk unseen.
  */
-export async function approveRun(runId: string, reviewer: string) {
+export async function approveRun(runId: string) {
   const run = await heldRun(runId);
-  const rows = await prisma.changeProposal.findMany({ where: { runId, ...HELD_ROW }, select: { id: true, entityType: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-  // Person creates first: the tenures of the same run resolve their holder through the ExternalId these write.
-  const ids = [...rows.filter((r) => r.entityType === "person"), ...rows.filter((r) => r.entityType !== "person")].map((r) => r.id);
-  let res: Awaited<ReturnType<typeof applyProposals>>;
-  try {
-    res = await applyProposals(ids, { status: "APPROVED", reviewedBy: reviewer });
-  } finally {
-    // Also after a throw partway: proposals already marked FAILED return to review instead of leaving the queue.
-    await prisma.changeProposal.updateMany({
-      where: { runId, status: "FAILED", appliedAt: null, failedChecks: { isEmpty: true } }, data: { status: "NEEDS_REVIEW", failedChecks: ["apply_failed"] },
-    });
-  }
+  const left = await prisma.changeProposal.count({ where: { runId, ...HELD_ROW } });
+  if (left) throw new ReviewRejected(`${left} held change(s) need their spot-check first`);
   // Accept the lower counts. The hash stays old, so the next run re-parses the doc, compares with this count and passes.
   // A snapshot saved after this run started is a newer parse (the source recovered): its count stands.
   for (const d of shrunkOf(run)) await prisma.sourceSnapshot.updateMany({
     where: { source: run.source, key: d.key, itemCount: d.prevItems, fetchedAt: { lte: run.startedAt } }, data: { itemCount: d.items },
   });
   await settleRun(runId, "applied");
-  if (res.applied.length && rows.some((r) => r.entityType === "person")) await refreshSource(run.source);
-  return res;
 }
 
 export async function rejectRun(runId: string, reviewer: string, note?: string) {
