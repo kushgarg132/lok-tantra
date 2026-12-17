@@ -17,6 +17,7 @@ import { prepareRules, validate } from "../../rules";
 import { runAdapter } from "../../run";
 import type { Proposal, RawDoc } from "../../types";
 import { activity, rowsOf } from "../activity";
+import { seatKey } from "../sansad-ls";
 
 type Row = Record<string, unknown>;
 const NOW = new Date("2026-12-17T00:00:00Z");
@@ -40,6 +41,9 @@ describe("csv", () => {
     expect(kept).toBe('"a","b"\n"1","2"\n');
   });
 });
+
+it.each([["Andhra Pradesh", "Kurnoolu", "Kurnool"], ["Dadra and Nagar Haveli", "Daman and Diu", "Daman and Diu"], ["Bihar", "Patliputra", "Pataliputra"]])(
+  "PRS seat %s / %s is the seeded %s", (state, pc, seeded) => expect(seatKey(state, pc)).toBe(seatKey(state === "Dadra and Nagar Haveli" ? "Dadra Nagar Haveli & Daman Diu" : state, seeded)));
 
 describe("rowsOf", () => {
   it("turns PRS figures into numbers, and a minister's NA into nulls with a note, never 0", () => {

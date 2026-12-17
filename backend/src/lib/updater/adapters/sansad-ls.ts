@@ -23,11 +23,15 @@ const key = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/\((sc|s
 /** Names sansad.in spells differently from the seeded States and seats (checked 2026-12-17). Keys and values are key()s. */
 const STATE_ALIASES: Record<string, string> = {
   keralam: "kerala", nctofdelhi: "delhi", nationalcapitalterritoryofdelhi: "delhi", andamanandnicobarislands: "andamanandnicobar", dadraandnagarhavelianddamananddiu: "dadranagarhavelianddamandiu",
+  dadraandnagarhaveli: "dadranagarhavelianddamandiu", // PRS MP Track names the UT by one of its two seats (Story 8.16)
 };
 const SEAT_ALIASES: Record<string, string> = {
   anakapalle: "anakapalli", narsapuram: "narasapuram", surguja: "sarguja", kodarma: "koderma", chikkballapur: "chikballapur", mavelikkara: "mavelikara",
   vadakara: "vatakara", mandsour: "mandsaur", tiruvallur: "thiruvallur", viluppuram: "villupuram", hardwar: "haridwar", arambag: "arambagh",
   barrackpur: "barrackpore", sreerampur: "srerampur",
+  // PRS MP Track spellings (Story 8.16, checked 2026-12-17)
+  narsaraopet: "narasaraopet", thirupati: "tirupati", palamau: "palamu", ananthapur: "anantapur", kurnoolu: "kurnool", darangudalguri: "darrangudalguri",
+  davangere: "davanagere", baharaich: "bahraich", joynagar: "jaynagar", patliputra: "pataliputra",
 };
 export const stateKey = (state: string) => STATE_ALIASES[key(state)] ?? key(state);
 export const seatKey = (state: string, seat: string) => {

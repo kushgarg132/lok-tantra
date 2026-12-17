@@ -1,6 +1,6 @@
 # Story 8.16: MP Activity
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -60,49 +60,49 @@ The tasks below assume (a). Under (b), add task 3b.
 
 ## Tasks / Subtasks
 
-- [ ] 1. Migration `activity_record` (AC 1)
-  - [ ] Take the backup first: `backend/scripts/backup-db.sh pre-8-16`. The migration only adds a table, so this is not strictly required; take it anyway.
-  - [ ] `ActivityRecord`: `id`, `personId` (FK Restrict), `legislature` (`"LS-18"`), `session` (text label), `periodFrom`, `periodTo` (dates), `kind` (enum `ATTENDANCE_PCT | QUESTIONS | DEBATES | PMB`), `value` (Decimal, nullable), `note` (nullable: "minister, not reported"), `sourceId` (FK SetNull), `sourceUpdatedAt`, `lastCheckedAt`, `createdAt`, `updatedAt`.
-  - [ ] Add `@@unique([personId, legislature, session, kind])`.
-  - [ ] Add `ActivityRecord` to `FACT_ENTITIES` in `lib/data/suppression.ts`.
-  - [ ] Create it with `npm run db:migrate -w backend -- --create-only --name activity_record` against a local DB, then review the SQL.
-- [ ] 2. Source register (AC 2): a data-only migration that upserts a `prs-mptrack` Source:
+- [x] 1. Migration `activity_record` (AC 1)
+  - [x] Take the backup first: `backend/scripts/backup-db.sh pre-8-16`. The migration only adds a table, so this is not strictly required; take it anyway.
+  - [x] `ActivityRecord`: `id`, `personId` (FK Restrict), `legislature` (`"LS-18"`), `session` (text label), `periodFrom`, `periodTo` (dates), `kind` (enum `ATTENDANCE_PCT | QUESTIONS | DEBATES | PMB`), `value` (Decimal, nullable), `note` (nullable: "minister, not reported"), `sourceId` (FK SetNull), `sourceUpdatedAt`, `lastCheckedAt`, `createdAt`, `updatedAt`.
+  - [x] Add `@@unique([personId, legislature, session, kind])`.
+  - [x] Add `ActivityRecord` to `FACT_ENTITIES` in `lib/data/suppression.ts`.
+  - [x] Create it with `npm run db:migrate -w backend -- --create-only --name activity_record` against a local DB, then review the SQL.
+- [x] 2. Source register (AC 2): a data-only migration that upserts a `prs-mptrack` Source:
   - `publisher` "PRS Legislative Research"
   - `licence` "CC BY 4.0", `permissionStatus` `open`
   - `attributionText` "Data from PRS Legislative Research, prsindia.org, CC BY 4.0"
   - `url` `https://prsindia.org/mptrack`
   - Follow the 8.13 pattern for its Source row.
-- [ ] 3. Adapter `backend/src/lib/updater/adapters/activity.ts` (AC 2)
-  - [ ] `fetch()`: one `httpGet` of the CSV.
+- [x] 3. Adapter `backend/src/lib/updater/adapters/activity.ts` (AC 2)
+  - [x] `fetch()`: one `httpGet` of the CSV.
     - `httpGet` honours `Crawl-delay` (`fetch.ts`).
     - Copy only the needed columns into the doc body: id, name, PC, state, term start, the four figures and the note period. No age, gender or education ever reaches `parse()`, as with the contact fields in 8.11.
-  - [ ] `parse()`: one `activity` proposal per MP per kind. A strict `schema` through `proposalSchema("activity", …)`.
+  - [x] `parse()`: one `activity` proposal per MP per kind. A strict `schema` through `proposalSchema("activity", …)`.
     - The person hint has `system: "prs-mptrack"`, `value: mp_election_index`, `name`, `constituency`, `stateCode`.
     - `group` is the State, for bulk approve (8.10).
-  - [ ] Matching (AC 2), in this order: name + Constituency + Lok Sabha number.
+  - [x] Matching (AC 2), in this order: name + Constituency + Lok Sabha number.
     - First try ExternalId `prs-mptrack`.
     - Then an open Tenure on the PC's Lok Sabha seat whose holder's name matches (`match.ts` `normalizeName`, `corroborated`).
     - Unmatched or ambiguous rows go to `NEEDS_REVIEW`.
     - Reuse `stateKey` and seat aliases from `sansad-ls.ts`. Export them instead of copying.
-  - [ ] Apply: a new `apply/activity.ts` upserts on the unique key and sets provenance columns. Wire it into `apply.ts` and `undo.ts` the way `vacancy.ts` is wired, with rules in `rules/activity.ts`.
-  - [ ] `recordCounts()`, `checkedScope` if it fits, `expectsItems: true`.
-  - [ ] Cadence weekly. Register in `adapters/index.ts` and as a `ScraperSource`.
-  - [ ] Privacy test (8.7) passes. `mp_note` is free text: put it in `freeTextFields`, or store only the parsed period.
-- [ ] 4. Person page (AC 3)
-  - [ ] `getPersonView` adds `activity` from `ActivityRecord`, filtered through `withSuppression`.
-  - [ ] Type `{ legislature, session, figures: { kind, value | null, note }[], provenance }[]`.
-  - [ ] `PersonTemplate` "activity" section:
+  - [x] Apply: a new `apply/activity.ts` upserts on the unique key and sets provenance columns. Wire it into `apply.ts` and `undo.ts` the way `vacancy.ts` is wired, with rules in `rules/activity.ts`.
+  - [x] `recordCounts()`, `checkedScope` if it fits, `expectsItems: true`.
+  - [x] Cadence weekly. Register in `adapters/index.ts` and as a `ScraperSource`.
+  - [x] Privacy test (8.7) passes. `mp_note` is free text: put it in `freeTextFields`, or store only the parsed period.
+- [x] 4. Person page (AC 3)
+  - [x] `getPersonView` adds `activity` from `ActivityRecord`, filtered through `withSuppression`.
+  - [x] Type `{ legislature, session, figures: { kind, value | null, note }[], provenance }[]`.
+  - [x] `PersonTemplate` "activity" section:
     - each figure with its `ProvenanceLine`;
     - a minister's `NA` shows the note, never 0;
     - a Person whose seat's legislature has no feed (Rajya Sabha, MLAs, anything not LS-18) shows "not published by this legislature". Add that string to `shared/src/copy.ts`.
     - Today the section always says "not available" (8.14).
-- [ ] 5. Tests
-  - [ ] Adapter fixture: 5 CSV rows in `adapters/__fixtures__`, covering a minister, a matched member, an alias seat, an unmatched name and a namesake.
-  - [ ] parse, match, apply and undo.
-  - [ ] Suppression contract: the new reader path, plus `ActivityRecord` in `HIDDEN_WHOLE`.
-  - [ ] Template: figures, minister note, "not published".
-  - [ ] Rehearsal on a copy of the live DB: run counts, matched share, review count. Record them in the completion notes.
-- [ ] 6. Docs: `docs/etl-pipelines.md` gets the adapter row; CLAUDE.md gets one line.
+- [x] 5. Tests
+  - [x] Adapter fixture: 5 CSV rows in `adapters/__fixtures__`, covering a minister, a matched member, an alias seat, an unmatched name and a namesake.
+  - [x] parse, match, apply and undo.
+  - [x] Suppression contract: the new reader path, plus `ActivityRecord` in `HIDDEN_WHOLE`.
+  - [x] Template: figures, minister note, "not published".
+  - [x] Rehearsal on a copy of the live DB: run counts, matched share, review count. Record them in the completion notes.
+- [x] 6. Docs: `docs/etl-pipelines.md` gets the adapter row; CLAUDE.md gets one line.
 
 ## Dev Notes
 
@@ -134,10 +134,33 @@ The tasks below assume (a). Under (b), add task 3b.
 
 ### Agent Model Used
 
+Claude Opus 5.5
+
 ### Completion Notes List
 
+- Scope: CSV only (Kush, 2026-12-17). One `LS-18` / `term` record set per member, totals to date; no per-session rows (they are only on the 543 MP pages).
+- sansad.in: no activity feed found; the AC's "reads sansad.in and PRS" is PRS only.
+- Enum kind `PRIVATE_MEMBER_BILLS` (not `PMB`), readable in the admin queue.
+- One `activity` proposal per member (not per kind); the applier upserts the four records. Undo to the empty state deletes them.
+- Guard: new `SourceAdapter.maxUpdateRatio` (activity: 1.1, against members with stored figures). The first import has none stored, so it is held for review. `checkedScope` now takes `activity` (Person ids) as well as `tenure`.
+- ExternalIds are saved for `activity` proposals as for `person` (`PERSON_KEYED` in `apply.ts`).
+- `mp_note` is never stored: reduced to a note code and the period. `fetch()` keeps 11 columns (no age, gender, education).
+- Person page: a House without a feed (no 18th Lok Sabha Tenure) shows `copy.notPublished`; an 18th Lok Sabha member without stored figures shows "not available".
+- Rehearsal (live fetch + parse against the live DB, read only, 2026-12-17, after deploy): 545 rows; 61 not reported (58 minister, 1 Speaker, 1 Leader of Opposition, 1 other); period 2024-06-24 to 2026-12-03; 0 matched, because the 8.11 Lok Sabha Tenures are still in the Review Queue. A full copy rehearsal with 8.11 approved was not done.
+- Seat check instead: 12 of 545 PRS seats did not map to the 543 seeded PCs (spellings and the Dadra UT name). Added 10 seat aliases and 1 State alias to `sansad-ls.ts`; re-check after the fix below.
+- Pre-migration backup: `~/backups/loktantra/loktantra-20261217-183638-pre-8-16.dump`.
+
 ### File List
+
+- backend/prisma/schema.prisma, backend/prisma/migrations/20261217220000_activity_record/migration.sql
+- backend/src/lib/updater/csv.ts, adapters/activity.ts, adapters/index.ts, adapters/sansad-ls.ts, apply/activity.ts, apply/index.ts, apply/apply.ts, rules/activity.ts, rules/index.ts, guard.ts, run.ts, types.ts
+- backend/src/lib/data/person.ts, backend/src/lib/data/suppression.ts
+- backend tests: adapters/__tests__/activity.test.ts, adapters/__fixtures__/activity/mp-track.csv, adapters/__tests__/privacy-allowlist.test.ts, __tests__/fake-prisma.ts, __tests__/guard.test.ts, __tests__/import.test.ts, routes/__tests__/admin-imports.test.ts, data/__tests__/suppression.contract.test.ts
+- shared/src/types/views/person.ts
+- frontend/src/components/coverage/PersonTemplate.tsx, frontend/messages/en.json, frontend/src/components/coverage/__tests__/person-template.test.tsx
+- docs/etl-pipelines.md, CLAUDE.md
 
 ## Change Log
 
 - 2026-12-17: Story created with source check; status ready-for-dev pending the scope decision.
+- 2026-12-17: Built (CSV only), deployed; status review.
