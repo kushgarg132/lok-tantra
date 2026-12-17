@@ -1,6 +1,6 @@
 # Story 8.15: Find Your MP
 
-Status: review
+Status: done
 
 ## Story
 
@@ -191,6 +191,20 @@ type JurisdictionView = {
 - `_bmad-output/implementation-artifacts/8-14-person-page.md` (flag, components), `8-13-rajya-sabha-members.md` (seats are slots)
 - `CLAUDE.md`, "Coverage pages behind a flag"
 
+### Review Findings (2026-12-17)
+
+- [x] [Review][Patch] Constituencies closed by delimitation (`validTo` passed) still listed as children and seats [backend/src/lib/data/jurisdiction.ts]
+- [x] [Review][Patch] A hidden field of a PC (e.g. `reservation`) showed on the State page; the nested PC now goes through `withSuppression` [backend/src/lib/data/jurisdiction.ts]
+- [x] [Review][Patch] A Vacancy had no Source line or staleness; a Vacancy with a future end was ignored [backend/src/lib/data/jurisdiction.ts, PlaceTemplate.tsx]
+- [x] [Review][Patch] Lok Sabha vs Rajya Sabha decided by "has a PC" instead of the House; ties sorted differently between requests [backend/src/lib/data/jurisdiction.ts]
+- [x] [Review][Patch] An empty seat list read "not available"; seats are seeded, so it now says "No seats" (UTs without Rajya Sabha seats); India's list is headed "nominated members" [PlaceTemplate.tsx]
+- [x] [Review][Patch] Picker: no announcement of loading, count, an empty State or a failure; no retry; a hidden State read as a network error [PlacePicker.tsx]
+- [x] [Review][Patch] The Me hub was not marked current on /me, /place or /representatives [components/shell/hubs.ts]
+- [x] [Review][Patch] The no-script State links of /me were not tested [app/place/[code]/__tests__/page.test.ts]
+- [x] [Review][Defer] The picker fetches the whole State view to list its PCs — deferred, about 80 seats at most; a children-only view when it shows in load
+- [x] [Review][Defer] The picker's race guard and retry have no interaction test (no jsdom in the frontend tests) — deferred
+- Dismissed (10): the flag read at build by static pages (a Vercel env change needs a redeploy anyway; noted in CLAUDE.md), flag drift between Vercel and the VM (fails closed, documented), `Source` not suppressible (not a Fact entity), `partyName` vs a hidden party (same as the Person page; the label is the Source's text), strict querystring, cache headers with the flag on, `AppShell` default, redirect dropping old query strings, `kind` typed `string`, UT kind (UTs are `STATE`).
+
 ## Dev Agent Record
 
 ### Agent Model Used
@@ -221,3 +235,4 @@ Claude Opus 5.5
 
 - 2026-12-17: Story created; status ready-for-dev.
 - 2026-12-17: Implemented; status review.
+- 2026-12-17: Code review: 8 patches applied, 2 deferred, 10 dismissed; status done.

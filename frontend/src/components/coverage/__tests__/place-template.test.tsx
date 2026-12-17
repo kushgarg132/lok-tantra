@@ -10,7 +10,7 @@ import { PlaceTemplate } from "../PlaceTemplate";
 const provenance = { source: { id: "s", publisher: "Lok Sabha Secretariat", url: "https://sansad.in", licence: "licence not stated" }, sourceUpdated: null, lastChecked: "2026-12-16T00:00:00.000Z" };
 const pc = (no: number, name: string, reservation = "GEN") => ({ code: `PC-IN-KL-${no}`, name, reservation });
 const held: Seat = { id: "a", constituency: pc(4, "Wayanad"), state: "held", holder: { person: { id: "p1", name: "Asha Verma", slug: "p1-asha-verma" }, party: "Party A", since: "2024-06-04", stale: true, provenance } };
-const vacant: Seat = { id: "b", constituency: pc(9, "Alathur", "SC"), state: "vacant", since: "2026-11-22" };
+const vacant: Seat = { id: "b", constituency: pc(9, "Alathur", "SC"), state: "vacant", since: "2026-11-22", stale: false, provenance };
 const unknown: Seat = { id: "c", constituency: pc(2, "Kannur"), state: "unknown" };
 const rs: Seat = { id: "r", constituency: null, state: "held", holder: { ...(held as Extract<Seat, { state: "held" }>).holder, person: { id: "p2", name: "Bina Rao", slug: "p2-bina-rao" }, stale: false } };
 const state: JurisdictionView = { code: "IN-KL", name: "Kerala", kind: "STATE", reservation: null, parent: { code: "IN", name: "India" }, children: [], lokSabha: [vacant, held, unknown], rajyaSabha: [rs] };
@@ -26,7 +26,7 @@ describe("PlaceTemplate", () => {
     expect(html).toContain("not available");
     expect(html).toContain('href="/p/p1-asha-verma"');
     expect(html).toContain("Party A · since 4 Jun 2024");
-    expect(html.match(/we checked: 16 Dec 2026/g)).toHaveLength(2);
+    expect(html.match(/we checked: 16 Dec 2026/g)).toHaveLength(3); // two members and the Vacancy
     expect(html).toContain("may be outdated");
     expect(html).toContain('href="/place/IN"');
     expect(html).not.toMatch(/seat \d|<button|<details/);
@@ -38,9 +38,9 @@ describe("PlaceTemplate", () => {
     expect(pcPage).not.toContain('href="/place/PC-IN-KL-9"');
     expect(pcPage).toContain("Reserved for SC");
     const india = renderToStaticMarkup(<PlaceTemplate place={{ ...state, code: "IN", name: "India", kind: "INDIA", parent: null, children: [{ code: "IN-KL", name: "Kerala", kind: "STATE" }], lokSabha: [], rajyaSabha: [] }} />);
-    expect(headings(india)).toEqual(["States and Union Territories", "Rajya Sabha"]);
+    expect(headings(india)).toEqual(["States and Union Territories", "Rajya Sabha: nominated members"]);
     expect(india).toContain('href="/place/IN-KL"');
-    expect(india).toContain("not available");
+    expect(india).toContain("No seats"); // seats are seeded: none listed means none exist
   });
 
   it("one layout for every party", () => {
@@ -55,5 +55,6 @@ it("PlacePicker: two labelled selects, the second waits for a State", () => {
   expect(labels).toEqual([["State or Union Territory", true], ["Lok Sabha constituency", true]]);
   expect(html).toContain('<option value="IN-KL">Kerala</option>');
   expect(html).toMatch(/<select[^>]*disabled=""/);
+  expect(html).toMatch(/role="status" aria-live="polite"/);
   expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""|<button[^>]*disabled=""[^>]*type="submit"/);
 });

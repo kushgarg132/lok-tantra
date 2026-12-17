@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { focusRing, labelCaps, motionColors } from "@/components/ui/focus";
-import { hubs, isActive } from "./hubs";
+import { hubActive, hubs } from "./hubs";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import UserMenu from "@/components/auth/UserMenu";
 
@@ -21,8 +21,8 @@ export function TopNav({ onSearch, coveragePublic = false }: { onSearch: () => v
             <Link
               key={h.id}
               href={h.href}
-              aria-current={isActive(h.href, pathname) ? "page" : undefined}
-              className={cn(`flex min-h-11 items-center border-b-2 border-transparent px-3 text-ink no-underline ${labelCaps} ${motionColors} ${focusRing}`, isActive(h.href, pathname) && "border-accent text-accent")}
+              aria-current={hubActive(h, pathname) ? "page" : undefined}
+              className={cn(`flex min-h-11 items-center border-b-2 border-transparent px-3 text-ink no-underline ${labelCaps} ${motionColors} ${focusRing}`, hubActive(h, pathname) && "border-accent text-accent")}
             >
               {t(h.label)}
             </Link>

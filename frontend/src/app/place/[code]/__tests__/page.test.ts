@@ -15,7 +15,8 @@ vi.mock("next/navigation", () => ({
 import PlacePage, { generateMetadata } from "../page";
 import MePage from "@/app/me/page";
 import RepresentativesPage from "@/app/representatives/page";
-import { hubs } from "@/components/shell/hubs";
+import { renderToStaticMarkup } from "react-dom/server";
+import { hubActive, hubs } from "@/components/shell/hubs";
 
 const params = (code: string) => ({ params: Promise.resolve({ code }) });
 beforeEach(() => { m.get.mockReset(); });
@@ -48,8 +49,9 @@ it("/me: not found without the India view; otherwise the picker", async () => {
   m.get.mockResolvedValue(null);
   await expect(MePage()).rejects.toThrow("NOT_FOUND");
   m.get.mockResolvedValue({ children: [{ code: "IN-KL", name: "Kerala", kind: "STATE" }] });
-  await expect(MePage()).resolves.toBeTruthy();
+  const html = renderToStaticMarkup(await MePage());
   expect(m.get).toHaveBeenCalledWith("/api/views/jurisdiction/IN");
+  expect(html).toContain('href="/place/IN-KL"'); // every State is a plain link, for when scripts do not run
 });
 
 it("/representatives stays until the flag is on, then goes to /me; the Me hub follows the flag", async () => {
@@ -57,4 +59,6 @@ it("/representatives stays until the flag is on, then goes to /me; the Me hub fo
   vi.stubEnv("COVERAGE_PUBLIC", "true");
   await expect(RepresentativesPage()).rejects.toThrow("307 /me");
   expect([hubs(false), hubs(true)].map((h) => h.find((x) => x.id === "me")!.href)).toEqual(["/representatives", "/me"]);
+  const me = hubs(false).find((x) => x.id === "me")!;
+  expect(["/me", "/place/IN-KL", "/representatives", "/p/x", "/"].map((p) => hubActive(me, p))).toEqual([true, true, true, false, false]);
 });

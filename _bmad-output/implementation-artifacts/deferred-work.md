@@ -225,3 +225,8 @@
 
 - The Person view treats a Tenure as current when `endDate` is null. A future `startDate` shows "– present" and sets the page's rank; a future `endDate` (scheduled retirement) shows as ended and is never flagged stale. No such rows today; compare against `now` when feeds store announced terms.
 - `/p/[slug]` takes the id as `slug.split("-")[0]`, so an id containing `-` cannot be reached. All Person ids are cuids today; revisit if hand-seeded ids appear.
+
+## Deferred from: code review of 8-15-find-your-mp (2026-12-17)
+
+- `PlacePicker` loads the whole State view (all seats, holders, provenance) to list its PCs. Fine at 80 seats; add a children-only response if it shows up in load or on slow phones.
+- `PlacePicker`'s stale-response guard and retry have no interaction test: the frontend tests render with react-dom/server only (no jsdom).

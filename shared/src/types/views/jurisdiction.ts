@@ -15,7 +15,7 @@ export type SeatHolder = {
  */
 export type Seat = { id: string; constituency: { code: string; name: string; reservation: string | null } | null } & (
   | { state: "held"; holder: SeatHolder }
-  | { state: "vacant"; since: string }
+  | { state: "vacant"; since: string; stale: boolean; provenance: Provenance | null } // from the open Vacancy row
   | { state: "unknown" }
 );
 

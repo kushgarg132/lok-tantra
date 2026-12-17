@@ -23,6 +23,7 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "en");
 const HOUSES = ["lok-sabha", "rajya-sabha"];
 const RANK = { held: 0, vacant: 1, unknown: 2 } as const;
+const PROVENANCE_SOURCE = { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true } as const;
 
 /**
  * A Jurisdiction with its children and its Parliament seats (Story 8.15): a State's Lok Sabha seats (those of its PCs)
@@ -35,7 +36,7 @@ export async function getJurisdictionView(code: string, now = new Date()): Promi
     select: {
       id: true, code: true, name: true, kind: true, reservation: true,
       parent: { select: { id: true, code: true, name: true } },
-      children: { select: { id: true, code: true, name: true, kind: true } },
+      children: { where: { OR: [{ validTo: null }, { validTo: { gt: now } }] }, select: { id: true, code: true, name: true, kind: true } },
     },
   }));
   if (!j) return null;
@@ -43,26 +44,41 @@ export async function getJurisdictionView(code: string, now = new Date()): Promi
   const positions = await prisma.position.findMany({
     where: {
       seatNo: { not: null }, institution: { slug: { in: HOUSES } },
+      // A constituency closed by delimitation (validTo passed) no longer has a seat to show.
+      jurisdiction: { OR: [{ validTo: null }, { validTo: { gt: now } }] },
       OR: [{ jurisdictionId: j.id }, ...(j.kind === "STATE" ? [{ institution: { slug: "lok-sabha" }, jurisdiction: { parentId: j.id } }] : [])],
     },
     select: {
       id: true, layer: true, tier: true,
       institution: { select: { id: true, slug: true } },
       jurisdiction: { select: { id: true, code: true, name: true, reservation: true } },
-      vacancies: { where: { endsOn: null, startsOn: { lte: now } }, orderBy: { startsOn: "desc" }, take: 1, select: { startsOn: true } },
+      vacancies: {
+        where: { startsOn: { lte: now }, OR: [{ endsOn: null }, { endsOn: { gt: now } }] }, orderBy: { startsOn: "desc" }, take: 1,
+        select: { startsOn: true, sourceId: true, sourceUpdatedAt: true, lastCheckedAt: true },
+      },
     },
   });
   const seats = withSuppression(s, "Position", positions).filter((p) => !s.has("Institution", p.institution.id));
   const active = await getActiveTenuresForPositions(seats.map((p) => p.id), now);
-  const sourceIds = Array.from(active.values()).flatMap((t) => (t && typeof t === "object" && t.sourceId ? [t.sourceId] : []));
+  const sourceIds = [
+    ...Array.from(active.values()).flatMap((t) => (t && typeof t === "object" && t.sourceId ? [t.sourceId] : [])),
+    ...seats.flatMap((p) => p.vacancies.flatMap((v) => (v.sourceId ? [v.sourceId] : []))),
+  ];
   const sources = new Map((sourceIds.length ? await prisma.source.findMany({
-    where: { id: { in: sourceIds } }, select: { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true },
+    where: { id: { in: sourceIds } }, select: PROVENANCE_SOURCE,
   }) : []).map((x) => [x.id, x]));
 
+  type Open = { startsOn: Date; sourceId: string | null; sourceUpdatedAt: Date | null; lastCheckedAt: Date | null } | undefined;
+  // Only an open Vacancy row makes a seat vacant; it carries its Source and goes stale like a member's term.
+  const vacancy = (base: Pick<Seat, "id" | "constituency">, v: Open, layer: Parameters<typeof freshness>[0], tier: Parameters<typeof freshness>[1]): Seat =>
+    v ? { ...base, state: "vacant", since: ymd(v.startsOn), stale: freshness(layer, tier, v.lastCheckedAt, now) !== "fresh",
+      provenance: buildProvenance(v.sourceId ? sources.get(v.sourceId) ?? null : null, v.sourceUpdatedAt, v.lastCheckedAt) } : { ...base, state: "unknown" };
   const lokSabha: Seat[] = [], rajyaSabha: Seat[] = [];
   for (const p of seats) {
-    const pc = p.institution.slug === "lok-sabha" ? p.jurisdiction : null;
-    if (pc && s.has("Jurisdiction", pc.id)) continue; // a hidden constituency takes its seat with it
+    const lok = p.institution.slug === "lok-sabha";
+    // A hidden constituency takes its seat with it; a hidden field of it is null, as on its own page.
+    const pc = lok && p.jurisdiction ? withSuppression(s, "Jurisdiction", p.jurisdiction) : null;
+    if (lok && !pc) continue;
     const base = { id: p.id, constituency: pc ? { code: pc.code, name: pc.name, reservation: pc.reservation } : null };
     const t = active.get(p.id);
     const age = t && typeof t === "object" ? freshness(p.layer, p.tier, t.lastCheckedAt, now) : null;
@@ -73,12 +89,13 @@ export async function getJurisdictionView(code: string, now = new Date()): Promi
           party: t.partyName, since: ymd(t.startDate), stale: age === "flagged",
           provenance: buildProvenance(t.sourceId ? sources.get(t.sourceId) ?? null : null, t.sourceUpdatedAt, t.lastCheckedAt),
         } }
-      : p.vacancies[0] ? { ...base, state: "vacant", since: ymd(p.vacancies[0].startsOn) } : { ...base, state: "unknown" };
-    (pc ? lokSabha : rajyaSabha).push(seat);
+      : vacancy(base, p.vacancies[0], p.layer, p.tier);
+    (lok ? lokSabha : rajyaSabha).push(seat);
   }
   const holderName = (x: Seat) => (x.state === "held" ? x.holder.person.name : "");
-  lokSabha.sort((a, b) => a.constituency!.name.localeCompare(b.constituency!.name, "en"));
-  rajyaSabha.sort((a, b) => RANK[a.state] - RANK[b.state] || holderName(a).localeCompare(holderName(b), "en"));
+  const byId = (a: Seat, b: Seat) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); // ties stay in one order between requests
+  lokSabha.sort((a, b) => (a.constituency?.name ?? "").localeCompare(b.constituency?.name ?? "", "en") || byId(a, b));
+  rajyaSabha.sort((a, b) => RANK[a.state] - RANK[b.state] || holderName(a).localeCompare(holderName(b), "en") || byId(a, b));
 
   const parent = j.parent && withSuppression(s, "Jurisdiction", j.parent);
   return {

@@ -121,8 +121,14 @@
   "me.constituency": "Lok Sabha constituency",
   "me.choose": "Choose",
   "me.loading": "Loading constituencies",
-  "me.loadFailed": "We could not load the constituencies. Try again.",
+  "me.loadFailed": "We could not load the constituencies.",
   "me.show": "Show my MP",
   "me.wholeState": "See all MPs of {name}",
-  "me.allStates": "Or open a State"
+  "me.allStates": "Or open a State",
+  "place.noSeats": "No seats",
+  "place.nominated": "Rajya Sabha: nominated members",
+  "me.loaded": "{n} constituencies",
+  "me.none": "No constituencies listed for this State.",
+  "me.stateGone": "We could not find this State. Choose another.",
+  "me.retry": "Try again"
 }

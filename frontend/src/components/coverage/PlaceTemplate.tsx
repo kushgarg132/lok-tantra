@@ -29,7 +29,10 @@ function SeatRow({ seat, place }: { seat: Seat; place: boolean }) {
           <ProvenanceLine provenance={seat.holder.provenance} />
         </>
       ) : seat.state === "vacant" ? (
-        <p className="m-0 font-semibold">{t("place.vacantSince", { date: formatDate(seat.since) })}</p>
+        <>
+          <p className="m-0 flex flex-wrap items-center gap-2 font-semibold">{t("place.vacantSince", { date: formatDate(seat.since) })}<StaleFlag stale={seat.stale} /></p>
+          <ProvenanceLine provenance={seat.provenance} />
+        </>
       ) : (
         <p className="m-0 text-ink-muted">{copy.notAvailable}</p>
       )}
@@ -46,8 +49,9 @@ function Section({ id, heading, children }: { id: string; heading: MessageKey; c
   );
 }
 
+// Seats are seeded from the Constitution (Story 8.3), so an empty list means the place has none (a UT without Rajya Sabha seats).
 const seatList = (seats: Seat[], place: boolean) =>
-  seats.length ? <ul className="m-0 list-none p-0">{seats.map((s) => <SeatRow key={s.id} seat={s} place={place} />)}</ul> : <p className="m-0 text-ink-muted">{copy.notAvailable}</p>;
+  seats.length ? <ul className="m-0 list-none p-0">{seats.map((s) => <SeatRow key={s.id} seat={s} place={place} />)}</ul> : <p className="m-0 text-ink-muted">{t("place.noSeats")}</p>;
 
 /** A Jurisdiction's Members of Parliament (Story 8.15): the same layout for every State and party (CV-NFR-1). */
 export function PlaceTemplate({ place: p }: { place: JurisdictionView }) {
@@ -64,7 +68,7 @@ export function PlaceTemplate({ place: p }: { place: JurisdictionView }) {
         </Section>
       )}
       {p.kind !== "INDIA" && <Section id="lok-sabha" heading="place.lokSabha">{seatList(p.lokSabha, p.kind !== "PC")}</Section>}
-      {p.kind !== "PC" && <Section id="rajya-sabha" heading="place.rajyaSabha">{seatList(p.rajyaSabha, false)}</Section>}
+      {p.kind !== "PC" && <Section id="rajya-sabha" heading={p.kind === "INDIA" ? "place.nominated" : "place.rajyaSabha"}>{seatList(p.rajyaSabha, false)}</Section>}
     </article>
   );
 }
