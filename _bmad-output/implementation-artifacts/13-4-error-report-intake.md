@@ -1,6 +1,6 @@
 # Story 13.4: Error Report Intake
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -35,12 +35,12 @@ As a reader, I want my error report to reach the reviewer reliably, so that it g
 
 ## Tasks / Subtasks
 
-- [ ] Migration `error_report_intake`: `kind TEXT NOT NULL DEFAULT 'source'`, `reportTokenHash TEXT` + unique index (AC 1)
-- [ ] `lib/updater/report.ts`: `fileReport`, `reportStatus`, errors (AC 1–3)
-- [ ] `routes/reports.ts` + registration in `app.ts`, `report` class in `route-class.ts` (AC 2, 3)
-- [ ] Review Queue: approve/undo/pick for `error_report`, `kind` in the list select, `openReviewCount` without reports
-- [ ] Tests: service (fake Prisma), routes (`rateLimit: false`), 6th POST → 429 (`"memory"`), migration on a throwaway Postgres
-- [ ] docs/api-reference.md
+- [x] Migration `error_report_intake`: `kind TEXT NOT NULL DEFAULT 'source'`, `reportTokenHash TEXT` + unique index (AC 1)
+- [x] `lib/updater/report.ts`: `fileReport`, `reportStatus`, errors (AC 1–3)
+- [x] `routes/reports.ts` + registration in `app.ts`, `report` class in `route-class.ts` (AC 2, 3)
+- [x] Review Queue: approve/undo/pick for `error_report`, `kind` in the list select, `openReviewCount` without reports
+- [x] Tests: service (fake Prisma), routes (`rateLimit: false`), 6th POST → 429 (`"memory"`), migration on a throwaway Postgres
+- [x] docs/api-reference.md
 
 ## Dev Notes
 
@@ -58,4 +58,23 @@ claude-opus-5-5
 
 ### Completion Notes List
 
+- Migration `20261218180000_error_report_intake` adds only `ChangeProposal.kind` (`TEXT NOT NULL DEFAULT 'source'`, so existing rows are `source`) and `reportTokenHash` (unique). Generated with `prisma migrate diff` against a throwaway Postgres 16 after `migrate deploy` of the 14 existing migrations (`migrate dev` refuses a non-interactive shell); re-diff after applying it is empty. Does not drop or rewrite data: no backup needed, but `migrate deploy` must run before the new image serves.
+- Real-DB check on the throwaway Postgres: 25 parallel reports on one Fact gave exactly 20 filed and 5 `ReportCapReached` (advisory lock holds); one `error-reports-YYYY-MM-DD` run (`upsert` race-free); `openReviewCount` 0 with 20 open reports, Review Queue list total 20; approve marks `APPROVED` without the applier.
+- Fact reference validation reuses Story 8.6's `parseFactRef` (no new `lib/data` export, so the suppression contract test is unchanged).
+- Tests: `lib/updater/__tests__/report.test.ts` (20), `routes/__tests__/reports.test.ts` (15, incl. the 6th POST → 429 on the `"memory"` limiter and the status page staying in `api`), 3 new `route-class` rows. Full backend suite: 1305 passed, 27 skipped (91 files passed, 5 skipped); `typecheck -w backend` clean. `shared/` untouched (wire types for 13.5 come with the UI).
+- Not in scope: the UI (13.5), per-party counts and `kind: hand_entry` on hand entries (13.6). The Review Queue screen shows reports through the existing list (with `kind` now in the payload); no admin UI change was made.
+
 ### File List
+
+- backend/prisma/schema.prisma
+- backend/prisma/migrations/20261218180000_error_report_intake/migration.sql
+- backend/src/lib/updater/report.ts (new)
+- backend/src/routes/reports.ts (new)
+- backend/src/app.ts
+- backend/src/lib/security/route-class.ts
+- backend/src/lib/updater/review.ts
+- backend/src/lib/updater/__tests__/fake-prisma.ts
+- backend/src/lib/updater/__tests__/report.test.ts (new)
+- backend/src/routes/__tests__/reports.test.ts (new)
+- backend/src/lib/security/__tests__/route-class.test.ts
+- docs/api-reference.md
