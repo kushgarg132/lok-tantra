@@ -1,4 +1,5 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { billsView } from "./bills";
 import { bureaucracyView } from "./bureaucracy";
 import { citizenActionView } from "./citizen-action";
 import { constitutionView } from "./constitution";
@@ -21,6 +22,7 @@ export const viewRoutes: FastifyPluginAsyncZod = async (app) => {
   for (const view of [
     bureaucracyView, citizenActionView, constitutionView, electionsView, judiciaryView, jurisdictionView,
     learnView, partiesView, personView, representativesView, timelineView,
+    billsView, // Story 5.8
   ]) {
     await app.register(view);
   }

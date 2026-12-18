@@ -61,6 +61,7 @@ vi.mock("@/lib/answer/store", () => ({ findByKey: async () => null, findBySlug: 
 import { sessionCookie, testApp } from "@/routes/__tests__/helpers";
 import { DiscoveryService } from "@/lib/services/discovery.service";
 import { GraphService } from "@/lib/services/graph.service";
+import * as bills from "../bills";
 import * as constitution from "../constitution";
 import * as coverage from "../coverage";
 import * as elections from "../elections";
@@ -141,6 +142,7 @@ const HIDDEN_WHOLE: [string, string][] = [
   ["StateElectionResult", "h-ser"], ["StateAssemblyElection", "h-sae"], ["StateUT", "h-sut"], ["TimelineEvent", "h-ev"],
   ["Ministry", "h-min"], ["BureaucraticLevel", "h-bl"], ["CivilService", "h-cs"], ["Jurisdiction", "h-j"],
   ["ActivityRecord", "h-act"],
+  ["Bill", "h-bill"], // Story 5.8
 ];
 Object.assign(fake.rows, {
   suppression: [
@@ -161,12 +163,15 @@ Object.assign(fake.rows, {
   bureaucraticLevel: pair((v) => ({ hierarchy: "central_secretariat", level: 1, title: N(v), description: "d" }), "bl"),
   civilService: pair((v) => ({ name: N(v), description: "d", exam: "e", cadre: "c" }), "cs"),
   jurisdiction: pair((v) => ({ code: v ? "IN-VJ" : "IN-HJ", name: N(v), aliases: [] }), "j"),
+  bill: pair((v) => ({ title: `${N(v)} Bill, 2026`, type: "bill", introducedIn: "Lok Sabha", introducedOn: at(2026), status: "introduced", summary: null, ministry: N(v) }), "bill"),
+  dataProvenance: [{ id: "v-prov", entityType: "bill", entityId: "v-bill", fetchedAt: at(2026), rawData: { sourceUrl: "https://prsindia.org/billtrack/v" }, source: { name: "prs-bills", publisher: "PRS", url: "https://prsindia.org/billtrack" } }],
 });
 
 // ── Classification ───────────────────────────────────────────────────────────────────────────────────────────────
 type Check = { visible: (() => Promise<unknown>)[]; hidden?: (() => Promise<unknown>)[]; absentKeys?: string[] };
 const map = async (m: Promise<Map<string, unknown>>) => Object.fromEntries(await m);
 const FACT_READERS: Record<string, Check> = {
+  "bills.getBillsView": { visible: [() => bills.getBillsView()] }, // Story 5.8
   "constitution.getArticles": { visible: [() => constitution.getArticles()] },
   "constitution.getArticleByNumber": { visible: [() => constitution.getArticleByNumber("1")] },
   "constitution.searchArticles": { visible: [() => constitution.searchArticles("x")] },
@@ -252,7 +257,8 @@ const DATA_DIR = join(__dirname, "..");
 const SRC = join(__dirname, "../../..");
 const FACT_MODELS = ["person", "tenure", "position", "institution", "politicalParty", "electionSummary", "partyElectionResult",
   "stateElectionResult", "stateAssemblyElection", "stateUT", "court", "landmarkCase", "timelineEvent", "ministry",
-  "bureaucraticLevel", "civilService", "jurisdiction"];
+  "bureaucraticLevel", "civilService", "jurisdiction",
+  "bill"]; // Story 5.8
 const noLeak = (label: string, result: unknown) => {
   const json = JSON.stringify(result ?? null);
   expect(json, `${label} leaks a hidden Fact`).not.toContain("HIDDEN");

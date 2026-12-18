@@ -93,6 +93,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
   });
 
   const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch", "vacancy", "position", "stateUT", "activityRecord", "suppression"];
+  names.push("bill"); // Story 5.8
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.$executeRaw = async () => 0; // raw SQL (advisory locks) is a no-op here
   client.$transaction = async (arg: unknown) => {

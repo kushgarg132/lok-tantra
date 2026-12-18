@@ -10,6 +10,7 @@ import { ADAPTERS } from "../index";
 import { assertProposals, redactFreeText } from "../../contract";
 import { scanProposals } from "./privacy-allowlist";
 import { candidateUrl, pageOf, winnersOf } from "../myneta";
+import * as prs from "../prs-bills";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -65,6 +66,13 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       { key: "candidate:LokSabha2024:101", url: candidateUrl("LokSabha2024", "101"), contentType: "application/json", body: JSON.stringify(pageOf(readFileSync(join(__dirname, "../__fixtures__/myneta/candidate-full.html"), "utf8"))) },
     ],
     seed: { externalId: [ext("person", "p1", "myneta", "LokSabha2024:101")], person: [{ id: "p1", name: "Asha Verma", assets: null, criminalCases: null }] },
+  },
+  // Story 5.8: a saved PRS bill page, reduced as fetch() does; its description goes only into the AI request.
+  "prs-bills": {
+    docs: [{ key: "bill:t", url: prs.billUrl("the-tribunals-reforms-bill-2026"), contentType: "application/json", body: JSON.stringify(prs.pageOf(
+      readFileSync(join(__dirname, "../__fixtures__/prs-bills/the-tribunals-reforms-bill-2026.html"), "utf8"),
+      { slug: "the-tribunals-reforms-bill-2026", title: "", label: "Passed" }, prs.billUrl("the-tribunals-reforms-bill-2026"))) }],
+    seed: {},
   },
 };
 
