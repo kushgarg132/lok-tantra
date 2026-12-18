@@ -1,4 +1,12 @@
 import type { GraphEdgeData, GraphNodeData, TemporalGraph } from "@/types/power-explorer";
+import { SIDE_PANEL_W } from "@/components/ui/sheet-model";
+
+/** Story 4.3: px a side panel takes from the canvas's right edge (only at `md`, only while one is open). */
+export const panelInset = (mdUp: boolean, panelOpen: boolean, width = SIDE_PANEL_W) => (mdUp && panelOpen ? width : 0);
+
+/** The pan that puts `pos` (model coordinates) at the centre of the canvas minus a right inset, at `zoom`. */
+export const centredPan = (pos: { x: number; y: number }, zoom: number, w: number, h: number, inset = 0) =>
+  ({ x: (w - inset) / 2 - pos.x * zoom, y: h / 2 - pos.y * zoom });
 
 // Pure graph logic for the Power Explorer renderer: no Cytoscape or React import, so it runs in tests.
 

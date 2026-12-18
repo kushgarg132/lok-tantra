@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type cytoscape from "cytoscape";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { usePowerExplorerStore } from "@/store/powerExplorerStore";
-import { CANVAS_BG as CANVAS, CONNECTED_H, CONNECTED_W, canvasTheme, depthLayers, freeSlot, tapThresholdZoom, toElements, type Theme } from "./graph-model";
+import { CANVAS_BG as CANVAS, CONNECTED_H, CONNECTED_W, canvasTheme, centredPan, panelInset, depthLayers, freeSlot, tapThresholdZoom, toElements, type Theme } from "./graph-model";
 import { officeNodeStyles } from "./nodes/OfficeNode";
 import { personNodeStyles } from "./nodes/PersonNode";
 import { stateStyles } from "./nodes/card";
@@ -22,16 +22,29 @@ const STATES = "occupied vacant not-established discontinued";
 /** How long a card the server corrected stays highlighted (Story 3.5, AC 3). */
 const FLASH_MS = 600;
 
+const mdUp = () => window.matchMedia("(min-width: 768px)").matches;
+
+/** Story 4.3: at `md`, an open profile or citation panel covers the canvas's right edge; centring leaves it out. */
+function currentInset() {
+  const { profile, citation } = usePowerExplorerStore.getState();
+  return panelInset(mdUp(), !!(profile || citation));
+}
+
+/** The pan that centres `node` at `zoom` in the canvas area a side panel leaves free. */
+const panTo = (cy: cytoscape.Core, node: cytoscape.NodeSingular, zoom: number) =>
+  centredPan(node.position(), zoom, cy.width(), cy.height(), currentInset());
+
 /** graph-traverse (UX-DR14): one ~400ms camera move onto the node; an instant cut under reduced motion. */
 function traverse(cy: cytoscape.Core, node: cytoscape.NodeSingular) {
   cy.stop(true); // a tap mid-animation retargets instead of queueing
   const zoom = Math.max(cy.zoom(), MIN_READABLE_ZOOM);
+  const pan = panTo(cy, node, zoom);
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     cy.zoom(zoom);
-    cy.center(node);
+    cy.pan(pan);
     return;
   }
-  cy.animate({ center: { eles: node }, zoom }, { duration: TRAVERSE_MS, easing: "ease-in-out-cubic" });
+  cy.animate({ pan, zoom }, { duration: TRAVERSE_MS, easing: "ease-in-out-cubic" });
 }
 
 /** The date the canvas draws from the client: a scrub, or a release the server did not confirm (Story 3.5). */
@@ -82,6 +95,11 @@ function stylesheet(theme: Theme): cytoscape.StylesheetJson {
     // Depth-of-field (UX-DR13). Field is dimmed only, no blur (Kush, 2026-12-15).
     { selector: "node.connected", style: { opacity: 0.85, width: CONNECTED_W, height: CONNECTED_H } },
     { selector: "node.field", style: { opacity: 0.45, "text-opacity": 0.7 } },
+    // Hover preview (Story 4.3, fine pointers only): a glow, and a Field node up to the Connected layer. Class styles
+    // apply instantly (no transition), so reduced motion needs nothing. Before stateStyles: `corrected` and
+    // `expanding` underlays win.
+    { selector: "node.hovered", style: { "underlay-color": theme === "dark" ? "#93c5fd" : "#000080", "underlay-opacity": 0.3, "underlay-padding": 6 } },
+    { selector: "node.field.hovered", style: { opacity: 0.85, "text-opacity": 1 } },
     ...stateStyles(theme),
     { selector: "node.tap-disabled", style: { events: "no" } },
     // Expansion in flight on this node (AC 7): a soft chakra halo, the graph stays interactive.
@@ -118,7 +136,8 @@ export function PowerExplorerGraph() {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
   const { theme: themeSetting } = useTheme();
-  const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, baseNodeIds, expansions, expandingNodeIds, collapse, scrubDate, scrubLite, unverifiedDate, corrected, centreSeq } = usePowerExplorerStore();
+  const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, baseNodeIds, expansions, expandingNodeIds, collapse, scrubDate, scrubLite, unverifiedDate, corrected, centreSeq, profile, citation } = usePowerExplorerStore();
+  const panelOpen = !!(profile || citation);
   // The base graph of the last full layout; any other change is an incremental update (expand/collapse).
   const layoutBaseRef = useRef<string[] | null>(null);
   // The node the camera is on (set by a full layout or a traverse).
@@ -177,6 +196,17 @@ export function PowerExplorerGraph() {
           }
           void store.focusNode(node.id());
         });
+        // Hover preview (Story 4.3): decoration only, never a store write (AC 5, 6).
+        if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+          cy.on("mouseover", "node", (evt) => {
+            (evt.target as cytoscape.NodeSingular).addClass("hovered");
+            cy!.container()!.style.cursor = "pointer";
+          });
+          cy.on("mouseout", "node", (evt) => {
+            (evt.target as cytoscape.NodeSingular).removeClass("hovered");
+            cy!.container()!.style.cursor = "";
+          });
+        }
         cyRef.current = cy;
         cy.style(stylesheet(theme));
         setCyReady(cy);
@@ -204,13 +234,14 @@ export function PowerExplorerGraph() {
       if (clientDate()) patchScrub(cy);
       const roots = rootId && cy.$id(rootId).nonempty() ? [rootId] : undefined;
       cy.layout({ name: "breadthfirst", roots, directed: false, spacingFactor: 1.15, avoidOverlap: true, animate: false } as cytoscape.LayoutOptions).run();
-      cy.fit(undefined, 32);
+      cy.fit(undefined, mdUp() ? 64 : 32); // more breathing room from md (Story 4.3)
       if (cy.zoom() < MIN_READABLE_ZOOM) cy.zoom(MIN_READABLE_ZOOM);
       // The focus now, not at render: it may have moved while cytoscape was loading.
       const fid = usePowerExplorerStore.getState().focusedNodeId;
       const focus = fid ? cy.$id(fid) : cy.collection();
       cy.stop(true); // a traverse started before this layout no longer applies
-      cy.center(focus.nonempty() ? focus : undefined);
+      if (focus.nonempty()) cy.pan(panTo(cy, focus as cytoscape.NodeSingular, cy.zoom()));
+      else cy.center();
       centredRef.current = focus.nonempty() ? fid : null;
       belowRef.current = null; // new elements: re-apply the tap state
       cy.emit("zoom");
@@ -246,6 +277,13 @@ export function PowerExplorerGraph() {
     }
     if (cyRef.current) followFocus(cyRef.current); // followFocus reads the store and refs only
   }, [focusedNodeId, baseNodeIds, centreSeq]);
+
+  // Story 4.3: a side panel opening at md recentres the focus clear of it; closing leaves the camera alone (AC 2).
+  useEffect(() => {
+    if (!panelOpen || !cyRef.current || !mdUp()) return;
+    centredRef.current = null;
+    followFocus(cyRef.current);
+  }, [panelOpen]);
 
   // Refocus or expand state change: recompute the depth layers and the loading halo only.
   useEffect(() => {

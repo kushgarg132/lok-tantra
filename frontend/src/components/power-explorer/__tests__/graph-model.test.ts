@@ -195,3 +195,20 @@ describe("freeSlot", () => {
     }
   });
 });
+
+describe("side-panel inset (Story 4.3)", () => {
+  it("only at md and only while a panel is open", async () => {
+    const { panelInset } = await import("../graph-model");
+    expect(panelInset(false, true)).toBe(0);
+    expect(panelInset(true, false)).toBe(0);
+    expect(panelInset(true, true)).toBe(400);
+  });
+
+  it("centres a node in the canvas left of the panel", async () => {
+    const { centredPan } = await import("../graph-model");
+    // 1280 × 600 canvas, panel 400: the node lands at x = 440 (centre of the free 880 px), y = 300.
+    const pan = centredPan({ x: 100, y: 50 }, 2, 1280, 600, 400);
+    expect({ x: 100 * 2 + pan.x, y: 50 * 2 + pan.y }).toEqual({ x: 440, y: 300 });
+    expect(centredPan({ x: 0, y: 0 }, 1, 1280, 600)).toEqual({ x: 640, y: 300 }); // no panel: the plain centre
+  });
+});

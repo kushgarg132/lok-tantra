@@ -62,6 +62,12 @@ describe("search overlay (Story 4.2)", () => {
     expect(html).toContain("Search by person, office, or party.");
   });
 
+  it("full-bleed below md, a centred 600 px modal from md (Story 4.3)", () => {
+    const html = renderToStaticMarkup(<SearchOverlay open onOpenChange={noop} date="2020-01-01" returnFocus={{ current: null }} />);
+    expect(html).toContain("fixed inset-0");
+    for (const c of ["md:max-w-[600px]", "md:left-1/2", "md:-translate-x-1/2", "md:top-[10vh]", "md:max-h-[80vh]"]) expect(html).toContain(c);
+  });
+
   it("no rows, no listbox (the empty state)", () => {
     expect(view({ status: "empty", query: "zzqq", results: [], total: 0 })).not.toContain("listbox");
   });

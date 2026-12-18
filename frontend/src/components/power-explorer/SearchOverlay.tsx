@@ -131,11 +131,12 @@ export function SearchOverlay({ open, onOpenChange, date, returnFocus }: {
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
-        <RD.Overlay className="fixed inset-0 z-50 bg-ink/40" />
+        <RD.Overlay className="fixed inset-0 z-50 bg-ink/40 md:backdrop-blur-sm" />
         <RD.Content
           aria-describedby={undefined}
           onCloseAutoFocus={(e) => { e.preventDefault(); returnFocus.current?.focus(); }}
-          className="fixed inset-0 z-50 flex flex-col gap-4 overflow-y-auto bg-surface p-4 text-ink md:inset-x-0 md:top-0 md:bottom-0 md:mx-auto md:max-w-2xl md:p-6"
+          // Full-bleed below md; a centred modal from md (Story 4.3, AC 3).
+          className="fixed inset-0 z-50 flex flex-col gap-4 overflow-y-auto bg-surface p-4 text-ink md:inset-auto md:left-1/2 md:top-[10vh] md:max-h-[80vh] md:w-full md:max-w-[600px] md:-translate-x-1/2 md:rounded-card md:border md:border-line md:p-6"
         >
           <div className="flex items-center gap-2">
             <RD.Title className="sr-only">{t("explorer.search.title")}</RD.Title>

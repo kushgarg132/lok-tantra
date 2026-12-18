@@ -1,6 +1,8 @@
 // Pure logic of the shared Sheet (Story 1.6): snap points and the stack. Rendering is in Sheet.tsx.
 
 export type Snap = "peek" | "half" | "full";
+/** Width of the right-docked sheet at `md` (Sheet.tsx `md:w-[400px]`); the graph keeps the focus clear of it (Story 4.3). */
+export const SIDE_PANEL_W = 400;
 const ORDER: Snap[] = ["peek", "half", "full"];
 
 /** DESIGN.md {spacing.sheet-snap-points}; Story 2.1 AC 1. */
