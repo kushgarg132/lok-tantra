@@ -236,3 +236,7 @@
 - Graph search party matches use the holder's current `BELONGS_TO`, not party at the date (no temporal membership yet; Epic 5).
 - Graph search scans every Person for a 2-character query, uncached, on a public route (`shortcut:` in `graph.service.ts`; full-text index and Cypher paging at Epic 9 scale).
 - `suppressSubgraph` ignores a field suppression on `Person.partyId` (graph and search both show the party).
+
+## Deferred from: code review of 4-2-search-overlay-ui (2026-12-18)
+
+- No loading cue while a search result that was not in the graph is being fetched after the overlay closes.

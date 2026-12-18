@@ -4,7 +4,7 @@ baseline_commit: c4df71ba8518aea66f44a51b62610d22a5a80f40
 
 # Story 4.2: Search Overlay UI
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-18 from epics.md Story 4.2 (FR-8, UX-DR11, UX-DR14, UX-DR17), EXPERIENCE.md (Search rows, states and copy), DESIGN.md (`search-overlay`), the implementation-readiness report (U7), Story 4.1 (API, decisions, review), and a read of frontend/src/components/power-explorer/{PowerExplorer,PowerExplorerGraph}.tsx, store/powerExplorerStore.ts, components/ui/{Dialog,Skeleton}.tsx, lib/api/client.ts, components/shell/AppShell.tsx. -->
 
@@ -23,7 +23,7 @@ Implements: FR-8, UX-DR11. Uses UX-DR14 (`graph-traverse`) and UX-DR17 (reduced 
 3. Typing fires `GET /api/graph/search?q=…&date=…` 300 ms after the last keystroke, with the date the canvas shows (`unverifiedDate ?? loadedDate`, as the date bar). Below 2 characters (trimmed) no request is sent and the idle prompt shows. Only the latest request may write results: a slower older response is dropped.
 4. Each result is a compact row echoing the node card: a type icon (Office: rounded square; Institution: square with a ruled top), the label in `font-display`, and a `font-mono` metadata line: the holder (`occupantName`) and party tag when held, the state when not occupied (Vacant, Not yet established, Discontinued), and why it matched when not by title (`matchField` person or party: "Matched holder" / "Matched party").
 5. Choosing a result (tap, click, or Enter): (a) closes the overlay, (b) the graph centres on that Node with `graph-traverse` (the existing 400 ms camera move; an instant cut under reduced motion), (c) it becomes the Focused Node in the store. The Time Travel date does not change (EXPERIENCE: "centers the graph there and keeps the date").
-6. A result not in the loaded graph is fetched first (its one-hop neighborhood through `/api/graph/expand`), merged as an expansion of that Node, placed next to a loaded neighbor when it has one, then focused. If that fetch fails or answers 404, the overlay stays closed, focus stays where it was, and the date bar notice says "{label} could not be loaded." (the existing `notice`, announced).
+6. A result not in the loaded graph is fetched first (its one-hop neighborhood through `/api/graph/expand`), merged as an expansion of that Node, placed next to a loaded neighbor when it has one (else at the graph's centre), then focused. Collapsing it removes its neighbors; the result itself stays (tap it to expand it again) until a reload. *(Amended in review: decision (a).)* If that fetch fails or answers 404, the overlay stays closed, focus stays where it was, and the date bar notice says "{label} could not be loaded." (the existing `notice`, announced).
 7. No matches: "No matches for '{query}'." with, under it, the provenance line in `font-mono`. No suggestions and no "did you mean" (EXPERIENCE Search — no results; readiness report U7 resolved to the EXPERIENCE copy).
 8. While a request is in flight: skeleton rows (the `Skeleton` component, no pulse under reduced motion); the input stays editable (EXPERIENCE Search — pending).
 9. Keyboard: Escape closes the overlay; ↑/↓ move the highlighted result (wrapping is not required; the highlight starts on the first result when results arrive); Enter chooses the highlighted result. The input is a combobox (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`) over a `role="listbox"` of `role="option"` rows.
@@ -46,14 +46,14 @@ Implements: FR-8, UX-DR11. Uses UX-DR14 (`graph-traverse`) and UX-DR17 (reduced 
 - [x] Task 2: Store action (AC 5, 6, 14)
   - [x] 2.1 `focusSearchResult(id, label)` in `powerExplorerStore.ts`:
     - In `nodes`: `focusNode(id)` (already expands it when needed and moves the camera through `followFocus`).
-    - Not in `nodes`: fetch `/api/graph/expand?nodeId=…&date=${activeDate}` (same shape and stale guard as `expandNode`: `loadSeq`, `inFlight`). Merge with `mergeNeighborhood`, record it as `expansions[id]` (so `collapse` can remove it later and Story 3.4's rewind keeps it), merge its tenures into `tenureCache`, then set `focusedNodeId: id`.
+    - Not in `nodes`: fetch `/api/graph/expand?nodeId=…&date=${activeDate}` (same shape and stale guard as `expandNode`: `loadSeq`, `inFlight`). Merge with `mergeNeighborhood`, record it as `expansions[id]` (so `collapse` removes its neighbours, the result itself staying, and Story 3.4's rewind keeps it), merge its tenures into `tenureCache`, then set `focusedNodeId: id`.
     - Failure or 404: `notice` "{label} could not be loaded." (new i18n key); focus unchanged.
   - [x] 2.2 `expandNode` refuses a node that is not in `nodes`; do not change that guard, the new action owns the "not loaded yet" case.
 - [x] Task 3: Placement (AC 6)
-  - [x] 3.1 In `PowerExplorerGraph.tsx` `placeAround`: for a node an expansion added whose anchor is the node itself (the search result), anchor on a loaded neighbor (an edge to a node already placed) when there is one, else on the focused node. Existing nodes never move (unchanged rule).
+  - [x] 3.1 In `PowerExplorerGraph.tsx` `placeAround`: for a node an expansion added whose anchor is the node itself (the search result), anchor on a loaded neighbor (an edge to a node already placed) when there is one, else at the centre of the loaded graph (the result is already the focused node). Existing nodes never move (unchanged rule). *(Amended in review.)*
 - [x] Task 4: Overlay component (AC 2, 4, 7–13)
   - [x] 4.1 New `components/power-explorer/SearchOverlay.tsx`, loaded with `next/dynamic` on first open (like `ProfileSheet`), built on Radix Dialog (`@radix-ui/react-dialog`, already used by `components/ui/Dialog.tsx`) for the focus trap, Escape, backdrop and focus return. Full-bleed: `fixed inset-0`, content max width ~40rem centred from `md`, full screen below. Use `focusRing` / `motionColors` from `components/ui/focus.ts`.
-  - [x] 4.2 Rows are buttons inside `role="option"` elements; the highlighted one gets the focus-ring style and `aria-selected`. Results live in an `aria-live="polite"` count line ("{n} results" / the empty copy).
+  - [x] 4.2 Rows are `role="option"` elements chosen through the combobox (click or Enter; no nested buttons, per the ARIA combobox pattern; amended in review); the highlighted one gets the focus-ring style and `aria-selected`. Results live in an `aria-live="polite"` count line ("{n} results" / the empty copy).
   - [x] 4.3 On choose: close the dialog first (so Radix returns focus to the trigger, then focus moves with the graph), then `focusSearchResult(r.nodeId, r.label)`.
   - [x] 4.4 i18n keys in `messages/en.json` under `explorer.search.*`: trigger label, idle prompt, empty ("No matches for '{query}'."), error, retry, show more, results count, matched holder, matched party, could not load, provenance. Use `t()`; no hard-coded strings.
 - [x] Task 5: Trigger (AC 1)
@@ -66,7 +66,25 @@ Implements: FR-8, UX-DR11. Uses UX-DR14 (`graph-traverse`) and UX-DR17 (reduced 
   - [x] 6.4 `npm test -w frontend`, `npm run typecheck -w frontend`, `npm run check:boundaries -w frontend`, `next build --webpack` (with `API_BASE_URL` set).
   - [x] 6.5 Browser check against the live API (dev server on a free port, `BACKEND_URL` the VM): "modi" → Prime Minister of India centred and focused; an Institution outside the depth-2 view (if one exists) → fetched, placed, focused; Escape → nothing moved; keyboard ↑/↓/Enter; reduced motion → instant cut. Record what was checked.
 
-## Dev Notes
+### Review Findings (2026-12-18)
+
+- [x] [Review][Decision] Resolved (a), keep it (2026-12-18). Collapsing a search result that was not in the graph leaves it on the canvas with no edges (its own node is kept, its neighbours go). Tapping it again re-expands it. Options: (a) keep it (amend Task 2.1: "collapse removes its neighbours; the result stays until a reload"), (b) collapse also removes the result and focus returns to the root [store `collapse`, graph-model `collapseNeighborhood`] (auditor)
+- [x] [Review][Patch] `/api/graph/expand` drops `tenures` (routes/graph.ts returns `{ nodes, edges }`), so Offices an expansion or a search adds are never in `tenureCache` and Time Travel draws them vacant; return `tenures` too (pre-existing since 1.5/3.2, now on the search path) [backend/src/routes/graph.ts] (edge)
+- [x] [Review][Patch] Reopening after a date change shows the old date's rows under the new date's provenance, and Show more / Retry use the old date; re-run the current query when `date` changes [SearchOverlay.tsx] (blind+auditor+edge)
+- [x] [Review][Patch] Choosing the node that already has focus does not centre the graph (`followFocus` skips the centred id); recentre on every search choice [store, PowerExplorerGraph.tsx] (auditor)
+- [x] [Review][Patch] Search and the unloaded-result fetch can use different dates (search at the canvas date, expand at `activeDate`, e.g. mid-scrub): fetch at the canvas date, and disable the trigger during a scrub [store `focusSearchResult`, PowerExplorer.tsx] (blind+edge)
+- [x] [Review][Patch] A late answer for an unloaded result takes focus from a node the user chose meanwhile; and a 200 without the searched id would focus a node not on the canvas: keep the user's newer focus, treat a missing id as not loaded [store `focusSearchResult`] (blind+edge)
+- [x] [Review][Patch] Enter in the 300 ms before a new query's answer picks a row of the previous query, an older answer can still land under the new text, and Enter that commits an IME composition picks a row: Enter only acts on rows of the current query and not while composing; `input` drops answers in flight [SearchOverlay.tsx, search-model.ts] (blind+edge)
+- [x] [Review][Patch] The highlighted row is not scrolled into view on ↑/↓ [SearchOverlay.tsx] (blind)
+- [x] [Review][Patch] `type="search"`: Escape can clear the field (Chromium) on the same key that closes the overlay; use a text input with `enterKeyHint="search"` [SearchOverlay.tsx] (blind)
+- [x] [Review][Patch] Paging: a row the data shifted into the next page repeats (duplicate React keys), and an empty later page leaves Show more forever; skip seen ids, an empty page ends the list [search-model.ts] (blind)
+- [x] [Review][Patch] `aria-controls` points at a listbox that is not rendered (idle), and the empty state renders an empty listbox; set `aria-controls` / render the listbox only with rows [SearchOverlay.tsx] (blind+auditor)
+- [x] [Review][Patch] The overlay's own markup (combobox attributes, close button) has no test; render `SearchOverlay` with the Radix portal mocked (Task 6.3) [search-overlay.test.tsx] (auditor)
+- [x] [Review][Patch] Spec text: rows are `role="option"` elements chosen through the combobox (no nested buttons, per the ARIA combobox pattern); placement falls back to the graph's centre, since the result is already the focused node [this file, Tasks 3.1 and 4.2] (auditor)
+- [x] [Review][Defer] No loading cue while an unloaded result is fetched after the overlay closes (usually under a second; a second pick of the same id meanwhile is ignored and the first answer focuses it) — deferred
+
+Dismissed: `ref` on `Button` dropped (React 19.3 passes `ref` as a prop; the browser check confirmed focus returns); the overlay unmounting when `shownDate` goes null (it is never null once a graph has loaded, and the trigger needs a graph); `placeAround` root detection (`mergeNeighborhood` never lists an already-present node, so only a search result's expansion contains its own id).
+
 
 ### API (Story 4.1, live)
 
@@ -133,6 +151,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `SearchOverlay.tsx` (dynamic, kept mounted after first open): Radix Dialog full-bleed, combobox input over a listbox; the stateless `SearchResults` renders each state (tested statically). No Radix Trigger, so `onCloseAutoFocus` focuses the trigger passed in (found in the browser: focus went to `body` without it).
 - Trigger: date bar `Button` with an SVG magnifier and "Search", accessible name "Search the Power Graph": the header's site search is also named "Search" (two identical names were ambiguous; found in the browser). `Button`'s type gains `ref` (React 19 passes it as a prop).
 - Browser check (dev server :3311 against the live API): trigger 106×44; input focused on open; idle prompt; Escape → focus back on the trigger, graph unchanged; "modi" → one request after the debounce, row "Prime Minister of India · Narendra Modi · BJP · Matched holder · Power Graph · 2026-12-18 · Search", Enter → centred and focused; "high courts" (not in the depth-2 view) → expand fetched, placed next to Supreme Court of India with District & Subordinate Courts below, focused with its collapse ×; "zzqq" → "No matches for 'zzqq'."; ↓↓↑ + Enter under reduced motion → Council of Ministers centred and focused within 150 ms (instant cut); no console errors.
+- Review patches (2026-12-18): `/api/graph/expand` returns `tenures` (it dropped them, so Offices an expansion or search adds were never in `tenureCache`; pre-existing); the overlay searches again when the canvas date changes; `centreSeq` makes every search choice recentre, also on the node already focused; the unloaded-result fetch uses the canvas date and the trigger is disabled mid-scrub; a late answer leaves a focus the user changed meanwhile, and one without the searched id is "could not be loaded"; Enter acts only on rows of the current text and not while an IME composes, and a keystroke drops answers in flight; the highlighted row scrolls into view; a text input (`enterKeyHint="search"`) so Escape does not also clear it; paging skips repeated ids and an empty page ends the list; `aria-controls` and the listbox only with rows; overlay render test with Radix inlined. Browser: panned off-screen, choosing the focused "Prime Minister" recentres it; "modi" closed, Home to 1947, reopened → searched again at 1947 ("No matches for 'modi'.", 1947 provenance); no console errors. Frontend 269 tests, backend 1236, typechecks, `check:boundaries`, `next build --webpack` clean.
 - Checks: frontend 261 tests passed, typecheck, `check:boundaries`, `next build --webpack` clean.
 
 ### File List
@@ -153,3 +172,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-18: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-18: Implemented (bmad-dev-story). Status → review.
+- 2026-12-18: Code review: decision (a), 12 patches applied, 1 deferred, 3 dismissed. Status → done.
