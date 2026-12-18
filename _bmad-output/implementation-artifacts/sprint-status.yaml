@@ -91,7 +91,7 @@ development_status:
   5-4-office-holders-feed-with-historical-backfill: done
   5-5-deploy-loktantra-and-the-updater-on-the-vm: done  # live 2026-12-15; first updater run (wikidata-offices) 2026-12-16
   5-6-accountability-feed-myneta: done  # locked until ADR permission is recorded (DataSource.permissionStatus = granted)
-  5-7-ai-wrapper-plain-language-summaries: backlog
+  5-7-ai-wrapper-plain-language-summaries: done  # AI off until OMNIROUTE_* set in the deploy backend/.env
   5-8-bills-feed: backlog
   5-9-acts-feed: backlog
   5-10-elections-feed: done  # superseded 2026-12-18 by Story 10.7 (same eci-results adapter on the Epic 10 model; needs spike S2), not built
