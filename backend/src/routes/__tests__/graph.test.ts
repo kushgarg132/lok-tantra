@@ -83,10 +83,11 @@ describe("GET /api/graph/temporal", () => {
 });
 
 describe("GET /api/graph/expand", () => {
-  it("returns nodes and edges for a known node", async () => {
+  it("returns nodes, edges and their tenures for a known node", async () => {
     expandNode.mockResolvedValue(graph);
     const res = await get("/api/graph/expand?nodeId=pos-pm&date=2014-05-26");
-    expect(res.json()).toEqual({ data: { nodes: [], edges: [] } });
+    // Tenures: Time Travel resolves the Offices an expansion adds from them (4.2 review).
+    expect(res.json()).toEqual({ data: { nodes: [], edges: [], tenures: [] } });
     expect(expandNode).toHaveBeenCalledWith("pos-pm", "2014-05-26");
   });
 

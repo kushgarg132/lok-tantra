@@ -46,7 +46,8 @@ export const graphRoutes: FastifyPluginAsyncZod = async (app) => {
     const { nodeId, date = todayInIndia() } = req.query;
     const data = await GraphService.expandNode(nodeId, date);
     if (!data) return reply.code(404).send({ error: "Not found" });
-    return { data: { nodes: data.nodes, edges: data.edges } };
+    // Tenures too: the client caches them so Time Travel can resolve the Offices an expansion adds (Story 3.2, 4.2 review).
+    return { data: { nodes: data.nodes, edges: data.edges, tenures: data.tenures } };
   });
 
   const profile = {
