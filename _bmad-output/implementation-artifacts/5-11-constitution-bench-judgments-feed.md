@@ -1,6 +1,6 @@
 # Story 5.11: Constitution Bench Judgments Feed
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -33,13 +33,13 @@ so that the judiciary pages reflect the latest constitutional rulings.
 
 ## Tasks / Subtasks
 
-- [ ] T1 Schema + migration: `LandmarkCase.benchSize`, `pdfUrl`; Source row (D-6)
-- [ ] T2 `fetch.ts`: binary `httpGet` option (D-3)
-- [ ] T3 Adapter `sci-judgments`: reduce, fetch (+ PDF text), parse, import, schema; registered (AC 1–4, D-1–D-5, D-9)
-- [ ] T4 Rules `case` + applier `case` (AC 2, D-7)
-- [ ] T5 Judiciary view and page show source link + last-updated (AC 6, D-8)
-- [ ] T6 Tests: fixtures (5-judge in, 2-judge out, missing metadata fallback), applier refusals, view, privacy allow-list (AC 5)
-- [ ] T7 `docs/etl-pipelines.md` adapter section
+- [x] T1 Schema + migration: `LandmarkCase.benchSize`, `pdfUrl`; Source row (D-6)
+- [x] T2 `fetch.ts`: binary `httpGet` option (D-3)
+- [x] T3 Adapter `sci-judgments`: reduce, fetch (+ PDF text), parse, import, schema; registered (AC 1–4, D-1–D-5, D-9)
+- [x] T4 Rules `case` + applier `case` (AC 2, D-7)
+- [x] T5 Judiciary view and page show source link + last-updated (AC 6, D-8)
+- [x] T6 Tests: fixtures (5-judge in, 2-judge out, missing metadata fallback), applier refusals, view, privacy allow-list (AC 5)
+- [x] T7 `docs/etl-pipelines.md` adapter section
 
 ## Dev Notes
 
@@ -66,4 +66,33 @@ claude-opus-5-5
 
 ### Completion Notes List
 
+- All six ACs met in code and tests. AC 1's daily schedule is registered, but the live listing refuses this VM (D-1): imports are the working path until the owner decides (see Owner decisions).
+- PDF text uses the already-installed `pdf-parse` 1.1.1 through `pdf-parse/lib/pdf-parse.js` (the package index runs debug code), with a local `pdf-parse.d.ts`. pdf.js reads the whole underlying `ArrayBuffer`, so `pdfText()` copies the bytes first: Node's small `Buffer`s share a pool and failed with "bad XRef entry" until copied.
+- `httpGet(url, accept, binary)` gains a third argument for PDFs (bytes, body `""`), same politeness, robots and size cap.
+- Each fetch reads `ExternalId` (system `sci`) to skip known judgments before downloading their PDFs; `parse()` reads it again, so an import is filtered the same way (a read, as `wikidata-offices` does).
+- `fake-prisma.ts` gains `landmarkCase` and `court` models (one appended line, kept apart from the `names` list that parallel stories may edit).
+- Not done: the Review Queue's entity-type filter (`UpdateReview.tsx` `ENTITY_TYPES`) does not list `case` (nor `activity`); rows show under "all".
+- Tests: backend 1,376 passed, 27 skipped (95 files); new `sci-judgments.test.ts` (11), judiciary view (+1), `fetch.test.ts` binary (+1); import lists updated. Backend and frontend typecheck pass; frontend tests, boundaries and `next build --webpack`: see the final report.
+
+### Owner decisions
+
+1. **The scheduled run fails on the VM** (403 + CAPTCHA). Keep it daily (AC 1, a failed run per day in scraper health and the logs), or set `importOnly: true` until a route exists. The Source row is `open`, so the stale-data alert will also flag it.
+2. **Permission status `open`** rests on judgments being public documents (s.52(1)(q)(iv)); confirm, or set it to `unknown`.
+3. **Before the first import**, save one real results page and compare it with `__fixtures__/sci-judgments/listing.html` (column names, the bench cell, the PDF link and date in the "Judgment" cell).
+
 ### File List
+
+- `backend/prisma/schema.prisma` (LandmarkCase `benchSize`, `pdfUrl`; DataProvenance comment)
+- `backend/prisma/migrations/20261218194000_sci_judgments/migration.sql` (new)
+- `backend/src/lib/updater/adapters/sci-judgments.ts` (new)
+- `backend/src/lib/updater/adapters/__fixtures__/sci-judgments/{listing.html,judgment.pdf,README.md}` (new)
+- `backend/src/lib/updater/adapters/__tests__/sci-judgments.test.ts` (new)
+- `backend/src/lib/updater/apply/case.ts`, `rules/case.ts`, `pdf-parse.d.ts` (new)
+- `backend/src/lib/updater/adapters/index.ts`, `apply/index.ts`, `rules/index.ts` (registered)
+- `backend/src/lib/updater/fetch.ts` (binary option)
+- `backend/src/lib/updater/__tests__/fake-prisma.ts`, `fetch.test.ts`, `import.test.ts`
+- `backend/src/lib/updater/adapters/__tests__/privacy-allowlist.test.ts`
+- `backend/src/routes/views/judiciary.ts`, `backend/src/routes/__tests__/views-judiciary.test.ts`, `backend/src/routes/__tests__/admin-imports.test.ts`
+- `shared/src/types/views/judiciary.ts`
+- `frontend/src/components/judiciary/LandmarkJudgmentsPanel.tsx`
+- `docs/etl-pipelines.md` (`sci-judgments` section), `docs/database-schema.md`
