@@ -1,6 +1,6 @@
 # Story 5.7: AI Wrapper & Plain-Language Summaries
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -29,15 +29,16 @@ so that AI use stays minimal, swappable and always reviewed.
 - **D-6 `aiGenerated` and `aiPending` already exist** on `ChangeProposal` (`0_init`). The story adds one nullable column, `aiInput Json?`: the requests with a `done` flag. It is needed because a later run cannot re-read the text (an unchanged doc is not parsed again), and it shows the reviewer what the model read. Additive migration.
 - **D-7 Dedup ignores AI fields.** An open or turned-down proposal's AI-filled fields are left out when it is compared with a re-parsed one. Otherwise each change of a listing page would re-propose every open item and spend the cap again.
 - **D-8 Judgment fields.** `readJudgmentFields` returns `{ benchSize, dateDecided }` (spec §3.6) and the runner fills only the keys the adapter left null or absent (deterministic first, NFR-7). A summary request writes a string to `after[field]`.
+- **D-10 AI input is redacted.** `redactFreeText` also passes `ai[].text` through `redactPII()`, since it is stored and sent to the gateway; the privacy scan skips it like a declared free-text field.
 - **D-9 Counter.** Key `ai:calls:<UTC date>`, `INCR` then `EXPIRE` 2 days; every attempt counts, also failed ones. Redis error = `null` (fail closed).
 
 ## Tasks / Subtasks
 
-- [ ] T1 `ai.ts`: `aiComplete`, `summarize`, `readJudgmentFields` (AC 1–3, D-1, D-8, D-9)
-- [ ] T2 `AiRequest` in `types.ts` and `proposalSchema()`; migration `aiInput` (D-3, D-6)
-- [ ] T3 `run.ts`: fill staged requests, create `NEEDS_REVIEW` with flags; pending fill pass; dedup without AI fields (AC 4, 5, D-4, D-5, D-7)
-- [ ] T4 Tests with stubbed fetch and mocked Redis: success, cap, provider error, AI off, judgment parse, pending fill on next run (AC 6)
-- [ ] T5 `.env.example`, `docker-compose.vm.yml` worker on `ai-gateway`, `docs/etl-pipelines.md` (API for feeds)
+- [x] T1 `ai.ts`: `aiComplete`, `summarize`, `readJudgmentFields` (AC 1–3, D-1, D-8, D-9)
+- [x] T2 `AiRequest` in `types.ts` and `proposalSchema()`; migration `aiInput` (D-3, D-6)
+- [x] T3 `run.ts`: fill staged requests, create `NEEDS_REVIEW` with flags; pending fill pass; dedup without AI fields (AC 4, 5, D-4, D-5, D-7)
+- [x] T4 Tests with stubbed fetch and mocked Redis: success, cap, provider error, AI off, judgment parse, pending fill on next run (AC 6)
+- [x] T5 `.env.example`, `docker-compose.vm.yml` worker on `ai-gateway`, `docs/etl-pipelines.md` (API for feeds)
 
 ## Dev Notes
 
@@ -64,4 +65,26 @@ claude-opus-5-5
 
 ### Completion Notes List
 
+- Feed API (for 5.8, 5.9, 5.11): add `ai: [{ kind: "bill" | "act" | "case", field, text }]` or `{ kind: "judgment", text }` to a proposal in `parse()`; nothing else. Documented in `docs/etl-pipelines.md` §4c.
+- `run.ts`: `fillPending(source)` runs before the new proposals' AI fill; `counts.aiFilled` in the run log. `proposalKey` ignores AI-filled keys of stored proposals (`withoutAi`).
+- Migration `20261218154722_change_proposal_ai_input`: `ALTER TABLE "ChangeProposal" ADD COLUMN "aiInput" JSONB;` (additive), made against a throwaway `postgres:16-alpine` on 127.0.0.1:5447 after `migrate deploy`; container stopped.
+- `docker-compose.vm.yml`: worker joins the external `ai-gateway` network.
+- Tests: `ai.test.ts` (10: success, cap reached, provider/network/empty/Redis errors, AI off, prompt rules, judgment JSON valid/malformed, runner fill + review, pending fill on next run, no re-proposal on a changed listing, judgment fills only empty keys); `contract.test.ts` +2 (schema accepts `ai`, AI text redacted). Backend: 1279 passed, 27 skipped; typecheck clean.
+- Owner action: create an OmniRoute key (dashboard, Endpoints) and set `OMNIROUTE_URL=http://omniroute:20128/v1`, `OMNIROUTE_API_KEY`, `OMNIROUTE_MODEL` in the deploy clone's `backend/.env`. Until then AI fields stay `aiPending`.
+- Deploy: pull the deploy clone, build backend + worker, `prisma migrate deploy`, `up -d backend worker` (the worker is recreated on `ai-gateway`).
+
 ### File List
+
+- backend/src/lib/updater/ai.ts (new)
+- backend/src/lib/updater/__tests__/ai.test.ts (new)
+- backend/prisma/migrations/20261218154722_change_proposal_ai_input/migration.sql (new)
+- backend/prisma/schema.prisma
+- backend/src/lib/updater/run.ts
+- backend/src/lib/updater/types.ts
+- backend/src/lib/updater/contract.ts
+- backend/src/lib/updater/__tests__/contract.test.ts
+- backend/src/lib/updater/adapters/__tests__/privacy-allowlist.ts
+- backend/src/lib/config.ts
+- backend/.env.example
+- docker-compose.vm.yml
+- docs/etl-pipelines.md
