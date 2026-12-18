@@ -24,6 +24,7 @@ const CHECK_LABELS: Record<string, string> = {
   unmatched: "No matching person", no_hint: "No source id for person", name_empty: "Empty name", dob_invalid: "Invalid date of birth",
   assets_invalid: "Assets data invalid", cases_invalid: "Criminal cases data invalid", after_invalid: "Unreadable source record",
   op_not_allowed: "Operation not allowed", apply_failed: "Could not apply (reason in the note)",
+  ai_review: "AI output: check it against the source",
 };
 /** A candidate pick of a person create: nothing was created, so there is nothing to undo. */
 const MATCHED_NOTE = "matched to existing person";
@@ -65,7 +66,7 @@ function Diff({ before, after }: { before: Record<string, unknown> | null; after
   );
 }
 
-function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDone: () => void }) {
+export function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -81,7 +82,10 @@ function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDo
     try { await fn(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); onDone(); }
   }
   const base = `/api/admin/updates/${encodeURIComponent(p.id)}`;
-  const approve = () => run(() => post(`${base}/approve`, { ...(editing && Object.keys(edits).length ? { after: edits } : {}), ...(note ? { note } : {}) }));
+  // afterHash: the API answers 409 when `after` changed since this was shown (a late AI fill).
+  const approve = (allowPending = false) => run(() => post(`${base}/approve`, {
+    ...(editing && Object.keys(edits).length ? { after: edits } : {}), ...(note ? { note } : {}), afterHash: p.afterHash, ...(allowPending ? { allowPending } : {}),
+  }));
   const reject = () => run(() => post(`${base}/reject`, note ? { note } : {}));
   const pick = (personId: string) => run(() => post(`${base}/candidate`, { personId }));
   const undo = () => {
@@ -95,6 +99,7 @@ function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDo
         <span className="text-slate-500">{p.source}</span>
         <span className="font-mono text-slate-600 truncate max-w-[16rem]" title={p.matchKey}>{p.matchKey}</span>
         {p.aiGenerated && <span className="px-1.5 py-0.5 rounded-sm border border-violet-700 bg-violet-950/40 text-violet-300">AI-generated</span>}
+        {p.aiPending && <span className="px-1.5 py-0.5 rounded-sm border border-violet-800 bg-slate-900 text-violet-300">AI summary pending</span>}
         <span className="ml-auto text-slate-500">
           {view === "applied" && p.appliedAt ? `applied ${new Date(p.appliedAt).toLocaleString()}` : new Date(p.createdAt).toLocaleString()}
         </span>
@@ -109,6 +114,18 @@ function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDo
       )}
 
       <Diff before={p.before} after={editing ? { ...p.after, ...edits } : p.after} />
+
+      {p.aiInput && p.aiInput.length > 0 && (
+        <details className="text-xs text-slate-400">
+          <summary className="cursor-pointer text-violet-300">What the model read</summary>
+          {p.aiInput.map((r, i) => (
+            <div key={i} className="mt-2 space-y-1">
+              <div className="text-slate-500">{r.kind}{r.gaveUp ? " · given up after repeated bad answers" : !r.done ? " · pending" : ""}</div>
+              <p className="whitespace-pre-wrap break-words text-slate-400">{r.text}{r.truncated ? " …" : ""}</p>
+            </div>
+          ))}
+        </details>
+      )}
 
       <div className="flex flex-wrap gap-3 text-xs">
         <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline break-all">Source ↗</a>
@@ -156,9 +173,15 @@ function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: View; onDo
               <button disabled={busy} onClick={() => { setEditing(!editing); setEdits({}); }}
                 className="px-3 py-1.5 text-xs rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-200 disabled:opacity-50">{editing ? "Cancel edit" : "Edit"}</button>
             )}
-            <button disabled={busy} onClick={approve} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">
-              {editing && Object.keys(edits).length ? "Save and approve" : "Approve"}
-            </button>
+            {p.aiPending ? (
+              <button disabled={busy} onClick={() => approve(true)} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-900 hover:bg-emerald-800 text-white disabled:opacity-50">
+                {editing && Object.keys(edits).length ? "Save and approve without AI field" : "Approve without AI field"}
+              </button>
+            ) : (
+              <button disabled={busy} onClick={() => approve()} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">
+                {editing && Object.keys(edits).length ? "Save and approve" : "Approve"}
+              </button>
+            )}
             <button disabled={busy} onClick={reject} className="px-3 py-1.5 text-xs rounded-sm bg-red-900 hover:bg-red-800 text-red-200 disabled:opacity-50">Reject</button>
           </>
         ) : matched ? (

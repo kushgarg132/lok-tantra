@@ -1,8 +1,9 @@
 // In-memory stand-in for the Prisma calls the updater makes, with transaction rollback.
-// Test-only: it supports equality, `in`, `not`, `lt`, `lte`, `isEmpty`, JSON `path`/`equals`, `OR` and `NOT` (same-row only, no relations) filters and
+// Test-only: it supports equality, `in`, `not`, `lt`, `lte`, `isEmpty`, JSON `equals` (whole value) and `path`/`equals`, `OR` and `NOT` (same-row only, no relations) filters and
 // `select: { field: true }` and `groupBy({ by })`, nothing else (orderBy, take and skip are ignored).
 
 import { Prisma } from "@prisma/client";
+import { stableJson } from "../json";
 
 type Row = Record<string, unknown> & { id: string };
 // Prisma writes DbNull as SQL NULL.
@@ -22,6 +23,7 @@ const matches = (r: Row, where: Where = {}): boolean => Object.entries(where).ev
     if ("isEmpty" in v) return Array.isArray(r[k]) && ((r[k] as unknown[]).length === 0) === (v as { isEmpty: boolean }).isEmpty;
     if ("lt" in v) return r[k] != null && (r[k] as number) < ((v as { lt: unknown }).lt as number);
     if ("lte" in v) return r[k] != null && (r[k] as number) <= ((v as { lte: unknown }).lte as number);
+    if ("equals" in v && !("path" in v)) return stableJson(r[k]) === stableJson((v as { equals: unknown }).equals); // whole JSON value
     if ("path" in v && "equals" in v) {
       const { path, equals } = v as { path: string[]; equals: unknown };
       return path.reduce<unknown>((o, key) => (o && typeof o === "object" ? (o as Record<string, unknown>)[key] : undefined), r[k]) === equals;
@@ -38,7 +40,7 @@ const pick = (r: Row, select?: Record<string, boolean>) =>
 
 let seq = 0;
 const DEFAULTS: Record<string, () => Record<string, unknown>> = {
-  changeProposal: () => ({ before: null, candidates: null, person: null, entityId: null, aiGenerated: false, aiPending: false, reviewGroup: "", batchId: null, reviewedBy: null, reviewNote: null, appliedAt: null, createdAt: new Date() }),
+  changeProposal: () => ({ aiInput: null, aiKeys: [], before: null, candidates: null, person: null, entityId: null, aiGenerated: false, aiPending: false, reviewGroup: "", batchId: null, reviewedBy: null, reviewNote: null, appliedAt: null, createdAt: new Date() }),
   alertEvent: () => ({ context: null, resolvedAt: null, createdAt: new Date() }),
   person: () => ({ dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null, fieldProvenance: null, lokSabhaTerms: [] }),
   source: () => ({ lastFetchedAt: null, fetchCount: 0, status: "active", permissionStatus: "unknown" }),

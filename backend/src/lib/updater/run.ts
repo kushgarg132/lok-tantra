@@ -6,7 +6,7 @@ import { LEGISLATURE, SESSION } from "./adapters/activity";
 import { applyProposals, origin } from "./apply/apply";
 import { applierFor } from "./apply/index";
 import { UNDO_NOTE, type Tx } from "./apply/types";
-import { aiFields, fillAi } from "./ai";
+import { AI_TEXT_LIMIT, aiFields, fillAi, type AiBreaker } from "./ai";
 import { assertProposals, redactFreeText } from "./contract";
 import { changedDocs, saveSnapshots } from "./fetch";
 import { guardRun, shrinkHold, shrunkDocs } from "./guard";
@@ -31,38 +31,53 @@ const isValid = (p: Proposal) => !!p && typeof p.after === "object" && p.after !
 
 interface Staged { p: Proposal; entityId: string | null; failedChecks: string[]; candidates: MatchCandidate[] | null; ai?: { requests: AiRequest[]; generated: boolean } }
 
-/** A stored proposal's `after` without its AI-filled keys, as the adapter emitted it (Story 5.7 D-7). */
-const withoutAi = (after: unknown, aiInput: unknown): Record<string, unknown> => {
-  const omit = new Set(((aiInput as AiRequest[] | null) ?? []).flatMap(aiFields));
-  return Object.fromEntries(Object.entries(after as Record<string, unknown>).filter(([k]) => !omit.has(k)));
-};
-const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after"> & { aiInput?: unknown }) => `${p.matchKey}|${p.op}|${stableJson(withoutAi(p.after, p.aiInput))}`;
+/** AI-written keys of a proposal: stored ones (`aiKeys`), else those of its own requests (Story 5.7). */
+const keysOfAi = (p: { aiKeys?: string[]; ai?: AiRequest[] }) => (p.aiKeys?.length ? p.aiKeys : (p.ai ?? []).flatMap(aiFields));
+/** `after` without its AI-written keys, so a re-parse matches a proposal whose AI fields were filled (or set by the adapter). */
+const withoutAi = (after: unknown, omit: string[]): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(after as Record<string, unknown>).filter(([k]) => !omit.includes(k)));
+const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after"> & { aiKeys?: string[]; ai?: AiRequest[] }) =>
+  `${p.matchKey}|${p.op}|${stableJson(withoutAi(p.after, keysOfAi(p)))}`;
 
 /**
- * Fills AI fields of this source's open proposals left pending by an earlier run (Story 5.7, AC 4). Stops at the first one
- * it cannot fill (cap or provider down), so retries do not spend the cap. Never fails the run.
+ * Fills AI fields of this source's open proposals left pending by an earlier run (Story 5.7, AC 4). Changed tries and
+ * given-up requests are always saved, so a bad row leaves the queue after AI_MAX_TRIES; an outage opens the breaker and
+ * stops the loop. The write only lands while `after` is what was read: a reviewer's edit is never overwritten. Never fails the run.
  */
-async function fillPending(source: string): Promise<number> {
+async function fillPending(source: string, breaker: AiBreaker): Promise<number> {
   let filled = 0;
+  let rows: { id: string; after: Prisma.JsonValue; aiInput: Prisma.JsonValue }[];
   try {
-    const rows = await prisma.changeProposal.findMany({
+    rows = await prisma.changeProposal.findMany({
       where: { source, aiPending: true, status: "NEEDS_REVIEW" }, select: { id: true, after: true, aiInput: true }, orderBy: { createdAt: "asc" },
     });
-    for (const r of rows) {
-      const after = { ...(r.after as Record<string, unknown>) };
-      const { requests, generated } = await fillAi(after, (r.aiInput as AiRequest[] | null) ?? []);
-      if (!generated) break;
-      // Only while still open: a reviewer may have acted meanwhile.
-      await prisma.changeProposal.updateMany({ where: { id: r.id, status: "NEEDS_REVIEW" }, data: {
-        after: after as Prisma.InputJsonValue, aiInput: requests as unknown as Prisma.InputJsonValue, aiGenerated: true, aiPending: requests.some((q) => !q.done),
-      } });
-      filled++;
-    }
   } catch (e) {
     log.error("AI pending fill failed", { source, error: e instanceof Error ? e.message : String(e) });
+    return 0;
+  }
+  for (const r of rows) {
+    if (breaker.open) break;
+    try {
+      const reqs = (r.aiInput as AiRequest[] | null) ?? [];
+      if (!reqs.some((q) => !q.done)) { await prisma.changeProposal.updateMany({ where: { id: r.id, aiPending: true }, data: { aiPending: false } }); continue; }
+      const after = { ...(r.after as Record<string, unknown>) };
+      const { requests, generated } = await fillAi(after, reqs, breaker);
+      if (stableJson(requests) === stableJson(reqs)) continue; // breaker opened before any call
+      const n = await prisma.changeProposal.updateMany({
+        where: { id: r.id, status: "NEEDS_REVIEW", after: { equals: r.after as Prisma.InputJsonValue } },
+        data: {
+          after: after as Prisma.InputJsonValue, aiInput: requests as unknown as Prisma.InputJsonValue,
+          aiPending: requests.some((q) => !q.done), ...(generated ? { aiGenerated: true } : {}),
+        },
+      });
+      if (n.count && generated) filled++;
+    } catch (e) {
+      log.error("AI pending fill failed", { source, proposalId: r.id, error: e instanceof Error ? e.message : String(e) });
+    }
   }
   return filled;
 }
+
 /** Checks that can clear without a human (a seat freed later, a person approved later): such held proposals are re-checked. */
 const RECHECK = new Set(["overlap", "person_pending", "later_holder"]); // later_holder clears when the Source adds the end (9.3)
 
@@ -74,7 +89,7 @@ async function turnedDown(source: string, matchKeys: string[]): Promise<Set<stri
   if (!matchKeys.length) return new Set();
   const rows = await prisma.changeProposal.findMany({
     where: { source, matchKey: { in: matchKeys }, status: { in: ["REJECTED", "AUTO_APPLIED", "APPROVED"] } },
-    select: { id: true, matchKey: true, op: true, after: true, aiInput: true, status: true, reviewNote: true, createdAt: true },
+    select: { id: true, matchKey: true, op: true, after: true, aiKeys: true, status: true, reviewNote: true, createdAt: true },
   });
   const undone = new Set(rows.filter((r) => r.reviewNote?.startsWith(UNDO_NOTE)).map((r) => r.reviewNote!.slice(UNDO_NOTE.length)));
   const last = new Map<string, (typeof rows)[number]>();
@@ -219,12 +234,12 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     const valid = parsed.filter(isValid);
     const open = valid.length ? await prisma.changeProposal.findMany({
       where: { source: adapter.id, status: { in: ["PENDING", "NEEDS_REVIEW"] }, matchKey: { in: valid.map((p) => p.matchKey) } },
-      select: { id: true, matchKey: true, op: true, after: true, aiInput: true, status: true, failedChecks: true },
+      select: { id: true, matchKey: true, op: true, after: true, aiKeys: true, status: true, failedChecks: true },
     }) : [];
     const recheck = (o: (typeof open)[number]) => o.status === "NEEDS_REVIEW" && (!!adapter.latestWins || (o.failedChecks.length > 0 && o.failedChecks.every((c) => RECHECK.has(c))));
     const superseded = open.filter(recheck).map((o) => o.id);
     const seen = await turnedDown(adapter.id, valid.map((p) => p.matchKey));
-    for (const o of open) if (!recheck(o)) seen.add(proposalKey(o as Pick<Proposal, "matchKey" | "op" | "after"> & { aiInput: unknown }));
+    for (const o of open) if (!recheck(o)) seen.add(proposalKey(o as Pick<Proposal, "matchKey" | "op" | "after"> & { aiKeys: string[] }));
     const fresh = parsed.filter((p) => {
       if (!valid.includes(p)) return true; // validate() reports it as after_invalid
       const k = proposalKey(p);
@@ -257,8 +272,18 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     }
 
     // AI fields (Story 5.7): pending ones of earlier runs first, then the new proposals; any AI request means review.
-    const aiFilled = await fillPending(adapter.id);
-    for (const s of staged) if (s.p.ai?.length && !s.failedChecks.includes("after_invalid")) s.ai = await fillAi(s.p.after, s.p.ai);
+    // ai_review: never bulk-approved (HELD_ROW needs no failed check) and never superseded (not in RECHECK).
+    const breaker: AiBreaker = { open: false };
+    const aiFilled = await fillPending(adapter.id, breaker);
+    for (const s of staged) {
+      if (!s.p.ai?.length || s.failedChecks.includes("after_invalid")) continue;
+      s.failedChecks.push("ai_review");
+      // Stored as the model is given it (shortcut: the limit is per request kind, not per prompt).
+      const reqs = s.p.ai.map((r) => ({ ...r, text: r.text.slice(0, AI_TEXT_LIMIT[r.kind === "judgment" ? "judgment" : "summary"]) }));
+      s.ai = await fillAi(s.p.after, reqs, breaker);
+      // An empty summary field the reviewer can write in by hand.
+      if (s.ai.requests.some((q) => q.kind !== "judgment" && !q.done)) s.p.after.summary ??= null;
+    }
 
     // The re-parsed copy replaces a held one, so it is checked again (and applies once its check clears).
     const [, ...rows] = await prisma.$transaction([
@@ -267,8 +292,11 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
       runId: run.id, source: adapter.id, entityType: String(s.p.entityType), op: String(s.p.op), matchKey: String(s.p.matchKey), entityId: s.entityId,
       after: (s.failedChecks.includes("after_invalid") ? { invalid: stableJson(s.p.after) ?? null } : s.p.after) as Prisma.InputJsonValue,
       person: (s.p.person ?? undefined) as Prisma.InputJsonValue | undefined,
-      status: s.failedChecks.length || s.ai ? "NEEDS_REVIEW" : "PENDING", failedChecks: s.failedChecks,
-      ...(s.ai ? { aiInput: s.ai.requests as unknown as Prisma.InputJsonValue, aiGenerated: s.ai.generated, aiPending: s.ai.requests.some((q) => !q.done) } : {}),
+      status: s.failedChecks.length ? "NEEDS_REVIEW" : "PENDING", failedChecks: s.failedChecks,
+      ...(s.ai ? {
+        aiInput: s.ai.requests as unknown as Prisma.InputJsonValue, aiKeys: keysOfAi(s.p),
+        aiGenerated: s.ai.generated, aiPending: s.ai.requests.some((q) => !q.done),
+      } : {}),
       candidates: (s.candidates ?? undefined) as Prisma.InputJsonValue | undefined, sourceUrl: String(s.p.sourceUrl), reviewGroup: s.p.group ?? "",
     }, select: { id: true, op: true, status: true } })),
     ]);

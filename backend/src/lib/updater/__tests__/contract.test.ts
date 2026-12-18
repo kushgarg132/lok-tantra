@@ -37,15 +37,23 @@ describe("schema enforcement", () => {
     expect(stored).toContain("Held the seat since 2019");
   });
 
-  it("accepts AI requests on the envelope (Story 5.7) and rejects a malformed one", () => {
-    expect(schema.safeParse({ ...prop({ stateCode: "GJ" }), ai: [{ kind: "bill", field: "note", text: "t" }, { kind: "judgment", text: "t" }] }).success).toBe(true);
-    expect(schema.safeParse({ ...prop({ stateCode: "GJ" }), ai: [{ kind: "bill", text: "t" }] }).success).toBe(false);
-    expect(schema.safeParse({ ...prop({ stateCode: "GJ" }), ai: [{ kind: "judgment", text: "t", done: true }] }).success).toBe(false);
+  it("accepts AI requests only on a schema that allows them (Story 5.7), and only for the summary field", () => {
+    const aiSchema = proposalSchema("person", "update", z.object({ stateCode: z.string(), note: z.string().optional() }).strict(), true, true);
+    const ok = { ...prop({ stateCode: "GJ" }), ai: [{ kind: "bill", field: "summary", text: "t" }, { kind: "judgment", text: "t" }] };
+    expect(aiSchema.safeParse(ok).success).toBe(true);
+    expect(schema.safeParse(ok).success).toBe(false); // no ai without the flag
+    expect(aiSchema.safeParse({ ...prop({ stateCode: "GJ" }), ai: [{ kind: "bill", field: "note", text: "t" }] }).success).toBe(false);
+    expect(aiSchema.safeParse({ ...prop({ stateCode: "GJ" }), ai: [{ kind: "bill", text: "t" }] }).success).toBe(false);
+    expect(aiSchema.safeParse({ ...prop({ stateCode: "GJ" }), ai: [{ kind: "judgment", text: "t", done: true }] }).success).toBe(false);
+    const base = { ...testAdapter([]), id: "good-id" };
+    expect(() => checkAdapter({ ...base, schema: aiSchema })).not.toThrow();
+    expect(() => checkAdapter({ ...base, schema: aiSchema, latestWins: true })).toThrow(/latestWins adapter cannot propose AI/);
+    expect(() => checkAdapter({ ...base, schema, latestWins: true })).not.toThrow();
   });
 
   it("redacts AI input text before it is stored or sent (Story 5.7)", async () => {
-    const p = { ...prop({ stateCode: "GJ" }), ai: [{ kind: "bill" as const, field: "note", text: "Contact 98765 43210. The Bill amends section 2." }] };
-    await runAdapter(strictAdapter([p]));
+    const p: Proposal = { ...prop({ stateCode: "GJ" }), ai: [{ kind: "bill", field: "summary", text: "Contact 98765 43210. The Bill amends section 2." }] };
+    await runAdapter({ ...testAdapter([doc("a", [p])]), schema: z.any() });
     const stored = JSON.stringify(fake.current.rows("changeProposal")[0].aiInput);
     expect(stored).not.toContain("98765");
     expect(stored).toContain("The Bill amends section 2.");
