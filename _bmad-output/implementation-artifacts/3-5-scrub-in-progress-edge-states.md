@@ -4,7 +4,7 @@ baseline_commit: 4c7ea2a48a89c54a9413797234e2bb259a3d1ce8
 
 # Story 3.5: Scrub-in-Progress & Edge States
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-18 from epics.md Story 3.5 (FR-7 edge cases, NFR-3), EXPERIENCE.md (scrub in progress, approximate historical date, reduced motion rows), DESIGN.md (time-marker-approximate, time-travel-scrubber), decision-3-1-scrub-performance.md, Stories 3.3 and 3.4 and their reviews, deferred-work.md (3.4: a failed rewind snaps back), and a read of powerExplorerStore.ts, PowerExplorerGraph.tsx, PowerExplorer.tsx, TimeTravelScrubber.tsx, graph-model.ts, scrub-model.ts and time-rewind.ts on 2026-12-18. -->
 
@@ -69,6 +69,25 @@ Implements: FR-7 (edge cases), NFR-3. Closes Epic 3. Builds on Story 3.3 (anchor
 - [x] Task 8: Close-out
   - [x] 8.1 deferred-work.md: mark the 3.4 item "a failed rewind snaps the canvas back" done by 3.5.
   - [x] 8.2 Run `npm test -w frontend`, `npm run typecheck -w frontend`, `npm run check:boundaries -w frontend`, `next build --webpack` (see 3.4 Debug Log for why not Turbopack in a worktree).
+
+### Review Findings (2026-12-18)
+
+Code review (Blind Hunter, Edge Case Hunter, Acceptance Auditor): 0 decision, 12 patch, 0 defer, 10 dismissed.
+
+- [x] [Review][Patch] Flash: Cytoscape queues `animate` behind the running swap, so the tween runs after the removal timer and leaves an `underlay-opacity` bypass that hides later flashes and the expanding halo; no `stop()` before a re-flash; a captured collection goes stale after a relayout; it starts at `REWIND_MS / 2` while the fade-in ends at `REWIND_MS`; only the fade down is tweened. Fix: start at `REWIND_MS`, resolve ids at fire time, `queue: false`, tween up then down, `stop` + `removeStyle` on every node at start and end [frontend/src/components/power-explorer/PowerExplorerGraph.tsx]
+- [x] [Review][Patch] `corrected` never reset: `freshGraph` keeps old ids, and a remounted canvas re-flashes the last release on mount; the "flashes nothing" test passes trivially [frontend/src/store/powerExplorerStore.ts, PowerExplorerGraph.tsx, store test]
+- [x] [Review][Patch] A failed verify keeps an older `error`, which hides the verify notice; a failed full load while unverified snaps `activeDate` to `loadedDate` while the canvas still shows the unverified date [frontend/src/store/powerExplorerStore.ts]
+- [x] [Review][Patch] Scrubber unmounted mid-drag leaves `unverifiedDate` set: dotted canvas, "(unverified)" bar, no notice [frontend/src/components/power-explorer/TimeTravelScrubber.tsx]
+- [x] [Review][Patch] A new drag keeps the old verify notice, and its Retry would load the drag date mid-drag: `setScrub` clears `verifyError` [frontend/src/store/powerExplorerStore.ts]
+- [x] [Review][Patch] A release that lands while a newer drag is on clears `unverifiedDate` and flashes its corrections on the drag's cards: keep the drag's date, no flash [frontend/src/store/powerExplorerStore.ts]
+- [x] [Review][Patch] Profile sheet reads `loadedDate` while the canvas shows a failed-verify date: use the unverified date once the scrub is over [frontend/src/components/power-explorer/ProfileSheet.tsx]
+- [x] [Review][Patch] `setActiveDate` to the loaded date during a drag forces a full reload (drops expansions, citation): only skip the shortcut when unverified outside a scrub [frontend/src/store/powerExplorerStore.ts]
+- [x] [Review][Patch] `corrections` ignores a corrected tenure start (same holder, another term): the card's "since" year changes with no flash [frontend/src/components/power-explorer/scrub-model.ts]
+- [x] [Review][Patch] The split of a connections test left the old `focusAnnouncement` assertion inside the new 3.5 test [frontend/src/components/power-explorer/__tests__/connections.test.ts]
+- [x] [Review][Patch] Task 3.1's test of the canvas date in the unverified state is missing: move the date choice into `scrub-model` (`canvasDate`) and test it [PowerExplorerGraph.tsx, scrub-model.ts]
+- [x] [Review][Patch] No test that a stale failed release leaves `verifyError` unset (Must keep) [frontend/src/store/__tests__/powerExplorerStore.test.ts]
+
+Dismissed: corrections measured on a date-bar load (`rewindTo` runs only from a release or Retry, where the canvas did show the client resolution); dotted border over the ghost's dashed one (the story's decision: opacity and the "Not yet established" text still carry the state); hard-coded "since"/"about" (the file's other state words are English literals too); `dateLine` living in the component file; one highlight colour in both themes (same as the expanding halo); `graphReady` staying true across later full loads (AC 7 is about the initial load); native `disabled` without `aria-disabled` (recorded); Tasks 7.4/7.5 replaced (recorded); `corrected` losing to `expanding` (`rewindTo` clears expanding); deferred-work.md outside the code diff (it is in 3b29022).
 
 ## Dev Notes
 
@@ -138,6 +157,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - Notice: `LoadNotice` reused with `explorer.unverified`; date bar via `dateLine()` with `explorer.unverifiedTag`.
 - Scrubber: native `disabled` until `graphReady` (exposes the disabled state to assistive tech; no separate `aria-disabled`), and the controller ignores moves while not ready.
 - Tests not as written: 7.4's static markup and 7.5's notice markup are not testable statically (the scrubber renders nothing before its mount effect sets "today"; `PowerExplorer` needs the theme provider and dynamic chunks). Covered by the controller test, the `dateLine` test and the browser check instead.
+- Review patches (2026-12-18): flash starts at `REWIND_MS` with `queue: false`, tweens up (150 ms) then down, ids looked up at fire time, a generation token instead of `stop()` (which would cut the swap fades), every lit node's bypass removed at the end; `corrected` reset by `freshGraph` and a mount does not replay it; a failed verify clears `error`; a failed full load keeps `activeDate` on the unverified date; `setScrub` clears `verifyError`; a release landing during a newer drag keeps that drag unverified and does not flash; the profile sheet uses the unverified date after a failed verify; `setActiveDate` short-cut only skipped outside a drag; `corrections` include the tenure start; `canvasDate` in `scrub-model` (tested); the scrubber's unmount drops an unconfirmed drag's date. Browser check of the flash with the release response rewritten (Prime Minister of India -> "Corrected Holder"): highlight at ~650 ms, gone at ~2 s, borders solid after verify, no console errors. Frontend 243 tests, typecheck, `check:boundaries`, `next build --webpack` clean.
 - Checks: frontend 236 tests passed, typecheck and `check:boundaries` clean, `next build --webpack` clean.
 
 ### File List
@@ -158,3 +178,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-18: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-18: Implemented (bmad-dev-story). Status → review.
+- 2026-12-18: Code review: 12 patches applied, 10 dismissed. Status → done.
