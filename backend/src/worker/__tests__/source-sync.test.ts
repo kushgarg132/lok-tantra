@@ -19,6 +19,7 @@ vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.
 import { deadLettered, processSourceSync, registerSourceSchedules, retryDelay, reviewQueuePauseAt } from "@/worker/source-sync";
 import { ZeroItemsError } from "@/lib/updater/run";
 import { AdapterSchemaError } from "@/lib/updater/contract";
+import { RobotsDisallowedError } from "@/lib/updater/fetch";
 import { testAdapter } from "@/lib/updater/__tests__/test-adapter";
 
 const a = { ...testAdapter([]), id: "alpha", cadence: "0 */6 * * *" };
@@ -62,6 +63,26 @@ describe("processSourceSync", () => {
     const run = vi.fn().mockRejectedValue(zero());
     await expect(processSourceSync({ id: "j4", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never })).rejects.toBeInstanceOf(UnrecoverableError);
     expect(alertCreate).not.toHaveBeenCalled();
+  });
+
+  it("Story 5.9: a robots refusal or 403 fails without retry, with one open fetch-refused alert per adapter", async () => {
+    const refusals = [new RobotsDisallowedError("https://indiacode.gov.in/x"), Object.assign(new Error("GET x failed: HTTP 403"), { httpStatus: 403 })];
+    for (const e of refusals) {
+      const err = await processSourceSync({ id: "j6", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: vi.fn().mockRejectedValue(e) as never }).catch((x) => x);
+      expect(err).toBeInstanceOf(UnrecoverableError);
+      expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, err)).toBe(false); // alerted here, not by the dlq path
+    }
+    expect(alertCreate).toHaveBeenCalledTimes(2); // alertFind answers "none open" in this test
+    expect(alertCreate.mock.calls[0][0].data).toMatchObject({ rule: "updater.fetch-refused", severity: "warning", context: { adapterId: "alpha", url: "https://indiacode.gov.in/x" } });
+    expect(alertFind.mock.calls[0][0].where).toMatchObject({ rule: "updater.fetch-refused", resolvedAt: null, context: { path: ["adapterId"], equals: "alpha" } });
+
+    vi.clearAllMocks(); alertFind.mockResolvedValue({ id: "al-2" });
+    await expect(processSourceSync({ id: "j7", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: vi.fn().mockRejectedValue(refusals[0]) as never })).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(alertCreate).not.toHaveBeenCalled();
+
+    // A 500 or a network error is retried as before.
+    const e500 = Object.assign(new Error("HTTP 500"), { httpStatus: 500 });
+    await expect(processSourceSync({ id: "j8", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: vi.fn().mockRejectedValue(e500) as never })).rejects.toBe(e500);
   });
 
   it("falls back to the dlq alert when the zero-items alert cannot be written", async () => {
@@ -144,6 +165,10 @@ describe("registerSourceSchedules", () => {
       removeJobScheduler: vi.fn().mockResolvedValue(true),
     };
     await registerSourceSchedules(q as never, [a, { ...b, importOnly: true }]);
+    expect(q.upsertJobScheduler.mock.calls.map((c) => c[0])).toEqual(["source-sync:alpha"]);
+    expect(q.removeJobScheduler.mock.calls).toEqual([["source-sync:beta"]]);
+    vi.clearAllMocks();
+    await registerSourceSchedules(q as never, [a, { ...b, manualOnly: true }]); // Story 5.9: queued by hand only
     expect(q.upsertJobScheduler.mock.calls.map((c) => c[0])).toEqual(["source-sync:alpha"]);
     expect(q.removeJobScheduler.mock.calls).toEqual([["source-sync:beta"]]);
   });
