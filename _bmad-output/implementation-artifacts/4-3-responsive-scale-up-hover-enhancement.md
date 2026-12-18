@@ -1,0 +1,98 @@
+# Story 4.3: Responsive Scale-Up & Hover Enhancement
+
+Status: ready-for-dev
+
+<!-- Created by bmad-create-story 2026-12-18 from epics.md Story 4.3 (UX-DR22, UX-DR23, UX-DR17), EXPERIENCE.md (Responsive), DESIGN.md, Story 4.2 (search overlay), and a read of frontend/src/components/ui/{Sheet.tsx,sheet-model.ts,sheet-stack.tsx}, components/power-explorer/{PowerExplorer,PowerExplorerGraph,SearchOverlay}.tsx and graph-model.ts. -->
+
+## Story
+
+As a Power Explorer user on a larger viewport,
+I want the layout to use available space effectively and show hover previews on pointer devices,
+so that the desktop experience feels native rather than a stretched mobile layout.
+
+Implements: UX-DR22, UX-DR23 (with UX-DR17 for reduced motion). Last story of Epic 4.
+
+## Acceptance Criteria
+
+1. At `≥md` (768 px) the graph gets more breathing room: the first layout fits with 64 px padding (32 px below `md`). The profile sheet and citation panel are right-docked side panels (already true since Story 1.6, `Sheet` at `md`: 400 px; keep 400 px, see Decision 1).
+2. A side panel never covers the Focused Node: at `≥md`, while the profile sheet or citation panel is open, the camera centres the focus in the canvas area left of the panel (the panel's width is an inset), on open and on every focus move (`graph-traverse` included). Closing the panel does not move the camera.
+3. The search overlay at `≥md` is a centred modal, max width 600 px, top offset ~10vh, max height ~80vh with its own scroll, rounded corners; the backdrop blurs (`backdrop-blur-sm`). Below `md` it stays full-bleed (Story 4.2).
+4. Bottom-sheet snap points (peek/half/full) and the drag handle stay active only below `md` (already true; keep it, add a test).
+5. Hover (pointer devices only, `(hover: hover)` and `(pointer: fine)`): hovering a Node shows a preview highlight, a glow around its card and at least Connected-layer opacity (0.85) for a dimmed Field node. It never changes focus, expansions, the profile or the camera.
+6. Hover gates nothing: every hover effect is decoration on content already reachable by tap, click or keyboard. No tooltip-only content.
+7. `prefers-reduced-motion`: the hover highlight appears and goes instantly (no fade), and is still shown.
+8. Checked at 375 px, 768 px and 1280 px wide in the browser: the side panel versus the bottom sheet, the inset centring, the search modal versus full-bleed, hover on desktop only.
+9. Breakpoint layout is CSS (`md:` classes): no new JS viewport listener for layout. JS may read `matchMedia` at the moment it needs a value (camera inset, hover capability), never to switch layout. See Decision 2 for the existing `Sheet` listener.
+
+## Tasks / Subtasks
+
+- [ ] Task 1: Breathing room (AC 1)
+  - [ ] 1.1 `PowerExplorerGraph.tsx`: the first-layout `cy.fit(undefined, 32)` uses 64 at `≥md` (read `matchMedia("(min-width: 768px)")` at fit time).
+- [ ] Task 2: Focus clear of the side panel (AC 2)
+  - [ ] 2.1 Pure `panelInset(mdUp: boolean, panelOpen: boolean, width = 400)` in `graph-model.ts`: the px the right edge loses (0 below `md` or with no panel).
+  - [ ] 2.2 `traverse` and the full-layout centring take the inset: centre the node, then shift the pan by `-inset / 2` in x (animated together with the traverse; instant under reduced motion).
+  - [ ] 2.3 Opening the profile or citation at `≥md` re-centres the Focused Node with the inset (an effect on `!!profile || !!citation`); closing does nothing (AC 2).
+  - [ ] 2.4 The panel width is one constant shared by `Sheet.tsx` (`md:w-[400px]`) and the inset (export `SIDE_PANEL_W = 400` from `sheet-model.ts`; Tailwind keeps the literal class).
+- [ ] Task 3: Search modal at `md` (AC 3)
+  - [ ] 3.1 `SearchOverlay.tsx`: Content classes `md:inset-auto md:left-1/2 md:top-[10vh] md:w-full md:max-w-[600px] md:-translate-x-1/2 md:max-h-[80vh] md:rounded-card md:border md:border-line`; Overlay gets `md:backdrop-blur-sm`. Below `md` unchanged.
+- [ ] Task 4: Hover (AC 5–7)
+  - [ ] 4.1 In the Cytoscape init, only when `matchMedia("(hover: hover) and (pointer: fine)").matches`: `mouseover` / `mouseout` on `node` toggle a `hovered` class. No store write.
+  - [ ] 4.2 Style `node.hovered`: `underlay-color` the theme's accent, `underlay-opacity` 0.3, `underlay-padding` 6, and `opacity` 0.85 when it is a Field node (`node.field.hovered`). Put it before `node.expanding` and the 3.5 `node.corrected` rule so those still win. Cytoscape applies class styles instantly (no transition), so AC 7 holds without code; do not add a transition.
+  - [ ] 4.3 The pointer cursor on hover over a node (`cy.container().style.cursor`), reset on mouseout.
+- [ ] Task 5: Tests and checks (AC 4, 8)
+  - [ ] 5.1 `graph-model.test.ts`: `panelInset` (below `md`, `md` without panel, `md` with panel).
+  - [ ] 5.2 A static check that the sheet's handle is `md:hidden` and that the overlay has the `md:max-w-[600px]` modal classes (render tests already exist for both: extend them).
+  - [ ] 5.3 `npm test -w frontend`, typecheck, `check:boundaries`, `next build --webpack`.
+  - [ ] 5.4 Browser at 375, 768, 1280: open a profile at 1280 → the focused card stays visible left of the panel; search modal centred with blur at 1280 and 768, full-bleed at 375; hover glow at 1280 (mouse), none under a touch emulation; reduced motion → no fade. Record what was checked.
+
+## Dev Notes
+
+### Already in place (read 2026-12-18)
+
+- `components/ui/Sheet.tsx` (Story 1.6, reused by 2.1): below `md` a bottom sheet with peek/half/full (`sheet-model.ts` `SNAP_HEIGHT`, `snapAfterDrag`) and a drag handle (`md:hidden`, pointer handlers off at `md`); at `md` `md:absolute md:inset-y-0 md:right-0 md:w-[400px]` inside the canvas box (the canvas container in `PowerExplorer.tsx` is `relative`). `useMdUp()` (a `matchMedia` listener) only picks framer-motion's `initial` / `animate` values.
+- `PowerExplorerGraph.tsx`: `traverse(cy, node)` (400 ms `cy.animate({ center, zoom })`, instant under reduced motion, `cy.stop(true)` first); `followFocus` (skips the node already centred; `centreSeq` from 4.2 forces it); first layout `cy.fit(undefined, 32)` then `cy.center(focus)`; depth classes `node.connected` (opacity 0.85) and `node.field` (0.45); `node.expanding` and `node.corrected` use `underlay-*`.
+- `SearchOverlay.tsx` (4.2): Radix Dialog, Content `fixed inset-0 … md:max-w-2xl` (full height at every width today).
+
+### Decisions taken in this story (change them in review if wrong)
+
+1. **Side panel stays 400 px** (the epic says ~380 px): Story 1.6 set 400, the profile sheet's content is laid out for it, and "~" allows it.
+2. **`Sheet`'s `useMdUp` listener stays**: it picks animation values (slide in from the right versus grow from the bottom), not layout, which is all CSS (`md:` classes); removing it would animate the wrong way after a resize. AC 9 is read as "no JS listener decides layout".
+3. **Hover needs a fine pointer** (`(hover: hover) and (pointer: fine)`), so a stylus or a phone reporting hover does not get a stuck highlight after a tap.
+4. **The inset applies only while a panel is open**; a panel closing leaves the camera where it is (moving it would read as the graph jumping).
+
+### Must keep
+
+- Mobile (< 768 px) unchanged: bottom sheets, full-bleed search, no hover.
+- Focused-anchor rule and camera behaviour from Stories 1.5, 3.4, 4.2; the inset only shifts where "centre" is.
+- Reduced motion: no animation added that ignores it.
+- No new dependency.
+
+### Testing standards
+
+Frontend Vitest in node (no DOM, no Cytoscape): pure helpers unit-tested, components by `renderToStaticMarkup`. Camera, hover and breakpoints are checked in the browser (Task 5.4), as in Stories 3.4–4.2.
+
+### Project Structure Notes
+
+Changed: `frontend/src/components/power-explorer/PowerExplorerGraph.tsx`, `graph-model.ts` (+ test), `SearchOverlay.tsx` (+ test), `frontend/src/components/ui/sheet-model.ts` (+ Sheet test if present).
+
+### References
+
+- epics.md Story 4.3, UX-DR22 (154), UX-DR23 (156), UX-DR17 (144)
+- EXPERIENCE.md Responsive; DESIGN.md (sheet, search-overlay)
+- Stories 1.6 (Sheet), 2.1 (profile), 4.2 (search overlay, `centreSeq`)
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- Ultimate context engine analysis completed - comprehensive developer guide created
+
+### File List
+
+## Change Log
+
+- 2026-12-18: Story created (bmad-create-story). Status → ready-for-dev.
