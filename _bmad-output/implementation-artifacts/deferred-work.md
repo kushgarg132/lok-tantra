@@ -260,3 +260,12 @@
 - A QID in a hand entry is not checked against its `name`: a wrong QID attaches the term to whoever holds it.
 - Rows written before 9.2 have no `sourceUrl` until their next write; no backfill.
 - `seed-jurisdictions` and `seed-offices` integration tests share one DB and can race on a fresh one (vitest runs files in parallel); a rerun passes.
+
+## Deferred from: code review of 9-3-cms-and-governors (2026-12-18)
+
+- Approving a held `later_holder` (or `overlap`) tenure re-checks nothing at apply: a reviewer who approves without adding an end date writes a second open holder.
+- A Wikidata open statement that is never closed is superseded and re-held on every changed run (RECHECK), as `overlap` already was; the review history grows.
+- `seed-external-ids` maps persons by exact name: after an import adds a namesake it warns and skips (two rows); no State or office check in code.
+- A closed hand-entry term that starts after a stored open term applies without closing it (not a regression).
+- `prepareTenureRules` loads all stored terms of the run's Positions next to the open-term query; one query would do.
+- Wikidata lags months on Governors/LGs (15 of 36 stale on 2026-12-18): changes need hand entries until a Rashtrapati Bhavan feed exists.

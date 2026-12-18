@@ -1,6 +1,6 @@
 # Story 9.3: CMs and Governors
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -35,14 +35,61 @@ Statements:
 
 ## Tasks
 
-- [ ] T1 `OFFICE_QIDS` + 67 (D-1)
-- [ ] T2 `later_holder` rule + `overlap` change, with tests incl. Tripura (D-2)
-- [ ] T3 Rehearsal on a prod copy: run the feed, measure coverage per State (`getCoverage({ institution })`), check holders against a reference (D-4), extend `PERSON_QIDS` (D-3)
-- [ ] T4 Deploy: `seed-external-ids`, feed run, hand entries for gaps, coverage ≥ 98% per State
-- [ ] T5 Docs
+- [x] T1 `OFFICE_QIDS` + 67 (D-1)
+- [x] T2 `later_holder` rule + `overlap` change, with tests incl. Tripura (D-2)
+- [x] T3 Rehearsal on a prod copy: run the feed, measure coverage per State (`getCoverage({ institution })`), check holders against a reference (D-4), extend `PERSON_QIDS` (D-3)
+- [x] T4 Deploy: `seed-external-ids`, feed run, hand entries for gaps, coverage ≥ 98% per State
+- [x] T5 Docs
 
 ## Dev Agent Record
 
 ### Completion Notes List
 
+**Rehearsal (T3)**, on a restored copy of prod (`loktantra-20261218-102751-pre-9-3.dump`), in deploy order:
+1. `seed-external-ids`, then the feed. Result: 78 docs, 1902 applied, 6 to review.
+2. All 31 CMs are covered.
+3. Two gaps were left: the HP Governor and the Ladakh LG.
+
+**D-3 persons.** The feed found 24 seeded people as namesakes, all with score 1 and no birth date in the seed. Each was checked by name, by the seeded `stateCode`, and against the office Wikidata gives them, then added to `PERSON_QIDS`. This also maps Rahul Gandhi (Q10218) and Sonia Gandhi (Q163225), which settles 9.2's LS LoO.
+
+**D-4 holders vs reference.** I compared Wikipedia's incumbent lists (Governor (India) rev 1391067259, Chief minister (India) rev 1390799816, 2026-12-18):
+- All 31 CMs match.
+- 15 of 36 Governor/LG/Administrator offices were stale or missing in Wikidata.
+- They are loaded by 9 hand-entry files. Each ends the stale term (successor's start − 1 day) and adds the current holder by QID.
+- Sources:
+  - March 2026 batch: The Tribune. Bihar, HP, Delhi LG, Ladakh LG.
+  - 12 Oct 2026 Rashtrapati Bhavan order: Akashvani News. Karnataka, Kerala, Odisha, Sikkim, Uttarakhand. Two files, because the run guard holds more than 3 ends.
+  - Each office's Wikipedia list: Goa, Haryana, Manipur, Puducherry (incl. C. P. Radhakrishnan's additional charge, 20 Mar to 6 Aug 2024), Chandigarh, Andaman.
+- Oath dates come from those lists.
+- After the hand entries, CM and Governor coverage is 100% in every State (AC 3).
+
+**Behaviour change.** Of two open Wikidata statements, the older is held as `later_holder` and the latest applies. Before, both waited as `overlap`. For the CEC fixture this means Gyanesh Kumar applies at once.
+
+### Review Findings (2026-12-18)
+
+Three layers. Patched:
+- A create with a future start no longer raises the latest start: it would have held today's holder.
+- Review Queue label for `later_holder`.
+- Stale rule text in etl-pipelines.md.
+
+Deferred (deferred-work.md):
+- Approving a held `later_holder`/`overlap` re-checks nothing at apply.
+- A permanently stale open statement is superseded and re-held every changed run.
+- `PERSON_QIDS` maps by exact name, so a re-run after a same-name import could pick the wrong row; it warns and skips when more than one row has the name.
+- A closed create later than a stored open term applies without closing it (not a regression).
+- The extra stored-tenure query could reuse the open-tenure query.
+- No test of the seed guard.
+
+Dismissed:
+- Date formats: `day()` gates YYYY-MM-DD.
+- The deploy-order concern: hand entries end the stale term themselves; rehearsed.
+- Rajya Sabha slot misfire: still held as before; a re-election has a later start.
+- Additional-charge Governors are separate Positions.
+
 ### File List
+
+- backend/src/lib/updater/adapters/wikidata-offices.ts (OFFICE_QIDS + 67)
+- backend/src/lib/updater/rules/tenure.ts, backend/src/lib/updater/run.ts
+- backend/prisma/seed-external-ids.ts
+- backend/src/lib/updater/adapters/__tests__/wikidata-offices.test.ts
+- frontend/src/components/admin/UpdateReview.tsx, docs/etl-pipelines.md
