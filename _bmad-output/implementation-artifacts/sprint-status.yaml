@@ -136,8 +136,8 @@ development_status:
   8-16-mp-activity: done
   epic-8-retrospective: optional
 
-  epic-9: backlog
-  9-1-office-catalogue: backlog
+  epic-9: in-progress
+  9-1-office-catalogue: ready-for-dev
   9-2-top-constitutional-offices: backlog
   9-3-cms-and-governors: backlog
   9-4-union-council-of-ministers: backlog
