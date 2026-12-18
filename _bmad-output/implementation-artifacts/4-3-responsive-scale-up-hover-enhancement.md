@@ -1,6 +1,10 @@
+---
+baseline_commit: f306ebdfc426e5f9ee25338da03b32c83c5993cf
+---
+
 # Story 4.3: Responsive Scale-Up & Hover Enhancement
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-18 from epics.md Story 4.3 (UX-DR22, UX-DR23, UX-DR17), EXPERIENCE.md (Responsive), DESIGN.md, Story 4.2 (search overlay), and a read of frontend/src/components/ui/{Sheet.tsx,sheet-model.ts,sheet-stack.tsx}, components/power-explorer/{PowerExplorer,PowerExplorerGraph,SearchOverlay}.tsx and graph-model.ts. -->
 
@@ -26,24 +30,24 @@ Implements: UX-DR22, UX-DR23 (with UX-DR17 for reduced motion). Last story of Ep
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Breathing room (AC 1)
-  - [ ] 1.1 `PowerExplorerGraph.tsx`: the first-layout `cy.fit(undefined, 32)` uses 64 at `≥md` (read `matchMedia("(min-width: 768px)")` at fit time).
-- [ ] Task 2: Focus clear of the side panel (AC 2)
-  - [ ] 2.1 Pure `panelInset(mdUp: boolean, panelOpen: boolean, width = 400)` in `graph-model.ts`: the px the right edge loses (0 below `md` or with no panel).
-  - [ ] 2.2 `traverse` and the full-layout centring take the inset: centre the node, then shift the pan by `-inset / 2` in x (animated together with the traverse; instant under reduced motion).
-  - [ ] 2.3 Opening the profile or citation at `≥md` re-centres the Focused Node with the inset (an effect on `!!profile || !!citation`); closing does nothing (AC 2).
-  - [ ] 2.4 The panel width is one constant shared by `Sheet.tsx` (`md:w-[400px]`) and the inset (export `SIDE_PANEL_W = 400` from `sheet-model.ts`; Tailwind keeps the literal class).
-- [ ] Task 3: Search modal at `md` (AC 3)
-  - [ ] 3.1 `SearchOverlay.tsx`: Content classes `md:inset-auto md:left-1/2 md:top-[10vh] md:w-full md:max-w-[600px] md:-translate-x-1/2 md:max-h-[80vh] md:rounded-card md:border md:border-line`; Overlay gets `md:backdrop-blur-sm`. Below `md` unchanged.
-- [ ] Task 4: Hover (AC 5–7)
-  - [ ] 4.1 In the Cytoscape init, only when `matchMedia("(hover: hover) and (pointer: fine)").matches`: `mouseover` / `mouseout` on `node` toggle a `hovered` class. No store write.
-  - [ ] 4.2 Style `node.hovered`: `underlay-color` the theme's accent, `underlay-opacity` 0.3, `underlay-padding` 6, and `opacity` 0.85 when it is a Field node (`node.field.hovered`). Put it before `node.expanding` and the 3.5 `node.corrected` rule so those still win. Cytoscape applies class styles instantly (no transition), so AC 7 holds without code; do not add a transition.
-  - [ ] 4.3 The pointer cursor on hover over a node (`cy.container().style.cursor`), reset on mouseout.
-- [ ] Task 5: Tests and checks (AC 4, 8)
-  - [ ] 5.1 `graph-model.test.ts`: `panelInset` (below `md`, `md` without panel, `md` with panel).
-  - [ ] 5.2 A static check that the sheet's handle is `md:hidden` and that the overlay has the `md:max-w-[600px]` modal classes (render tests already exist for both: extend them).
-  - [ ] 5.3 `npm test -w frontend`, typecheck, `check:boundaries`, `next build --webpack`.
-  - [ ] 5.4 Browser at 375, 768, 1280: open a profile at 1280 → the focused card stays visible left of the panel; search modal centred with blur at 1280 and 768, full-bleed at 375; hover glow at 1280 (mouse), none under a touch emulation; reduced motion → no fade. Record what was checked.
+- [x] Task 1: Breathing room (AC 1)
+  - [x] 1.1 `PowerExplorerGraph.tsx`: the first-layout `cy.fit(undefined, 32)` uses 64 at `≥md` (read `matchMedia("(min-width: 768px)")` at fit time).
+- [x] Task 2: Focus clear of the side panel (AC 2)
+  - [x] 2.1 Pure `panelInset(mdUp: boolean, panelOpen: boolean, width = 400)` in `graph-model.ts`: the px the right edge loses (0 below `md` or with no panel).
+  - [x] 2.2 `traverse` and the full-layout centring take the inset: centre the node, then shift the pan by `-inset / 2` in x (animated together with the traverse; instant under reduced motion).
+  - [x] 2.3 Opening the profile or citation at `≥md` re-centres the Focused Node with the inset (an effect on `!!profile || !!citation`); closing does nothing (AC 2).
+  - [x] 2.4 The panel width is one constant shared by `Sheet.tsx` (`md:w-[400px]`) and the inset (export `SIDE_PANEL_W = 400` from `sheet-model.ts`; Tailwind keeps the literal class).
+- [x] Task 3: Search modal at `md` (AC 3)
+  - [x] 3.1 `SearchOverlay.tsx`: Content classes `md:inset-auto md:left-1/2 md:top-[10vh] md:w-full md:max-w-[600px] md:-translate-x-1/2 md:max-h-[80vh] md:rounded-card md:border md:border-line`; Overlay gets `md:backdrop-blur-sm`. Below `md` unchanged.
+- [x] Task 4: Hover (AC 5–7)
+  - [x] 4.1 In the Cytoscape init, only when `matchMedia("(hover: hover) and (pointer: fine)").matches`: `mouseover` / `mouseout` on `node` toggle a `hovered` class. No store write.
+  - [x] 4.2 Style `node.hovered`: `underlay-color` the theme's accent, `underlay-opacity` 0.3, `underlay-padding` 6, and `opacity` 0.85 when it is a Field node (`node.field.hovered`). Put it before `node.expanding` and the 3.5 `node.corrected` rule so those still win. Cytoscape applies class styles instantly (no transition), so AC 7 holds without code; do not add a transition.
+  - [x] 4.3 The pointer cursor on hover over a node (`cy.container().style.cursor`), reset on mouseout.
+- [x] Task 5: Tests and checks (AC 4, 8)
+  - [x] 5.1 `graph-model.test.ts`: `panelInset` (below `md`, `md` without panel, `md` with panel).
+  - [x] 5.2 A static check that the sheet's handle is `md:hidden` and that the overlay has the `md:max-w-[600px]` modal classes (render tests already exist for both: extend them).
+  - [x] 5.3 `npm test -w frontend`, typecheck, `check:boundaries`, `next build --webpack`.
+  - [x] 5.4 Browser at 375, 768, 1280: open a profile at 1280 → the focused card stays visible left of the panel; search modal centred with blur at 1280 and 768, full-bleed at 375; hover glow at 1280 (mouse), none under a touch emulation; reduced motion → no fade. Record what was checked.
 
 ## Dev Notes
 
@@ -85,14 +89,31 @@ Changed: `frontend/src/components/power-explorer/PowerExplorerGraph.tsx`, `graph
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- `SIDE_PANEL_W = 400` in `sheet-model.ts`; pure `panelInset(mdUp, panelOpen)` and `centredPan(pos, zoom, w, h, inset)` in `graph-model.ts`. `traverse` animates to that pan (instant under reduced motion); the full layout pans the same way; a panel opening at `md` recentres the focus (effect on `!!profile || !!citation`); closing does nothing.
+- First layout fits with 64 px padding from `md` (32 below); `matchMedia` is read at the moment of use only, no new listener.
+- Hover: `mouseover` / `mouseout` toggle `hovered` (and the pointer cursor) only when `(hover: hover) and (pointer: fine)`; `node.hovered` underlay glow 0.3 in the Office colour, `node.field.hovered` back to 0.85 opacity; placed before `stateStyles` so `corrected` / `expanding` win. No store write.
+- Search overlay: `md:` classes make it a centred 600 px modal (top 10vh, max 80vh, rounded, bordered) with `md:backdrop-blur-sm`; full-bleed below `md`.
+- Browser (dev server :3311, live API): 1280 → hover media true, glow on President of India, cursor pointer; opening the Prime Minister profile → panel x 880, w 400, the card centred at x ≈ 440 (left of the panel); search modal 600 wide at x 340, `blur(8px)`. 768 → search modal 600 wide, centred. 375 touch (iPhone 13) → hover media false, search full-bleed 375×812 without blur, profile a bottom sheet at half height (y 406). No console errors. Reduced motion: class styles have no transition, so nothing to change.
+- Checks: frontend 273 tests passed, typecheck, `check:boundaries`, `next build --webpack` clean.
 
 ### File List
+
+- frontend/src/components/power-explorer/PowerExplorerGraph.tsx
+- frontend/src/components/power-explorer/graph-model.ts
+- frontend/src/components/power-explorer/SearchOverlay.tsx
+- frontend/src/components/ui/sheet-model.ts
+- frontend/src/components/power-explorer/__tests__/graph-model.test.ts
+- frontend/src/components/power-explorer/__tests__/search-overlay.test.tsx
+- frontend/src/components/ui/__tests__/sheet-render.test.tsx (new)
 
 ## Change Log
 
 - 2026-12-18: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-18: Implemented (bmad-dev-story). Status → review.
