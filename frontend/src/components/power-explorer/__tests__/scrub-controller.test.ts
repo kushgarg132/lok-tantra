@@ -1,20 +1,34 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { scrubController } from "../TimeTravelScrubber";
 
-function setup() {
+function setup(ready = () => true) {
   let scrubDate: string | null = null;
   const commits: string[] = [];
   const ctl = scrubController({
     getScrubDate: () => scrubDate,
     setScrub: (d) => { scrubDate = d; },
     commitScrub: (d) => { commits.push(d); },
+    isReady: ready,
   });
-  return { ctl, commits };
+  return { ctl, commits, scrub: () => scrubDate };
 }
 
 describe("scrubController (Story 3.3 review)", () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
+
+  it("ignores moves until the canvas has drawn its first layout (Story 3.5, AC 7)", () => {
+    let ready = false;
+    const { ctl, commits, scrub } = setup(() => ready);
+    ctl.move("1960-01-01");
+    vi.advanceTimersByTime(1000);
+    ctl.commit();
+    expect([scrub(), commits]).toEqual([null, []]);
+    ready = true;
+    ctl.move("1960-01-01");
+    vi.advanceTimersByTime(400);
+    expect(commits).toEqual(["1960-01-01"]);
+  });
 
   it("a change with no pointer held (keys, assistive tech) commits once changes settle", () => {
     const { ctl, commits } = setup();

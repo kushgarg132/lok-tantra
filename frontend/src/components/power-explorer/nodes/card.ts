@@ -85,5 +85,9 @@ export function stateStyles(theme: Theme): cytoscape.StylesheetJson {
   return [
     { selector: "node.vacant", style: { "background-opacity": 0, "border-color": theme === "dark" ? "#9ca3af" : "#6b7280" } },
     { selector: "node.not-established, node.discontinued", style: { opacity: 0.2, "border-style": "dashed" } },
+    // Story 3.5: resolved on the client, not confirmed by the server yet (AC 1). Shape, not colour: a dotted border.
+    { selector: "node.unverified", style: { "border-style": "dotted" } },
+    // The server corrected this card at release (AC 3): a chakra underlay for FLASH_MS (the content change is the signal).
+    { selector: "node.corrected", style: { "underlay-color": "#34d399", "underlay-opacity": 0.45, "underlay-padding": 8 } },
   ];
 }

@@ -103,6 +103,18 @@ export function rewindFocus(focusedId: string | null, rootId: string | null, nod
   return nodes.find((n) => n.type !== "person" && n.personId === personId)?.id ?? (kept ? kept.id : rootId);
 }
 
+/**
+ * Story 3.5 (AC 3): ids of nodes the server shows differently from the client resolution the canvas showed (holder, state
+ * or party). Party by abbreviation: slots are assigned at draw time. Nodes in only one list are not corrections.
+ */
+export function corrections(shown: GraphNodeData[], server: GraphNodeData[]): string[] {
+  const was = new Map(shown.map((n) => [n.id, n]));
+  return server.filter((n) => {
+    const a = was.get(n.id);
+    return !!a && (a.state !== n.state || a.personId !== n.personId || a.partyAbbreviation !== n.partyAbbreviation);
+  }).map((n) => n.id);
+}
+
 /** Whether a card's occupant, state or party chip changed: only those cards cross-fade. */
 export const occupantChanged = (
   a: Pick<GraphNodeData, "state" | "personId" | "partyTagSlot">,

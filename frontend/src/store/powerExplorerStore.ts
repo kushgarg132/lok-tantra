@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { collapseNeighborhood, mergeNeighborhood, type Expansions } from "@/components/power-explorer/graph-model";
 import { keepProfile, type ProfileRef } from "@/components/power-explorer/profile-model";
 import { mergeTenures } from "@/lib/power-explorer/tenure-resolver";
-import { rewindFocus, rewindNodes, sameIds } from "@/components/power-explorer/scrub-model";
+import { corrections, resolveGraphAt, rewindFocus, rewindNodes, sameIds } from "@/components/power-explorer/scrub-model";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from "@/types/power-explorer";
 
 /** Today's date in India, YYYY-MM-DD (the backend defaults to the same). */
@@ -75,6 +75,19 @@ interface PowerExplorerState {
    * profile stay (Focused-anchor rule). A changed structure falls back to a full load.
    */
   rewindTo: (date: string) => Promise<void>;
+  /**
+   * Story 3.5: the date the canvas shows from the client only (a scrub, or a release the server has not confirmed yet or
+   * could not confirm). Nodes show the unverified treatment while it is set. Null once the server graph is applied.
+   */
+  unverifiedDate: string | null;
+  /** The server could not confirm `unverifiedDate` (AC 5): the canvas keeps the client graph, the notice offers Retry. */
+  verifyError: string | null;
+  /** Load `unverifiedDate` again (the notice's Retry). */
+  retryVerify: () => Promise<void>;
+  /** Nodes the server corrected at the last release (AC 3); a new `seq` flashes the same ids again. */
+  corrected: { ids: string[]; seq: number } | null;
+  /** The canvas has drawn its first layout (AC 7): the scrubber is enabled from then on. */
+  graphReady: boolean;
   /** Message for the live region and date bar (e.g. an Office not in the national view); cleared by the next load. `seq` re-announces the same text. */
   notice: { text: string; seq: number } | null;
 }
@@ -120,8 +133,16 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   notice: null,
   scrubDate: null,
   scrubLite: false,
+  unverifiedDate: null,
+  verifyError: null,
+  corrected: null,
+  graphReady: false,
 
-  setScrub: (date, lite) => set({ scrubDate: date, scrubLite: lite }),
+  setScrub: (date, lite) => set({ scrubDate: date, scrubLite: lite, unverifiedDate: date }),
+  retryVerify: async () => {
+    const date = get().unverifiedDate;
+    if (date) await get().rewindTo(date);
+  },
   commitScrub: async (date) => {
     set({ scrubLite: false });
     try {
@@ -139,8 +160,9 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
 
   setActiveDate: async (date) => {
     const s = get();
-    // Already drawn for this date: keep the graph (expansions, open citation) instead of reloading it.
-    if (s.loadedDate === date && !s.error && !s.isLoading) {
+    // Already drawn for this date: keep the graph (expansions, open citation) instead of reloading it. Not when the
+    // canvas shows an unconfirmed date: going back to the loaded date must redraw it (Story 3.5).
+    if (s.loadedDate === date && !s.error && !s.isLoading && !s.unverifiedDate) {
       set({ activeDate: date, notice: null });
       return;
     }
@@ -165,7 +187,7 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
     try {
       const { data } = await apiFetch<{ data: TemporalGraph }>(`/api/graph/temporal?date=${get().activeDate}&depth=2`);
       if (seq !== loadSeq) return;
-      set(freshGraph(data, get()));
+      set({ ...freshGraph(data, get()), unverifiedDate: null, verifyError: null });
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[power-explorer]", err);
@@ -186,21 +208,26 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
       // Same for a new root or a base edge the canvas lacks (expansion edges may add more, never fewer).
       const have = new Set(s.edges.map((e) => e.id));
       if (!sameIds(s.baseNodeIds, data.nodes.map((n) => n.id)) || data.rootId !== s.rootId || !data.edges.every((e) => have.has(e.id))) {
-        set({ ...freshGraph(data, s), activeDate: date, loadedDate: date });
+        set({ ...freshGraph(data, s), activeDate: date, loadedDate: date, unverifiedDate: null, verifyError: null });
         return;
       }
+      // What the canvas showed for this date, before the server answer is merged in (Story 3.5, AC 3).
+      const shown = resolveGraphAt(s.nodes, s.tenureCache, date);
       const tenureCache = mergeTenures(s.tenureCache, data.tenures);
       const nodes = rewindNodes(s.nodes, data.nodes, tenureCache, date);
       // baseNodeIds keeps its reference, so the canvas patches in place: nothing moves, the camera stays.
       set({
         nodes, tenureCache, activeDate: date, loadedDate: date, isLoading: false, error: null,
         focusedNodeId: rewindFocus(s.focusedNodeId, s.rootId, nodes, s.nodes),
+        unverifiedDate: null, verifyError: null,
+        corrected: { ids: corrections(shown, nodes), seq: (s.corrected?.seq ?? 0) + 1 },
       });
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[power-explorer]", err);
-      // The canvas keeps the loaded date; the notice offers Retry (Story 3.5 keeps the scrubbed state instead).
-      set({ isLoading: false, error: "Could not load the latest graph." });
+      // Story 3.5 (AC 5): the canvas keeps the client graph at `date` (3.4 snapped back to the loaded date). activeDate
+      // follows it, so expands and citations ask for what the user sees; loadedDate stays the last confirmed date.
+      set({ isLoading: false, unverifiedDate: date, activeDate: date, verifyError: t("explorer.unverified") });
     }
   },
 

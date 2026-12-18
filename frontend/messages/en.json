@@ -89,6 +89,8 @@
   "explorer.subtitle": "India's national power structure on the date shown below. Pinch or scroll to zoom, drag to pan.",
   "explorer.scrubLabel": "Time Travel",
   "explorer.scrubApprox": "about {year}",
+  "explorer.unverified": "Unable to verify — showing approximate data",
+  "explorer.unverifiedTag": "(unverified)",
   "provenance.source": "Source",
   "provenance.sourceUpdated": "source updated",
   "provenance.weChecked": "we checked",

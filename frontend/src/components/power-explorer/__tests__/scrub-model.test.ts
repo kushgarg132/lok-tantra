@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { GraphNodeData, TenureSummary } from "@/types/power-explorer";
-import { SCRUB_START, anchorIndexAt, nextDay, occupantChanged, resolveGraphAt, rewindFocus, rewindNodes, sameIds, scrubAnchors, scrubLabel } from "@/components/power-explorer/scrub-model";
+import { SCRUB_START, anchorIndexAt, corrections, nextDay, occupantChanged, resolveGraphAt, rewindFocus, rewindNodes, sameIds, scrubAnchors, scrubLabel } from "@/components/power-explorer/scrub-model";
 import { assignPartySlots } from "@/components/power-explorer/graph-model";
 
 const office = (id: string, extra: Partial<GraphNodeData> = {}): GraphNodeData => ({
@@ -58,6 +58,14 @@ describe("resolveGraphAt", () => {
     expect(at1964gap[0]).toMatchObject({ state: "vacant", personId: null, partyAbbreviation: null });
     expect(Array.from(assignPartySlots(resolveGraphAt(nodes, tenures, "2000-06-01")).keys())).toEqual(["BJP", "INC"]);
     expect(resolveGraphAt(nodes, tenures, "2000-06-01")[2].state).toBe("discontinued");
+  });
+});
+
+describe("corrections (Story 3.5)", () => {
+  it("lists nodes whose holder, state or party the server shows differently; ignores unchanged and one-sided nodes", () => {
+    const shown = [office("a"), office("b"), office("c"), office("d"), office("only-shown")];
+    const server = [office("a"), office("b", { personId: "other" }), office("c", { state: "vacant" }), office("d", { partyAbbreviation: "NEW" }), office("only-server")];
+    expect(corrections(shown, server)).toEqual(["b", "c", "d"]);
   });
 });
 

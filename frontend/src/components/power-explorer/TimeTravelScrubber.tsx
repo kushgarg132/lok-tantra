@@ -11,7 +11,11 @@ const PAUSE_MS = 150;
 /** A change with no pointer held (keys, assistive tech, voice control) loads the graph once changes settle. */
 const SETTLE_COMMIT_MS = 400;
 
-type ScrubStore = { getScrubDate: () => string | null; setScrub: (date: string, lite: boolean) => void; commitScrub: (date: string) => unknown };
+type ScrubStore = {
+  getScrubDate: () => string | null; setScrub: (date: string, lite: boolean) => void; commitScrub: (date: string) => unknown;
+  /** False until the canvas has drawn its first layout (Story 3.5, AC 7): moves are ignored. Default: ready. */
+  isReady?: () => boolean;
+};
 
 /**
  * The scrubber's timing, kept out of React so it can be tested with fake timers. A held pointer commits on release;
@@ -35,6 +39,7 @@ export function scrubController(store: ScrubStore) {
     pointerDown: () => { pointerDown = true; },
     commit,
     move: (date: string) => {
+      if (store.isReady && !store.isReady()) return;
       pending = true;
       clearTimeout(pause);
       store.setScrub(date, true);
@@ -55,13 +60,16 @@ export function scrubController(store: ScrubStore) {
  * Dragging resolves the graph on the client; release loads the server graph for the chosen date.
  */
 export function TimeTravelScrubber() {
-  const { nodes, tenureCache, loadedDate, scrubDate, setScrub, commitScrub } = usePowerExplorerStore();
+  const { nodes, tenureCache, loadedDate, scrubDate, setScrub, commitScrub, unverifiedDate, graphReady } = usePowerExplorerStore();
   // After mount, like the date bar: no hydration mismatch on "today".
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(todayInIndia()), []);
   const anchors = useMemo(() => (today ? scrubAnchors(nodes, tenureCache, today) : []), [nodes, tenureCache, today]);
   const ctl = useRef<ReturnType<typeof scrubController> | null>(null);
-  ctl.current ??= scrubController({ getScrubDate: () => usePowerExplorerStore.getState().scrubDate, setScrub, commitScrub });
+  ctl.current ??= scrubController({
+    getScrubDate: () => usePowerExplorerStore.getState().scrubDate, setScrub, commitScrub,
+    isReady: () => usePowerExplorerStore.getState().graphReady,
+  });
   // Unmounted mid-scrub: the store is global, so drop the scrub or the graph would stay lite with overlays hidden.
   useEffect(() => () => {
     ctl.current?.dispose();
@@ -69,7 +77,7 @@ export function TimeTravelScrubber() {
   }, []);
 
   if (!loadedDate || anchors.length < 2) return null;
-  const anchor = anchors[anchorIndexAt(anchors, scrubDate ?? loadedDate)];
+  const anchor = anchors[anchorIndexAt(anchors, scrubDate ?? unverifiedDate ?? loadedDate)];
   const label = scrubLabel(anchor);
 
   return (
@@ -82,6 +90,7 @@ export function TimeTravelScrubber() {
         min={0}
         max={anchors.length - 1}
         step={1}
+        disabled={!graphReady}
         value={anchorIndexAt(anchors, anchor.date)}
         aria-valuetext={anchor.approximate ? t("explorer.scrubApprox", { year: anchor.date.slice(0, 4) }) : label}
         onChange={(e) => ctl.current!.move(anchors[Number(e.currentTarget.value)].date)}
@@ -89,7 +98,7 @@ export function TimeTravelScrubber() {
         onPointerUp={() => ctl.current!.commit()}
         onPointerCancel={() => ctl.current!.commit()}
         onBlur={() => ctl.current!.commit()}
-        className="h-11 min-w-0 flex-1 touch-none accent-saffron-500"
+        className="h-11 min-w-0 flex-1 touch-none accent-saffron-500 disabled:cursor-not-allowed disabled:opacity-50"
       />
       <span aria-hidden className="hidden shrink-0 font-mono text-xs tabular-nums text-ink-muted sm:inline">{anchors[anchors.length - 1].date.slice(0, 4)}</span>
       {/* The readout: data font, updates on every move. Screen readers get it from aria-valuetext, so no live region. */}

@@ -38,12 +38,18 @@ function LoadNotice({ onRetry, busy, message = "Could not load the latest graph.
   );
 }
 
+/** The date bar's text: the date the canvas shows, marked when the server has not confirmed it (Story 3.5). */
+export const dateLine = (date: string, unverified: boolean) =>
+  `${t("explorer.dateLine", { date })}${unverified ? ` ${t("explorer.unverifiedTag")}` : ""}`;
+
 /** Power Explorer: loads the graph on mount and switches between skeleton, graph and the load-failure notice. */
 export function PowerExplorer() {
   const {
     nodes, isLoading, error, loadGraph, focusedNodeId, expandingNodeIds, expandError, expandNode, citation, profile,
-    loadedDate, setActiveDate, notice,
+    loadedDate, setActiveDate, notice, unverifiedDate, verifyError, retryVerify, scrubDate,
   } = usePowerExplorerStore();
+  // The date the canvas shows: a release the server did not confirm stays on screen, marked (Story 3.5, AC 5).
+  const shownDate = unverifiedDate ?? loadedDate;
   const [requested, setRequested] = useState(false);
   // Read after mount: the server render has no "today" in the browser's sense, so no hydration mismatch.
   const [today, setToday] = useState<string | null>(null);
@@ -68,9 +74,10 @@ export function PowerExplorer() {
     body = (
       <>
         <PowerExplorerGraph />
-        {(error || expandError) && (
+        {(error || expandError || verifyError) && (
           <div className="absolute inset-x-0 top-4 flex flex-col items-center gap-2 px-4">
             {error && <LoadNotice onRetry={retry} busy={isLoading} />}
+            {verifyError && !error && <LoadNotice message={verifyError} onRetry={() => void retryVerify()} busy={isLoading} />}
             {expandError && focusedNodeId && (
               <LoadNotice
                 message={expandError}
@@ -94,10 +101,10 @@ export function PowerExplorer() {
     <SheetStack>
       {/* The date the graph is drawn for (AC 9); off today, a way back. */}
       <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-1 font-body sm:px-6">
-        {loadedDate && <p className={`text-ink-muted ${labelCaps}`}>{t("explorer.dateLine", { date: loadedDate })}</p>}
+        {shownDate && <p className={`text-ink-muted ${labelCaps}`}>{dateLine(shownDate, !!unverifiedDate && !scrubDate)}</p>}
         {/* Also read out by the companion list's live region; shown here for sighted users. */}
         {notice && <p className="text-sm text-ink">{notice.text}</p>}
-        {today && loadedDate && loadedDate !== today && (
+        {today && shownDate && shownDate !== today && (
           <Button variant="secondary" className="ml-auto shrink-0 whitespace-nowrap" onClick={() => void setActiveDate(todayInIndia())}>{t("explorer.returnToday")}</Button>
         )}
       </div>

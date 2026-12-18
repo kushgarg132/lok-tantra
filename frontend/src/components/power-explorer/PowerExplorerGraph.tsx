@@ -13,12 +13,14 @@ import { CitationTargets } from "./CitationTargets";
 import { AccessibilityCompanionList } from "./AccessibilityCompanionList";
 import { profileTarget } from "./profile-model";
 import { occupantChanged, resolveGraphAt } from "./scrub-model";
-import { createRewind, reducedMotion } from "./time-rewind";
+import { REWIND_MS, createRewind, reducedMotion } from "./time-rewind";
 
 const EDGE: Record<Theme, string> = { light: "#64748b", dark: "#94a3b8" };
 const MIN_READABLE_ZOOM = 0.85;
 const TRAVERSE_MS = 400;
 const STATES = "occupied vacant not-established discontinued";
+/** How long a card the server corrected stays highlighted (Story 3.5, AC 3). */
+const FLASH_MS = 600;
 
 /** graph-traverse (UX-DR14): one ~400ms camera move onto the node; an instant cut under reduced motion. */
 function traverse(cy: cytoscape.Core, node: cytoscape.NodeSingular) {
@@ -31,6 +33,9 @@ function traverse(cy: cytoscape.Core, node: cytoscape.NodeSingular) {
   }
   cy.animate({ center: { eles: node }, zoom }, { duration: TRAVERSE_MS, easing: "ease-in-out-cubic" });
 }
+
+/** The date the canvas draws from the client: a scrub, or a release the server did not confirm (Story 3.5). */
+const clientDate = () => { const s = usePowerExplorerStore.getState(); return s.scrubDate ?? s.unverifiedDate; };
 
 /** Depth layers and the expanding indicator, from the store (after any element change or refocus). */
 function applyClasses(cy: cytoscape.Core) {
@@ -100,7 +105,7 @@ export function PowerExplorerGraph() {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
   const { theme: themeSetting } = useTheme();
-  const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, baseNodeIds, expansions, expandingNodeIds, collapse, scrubDate, scrubLite } = usePowerExplorerStore();
+  const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, baseNodeIds, expansions, expandingNodeIds, collapse, scrubDate, scrubLite, unverifiedDate, corrected } = usePowerExplorerStore();
   // The base graph of the last full layout; any other change is an incremental update (expand/collapse).
   const layoutBaseRef = useRef<string[] | null>(null);
   // The node the camera is on (set by a full layout or a traverse).
@@ -173,7 +178,7 @@ export function PowerExplorerGraph() {
           placeAround(cy!, cy!.add(fresh).nodes());
         });
         applyClasses(cy);
-        if (usePowerExplorerStore.getState().scrubDate) patchScrub(cy);
+        if (clientDate()) patchScrub(cy);
         belowRef.current = null;
         cy.emit("zoom");
         followFocus(cy);
@@ -183,7 +188,7 @@ export function PowerExplorerGraph() {
       cy.elements().remove();
       lastFull.current.clear();
       cy.add(elements);
-      if (usePowerExplorerStore.getState().scrubDate) patchScrub(cy);
+      if (clientDate()) patchScrub(cy);
       const roots = rootId && cy.$id(rootId).nonempty() ? [rootId] : undefined;
       cy.layout({ name: "breadthfirst", roots, directed: false, spacingFactor: 1.15, avoidOverlap: true, animate: false } as cytoscape.LayoutOptions).run();
       cy.fit(undefined, 32);
@@ -196,6 +201,7 @@ export function PowerExplorerGraph() {
       centredRef.current = focus.nonempty() ? fid : null;
       belowRef.current = null; // new elements: re-apply the tap state
       cy.emit("zoom");
+      usePowerExplorerStore.setState({ graphReady: true }); // the scrubber waits for the first drawn layout (Story 3.5, AC 7)
     });
     return () => { cancelled = true; };
     // focusedNodeId is applied by the effect below without a relayout.
@@ -240,8 +246,10 @@ export function PowerExplorerGraph() {
   const patchScrub = (cy: cytoscape.Core) => {
     if (cy.nodes().empty()) return;
     const s = usePowerExplorerStore.getState();
-    const date = s.scrubDate ?? s.loadedDate ?? s.activeDate;
-    const list = s.scrubDate ? resolveGraphAt(s.nodes, s.tenureCache, s.scrubDate) : s.nodes;
+    // A date the server has not confirmed (a scrub, or a failed verify, Story 3.5) is drawn from the client.
+    const unconfirmed = clientDate();
+    const date = unconfirmed ?? s.loadedDate ?? s.activeDate;
+    const list = unconfirmed ? resolveGraphAt(s.nodes, s.tenureCache, unconfirmed) : s.nodes;
     const graph = { nodes: list, edges: s.edges, rootId: s.rootId, resolvedDate: date, tenures: s.tenureCache };
     const starting = !liteRef.current && s.scrubLite;
     const settling = liteRef.current && !s.scrubLite;
@@ -266,6 +274,7 @@ export function PowerExplorerGraph() {
         }
       }
       cy.elements().toggleClass("scrubbing", s.scrubLite);
+      cy.nodes().toggleClass("unverified", !!unconfirmed);
     });
     // After the batch, so styles read below are current.
     for (const n of drawn) {
@@ -283,9 +292,33 @@ export function PowerExplorerGraph() {
   useEffect(() => {
     if (cyRef.current) patchScrub(cyRef.current); // reads the store
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrubDate, scrubLite]);
+  }, [scrubDate, scrubLite, unverifiedDate]);
 
-  useEffect(() => () => { cyRef.current?.destroy(); cyRef.current = null; setCyReady(null); }, []);
+  // The server corrected these cards at release (Story 3.5, AC 3): highlight them once their swap has faded in.
+  const flashTimer = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy || !corrected?.ids.length) return;
+    flashTimer.current.forEach(clearTimeout);
+    cy.nodes(".corrected").removeClass("corrected").removeStyle("underlay-opacity");
+    const ids = new Set(corrected.ids);
+    const flashed = cy.nodes().filter((n) => ids.has(n.id()));
+    const still = reducedMotion();
+    flashTimer.current = [
+      setTimeout(() => {
+        flashed.addClass("corrected");
+        // With motion: fade the highlight out over the flash; reduced motion: a static highlight, removed after it.
+        if (!still) flashed.forEach((n) => { n.animate({ style: { "underlay-opacity": 0 } } as cytoscape.AnimationOptions, { duration: FLASH_MS, easing: "ease-in-cubic" }); });
+      }, still ? 0 : REWIND_MS / 2),
+      setTimeout(() => flashed.removeClass("corrected").removeStyle("underlay-opacity"), (still ? 0 : REWIND_MS / 2) + FLASH_MS),
+    ];
+  }, [corrected]);
+
+  useEffect(() => () => {
+    flashTimer.current.forEach(clearTimeout);
+    cyRef.current?.destroy(); cyRef.current = null; setCyReady(null);
+    usePowerExplorerStore.setState({ graphReady: false }); // the store is global: a remount waits for its own first layout
+  }, []);
 
   const labels = new Map(nodes.map((n) => [n.id, n.label]));
   return (

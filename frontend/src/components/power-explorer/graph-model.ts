@@ -51,9 +51,13 @@ export function depthLayers(focusedId: string | null, nodeIds: string[], edges: 
 /** Below this zoom a card's smaller side is under 44px, so nodes stop taking taps. */
 export const tapThresholdZoom = (w = CONNECTED_W, h = CONNECTED_H) => MIN_TAP_PX / Math.min(w, h);
 
-/** Card text: title, then the occupant or a text state (never colour alone), then the provenance line. */
+/** "since 2014", or "since ≈ 1950" when only the year is recorded (Story 3.5, AC 4). */
+export const sinceText = (start: string, approximate: boolean | null) => `since ${approximate ? "≈ " : ""}${start.slice(0, 4)}`;
+
+/** Card text: title, then the occupant (with the tenure year) or a text state (never colour alone), then the provenance line. */
 export function cardLabel(node: GraphNodeData, date: string): string {
-  const middle = node.state === "occupied" ? node.occupantName : STATE_TEXT[node.state];
+  const holder = node.occupantName && node.tenureStartDate ? `${node.occupantName} · ${sinceText(node.tenureStartDate, node.startDateApproximate)}` : node.occupantName;
+  const middle = node.state === "occupied" ? holder : STATE_TEXT[node.state];
   return [node.label, middle, `Power Graph · ${date} · Source: ${GRAPH_SOURCE}`].filter(Boolean).join("\n");
 }
 

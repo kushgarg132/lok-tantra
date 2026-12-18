@@ -60,6 +60,12 @@ describe("cardLabel", () => {
   it("occupied office: title, occupant, provenance", () => {
     expect(cardLabel(office("pm", "BJP"), "2026-12-15")).toBe(`Office pm\nPerson pm\n${prov}`);
   });
+  it("the occupant line carries the tenure year, with ≈ when only the year is recorded (Story 3.5)", () => {
+    expect(cardLabel(office("pm", "BJP", { tenureStartDate: "2014-05-26" }), "1990-01-01"))
+      .toBe(`Office pm\nPerson pm · since 2014\nPower Graph · 1990-01-01 · Source: ${GRAPH_SOURCE}`);
+    expect(cardLabel(office("pm", "INC", { tenureStartDate: "1950-01-01", startDateApproximate: true }), "2026-12-15")).toContain("\nPerson pm · since ≈ 1950\n");
+    expect(cardLabel(office("x", null, { tenureStartDate: "1950-01-01" }), "2026-12-15")).toBe(`Office x\nVacant\n${prov}`);
+  });
   it("vacant and not-established offices carry a text state, never colour alone", () => {
     expect(cardLabel(office("x", null), "2026-12-15")).toBe(`Office x\nVacant\n${prov}`);
     expect(cardLabel(office("x", null, { state: "not-established" }), "2026-12-15")).toContain("\nNot yet established\n");

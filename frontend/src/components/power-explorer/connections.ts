@@ -1,5 +1,6 @@
 // The Focused node's direct connections as text, for the accessibility companion list (Story 1.7, UX-DR18). Pure.
 import type { GraphEdgeData, GraphNodeData } from "@/types/power-explorer";
+import { t } from "@/lib/i18n";
 
 export type Rank = "superior" | "peer" | "subordinate";
 
@@ -29,7 +30,12 @@ export function stateText(n: GraphNodeData): string {
   switch (n.state) {
     case "occupied":
       if (n.type === "institution") return "in existence";
-      return n.occupantName ? `held by ${n.occupantName}` : "occupied";
+      if (!n.occupantName) return "occupied";
+      if (!n.tenureStartDate) return `held by ${n.occupantName}`;
+      // Story 3.5 (AC 4): the tenure year; a year-only date says so in words (the card's ≈ is not read out).
+      return n.startDateApproximate
+        ? `held by ${n.occupantName} since about ${n.tenureStartDate.slice(0, 4)}. ${t("profile.career.approx")}`
+        : `held by ${n.occupantName} since ${n.tenureStartDate.slice(0, 4)}`;
     case "vacant": return "vacant";
     case "not-established": return "not yet established";
     case "discontinued": return "discontinued";
