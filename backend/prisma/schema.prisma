@@ -1198,6 +1198,7 @@ model ChangeProposal {
   @@index([status, createdAt])
   @@index([entityType, entityId])
   @@index([source, matchKey])
+  @@index([kind, matchKey, status]) // error-report cap count (Story 13.4)
   @@index([runId])
   @@index([batchId])
   @@index([reviewNote], type: Hash) // undo looks its marker up once per change; Hash because notes can be long

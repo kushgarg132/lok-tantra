@@ -6,3 +6,6 @@ ADD COLUMN     "reportTokenHash" TEXT;
 -- CreateIndex
 CREATE UNIQUE INDEX "ChangeProposal_reportTokenHash_key" ON "ChangeProposal"("reportTokenHash");
 
+
+-- CreateIndex
+CREATE INDEX "ChangeProposal_kind_matchKey_status_idx" ON "ChangeProposal"("kind", "matchKey", "status");

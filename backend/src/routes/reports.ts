@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { factRefError, fileReport, reportStatus, ReportCapReached, ReportFactNotFound } from "@/lib/updater/report";
+import { factRefError, fileReport, reportStatus, ReportCapReached, ReportFactNotFound, ReportsPaused } from "@/lib/updater/report";
 
 // Error report intake (Story 13.4, D19). Public, no login. Rate class "report" (5/min/IP) in lib/security/route-class.ts.
 // Nothing here stores the IP or calls auditEvent (which records it): the IP lives only in the rate-limit window.
@@ -28,6 +28,7 @@ export const reportsRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.post("/reports", {
+    logLevel: "warn", // no access-log line: it would pair the request with the reader's IP
     // Before validation, so a bot's filled honeypot is dropped whatever else it sent.
     preValidation: async (req, reply) => {
       const trap = (req.body as Record<string, unknown> | null)?.[HONEYPOT];
@@ -41,11 +42,13 @@ export const reportsRoutes: FastifyPluginAsyncZod = async (app) => {
     } catch (e) {
       if (e instanceof ReportFactNotFound) return reply.code(404).send({ error: "Fact not found" });
       if (e instanceof ReportCapReached) return reply.code(409).send({ error: "This fact already has the maximum number of open reports." });
+      if (e instanceof ReportsPaused) return reply.code(503).send({ error: "Reports are paused until tomorrow. Please try again then." });
       throw e;
     }
   });
 
   app.get("/reports/:token", {
+    logLevel: "warn", // the token is in the URL: keep it out of the access log
     schema: { params: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }) },
   }, async (req, reply) => {
     const status = await reportStatus(req.params.token);

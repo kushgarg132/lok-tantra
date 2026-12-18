@@ -8,7 +8,7 @@ vi.mock("@/lib/updater/report", async (orig) => ({
 
 import { buildApp } from "@/app";
 import { testApp } from "./helpers";
-import { ReportCapReached, ReportFactNotFound } from "@/lib/updater/report";
+import { ReportCapReached, ReportFactNotFound, ReportsPaused } from "@/lib/updater/report";
 
 let app: FastifyInstance;
 beforeAll(async () => { app = await testApp(); });
@@ -67,6 +67,8 @@ describe("POST /api/reports", () => {
     expect((await post({ ref: REF, note: "n" })).statusCode).toBe(404);
     m.fileReport.mockRejectedValueOnce(new ReportCapReached("x"));
     expect((await post({ ref: REF, note: "n" })).statusCode).toBe(409);
+    m.fileReport.mockRejectedValueOnce(new ReportsPaused("x"));
+    expect((await post({ ref: REF, note: "n" })).statusCode).toBe(503); // the day's flood cap (review)
   });
 
   it("keeps the envelope on an unexpected error (500)", async () => {

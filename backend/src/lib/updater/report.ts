@@ -9,12 +9,16 @@ export const REPORT_SOURCE = "error-reports";
 export const REPORT_CHECK = "error_report"; // the failedChecks code: shows the report in the Review Queue list
 /** Open reports one Fact may have; the next is refused (409). */
 export const MAX_OPEN_PER_FACT = 20;
+/** All reports one IST day may take, whatever the Fact; the next is refused (503) until the day turns. */
+export const MAX_REPORTS_PER_DAY = 500;
 const IST_MS = 5.5 * 3_600_000;
 
 /** 404: the reported Fact does not exist. */
 export class ReportFactNotFound extends Error { name = "ReportFactNotFound"; }
 /** 409: the Fact already has MAX_OPEN_PER_FACT open reports. */
 export class ReportCapReached extends Error { name = "ReportCapReached"; }
+/** 503: the day's MAX_REPORTS_PER_DAY are in (a flood); intake resumes on the next IST day. */
+export class ReportsPaused extends Error { name = "ReportsPaused"; }
 
 export type ReportInput = { ref: string; value?: string; link?: string; note?: string };
 
@@ -35,24 +39,33 @@ type Delegate = { findUnique(a: { where: { id: string }; select: { id: true } })
 /** Files a report and returns its status token (shown once). Throws ReportFactNotFound or ReportCapReached. */
 export async function fileReport(input: ReportInput, now = new Date()): Promise<{ token: string }> {
   const ref = input.ref.trim();
-  const { entityType, entityId } = parseFactRef(ref);
+  const { entityType, field: factField, entityId } = parseFactRef(ref);
   const field = ref.slice(ref.indexOf(".") + 1, ref.indexOf("#")); // as reported, not the "*" a whole-row field hides as
-  const model = (prisma as unknown as Record<string, Delegate>)[entityType[0].toLowerCase() + entityType.slice(1)];
-  if (!(await model.findUnique({ where: { id: entityId }, select: { id: true } }))) throw new ReportFactNotFound(`${entityType} ${entityId} not found`);
+  // The Fact as hidden and counted: every whole-row spelling (name, title, id, *) is one Fact, so one cap (4.3 review).
+  const key = `${entityType}.${factField}#${entityId}`;
 
   const token = randomBytes(32).toString("base64url");
   const runId = reportRunId(now);
-  await prisma.$transaction(async (tx) => {
-    // Serialises reports on one Fact, so two parallel requests cannot both be the 20th.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ref}))`;
-    const open = await tx.changeProposal.count({ where: { kind: "error_report", matchKey: ref, status: "NEEDS_REVIEW" } });
-    if (open >= MAX_OPEN_PER_FACT) throw new ReportCapReached(`${ref} has ${open} open reports`);
-    await tx.updateRun.upsert({
+  try {
+    await prisma.updateRun.upsert({
       where: { id: runId }, update: {},
       create: { id: runId, source: REPORT_SOURCE, status: "running", trigger: "report", startedAt: now },
     });
+  } catch (e) {
+    if ((e as { code?: string }).code !== "P2002") throw e; // the day's first two reports raced: the other one made it
+  }
+  await prisma.$transaction(async (tx) => {
+    // Serialises reports on one Fact, so two parallel requests cannot both be the 20th.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+    const model = (tx as unknown as Record<string, Delegate>)[entityType[0].toLowerCase() + entityType.slice(1)];
+    // A row hidden whole (Suppression "*") answers as missing: the report route must not confirm it exists.
+    const hidden = await tx.suppression.findFirst({ where: { entityType, entityId, field: "*" }, select: { id: true } });
+    if (hidden || !(await model.findUnique({ where: { id: entityId }, select: { id: true } }))) throw new ReportFactNotFound(`${entityType} ${entityId} not found`);
+    if (await tx.changeProposal.count({ where: { runId } }) >= MAX_REPORTS_PER_DAY) throw new ReportsPaused(`${runId} is full`);
+    const open = await tx.changeProposal.count({ where: { kind: "error_report", matchKey: key, status: "NEEDS_REVIEW" } });
+    if (open >= MAX_OPEN_PER_FACT) throw new ReportCapReached(`${key} has ${open} open reports`);
     await tx.changeProposal.create({ data: {
-      runId, kind: "error_report", source: REPORT_SOURCE, entityType, entityId, matchKey: ref, op: "update",
+      runId, kind: "error_report", source: REPORT_SOURCE, entityType, entityId, matchKey: key, op: "update",
       after: { field, value: input.value ?? null, link: input.link ?? null, note: input.note ?? null },
       status: "NEEDS_REVIEW", failedChecks: [REPORT_CHECK], sourceUrl: input.link ?? "", reportTokenHash: hashToken(token),
     } });

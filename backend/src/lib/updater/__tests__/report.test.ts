@@ -8,7 +8,7 @@ vi.mock("@/lib/search/drop", () => ({ dropSearchDocs: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
 import {
-  factRefError, fileReport, hashToken, reportRunId, reportStatus, MAX_OPEN_PER_FACT, ReportCapReached, ReportFactNotFound,
+  factRefError, fileReport, hashToken, reportRunId, reportStatus, MAX_OPEN_PER_FACT, MAX_REPORTS_PER_DAY, ReportCapReached, ReportFactNotFound, ReportsPaused,
 } from "../report";
 import { approve, openReviewCount, pickCandidate, reject, undoProposal } from "../review";
 import { ReviewInvalid, ReviewRejected } from "../review-errors";
@@ -69,6 +69,27 @@ describe("fileReport", () => {
     await fileReport({ ref: "Person.name#p1", note: "other field" }, NOW); // another Fact
     rows("changeProposal")[0].status = "REJECTED";
     await fileReport({ ref: REF, note: "after a reject" }, NOW);
+  });
+
+  it("counts every whole-row spelling of one Fact against one cap (review)", async () => {
+    const spellings = ["Person.name#p1", "Person.*#p1", "Person.id#p1"];
+    for (let i = 0; i < MAX_OPEN_PER_FACT; i++) await fileReport({ ref: spellings[i % 3], note: `n${i}` }, NOW);
+    for (const ref of spellings) await expect(fileReport({ ref, note: "more" }, NOW)).rejects.toBeInstanceOf(ReportCapReached);
+    expect(new Set(rows("changeProposal").map((p) => p.matchKey))).toEqual(new Set(["Person.*#p1"]));
+  });
+
+  it("answers a row hidden whole as missing (review)", async () => {
+    rows("suppression").push({ id: "s1", entityType: "Person", entityId: "p1", field: "*" });
+    await expect(fileReport({ ref: REF, note: "x" }, NOW)).rejects.toBeInstanceOf(ReportFactNotFound);
+    expect(rows("changeProposal")).toHaveLength(0);
+  });
+
+  it(`pauses intake after ${MAX_REPORTS_PER_DAY} reports in one IST day (review)`, async () => {
+    await fileReport({ ref: REF, note: "first" }, NOW);
+    const [p] = rows("changeProposal");
+    for (let i = 1; i < MAX_REPORTS_PER_DAY; i++) rows("changeProposal").push({ ...p, id: `x${i}`, status: "REJECTED" });
+    await expect(fileReport({ ref: REF, note: "flood" }, NOW)).rejects.toBeInstanceOf(ReportsPaused);
+    await fileReport({ ref: REF, note: "next day" }, new Date("2026-12-19T10:00:00Z"));
   });
 });
 
