@@ -37,6 +37,20 @@ describe("schema enforcement", () => {
     expect(stored).toContain("Held the seat since 2019");
   });
 
+  it("accepts AI requests on the envelope (Story 5.7) and rejects a malformed one", () => {
+    expect(schema.safeParse({ ...prop({ stateCode: "GJ" }), ai: [{ kind: "bill", field: "note", text: "t" }, { kind: "judgment", text: "t" }] }).success).toBe(true);
+    expect(schema.safeParse({ ...prop({ stateCode: "GJ" }), ai: [{ kind: "bill", text: "t" }] }).success).toBe(false);
+    expect(schema.safeParse({ ...prop({ stateCode: "GJ" }), ai: [{ kind: "judgment", text: "t", done: true }] }).success).toBe(false);
+  });
+
+  it("redacts AI input text before it is stored or sent (Story 5.7)", async () => {
+    const p = { ...prop({ stateCode: "GJ" }), ai: [{ kind: "bill" as const, field: "note", text: "Contact 98765 43210. The Bill amends section 2." }] };
+    await runAdapter(strictAdapter([p]));
+    const stored = JSON.stringify(fake.current.rows("changeProposal")[0].aiInput);
+    expect(stored).not.toContain("98765");
+    expect(stored).toContain("The Bill amends section 2.");
+  });
+
   it("names the field path inside a union schema, not (root)", () => {
     const union = { id: "u", schema: z.union([schema, proposalSchema("tenure", "close", z.object({ endDate: z.string() }).strict())]) };
     expect(() => assertProposals(union, "d", [prop({ stateCode: 7 })])).toThrow(/at after\.stateCode/);

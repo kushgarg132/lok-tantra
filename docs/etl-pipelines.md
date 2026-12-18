@@ -156,6 +156,7 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 | A proposal does not match its adapter's strict `schema` (Story 8.7) | run failed, nothing stored, no retry (the same output fails the same way): straight to `dlq`, which raises the alert; the error names the field path, never the value |
 | robots.txt disallows the URL, or cannot be read (5xx, 403, network) | `RobotsDisallowedError` before the request, run failed, ordinary retry; a 404 robots.txt allows all |
 | URL is a listed API exception (`ROBOTS_API_EXCEPTIONS` in `fetch.ts`; today only `query.wikidata.org/sparql`, owner decision 2026-12-16: no robots-allowed Wikidata route answers "who held office X") | fetched despite robots.txt (also when robots.txt cannot be read), still 1 req/s and identified; add an exception only with the owner's sign-off |
+| OmniRoute unset, down, or the daily AI cap reached (Story 5.7) | the proposal is created `NEEDS_REVIEW` with `aiPending = true` and the field empty; the next run of that adapter fills it (section 4c) |
 | A rule fails, a person is unmatched, or the run guard holds the run | proposals go to the Review Queue (`NEEDS_REVIEW`, Story 5.3) |
 
 Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the admin observability dashboard
@@ -188,6 +189,33 @@ Alerts appear in `/admin/observability` → Alerts:
 |---|---|---|
 | `updater.held` (warning) | a run is held, one open alert per adapter | when that adapter has no held run left |
 | `updater.review-stale` (warning) | any review item is older than 7 days; checked after every `source-sync` job | when none is |
+
+## 4c. AI fields (Story 5.7) {#ai}
+
+AI is used only for plain-language summaries (Bill, Act, Constitution Bench case) and as a fallback to read a judgment's bench size and date (NFR-7). Facts come from deterministic parsing. The one wrapper is `backend/src/lib/updater/ai.ts`:
+
+```ts
+aiComplete({ purpose: "summary" | "judgment", prompt: string, maxTokens: number }): Promise<string | null>
+summarize(kind: "bill" | "act" | "case", sourceText: string): Promise<string | null>   // plain language, ≤ 120 words, no opinion
+readJudgmentFields(pdfText: string): Promise<{ benchSize: number | null; dateDecided: string | null } | null>
+```
+
+`summarize` and `readJudgmentFields` are the only callers of `aiComplete`, and feeds call neither: **a feed marks fields, the runner fills them.** In `parse()`, add `ai` to the proposal (`AiRequest`, `types.ts`; allowed by `proposalSchema()`):
+
+```ts
+{ entityType: "bill", op: "create", matchKey, after: { title, status }, sourceUrl,
+  ai: [{ kind: "bill", field: "summary", text: billText }] }        // after.summary = summary
+// Constitution Bench case without bench or date in the listing:
+  ai: [{ kind: "case", field: "summary", text }, { kind: "judgment", text: pdfText }]  // fills after.benchSize / after.dateDecided only where null or absent
+```
+
+- The adapter's strict `after` schema must not require the AI field (it is absent at parse); its applier must accept it missing (a reviewer can approve before the fill).
+- `runAdapter` calls AI only for proposals that survive dedup and the no-op check, so a repeat costs nothing. Any proposal with `ai` goes to `NEEDS_REVIEW`, with `aiGenerated = true` when output was written and `aiPending = true` while a request is not done. `ChangeProposal.aiInput` keeps the requests (with `done`) for the later fill and the reviewer.
+- Each run first fills its source's pending proposals (still `NEEDS_REVIEW`), even when no doc changed; it stops at the first one it cannot fill. `counts.aiFilled` in the run log.
+- AI-filled keys are ignored when a re-parse is compared with open or turned-down proposals, so a changed listing does not re-propose them.
+- `text` is official text only (bill, act, judgment). The runner passes it through `redactPII()` before it is stored or sent, like `freeTextFields`, and the privacy test skips it.
+- Cap: Redis key `ai:calls:<UTC date>`, `AI_DAILY_CALL_CAP` (default 50) attempts per day. Off (any of `OMNIROUTE_URL`, `OMNIROUTE_API_KEY`, `OMNIROUTE_MODEL` empty): `null`, logged once. Provider error or timeout (60 s): `null`, logged. Never throws.
+- VM: the worker joins the external `ai-gateway` network; `OMNIROUTE_URL=http://omniroute:20128/v1` and a key from the OmniRoute dashboard (Endpoints) go in the deploy clone's `backend/.env`.
 
 ## 4b. Manual import (Story 8.8)
 

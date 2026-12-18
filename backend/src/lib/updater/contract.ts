@@ -25,11 +25,18 @@ export const personHintSchema = z.object({
   dateOfBirth: z.string().optional(), stateCode: z.string().optional(), constituency: z.string().optional(),
 }).strict();
 
+/** A proposal's AI requests (Story 5.7, `AiRequest`): a feed marks fields, the runner fills them. */
+export const aiRequestSchema = z.union([
+  z.object({ kind: z.enum(["bill", "act", "case"]), field: z.string().min(1), text: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("judgment"), text: z.string().min(1) }).strict(),
+]);
+
 /** One strict proposal shape: the envelope keys, a fixed entityType and op, and a strict `after`. */
 export const proposalSchema = (entityType: string, op: ProposalOp, after: z.ZodTypeAny, person = false) =>
   z.object({
     entityType: z.literal(entityType), op: z.literal(op), matchKey: z.string(), entityId: z.string().optional(),
     ...(person ? { person: personHintSchema } : {}), after, sourceUrl: z.string(), group: z.string().max(100).optional(),
+    ai: z.array(aiRequestSchema).optional(),
   }).strict();
 
 /** Throws AdapterSchemaError on the first proposal the adapter's schema rejects. */
@@ -48,8 +55,9 @@ function deepestPath(issue: z.ZodIssue): (string | number)[] {
   return best;
 }
 
-/** Masks PII in the adapter's declared free-text fields (top-level keys of `after`), in place. */
+/** Masks PII in the adapter's declared free-text fields (top-level keys of `after`) and in AI input text (Story 5.7), in place. */
 export function redactFreeText(adapter: Pick<SourceAdapter, "freeTextFields">, proposals: Proposal[]): void {
+  for (const p of proposals) for (const r of p.ai ?? []) r.text = redactPII(r.text); // sent to the AI gateway
   for (const f of adapter.freeTextFields ?? []) {
     for (const p of proposals) {
       const v = p.after?.[f];
