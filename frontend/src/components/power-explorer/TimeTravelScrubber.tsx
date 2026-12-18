@@ -73,7 +73,8 @@ export function TimeTravelScrubber() {
   // Unmounted mid-scrub: the store is global, so drop the scrub or the graph would stay lite with overlays hidden.
   useEffect(() => () => {
     ctl.current?.dispose();
-    usePowerExplorerStore.setState({ scrubDate: null, scrubLite: false });
+    // An unconfirmed drag goes with it; a failed verify (notice and Retry on screen) stays (3.5 review).
+    usePowerExplorerStore.setState((s) => ({ scrubDate: null, scrubLite: false, unverifiedDate: s.verifyError ? s.unverifiedDate : null }));
   }, []);
 
   if (!loadedDate || anchors.length < 2) return null;

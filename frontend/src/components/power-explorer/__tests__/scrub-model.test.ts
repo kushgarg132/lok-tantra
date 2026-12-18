@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { GraphNodeData, TenureSummary } from "@/types/power-explorer";
-import { SCRUB_START, anchorIndexAt, corrections, nextDay, occupantChanged, resolveGraphAt, rewindFocus, rewindNodes, sameIds, scrubAnchors, scrubLabel } from "@/components/power-explorer/scrub-model";
+import { SCRUB_START, anchorIndexAt, canvasDate, corrections, nextDay, occupantChanged, resolveGraphAt, rewindFocus, rewindNodes, sameIds, scrubAnchors, scrubLabel } from "@/components/power-explorer/scrub-model";
 import { assignPartySlots } from "@/components/power-explorer/graph-model";
 
 const office = (id: string, extra: Partial<GraphNodeData> = {}): GraphNodeData => ({
@@ -66,6 +66,21 @@ describe("corrections (Story 3.5)", () => {
     const shown = [office("a"), office("b"), office("c"), office("d"), office("only-shown")];
     const server = [office("a"), office("b", { personId: "other" }), office("c", { state: "vacant" }), office("d", { partyAbbreviation: "NEW" }), office("only-server")];
     expect(corrections(shown, server)).toEqual(["b", "c", "d"]);
+  });
+
+  it("a corrected term of the same holder (its since year) is a correction too", () => {
+    expect(corrections([office("a", { tenureStartDate: "2014-05-26" })], [office("a", { tenureStartDate: "2019-05-30" })])).toEqual(["a"]);
+    expect(corrections([office("a", { tenureStartDate: "1950-01-01", startDateApproximate: true })], [office("a", { tenureStartDate: "1950-01-01", startDateApproximate: false })])).toEqual(["a"]);
+  });
+});
+
+describe("canvasDate (Story 3.5, AC 6)", () => {
+  const s = { scrubDate: null, unverifiedDate: null, loadedDate: "2026-12-15", activeDate: "2026-12-15" };
+  it("draws the scrub date, then an unverified one, from the client; else the loaded graph", () => {
+    expect(canvasDate({ ...s, scrubDate: "1960-01-01", unverifiedDate: "1960-01-01" })).toEqual({ date: "1960-01-01", client: true });
+    expect(canvasDate({ ...s, unverifiedDate: "1947-08-15", activeDate: "1947-08-15" })).toEqual({ date: "1947-08-15", client: true });
+    expect(canvasDate(s)).toEqual({ date: "2026-12-15", client: false });
+    expect(canvasDate({ ...s, loadedDate: null })).toEqual({ date: "2026-12-15", client: false });
   });
 });
 

@@ -100,6 +100,8 @@ const inFlight = new Map<string, number>();
 let requestSeq = 0;
 // Every notice gets a new number, so the same text twice is still announced twice.
 let noticeSeq = 0;
+// Every correction flash gets a new number, also across full loads (which reset `corrected`).
+let correctionSeq = 0;
 
 /** State for a newly loaded graph: full layout, focus on the root, expansions and the citation dropped. */
 function freshGraph(data: TemporalGraph, s: PowerExplorerState): Partial<PowerExplorerState> {
@@ -108,6 +110,7 @@ function freshGraph(data: TemporalGraph, s: PowerExplorerState): Partial<PowerEx
     rootId: data.rootId, focusedNodeId: data.rootId, isLoading: false, error: null,
     baseNodeIds: data.nodes.map((n) => n.id), expansions: {}, expandingNodeIds: [], expandError: null,
     loadedDate: s.activeDate, citation: null, // a new graph: an open citation belongs to the old one
+    corrected: null, // a new layout is not a correction (Story 3.5)
     // The profile stays open and refetches for the new date (an Office one only while its node is still there).
     profile: s.profile && keepProfile(s.profile, data.nodes) ? s.profile : null,
   };
@@ -138,7 +141,8 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   corrected: null,
   graphReady: false,
 
-  setScrub: (date, lite) => set({ scrubDate: date, scrubLite: lite, unverifiedDate: date }),
+  // A new drag replaces a failed verify: its notice goes, its Retry would load the drag date mid-drag (3.5 review).
+  setScrub: (date, lite) => set({ scrubDate: date, scrubLite: lite, unverifiedDate: date, verifyError: null }),
   retryVerify: async () => {
     const date = get().unverifiedDate;
     if (date) await get().rewindTo(date);
@@ -162,7 +166,7 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
     const s = get();
     // Already drawn for this date: keep the graph (expansions, open citation) instead of reloading it. Not when the
     // canvas shows an unconfirmed date: going back to the loaded date must redraw it (Story 3.5).
-    if (s.loadedDate === date && !s.error && !s.isLoading && !s.unverifiedDate) {
+    if (s.loadedDate === date && !s.error && !s.isLoading && !(s.unverifiedDate && !s.scrubDate)) {
       set({ activeDate: date, notice: null });
       return;
     }
@@ -191,8 +195,9 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[power-explorer]", err);
-      // Back to the date the canvas shows, so expands, citations and "Return to today" never use the failed one.
-      set((s) => ({ isLoading: false, error: "Could not load the latest graph.", activeDate: s.loadedDate ?? s.activeDate }));
+      // Back to the date the canvas shows (an unverified one too, Story 3.5), so expands, citations and "Return to today"
+      // never use the failed one.
+      set((s) => ({ isLoading: false, error: "Could not load the latest graph.", activeDate: s.unverifiedDate ?? s.loadedDate ?? s.activeDate }));
     }
   },
 
@@ -204,11 +209,14 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
       const { data } = await apiFetch<{ data: TemporalGraph }>(`/api/graph/temporal?date=${date}&depth=2`);
       if (seq !== loadSeq) return;
       const s = get();
+      // A newer drag is on (released date A, now dragging B): the canvas shows B, so B stays unverified and A's
+      // corrections do not flash on B's cards (3.5 review).
+      const drag = s.scrubDate && s.scrubDate !== date ? s.scrubDate : null;
       // The updater added or removed an Office or Institution: old positions do not fit, so lay out afresh.
       // Same for a new root or a base edge the canvas lacks (expansion edges may add more, never fewer).
       const have = new Set(s.edges.map((e) => e.id));
       if (!sameIds(s.baseNodeIds, data.nodes.map((n) => n.id)) || data.rootId !== s.rootId || !data.edges.every((e) => have.has(e.id))) {
-        set({ ...freshGraph(data, s), activeDate: date, loadedDate: date, unverifiedDate: null, verifyError: null });
+        set({ ...freshGraph(data, s), activeDate: date, loadedDate: date, unverifiedDate: drag, verifyError: null });
         return;
       }
       // What the canvas showed for this date, before the server answer is merged in (Story 3.5, AC 3).
@@ -219,15 +227,17 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
       set({
         nodes, tenureCache, activeDate: date, loadedDate: date, isLoading: false, error: null,
         focusedNodeId: rewindFocus(s.focusedNodeId, s.rootId, nodes, s.nodes),
-        unverifiedDate: null, verifyError: null,
-        corrected: { ids: corrections(shown, nodes), seq: (s.corrected?.seq ?? 0) + 1 },
+        unverifiedDate: drag, verifyError: null,
+        ...(drag ? {} : { corrected: { ids: corrections(shown, nodes), seq: ++correctionSeq } }),
       });
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[power-explorer]", err);
       // Story 3.5 (AC 5): the canvas keeps the client graph at `date` (3.4 snapped back to the loaded date). activeDate
       // follows it, so expands and citations ask for what the user sees; loadedDate stays the last confirmed date.
-      set({ isLoading: false, unverifiedDate: date, activeDate: date, verifyError: t("explorer.unverified") });
+      // An older full-load error would hide this notice: this failure is the current state. A newer drag owns the canvas.
+      if (get().scrubDate && get().scrubDate !== date) set({ isLoading: false });
+      else set({ isLoading: false, error: null, unverifiedDate: date, activeDate: date, verifyError: t("explorer.unverified") });
     }
   },
 

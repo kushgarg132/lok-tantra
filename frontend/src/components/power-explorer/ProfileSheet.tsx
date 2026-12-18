@@ -71,9 +71,10 @@ function Section({ id, load, onRetry, children }: { id: SectionId; load: Load; o
 
 /** Profile sheet (Story 2.1): header from the route once loaded (the graph node until then), sections from the route. Plain bodies; 2.2–2.4 enrich them. */
 export function ProfileSheet() {
-  const { profile, closeProfile, openProfile, openCitation, focusOffice, nodes, activeDate, loadedDate } = usePowerExplorerStore();
-  // The date the canvas is drawn for (Decision 3): a load in flight or failed never moves the sheet off it.
-  const date = loadedDate ?? activeDate;
+  const { profile, closeProfile, openProfile, openCitation, focusOffice, nodes, activeDate, loadedDate, unverifiedDate, scrubDate } = usePowerExplorerStore();
+  // The date the canvas is drawn for (Decision 3): a load in flight or failed never moves the sheet off it. After a
+  // failed verify the canvas shows the unverified date (Story 3.5); during a drag the sheet stays on the loaded date.
+  const date = (!scrubDate && unverifiedDate) || loadedDate || activeDate;
   // Tagged with the profile it belongs to, so a switched profile never shows the previous one's data.
   const [loaded, setLoaded] = useState<{ key: string; load: Load } | null>(null);
   const [attempt, setAttempt] = useState(0);

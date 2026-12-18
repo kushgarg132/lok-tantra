@@ -111,8 +111,20 @@ export function corrections(shown: GraphNodeData[], server: GraphNodeData[]): st
   const was = new Map(shown.map((n) => [n.id, n]));
   return server.filter((n) => {
     const a = was.get(n.id);
-    return !!a && (a.state !== n.state || a.personId !== n.personId || a.partyAbbreviation !== n.partyAbbreviation);
+    return !!a && (a.state !== n.state || a.personId !== n.personId || a.partyAbbreviation !== n.partyAbbreviation
+      // Same holder, another term: the card's "since" year changes (3.5 review).
+      || a.tenureStartDate !== n.tenureStartDate || a.startDateApproximate !== n.startDateApproximate);
   }).map((n) => n.id);
+}
+
+type DateState = { scrubDate: string | null; unverifiedDate: string | null; loadedDate: string | null; activeDate: string };
+/**
+ * The date the canvas draws and whether it comes from the client (Story 3.5): a scrub, or a release the server has not
+ * confirmed; else the loaded graph. The provenance line on every card prints this date (AC 6).
+ */
+export function canvasDate(s: DateState): { date: string; client: boolean } {
+  const client = s.scrubDate ?? s.unverifiedDate;
+  return { date: client ?? s.loadedDate ?? s.activeDate, client: client !== null };
 }
 
 /** Whether a card's occupant, state or party chip changed: only those cards cross-fade. */

@@ -79,7 +79,8 @@ describe("usePowerExplorerStore", () => {
 
   describe("unverified state (Story 3.5)", () => {
     const office = (id: string, personId: string | null, party: string | null = null) =>
-      ({ ...graph.nodes[0], id, type: "office" as const, positionId: id, personId, occupantName: personId, partyAbbreviation: party });
+      ({ ...graph.nodes[0], id, type: "office" as const, positionId: id, personId, occupantName: personId, partyAbbreviation: party,
+        tenureStartDate: personId ? "1980-01-01" : null, startDateApproximate: personId ? false : null });
     const tenure = (positionId: string, personId: string, party: string | null = null) =>
       ({ positionId, personId, personName: personId, photoUrl: null, partyAbbreviation: party, startDate: "1980-01-01", endDate: null, startDateApproximate: false, mechanism: null });
     async function loaded(tenures = [tenure("pm", "a"), tenure("hm", "b")]) {
@@ -98,8 +99,9 @@ describe("usePowerExplorerStore", () => {
       expect(usePowerExplorerStore.getState()).toMatchObject({ unverifiedDate: null, verifyError: null, loadedDate: "1990-01-01" });
     });
 
-    it("a changed structure (fresh graph) clears it too, and flashes nothing", async () => {
+    it("a changed structure (fresh graph) clears it too, and drops an earlier flash", async () => {
       await loaded();
+      usePowerExplorerStore.setState({ corrected: { ids: ["hm"], seq: 7 } });
       usePowerExplorerStore.getState().setScrub("1990-01-01", false);
       apiFetch.mockResolvedValueOnce({ data: { ...graph, nodes: [office("pm", "z")], tenures: [] } });
       await usePowerExplorerStore.getState().commitScrub("1990-01-01");
@@ -149,6 +151,64 @@ describe("usePowerExplorerStore", () => {
       await usePowerExplorerStore.getState().setActiveDate("2026-12-15"); // loadedDate is still 2026-12-15
       expect(apiFetch).toHaveBeenLastCalledWith("/api/graph/temporal?date=2026-12-15&depth=2");
       expect(usePowerExplorerStore.getState().unverifiedDate).toBeNull();
+    });
+
+    it("a failed release replaces an older load error, so its notice shows; a new drag clears the notice", async () => {
+      await loaded();
+      usePowerExplorerStore.setState({ error: "Could not load the latest graph." });
+      apiFetch.mockRejectedValueOnce(new Error("offline"));
+      const s = usePowerExplorerStore.getState();
+      s.setScrub("1990-01-01", false);
+      await s.commitScrub("1990-01-01");
+      expect(usePowerExplorerStore.getState()).toMatchObject({ error: null, verifyError: expect.any(String) });
+      s.setScrub("1980-01-01", true);
+      expect(usePowerExplorerStore.getState()).toMatchObject({ verifyError: null, unverifiedDate: "1980-01-01" });
+    });
+
+    it("a failed full load while unverified keeps activeDate on the date the canvas shows", async () => {
+      await loaded();
+      apiFetch.mockRejectedValueOnce(new Error("offline"));
+      usePowerExplorerStore.getState().setScrub("1990-01-01", false);
+      await usePowerExplorerStore.getState().commitScrub("1990-01-01");
+      apiFetch.mockRejectedValueOnce(new Error("offline"));
+      usePowerExplorerStore.setState({ activeDate: "2000-01-01" });
+      await usePowerExplorerStore.getState().loadGraph();
+      expect(usePowerExplorerStore.getState()).toMatchObject({ activeDate: "1990-01-01", unverifiedDate: "1990-01-01", error: expect.any(String) });
+    });
+
+    it("a release landing during a newer drag keeps the drag unverified and flashes nothing", async () => {
+      await loaded();
+      const s = usePowerExplorerStore.getState();
+      s.setScrub("1990-01-01", false);
+      let resolve!: (v: unknown) => void;
+      apiFetch.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+      const p = s.commitScrub("1990-01-01");
+      s.setScrub("1970-01-01", true);
+      resolve({ data: { ...graph, nodes: [office("pm", "a"), office("hm", "c")], tenures: [] } });
+      await p;
+      expect(usePowerExplorerStore.getState()).toMatchObject({ unverifiedDate: "1970-01-01", scrubDate: "1970-01-01", corrected: null });
+    });
+
+    it("a stale failed release never raises the verify notice", async () => {
+      await loaded();
+      const s = usePowerExplorerStore.getState();
+      let reject!: (e: unknown) => void;
+      apiFetch.mockReturnValueOnce(new Promise((_, r) => { reject = r; }));
+      s.setScrub("1990-01-01", false);
+      const p = s.commitScrub("1990-01-01");
+      apiFetch.mockResolvedValueOnce({ data: graph });
+      await s.setActiveDate("2000-01-01"); // a later load wins
+      reject(new Error("offline"));
+      await p;
+      expect(usePowerExplorerStore.getState()).toMatchObject({ verifyError: null, loadedDate: "2000-01-01" });
+    });
+
+    it("setActiveDate to the loaded date during a drag keeps the graph (no full reload)", async () => {
+      await loaded();
+      usePowerExplorerStore.getState().setScrub("1990-01-01", true);
+      apiFetch.mockClear();
+      await usePowerExplorerStore.getState().setActiveDate("2026-12-15");
+      expect(apiFetch).not.toHaveBeenCalled();
     });
 
     it("retryVerify does nothing without an unverified date", async () => {

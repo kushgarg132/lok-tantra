@@ -89,13 +89,13 @@ describe("connectionsOf (Story 1.7)", () => {
     const [c] = connectionsOf("pm", nodes, [edge("appoints", "pres", "pm")]);
     expect(connectionText(c)).toBe("Superior: appointed by President of India, Institution, in existence");
     expect(focusAnnouncement(nodes[4], 3)).toBe("Prime Minister (office), Office, held by Person A. 3 connections.");
+    expect(focusAnnouncement(nodes[0], 1)).toBe("Prime Minister, Institution, in existence. 1 connection.");
   });
 
   it("says the tenure year, and in words when only the year is recorded (Story 3.5)", () => {
     expect(stateText({ ...nodes[4], tenureStartDate: "2014-05-26", startDateApproximate: false })).toBe("held by Person A since 2014");
     expect(stateText({ ...nodes[4], tenureStartDate: "1950-01-01", startDateApproximate: true }))
       .toBe("held by Person A since about 1950. Date is approximate — only the year is recorded.");
-    expect(focusAnnouncement(nodes[0], 1)).toBe("Prime Minister, Institution, in existence. 1 connection.");
   });
 });
 

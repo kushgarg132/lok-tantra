@@ -12,7 +12,7 @@ import { CollapseButtons } from "./CollapseButtons";
 import { CitationTargets } from "./CitationTargets";
 import { AccessibilityCompanionList } from "./AccessibilityCompanionList";
 import { profileTarget } from "./profile-model";
-import { occupantChanged, resolveGraphAt } from "./scrub-model";
+import { canvasDate, occupantChanged, resolveGraphAt } from "./scrub-model";
 import { REWIND_MS, createRewind, reducedMotion } from "./time-rewind";
 
 const EDGE: Record<Theme, string> = { light: "#64748b", dark: "#94a3b8" };
@@ -35,7 +35,7 @@ function traverse(cy: cytoscape.Core, node: cytoscape.NodeSingular) {
 }
 
 /** The date the canvas draws from the client: a scrub, or a release the server did not confirm (Story 3.5). */
-const clientDate = () => { const s = usePowerExplorerStore.getState(); return s.scrubDate ?? s.unverifiedDate; };
+const clientDate = () => canvasDate(usePowerExplorerStore.getState()).client;
 
 /** Depth layers and the expanding indicator, from the store (after any element change or refocus). */
 function applyClasses(cy: cytoscape.Core) {
@@ -247,9 +247,8 @@ export function PowerExplorerGraph() {
     if (cy.nodes().empty()) return;
     const s = usePowerExplorerStore.getState();
     // A date the server has not confirmed (a scrub, or a failed verify, Story 3.5) is drawn from the client.
-    const unconfirmed = clientDate();
-    const date = unconfirmed ?? s.loadedDate ?? s.activeDate;
-    const list = unconfirmed ? resolveGraphAt(s.nodes, s.tenureCache, unconfirmed) : s.nodes;
+    const { date, client: unconfirmed } = canvasDate(s);
+    const list = unconfirmed ? resolveGraphAt(s.nodes, s.tenureCache, date) : s.nodes;
     const graph = { nodes: list, edges: s.edges, rootId: s.rootId, resolvedDate: date, tenures: s.tenureCache };
     const starting = !liteRef.current && s.scrubLite;
     const settling = liteRef.current && !s.scrubLite;
@@ -274,7 +273,7 @@ export function PowerExplorerGraph() {
         }
       }
       cy.elements().toggleClass("scrubbing", s.scrubLite);
-      cy.nodes().toggleClass("unverified", !!unconfirmed);
+      cy.nodes().toggleClass("unverified", unconfirmed);
     });
     // After the batch, so styles read below are current.
     for (const n of drawn) {
@@ -295,22 +294,46 @@ export function PowerExplorerGraph() {
   }, [scrubDate, scrubLite, unverifiedDate]);
 
   // The server corrected these cards at release (Story 3.5, AC 3): highlight them once their swap has faded in.
+  // Ids are looked up when the timer fires (a relayout meanwhile replaces the elements). `queue: false`: the swap's own
+  // fades are still queued on these nodes, and stop() would cut them too, so an older flash is outrun by a generation
+  // token instead. Every node ever lit loses its bypass at the end, or later flashes and the expanding halo would not
+  // show. A remount does not replay the last release: only a seq newer than the one seen at mount flashes.
   const flashTimer = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const seenFlash = useRef(usePowerExplorerStore.getState().corrected?.seq ?? 0);
+  const litIds = useRef(new Set<string>());
   useEffect(() => {
     const cy = cyRef.current;
-    if (!cy || !corrected?.ids.length) return;
+    if (!cy || !corrected || corrected.seq <= seenFlash.current) return;
+    const gen = (seenFlash.current = corrected.seq);
     flashTimer.current.forEach(clearTimeout);
-    cy.nodes(".corrected").removeClass("corrected").removeStyle("underlay-opacity");
+    cy.nodes(".corrected").removeClass("corrected");
+    const clearAll = () => {
+      cy.nodes().filter((n) => litIds.current.has(n.id())).removeClass("corrected").removeStyle("underlay-opacity");
+      litIds.current.clear();
+    };
+    if (!corrected.ids.length) { clearAll(); return; }
     const ids = new Set(corrected.ids);
-    const flashed = cy.nodes().filter((n) => ids.has(n.id()));
     const still = reducedMotion();
+    const peak = 0.45, up = 150, down = FLASH_MS - up;
+    const start = still ? 0 : REWIND_MS;
     flashTimer.current = [
       setTimeout(() => {
-        flashed.addClass("corrected");
-        // With motion: fade the highlight out over the flash; reduced motion: a static highlight, removed after it.
-        if (!still) flashed.forEach((n) => { n.animate({ style: { "underlay-opacity": 0 } } as cytoscape.AnimationOptions, { duration: FLASH_MS, easing: "ease-in-cubic" }); });
-      }, still ? 0 : REWIND_MS / 2),
-      setTimeout(() => flashed.removeClass("corrected").removeStyle("underlay-opacity"), (still ? 0 : REWIND_MS / 2) + FLASH_MS),
+        const lit = cy.nodes().filter((n) => ids.has(n.id())).addClass("corrected");
+        lit.forEach((n) => { litIds.current.add(n.id()); });
+        if (still) return; // a static highlight, removed below
+        lit.forEach((n) => {
+          n.style("underlay-opacity", 0);
+          n.animate({ style: { "underlay-opacity": peak } } as cytoscape.AnimationOptions, {
+            duration: up, queue: false,
+            complete: () => {
+              if (seenFlash.current !== gen) return; // a newer flash owns this node now
+              n.animate({ style: { "underlay-opacity": 0 } } as cytoscape.AnimationOptions, { duration: down, easing: "ease-in-cubic", queue: false });
+            },
+          });
+        });
+      }, start),
+      // After the last tween of this flash (and of any older one it replaced) has ended.
+      setTimeout(clearAll, start + FLASH_MS + 50),
     ];
   }, [corrected]);
 
