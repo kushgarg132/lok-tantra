@@ -138,7 +138,8 @@ async function markChecked(adapter: SourceAdapter, runId: string, docs: RawDoc[]
     // Activity scopes are Person ids: their stored figures are confirmed (Story 8.16).
     const { count } = entityType === "activity"
       ? await prisma.activityRecord.updateMany({ where: { personId: { in: confirmed }, legislature: LEGISLATURE, session: SESSION }, data })
-      : await prisma.tenure.updateMany({ where: { id: { in: confirmed } }, data });
+      // Story 9.2: a row another Source wrote last (a hand-entered end) keeps its provenance; this Source does not confirm it.
+      : await prisma.tenure.updateMany({ where: { id: { in: confirmed }, OR: [{ sourceId: null }, { sourceId: source.id }] }, data });
     return count;
   } catch (e) {
     log.error("lastCheckedAt update failed", { source: adapter.id, runId, error: e instanceof Error ? e.message : String(e) });

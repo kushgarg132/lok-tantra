@@ -45,7 +45,8 @@ function httpUrl(url: string): string {
   if (url.length <= 500) {
     try {
       const u = new URL(url);
-      if (u.protocol === "http:" || u.protocol === "https:") return u.href;
+      // The url is published as the row's source link (Story 9.2): never with credentials in it.
+      if ((u.protocol === "http:" || u.protocol === "https:") && !u.username && !u.password) return u.href;
     } catch { /* below */ }
   }
   throw new ImportInvalid("url must be an http(s) address of at most 500 characters");

@@ -9,7 +9,7 @@ import type { Proposal, RawDoc, SourceAdapter } from "../types";
 
 export const SYSTEM = "hand-entry";
 const QID = /^Q\d+$/;
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => { const d = new Date(`${s}T00:00:00Z`); return !isNaN(d.getTime()) && d.toISOString().startsWith(s); }, "not a calendar date");
 const office = z.string().max(200);
 const person = z.union([
   z.object({ wikidata: z.string().regex(QID), name: z.string().trim().min(1).max(200) }).strict(),
@@ -47,7 +47,7 @@ export const handEntry: SourceAdapter = {
       personQid: z.string().optional(), personId: z.string().optional(), positionId: z.string(), startDate: z.string(),
       endDate: z.string().nullable(), startDateApproximate: z.boolean(), label: z.string(),
     }).strict()),
-    proposalSchema("tenure", "close", z.object({ endDate: z.string() }).strict()),
+    proposalSchema("tenure", "close", z.object({ endDate: z.string(), label: z.string() }).strict()),
     proposalSchema("vacancy", "create", z.object({ positionId: z.string(), startsOn: z.string(), label: z.string() }).strict()),
     proposalSchema("vacancy", "close", z.object({ endsOn: z.string(), label: z.string() }).strict()),
   ]),
@@ -55,6 +55,8 @@ export const handEntry: SourceAdapter = {
   importTypes: ["json"],
 
   async fetch(): Promise<RawDoc[]> { return []; },
+  // A file is a delta, not a snapshot: a later, shorter file of the same key is no sign of a broken source (no 80% hold).
+  countItems: () => 0,
 
   async parse(doc: RawDoc): Promise<Proposal[]> {
     const { entries } = read(doc.body);
@@ -72,6 +74,10 @@ export const handEntry: SourceAdapter = {
     const names = new Map(known.map((p) => [p.id, p.name]));
     const out: Proposal[] = [];
     const created = new Set<string>();
+    // Two vacancy entries of one Office would apply in file order against one open row: one file, one change per Office.
+    const vacancyOffices = entries.filter((e) => e.op === "addVacancy" || e.op === "endVacancy").map((e) => e.office);
+    const twice = vacancyOffices.find((o, i) => vacancyOffices.indexOf(o) !== i);
+    if (twice) throw new ImportInvalid(`hand-entry: more than one vacancy entry for ${twice}: upload them as separate files, in order`);
 
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
@@ -95,14 +101,15 @@ export const handEntry: SourceAdapter = {
         const personId = "wikidata" in e.person ? qidToPerson.get(e.person.wikidata) : e.person.personId;
         const open = personId ? await prisma.tenure.findMany({ where: { positionId: o.id, personId, endDate: null }, select: { id: true } }) : [];
         if (open.length !== 1) throw new ImportInvalid(`hand-entry: entries.${i}: ${open.length ? "more than one" : "no"} open term of this person on ${e.office}`);
-        out.push({ ...base, entityType: "tenure", op: "close", entityId: open[0].id, matchKey: `${SYSTEM}:${e.office}:${who(e.person)}:end`, after: { endDate: e.endDate } });
+        out.push({ ...base, entityType: "tenure", op: "close", entityId: open[0].id, matchKey: `${SYSTEM}:tenure-end:${open[0].id}`,
+          after: { endDate: e.endDate, label: `${name}, ${o.title}, until ${e.endDate}` } });
       } else if (e.op === "addVacancy") {
         out.push({ ...base, entityType: "vacancy", op: "create", matchKey: `${SYSTEM}:${e.office}:vacant:${e.startsOn}`,
           after: { positionId: o.id, startsOn: e.startsOn, label: `${o.title} vacant from ${e.startsOn}` } });
       } else {
         const open = await prisma.vacancy.findMany({ where: { positionId: o.id, endsOn: null }, select: { id: true } });
         if (open.length !== 1) throw new ImportInvalid(`hand-entry: entries.${i}: ${open.length ? "more than one" : "no"} open vacancy on ${e.office}`);
-        out.push({ ...base, entityType: "vacancy", op: "close", entityId: open[0].id, matchKey: `${SYSTEM}:${e.office}:vacant:end`,
+        out.push({ ...base, entityType: "vacancy", op: "close", entityId: open[0].id, matchKey: `${SYSTEM}:vacancy-end:${open[0].id}`,
           after: { endsOn: e.endsOn, label: `${o.title} filled on ${e.endsOn}` } });
       }
     }

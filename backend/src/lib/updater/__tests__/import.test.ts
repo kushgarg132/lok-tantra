@@ -52,6 +52,7 @@ describe("checkUpload", () => {
     ["invalid UTF-8", { file: Buffer.from([0x61, 0xff, 0xfe]) }, /UTF-8/],
     ["NUL byte", { file: Buffer.from("a\0b") }, /not csv/],
     ["ftp url", { url: "ftp://example.org/x" }, /http\(s\)/],
+    ["url with credentials", { url: "https://user:secret@example.org/x" }, /http\(s\)/],
     ["bad url", { url: "example" }, /http\(s\)/],
     ["long url", { url: `https://example.org/${"x".repeat(500)}` }, /500/],
     ["bad key", { key: "a b" }, /key must be/],

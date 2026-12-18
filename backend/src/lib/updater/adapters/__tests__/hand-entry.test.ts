@@ -6,7 +6,10 @@ vi.mock("@/lib/db", () => ({ get prisma() { return fake.current.prisma; } }));
 vi.mock("@/lib/neo4j/sync-queue", () => ({ publishTenureSync: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
+import { readFileSync } from "fs";
+import { join } from "path";
 import { handEntry, type HandEntryFile } from "../hand-entry";
+import { wikidataOffices } from "../wikidata-offices";
 import { checkUpload } from "../../import";
 import { runAdapter } from "../../run";
 import { undo } from "../../apply/undo";
@@ -90,10 +93,49 @@ describe("hand-entry", () => {
     [{ entries: [{ op: "addVacancy", office: "parliament.lok-sabha-deputy-speaker", startsOn: "23/06/2019" }] }, "hand-entry: entries.0.startsOn: Invalid"],
     [{ entries: [{ op: "addVacancy", office: "parliament.lok-sabha-deputy-speaker", startsOn: "2019-06-23", note: "x" }] }, "hand-entry: entries.0: Unrecognized key(s) in object: 'note'"],
     [{ entries: [] }, "hand-entry: entries: Array must contain at least 1 element(s)"],
+    [{ entries: [{ op: "addVacancy", office: "parliament.lok-sabha-deputy-speaker", startsOn: "2019-02-30" }] }, "hand-entry: entries.0.startsOn: not a calendar date"],
+    [{ entries: [{ op: "addVacancy", office: "parliament.lok-sabha-deputy-speaker", startsOn: "2019-05-26" }, { op: "addVacancy", office: "parliament.lok-sabha-deputy-speaker", startsOn: "2020-01-01" }] },
+      "hand-entry: more than one vacancy entry for parliament.lok-sabha-deputy-speaker: upload them as separate files, in order"],
   ])("refuses a wrong file at upload with its reason: %j", async (file, reason) => {
     const got = await checkUpload({ adapter: "hand-entry", file: Buffer.from(JSON.stringify(file)), fileName: "e.json", declaredMime: "application/json", url: PIB }, [handEntry])
       .then(() => "accepted", (e) => { if (!(e instanceof ImportInvalid)) throw e; return e.message; });
     expect(got).toBe(reason);
+  });
+
+  it("AC 1, D-5: the feed loads the Rajya Sabha LoO history (real 2026-12-18 data), a hand entry corrects it, the next feed run keeps it", async () => {
+    seed({ externalId: [ext("position", "pos-loo-rs", "wikidata", "Q63098740")] });
+    const wd = { ...wikidataOffices, fetch: async () => [{ key: "Q63098740", url: "https://www.wikidata.org/wiki/Q63098740", contentType: "application/sparql-results+json",
+      body: readFileSync(join(__dirname, "../__fixtures__/wikidata-offices/Q63098740.json"), "utf8") }] };
+    const first = await runAdapter(wd);
+    expect(first.counts).toMatchObject({ review: 0, failed: 0 });
+    expect(fake.current.rows("tenure").filter((t) => t.positionId === "pos-loo-rs")).toHaveLength(16); // the whole history
+    const open = () => fake.current.rows("tenure").filter((t) => t.positionId === "pos-loo-rs" && t.endDate === null);
+    expect(open().map((t) => t.personId)).toEqual(["p-azad"]);
+
+    await run({ entries: [
+      { op: "endTenure", office: "parliament.rajya-sabha-leader-of-opposition", person: { wikidata: "Q3595131", name: "Ghulam Nabi Azad" }, endDate: "2021-02-15" },
+      { op: "addTenure", office: "parliament.rajya-sabha-leader-of-opposition", person: { wikidata: "Q6744197", name: "Mallikarjun Kharge" }, startDate: "2021-02-16" },
+    ] });
+    const kharge = fake.current.rows("person").find((p) => p.name === "Mallikarjun Kharge")!;
+    expect(open().map((t) => t.personId)).toEqual([kharge.id]);
+
+    const handSource = fake.current.rows("source").find((s) => s.name === "hand-entry")!.id;
+    const again = await runAdapter({ ...wd, fetch: async () => (await wd.fetch()).map((d) => ({ ...d, body: d.body + " " })) });
+    expect(again.counts).toMatchObject({ proposals: 0 });
+    expect(open().map((t) => t.personId)).toEqual([kharge.id]);
+    // Wikidata confirms its own rows but not Azad's term, whose end came from the hand-entry document
+    const azad = fake.current.rows("tenure").find((t) => t.personId === "p-azad" && t.positionId === "pos-loo-rs")!;
+    expect(azad).toMatchObject({ sourceId: handSource, sourceUrl: PIB });
+  });
+
+  it("a later, shorter file of the same key is not held by the 80% check (a file is a delta)", async () => {
+    const two = { entries: [
+      { op: "addTenure", office: "parliament.rajya-sabha-deputy-chairman", person: { wikidata: "Q21228917", name: "Harivansh" }, startDate: "2018-08-09", endDate: "2020-04-09" },
+      { op: "addVacancy", office: "parliament.lok-sabha-deputy-speaker", startsOn: "2019-05-26" },
+    ] };
+    expect((await run(two)).status).toBe("applied");
+    const one = await run({ entries: [{ op: "addTenure", office: "parliament.rajya-sabha-deputy-chairman", person: { wikidata: "Q21228917", name: "Harivansh" }, startDate: "2026-04-17" }] });
+    expect(one).toMatchObject({ status: "applied", heldReason: null });
   });
 
   it("is import-only: fetch returns nothing", async () => {

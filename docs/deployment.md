@@ -125,6 +125,15 @@ docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prism
 docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prisma/seed-offices.ts        # Office catalogue + its Institutions
 ```
 
+Story 9.2 maps two more Offices to Wikidata, queues a feed run, and loads hand entries. `scripts/source-job.ts` runs the same checks, job and audit row as `/admin/imports`; use it when no admin is signed in:
+
+```bash
+C="docker compose -f docker-compose.vm.yml run --rm --no-deps"
+$C backend npx tsx prisma/seed-external-ids.ts                       # LoO Lok Sabha / Rajya Sabha QIDs
+$C backend npx tsx scripts/source-job.ts run wikidata-offices        # now, not at the next :15 every 6 h
+$C -v $PWD/entry.json:/tmp/entry.json:ro backend npx tsx scripts/source-job.ts import hand-entry /tmp/entry.json <document url>
+```
+
 Do not re-run `scripts/seed-neo4j.ts` after `seed-offices` until it filters to Tier A Offices (D16). Without the filter it would put ~330 Offices that have no holder into the Power Explorer.
 
 The `imports` volume (`/data/imports`, `IMPORT_DIR`) is shared by `backend` and `worker`: the API leaves manual import files there and the worker deletes each after its run, and at start sweeps files older than 7 days whose job never ran. It holds nothing worth a backup. Nginx must allow the 20 MB upload: `client_max_body_size 21m` for `/api/admin/imports` in `/etc/nginx/sites-available/loktantra.conf`.

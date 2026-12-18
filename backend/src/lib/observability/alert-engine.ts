@@ -85,6 +85,7 @@ export const ALERT_RULES: AlertRule[] = [
         const stale = await prisma.source.findMany({
           where: {
             OR: [{ lastFetchedAt: null }, { lastFetchedAt: { lt: cutoff } }],
+            name: { not: "hand-entry" }, // Story 9.2: import-only, nothing to refresh
           },
         });
         if (stale.length === 0) return { fired: false };

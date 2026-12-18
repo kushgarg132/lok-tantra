@@ -76,7 +76,7 @@ export const tenureApplier: EntityApplier = {
       return { entityId: p.entityId, afterCommit: publish("delete", { id: p.entityId }) };
     }
     if (p.op !== "close" && p.op !== "update") throw new Error(`tenure: op ${p.op} not supported`);
-    const allowed = p.op === "close" ? ["endDate"] : ["startDate", "endDate", "startDateApproximate", "partyName", "label"];
+    const allowed = p.op === "close" ? ["endDate", "label"] : ["startDate", "endDate", "startDateApproximate", "partyName", "label"];
     const unknown = Object.keys(after).filter((k) => !allowed.includes(k));
     if (unknown.length) throw new Error(`tenure: ${p.op} cannot write ${unknown.join(", ")}`);
     if (p.op === "close" && typeof after.endDate !== "string") throw new Error("tenure: close needs endDate");

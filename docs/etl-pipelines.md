@@ -113,7 +113,10 @@ For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman af
 - `addTenure` may carry `endDate` for a past term, and `startDateApproximate`.
 - `endTenure` closes the person's open term on that Office. `endVacancy` closes the Office's open vacancy. The upload is refused when there is none, or more than one.
 - Dates are `YYYY-MM-DD`. Unknown keys are refused. The upload error names the entry, never its value.
-- Name each file after its document, e.g. `pib-2252918.json`. The file name is the document key, and the 80% check holds a file with fewer entries than the last file of the same key.
+- Name each file after its document, e.g. `pib-2252918.json`. The file name is the document key, and a file already processed for a key is refused. A file is a change list, so the 80% check does not apply.
+- A file has at most one vacancy entry per Office. To end one vacancy and open the next, upload two files in order.
+- The run guard still applies: more than 3 ends (`endTenure` + `endVacancy`) in one file hold it for review.
+- A check by another Source does not take over a row whose last write was a hand entry. Example: Wikidata still has Azad's statement, but his term keeps the hand-entry Source and document, because its end came from there.
 - The usual rules apply:
   - A second open holder of an Office is an `overlap` and goes to review.
   - A future date waits for review.
