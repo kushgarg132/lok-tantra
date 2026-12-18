@@ -118,7 +118,7 @@ export function PowerExplorerGraph() {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
   const { theme: themeSetting } = useTheme();
-  const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, baseNodeIds, expansions, expandingNodeIds, collapse, scrubDate, scrubLite, unverifiedDate, corrected } = usePowerExplorerStore();
+  const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, baseNodeIds, expansions, expandingNodeIds, collapse, scrubDate, scrubLite, unverifiedDate, corrected, centreSeq } = usePowerExplorerStore();
   // The base graph of the last full layout; any other change is an incremental update (expand/collapse).
   const layoutBaseRef = useRef<string[] | null>(null);
   // The node the camera is on (set by a full layout or a traverse).
@@ -237,9 +237,15 @@ export function PowerExplorerGraph() {
   }, [theme]);
 
   // Focus changes move the camera (see followFocus); a new base graph is centred by its full layout instead.
+  // A search choice (centreSeq) recentres even on the node already centred (Story 4.2 review).
+  const lastCentreSeq = useRef(centreSeq);
   useEffect(() => {
+    if (lastCentreSeq.current !== centreSeq) {
+      lastCentreSeq.current = centreSeq;
+      centredRef.current = null;
+    }
     if (cyRef.current) followFocus(cyRef.current); // followFocus reads the store and refs only
-  }, [focusedNodeId, baseNodeIds]);
+  }, [focusedNodeId, baseNodeIds, centreSeq]);
 
   // Refocus or expand state change: recompute the depth layers and the loading halo only.
   useEffect(() => {

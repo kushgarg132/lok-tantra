@@ -112,6 +112,35 @@ describe("createSearch (Story 4.2)", () => {
     expect(fetchPage).toHaveBeenLastCalledWith(searchPath("prime", "2020-01-01", 0));
   });
 
+  it("a page that repeats shown rows skips them; one with nothing new ends the list", async () => {
+    const fetchPage = vi.fn(async (path: string) =>
+      path.includes("offset=0") ? page([r({ nodeId: "a" }), r({ nodeId: "b" })], 4)
+        : path.includes("offset=2") ? page([r({ nodeId: "b" }), r({ nodeId: "c" })], 4, 2) : page([r({ nodeId: "c" })], 4, 3));
+    const s = createSearch({ fetchPage, onState: (x) => states.push(x) });
+    s.input("minister", "2020-01-01");
+    await vi.advanceTimersByTimeAsync(300);
+    s.more();
+    await vi.advanceTimersByTimeAsync(0);
+    expect((last() as { results: GraphSearchResult[] }).results.map((x) => x.nodeId)).toEqual(["a", "b", "c"]);
+    s.more();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last()).toMatchObject({ status: "results", total: 3 }); // nothing new: no Show more any more
+    s.more();
+    expect(fetchPage).toHaveBeenCalledTimes(3);
+  });
+
+  it("a new keystroke drops the answer still in flight for the previous text", async () => {
+    let resolve!: (p: SearchPage) => void;
+    const fetchPage = vi.fn(() => new Promise<SearchPage>((res) => { resolve = res; }));
+    const s = createSearch({ fetchPage, onState: (x) => states.push(x) });
+    s.input("prime", "2020-01-01");
+    await vi.advanceTimersByTimeAsync(300);
+    s.input("primo", "2020-01-01"); // still in its debounce window
+    resolve(page([r()]));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last()).toMatchObject({ status: "pending", query: "prime" });
+  });
+
   it("a failure is the error state; Retry re-sends the same request", async () => {
     const fetchPage = vi.fn().mockRejectedValueOnce(new Error("503")).mockResolvedValueOnce(page([r()]));
     const s = createSearch({ fetchPage, onState: (x) => states.push(x) });

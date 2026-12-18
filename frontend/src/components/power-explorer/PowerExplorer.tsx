@@ -122,7 +122,7 @@ export function PowerExplorer() {
           <Button
             variant="secondary"
             className="ml-auto shrink-0 whitespace-nowrap"
-            disabled={isLoading}
+            disabled={isLoading || !!scrubDate} // mid-scrub the canvas date is about to change
             ref={searchTrigger}
             aria-label={t("explorer.search.title")} // not just "Search": the header's site search has that name
             onClick={() => { setSearchUsed(true); setSearchOpen(true); }}

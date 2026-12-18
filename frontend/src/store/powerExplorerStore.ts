@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { collapseNeighborhood, mergeNeighborhood, type Expansions } from "@/components/power-explorer/graph-model";
 import { keepProfile, type ProfileRef } from "@/components/power-explorer/profile-model";
 import { mergeTenures } from "@/lib/power-explorer/tenure-resolver";
-import { corrections, resolveGraphAt, rewindFocus, rewindNodes, sameIds } from "@/components/power-explorer/scrub-model";
+import { canvasDate, corrections, resolveGraphAt, rewindFocus, rewindNodes, sameIds } from "@/components/power-explorer/scrub-model";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from "@/types/power-explorer";
 
 /** Today's date in India, YYYY-MM-DD (the backend defaults to the same). */
@@ -66,6 +66,8 @@ interface PowerExplorerState {
    * and joins as its own expansion; a failure sets `notice` and leaves focus alone.
    */
   focusSearchResult: (id: string, label: string) => Promise<void>;
+  /** Bumped by each search choice: the canvas recentres even on the node that already has focus. */
+  centreSeq: number;
   /** Load the graph at `date`, then focus the Office node, or keep the root and set `notice` when it is not in the view. */
   focusOffice: (date: string, positionId: string, title: string) => Promise<void>;
   /** Time Travel (Story 3.3): the date the scrubber shows while it is dragged (client-resolved), null otherwise. */
@@ -139,6 +141,7 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   loadedDate: null,
   profile: null,
   notice: null,
+  centreSeq: 0,
   scrubDate: null,
   scrubLite: false,
   unverifiedDate: null,
@@ -247,21 +250,30 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
   },
 
   focusSearchResult: async (id, label) => {
-    if (get().nodes.some((n) => n.id === id)) return get().focusNode(id);
+    const recentre = () => set((s) => ({ centreSeq: s.centreSeq + 1 }));
+    if (get().nodes.some((n) => n.id === id)) {
+      recentre(); // also when it already has focus (the camera may have been panned away)
+      return get().focusNode(id);
+    }
     if (inFlight.has(id)) return;
     const seq = loadSeq; // a loadGraph meanwhile makes this result stale
+    const focusAtStart = get().focusedNodeId;
     const token = ++requestSeq;
     inFlight.set(id, token);
+    const notLoaded = () => set({ notice: { text: t("explorer.search.notLoaded", { label }), seq: ++noticeSeq } });
     try {
+      // The date the canvas shows, which is the date the search ran at (an unconfirmed release included).
       const { data } = await apiFetch<{ data: { nodes: GraphNodeData[]; edges: GraphEdgeData[]; tenures?: TenureSummary[] } }>(
-        `/api/graph/expand?nodeId=${encodeURIComponent(id)}&date=${get().activeDate}`,
+        `/api/graph/expand?nodeId=${encodeURIComponent(id)}&date=${canvasDate(get()).date}`,
       );
       if (seq !== loadSeq) return;
       const cur = get();
-      if (cur.nodes.some((n) => n.id === id)) return cur.focusNode(id); // arrived meanwhile (another expansion)
+      if (cur.focusedNodeId !== focusAtStart) return; // the user moved on meanwhile: don't take focus back
+      if (cur.nodes.some((n) => n.id === id)) { recentre(); return cur.focusNode(id); } // arrived meanwhile (another expansion)
+      if (!data.nodes.some((n) => n.id === id)) return notLoaded();
       const m = mergeNeighborhood(cur, data);
       set((s) => ({
-        nodes: m.nodes, edges: m.edges, focusedNodeId: id, expandError: null,
+        nodes: m.nodes, edges: m.edges, focusedNodeId: id, expandError: null, centreSeq: s.centreSeq + 1,
         tenureCache: mergeTenures(s.tenureCache, data.tenures ?? []),
         // Its own expansion: collapses like any other and is kept by a rewind (Story 3.4).
         expansions: { ...s.expansions, [id]: { nodeIds: m.newNodeIds, edgeIds: m.newEdgeIds, seenIds: data.nodes.map((n) => n.id) } },
@@ -269,7 +281,7 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[power-explorer]", err);
-      set({ notice: { text: t("explorer.search.notLoaded", { label }), seq: ++noticeSeq } });
+      notLoaded();
     } finally {
       if (inFlight.get(id) === token) inFlight.delete(id);
     }

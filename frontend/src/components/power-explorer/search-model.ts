@@ -65,8 +65,12 @@ export function createSearch({ fetchPage, onState, delay = DEBOUNCE_MS }: {
     try {
       const page = await fetchPage(searchPath(query, date, offset));
       if (mine !== seq) return;
-      const results = [...kept, ...page.data];
-      emit({ status: results.length ? "results" : "empty", query, results, total: page.meta.total });
+      // Data can shift between pages: skip a node already shown; a page with nothing new ends the list.
+      const seen = new Set(kept.map((r) => r.nodeId));
+      const added = page.data.filter((r) => !seen.has(r.nodeId) && seen.add(r.nodeId));
+      const results = [...kept, ...added];
+      const total = offset > 0 && added.length === 0 ? results.length : page.meta.total;
+      emit({ status: results.length ? "results" : "empty", query, results, total });
     } catch {
       if (mine !== seq) return;
       emit({ status: "error", query, results: kept, total: keptTotal });
@@ -76,8 +80,8 @@ export function createSearch({ fetchPage, onState, delay = DEBOUNCE_MS }: {
   return {
     input(q: string, date: string) {
       clearTimeout(timer);
+      seq++; // an answer still in flight belongs to an old query or date
       if (!searchable(q)) {
-        seq++; // an answer still in flight belongs to an old query
         last = null;
         emit({ status: "idle" });
         return;

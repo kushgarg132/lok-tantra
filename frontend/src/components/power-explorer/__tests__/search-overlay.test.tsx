@@ -1,10 +1,17 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SearchResults } from "../SearchOverlay";
+import { SearchOverlay, SearchResults } from "../SearchOverlay";
 import type { SearchState } from "../search-model";
 import type { GraphSearchResult } from "@/types/power-explorer";
 
 vi.mock("@/lib/api/client", () => ({ apiFetch: vi.fn() }));
+// The Radix portal renders nothing on the server: draw the dialog's parts inline.
+vi.mock("@radix-ui/react-dialog", () => {
+  const Pass = ({ children }: { children?: React.ReactNode }) => <>{children}</>;
+  const Div = ({ children, onCloseAutoFocus: _c, ...rest }: Record<string, unknown> & { children?: React.ReactNode }) => <div role="dialog" {...rest}>{children}</div>;
+  const Close = ({ children, ...rest }: Record<string, unknown> & { children?: React.ReactNode }) => <button type="button" {...rest}>{children}</button>;
+  return { Root: Pass, Portal: Pass, Overlay: () => null, Content: Div, Title: ({ children }: { children?: React.ReactNode }) => <h2>{children}</h2>, Close };
+});
 
 const pm: GraphSearchResult = {
   nodeId: "pm", type: "office", label: "Prime Minister of India", state: "occupied", occupantName: "Narendra Modi", partyAbbreviation: "BJP",
@@ -40,6 +47,23 @@ describe("search overlay (Story 4.2)", () => {
     expect(html).toContain("2 of 3 shown");
     expect(html).toContain("Show more");
     expect(view({ status: "results", query: "prime", results: [pm, pmo], total: 2 })).not.toContain("Show more");
+  });
+
+  it("the overlay: a labelled combobox with no list to point at while idle, and a close button", () => {
+    const html = renderToStaticMarkup(<SearchOverlay open onOpenChange={noop} date="2020-01-01" returnFocus={{ current: null }} />);
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain('type="text"');
+    expect(html).toContain('enterKeyHint="search"');
+    expect(html).toContain('aria-label="Person, office or party"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("aria-controls");
+    expect(html).toContain('aria-label="Close"');
+    expect(html).toContain("Search the Power Graph");
+    expect(html).toContain("Search by person, office, or party.");
+  });
+
+  it("no rows, no listbox (the empty state)", () => {
+    expect(view({ status: "empty", query: "zzqq", results: [], total: 0 })).not.toContain("listbox");
   });
 
   it("pending shows skeleton rows; an error offers Retry", () => {

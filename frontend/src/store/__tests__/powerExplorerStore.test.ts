@@ -389,6 +389,36 @@ describe("expansion (Story 1.5)", () => {
       expect(st().nodes.map((n) => n.id)).toEqual(["pm", "a"]);
     });
 
+    it("every choice recentres, also on the node that already has focus", async () => {
+      const before = st().centreSeq;
+      await st().focusSearchResult("pm", "PM");
+      expect(st()).toMatchObject({ focusedNodeId: "pm", centreSeq: before + 1 });
+    });
+
+    it("fetches at the date the canvas shows (an unconfirmed release included)", async () => {
+      usePowerExplorerStore.setState({ unverifiedDate: "1990-01-01", verifyError: "x" });
+      apiFetch.mockResolvedValue({ data: { nodes: [node("far")], edges: [] } });
+      await st().focusSearchResult("far", "Far");
+      expect(apiFetch).toHaveBeenCalledWith("/api/graph/expand?nodeId=far&date=1990-01-01");
+    });
+
+    it("a late answer does not take focus from a node chosen meanwhile", async () => {
+      let resolve!: (v: unknown) => void;
+      apiFetch.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+      const pending = st().focusSearchResult("far", "Far");
+      usePowerExplorerStore.setState({ focusedNodeId: "a" });
+      resolve({ data: { nodes: [node("far")], edges: [] } });
+      await pending;
+      expect(st().focusedNodeId).toBe("a");
+      expect(st().nodes.map((n) => n.id)).not.toContain("far");
+    });
+
+    it("an answer without the searched node is not loaded: notice, nothing merged", async () => {
+      apiFetch.mockResolvedValue({ data: { nodes: [node("other")], edges: [] } });
+      await st().focusSearchResult("far", "Far Office");
+      expect(st()).toMatchObject({ focusedNodeId: "pm", expansions: {}, notice: { text: "Far Office could not be loaded." } });
+    });
+
     it("an answer arriving after a new graph load is dropped", async () => {
       let resolve!: (v: unknown) => void;
       apiFetch.mockReturnValueOnce(new Promise((r) => { resolve = r; }));

@@ -8,7 +8,7 @@ import { usePowerExplorerStore } from "@/store/powerExplorerStore";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { focusRing, motionColors } from "@/components/ui/focus";
 import type { GraphSearchResult } from "@/types/power-explorer";
-import { createSearch, moveIndex, resultMeta, searchProvenance, type SearchPage, type SearchState } from "./search-model";
+import { createSearch, moveIndex, resultMeta, searchable, searchProvenance, type SearchPage, type SearchState } from "./search-model";
 
 /** Office: rounded square; Institution: square with a ruled top (the node cards' shapes, compact). */
 function TypeIcon({ type }: { type: GraphSearchResult["type"] }) {
@@ -43,7 +43,7 @@ export function SearchResults({ state, date, active, listId, onChoose, onMore, o
           : rows.length ? t("explorer.search.count", { count: rows.length, total: state.total }) : ""}
       </p>
       {state.status === "empty" && provenance}
-      <ul id={listId} role="listbox" aria-label={t("explorer.search.title")} className="flex flex-col gap-2">
+      {rows.length > 0 && <ul id={listId} role="listbox" aria-label={t("explorer.search.title")} className="flex flex-col gap-2">
         {rows.map((r, i) => (
           <li
             key={r.nodeId}
@@ -63,7 +63,7 @@ export function SearchResults({ state, date, active, listId, onChoose, onMore, o
             </div>
           </li>
         ))}
-      </ul>
+      </ul>}
       {state.status === "pending" && (
         <div aria-hidden className="flex flex-col gap-2">
           {[0, 1, 2].map((i) => <Skeleton key={i} height="3.5rem" />)}
@@ -102,6 +102,17 @@ export function SearchOverlay({ open, onOpenChange, date, returnFocus }: {
   const ctl = useRef<ReturnType<typeof createSearch> | null>(null);
   ctl.current ??= createSearch({ fetchPage: (path) => apiFetch<SearchPage>(path), onState: setState });
   useEffect(() => () => ctl.current?.dispose(), []);
+  // A new canvas date (a scrub or rewind while closed): the shown rows belong to the old one, search again.
+  const searchedDate = useRef(date);
+  useEffect(() => {
+    if (searchedDate.current === date) return;
+    searchedDate.current = date;
+    ctl.current?.input(query, date);
+  }, [date, query]);
+  // Keep the highlighted row on screen as ↑/↓ move it.
+  useEffect(() => {
+    if (active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [active, listId]);
 
   // The highlight starts on the first row when results arrive, stays put on "Show more", and clears with the rows.
   useEffect(() => {
@@ -110,6 +121,8 @@ export function SearchOverlay({ open, onOpenChange, date, returnFocus }: {
   }, [state]);
 
   const rows = state.status === "idle" ? [] : state.results;
+  // Rows of the text in the box: in the debounce window they still belong to the previous query.
+  const current = state.status !== "idle" && searchable(query) && state.query === query.trim();
   const choose = (r: GraphSearchResult) => {
     onOpenChange(false);
     void usePowerExplorerStore.getState().focusSearchResult(r.nodeId, r.label);
@@ -127,13 +140,14 @@ export function SearchOverlay({ open, onOpenChange, date, returnFocus }: {
           <div className="flex items-center gap-2">
             <RD.Title className="sr-only">{t("explorer.search.title")}</RD.Title>
             <input
-              type="search"
+              type="text" // not "search": Escape would also clear it (Chromium) as it closes the overlay
+              enterKeyHint="search"
               role="combobox"
               autoFocus
               value={query}
               aria-label={t("explorer.search.label")}
               aria-expanded={rows.length > 0}
-              aria-controls={listId}
+              aria-controls={rows.length > 0 ? listId : undefined}
               aria-autocomplete="list"
               aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
               placeholder={t("explorer.search.label")}
@@ -142,7 +156,7 @@ export function SearchOverlay({ open, onOpenChange, date, returnFocus }: {
                 if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                   e.preventDefault();
                   setActive((i) => moveIndex(i, e.key, rows.length));
-                } else if (e.key === "Enter" && active >= 0 && rows[active]) {
+                } else if (e.key === "Enter" && !e.nativeEvent.isComposing && current && active >= 0 && rows[active]) {
                   e.preventDefault();
                   choose(rows[active]);
                 }
