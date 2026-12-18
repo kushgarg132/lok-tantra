@@ -1,6 +1,10 @@
+---
+baseline_commit: c4df71ba8518aea66f44a51b62610d22a5a80f40
+---
+
 # Story 4.2: Search Overlay UI
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-18 from epics.md Story 4.2 (FR-8, UX-DR11, UX-DR14, UX-DR17), EXPERIENCE.md (Search rows, states and copy), DESIGN.md (`search-overlay`), the implementation-readiness report (U7), Story 4.1 (API, decisions, review), and a read of frontend/src/components/power-explorer/{PowerExplorer,PowerExplorerGraph}.tsx, store/powerExplorerStore.ts, components/ui/{Dialog,Skeleton}.tsx, lib/api/client.ts, components/shell/AppShell.tsx. -->
 
@@ -31,36 +35,36 @@ Implements: FR-8, UX-DR11. Uses UX-DR14 (`graph-traverse`) and UX-DR17 (reduced 
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Pure search model (AC 3, 4, 7, 9, 11, 12, 14)
-  - [ ] 1.1 New `components/power-explorer/search-model.ts`, no React or DOM:
+- [x] Task 1: Pure search model (AC 3, 4, 7, 9, 11, 12, 14)
+  - [x] 1.1 New `components/power-explorer/search-model.ts`, no React or DOM:
     - `searchable(q)`: trimmed length ≥ 2 (the API's own rule; keep 2 in one constant).
     - `searchPath(q, date, offset)`: `/api/graph/search?q=${encodeURIComponent(q.trim())}&date=${date}&limit=20&offset=${offset}`.
     - `resultMeta(r)`: the metadata line (holder · party, or the state word, plus "Matched holder" / "Matched party" when `matchField` is `person` / `party`). State words from i18n.
     - `searchProvenance(date)`: "Power Graph · {date} · Search".
     - `moveIndex(i, key, count)`: ↑/↓ clamped to `[0, count-1]`, −1 when empty.
-  - [ ] 1.2 Sequencing: a small `createSearch({ fetch, delay = 300, onState })` controller (the `scrubController` pattern in `TimeTravelScrubber.tsx`, Story 3.3/3.5): `input(q, date)` restarts the timer; each fire gets a sequence number and only the latest writes; `more()` fetches the next page for the current query and appends; `retry()` re-sends; `dispose()` clears the timer. States: `idle | pending | results | empty | error`. Fake timers in tests.
-- [ ] Task 2: Store action (AC 5, 6, 14)
-  - [ ] 2.1 `focusSearchResult(id, label)` in `powerExplorerStore.ts`:
+  - [x] 1.2 Sequencing: a small `createSearch({ fetch, delay = 300, onState })` controller (the `scrubController` pattern in `TimeTravelScrubber.tsx`, Story 3.3/3.5): `input(q, date)` restarts the timer; each fire gets a sequence number and only the latest writes; `more()` fetches the next page for the current query and appends; `retry()` re-sends; `dispose()` clears the timer. States: `idle | pending | results | empty | error`. Fake timers in tests.
+- [x] Task 2: Store action (AC 5, 6, 14)
+  - [x] 2.1 `focusSearchResult(id, label)` in `powerExplorerStore.ts`:
     - In `nodes`: `focusNode(id)` (already expands it when needed and moves the camera through `followFocus`).
     - Not in `nodes`: fetch `/api/graph/expand?nodeId=…&date=${activeDate}` (same shape and stale guard as `expandNode`: `loadSeq`, `inFlight`). Merge with `mergeNeighborhood`, record it as `expansions[id]` (so `collapse` can remove it later and Story 3.4's rewind keeps it), merge its tenures into `tenureCache`, then set `focusedNodeId: id`.
     - Failure or 404: `notice` "{label} could not be loaded." (new i18n key); focus unchanged.
-  - [ ] 2.2 `expandNode` refuses a node that is not in `nodes`; do not change that guard, the new action owns the "not loaded yet" case.
-- [ ] Task 3: Placement (AC 6)
-  - [ ] 3.1 In `PowerExplorerGraph.tsx` `placeAround`: for a node an expansion added whose anchor is the node itself (the search result), anchor on a loaded neighbor (an edge to a node already placed) when there is one, else on the focused node. Existing nodes never move (unchanged rule).
-- [ ] Task 4: Overlay component (AC 2, 4, 7–13)
-  - [ ] 4.1 New `components/power-explorer/SearchOverlay.tsx`, loaded with `next/dynamic` on first open (like `ProfileSheet`), built on Radix Dialog (`@radix-ui/react-dialog`, already used by `components/ui/Dialog.tsx`) for the focus trap, Escape, backdrop and focus return. Full-bleed: `fixed inset-0`, content max width ~40rem centred from `md`, full screen below. Use `focusRing` / `motionColors` from `components/ui/focus.ts`.
-  - [ ] 4.2 Rows are buttons inside `role="option"` elements; the highlighted one gets the focus-ring style and `aria-selected`. Results live in an `aria-live="polite"` count line ("{n} results" / the empty copy).
-  - [ ] 4.3 On choose: close the dialog first (so Radix returns focus to the trigger, then focus moves with the graph), then `focusSearchResult(r.nodeId, r.label)`.
-  - [ ] 4.4 i18n keys in `messages/en.json` under `explorer.search.*`: trigger label, idle prompt, empty ("No matches for '{query}'."), error, retry, show more, results count, matched holder, matched party, could not load, provenance. Use `t()`; no hard-coded strings.
-- [ ] Task 5: Trigger (AC 1)
-  - [ ] 5.1 In `PowerExplorer.tsx`'s date bar: a `Button variant="secondary"` with an inline SVG magnifying glass and the label, before "Return to today". Shown once the graph has loaded (`nodes.length > 0`). Disabled while a full load is in flight.
-  - [ ] 5.2 Ctrl/⌘K stays the site search (`AppShell`); add no new global shortcut.
-- [ ] Task 6: Tests and checks (AC 14)
-  - [ ] 6.1 `__tests__/search-model.test.ts`: gating, path encoding, debounce with fake timers, latest-wins (an older response resolving last is dropped), `more()` appends and stops at `total`, retry, error state, `resultMeta` for each state and match field, `moveIndex`.
-  - [ ] 6.2 Store tests (`store/__tests__/powerExplorerStore.test.ts`): `focusSearchResult` for a loaded node (no fetch), an unloaded node (fetch, merged as `expansions[id]`, tenures merged, focused), a 404 (notice, focus unchanged), and a response arriving after a `loadGraph` (dropped).
-  - [ ] 6.3 `__tests__/search-overlay.test.tsx` with `renderToStaticMarkup` (mock `next/dynamic` and the Radix portal as `date-line.test.tsx` does): idle prompt, empty copy with provenance, result rows with icon, label and metadata.
-  - [ ] 6.4 `npm test -w frontend`, `npm run typecheck -w frontend`, `npm run check:boundaries -w frontend`, `next build --webpack` (with `API_BASE_URL` set).
-  - [ ] 6.5 Browser check against the live API (dev server on a free port, `BACKEND_URL` the VM): "modi" → Prime Minister of India centred and focused; an Institution outside the depth-2 view (if one exists) → fetched, placed, focused; Escape → nothing moved; keyboard ↑/↓/Enter; reduced motion → instant cut. Record what was checked.
+  - [x] 2.2 `expandNode` refuses a node that is not in `nodes`; do not change that guard, the new action owns the "not loaded yet" case.
+- [x] Task 3: Placement (AC 6)
+  - [x] 3.1 In `PowerExplorerGraph.tsx` `placeAround`: for a node an expansion added whose anchor is the node itself (the search result), anchor on a loaded neighbor (an edge to a node already placed) when there is one, else on the focused node. Existing nodes never move (unchanged rule).
+- [x] Task 4: Overlay component (AC 2, 4, 7–13)
+  - [x] 4.1 New `components/power-explorer/SearchOverlay.tsx`, loaded with `next/dynamic` on first open (like `ProfileSheet`), built on Radix Dialog (`@radix-ui/react-dialog`, already used by `components/ui/Dialog.tsx`) for the focus trap, Escape, backdrop and focus return. Full-bleed: `fixed inset-0`, content max width ~40rem centred from `md`, full screen below. Use `focusRing` / `motionColors` from `components/ui/focus.ts`.
+  - [x] 4.2 Rows are buttons inside `role="option"` elements; the highlighted one gets the focus-ring style and `aria-selected`. Results live in an `aria-live="polite"` count line ("{n} results" / the empty copy).
+  - [x] 4.3 On choose: close the dialog first (so Radix returns focus to the trigger, then focus moves with the graph), then `focusSearchResult(r.nodeId, r.label)`.
+  - [x] 4.4 i18n keys in `messages/en.json` under `explorer.search.*`: trigger label, idle prompt, empty ("No matches for '{query}'."), error, retry, show more, results count, matched holder, matched party, could not load, provenance. Use `t()`; no hard-coded strings.
+- [x] Task 5: Trigger (AC 1)
+  - [x] 5.1 In `PowerExplorer.tsx`'s date bar: a `Button variant="secondary"` with an inline SVG magnifying glass and the label, before "Return to today". Shown once the graph has loaded (`nodes.length > 0`). Disabled while a full load is in flight.
+  - [x] 5.2 Ctrl/⌘K stays the site search (`AppShell`); add no new global shortcut.
+- [x] Task 6: Tests and checks (AC 14)
+  - [x] 6.1 `__tests__/search-model.test.ts`: gating, path encoding, debounce with fake timers, latest-wins (an older response resolving last is dropped), `more()` appends and stops at `total`, retry, error state, `resultMeta` for each state and match field, `moveIndex`.
+  - [x] 6.2 Store tests (`store/__tests__/powerExplorerStore.test.ts`): `focusSearchResult` for a loaded node (no fetch), an unloaded node (fetch, merged as `expansions[id]`, tenures merged, focused), a 404 (notice, focus unchanged), and a response arriving after a `loadGraph` (dropped).
+  - [x] 6.3 `__tests__/search-overlay.test.tsx` with `renderToStaticMarkup` (mock `next/dynamic` and the Radix portal as `date-line.test.tsx` does): idle prompt, empty copy with provenance, result rows with icon, label and metadata.
+  - [x] 6.4 `npm test -w frontend`, `npm run typecheck -w frontend`, `npm run check:boundaries -w frontend`, `next build --webpack` (with `API_BASE_URL` set).
+  - [x] 6.5 Browser check against the live API (dev server on a free port, `BACKEND_URL` the VM): "modi" → Prime Minister of India centred and focused; an Institution outside the depth-2 view (if one exists) → fetched, placed, focused; Escape → nothing moved; keyboard ↑/↓/Enter; reduced motion → instant cut. Record what was checked.
 
 ## Dev Notes
 
@@ -116,14 +120,36 @@ Frontend Vitest runs in node (no jsdom, no Cytoscape): pure models and the store
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- `search-model.ts`: `searchable` / `searchPath` / `resultMeta` (state words reuse the card's `STATE_TEXT`, now exported from `graph-model.ts`) / `searchProvenance` / `moveIndex`, and `createSearch` (300 ms debounce, numbered requests so only the latest writes, also after the query is cleared; `more` appends; `retry` re-sends; `dispose`).
+- Store `focusSearchResult(id, label)`: a loaded node goes through `focusNode`; an unloaded one is fetched with the `expandNode` guards (`loadSeq`, `inFlight`), joins as `expansions[id]` (the node included, so `collapse` keeps it and its neighbours go), its tenures merge, then it is focused; failure sets the `notice` "{label} could not be loaded.".
+- `placeAround`: a search result's own expansion is placed first, next to a loaded neighbour (else the graph's centre); its neighbours then go around it. Existing nodes never move.
+- `SearchOverlay.tsx` (dynamic, kept mounted after first open): Radix Dialog full-bleed, combobox input over a listbox; the stateless `SearchResults` renders each state (tested statically). No Radix Trigger, so `onCloseAutoFocus` focuses the trigger passed in (found in the browser: focus went to `body` without it).
+- Trigger: date bar `Button` with an SVG magnifier and "Search", accessible name "Search the Power Graph": the header's site search is also named "Search" (two identical names were ambiguous; found in the browser). `Button`'s type gains `ref` (React 19 passes it as a prop).
+- Browser check (dev server :3311 against the live API): trigger 106×44; input focused on open; idle prompt; Escape → focus back on the trigger, graph unchanged; "modi" → one request after the debounce, row "Prime Minister of India · Narendra Modi · BJP · Matched holder · Power Graph · 2026-12-18 · Search", Enter → centred and focused; "high courts" (not in the depth-2 view) → expand fetched, placed next to Supreme Court of India with District & Subordinate Courts below, focused with its collapse ×; "zzqq" → "No matches for 'zzqq'."; ↓↓↑ + Enter under reduced motion → Council of Ministers centred and focused within 150 ms (instant cut); no console errors.
+- Checks: frontend 261 tests passed, typecheck, `check:boundaries`, `next build --webpack` clean.
 
 ### File List
+
+- frontend/src/components/power-explorer/search-model.ts (new)
+- frontend/src/components/power-explorer/SearchOverlay.tsx (new)
+- frontend/src/components/power-explorer/__tests__/search-model.test.ts (new)
+- frontend/src/components/power-explorer/__tests__/search-overlay.test.tsx (new)
+- frontend/src/components/power-explorer/PowerExplorer.tsx
+- frontend/src/components/power-explorer/PowerExplorerGraph.tsx
+- frontend/src/components/power-explorer/graph-model.ts
+- frontend/src/components/ui/Button.tsx
+- frontend/src/store/powerExplorerStore.ts
+- frontend/src/store/__tests__/powerExplorerStore.test.ts
+- frontend/messages/en.json
 
 ## Change Log
 
 - 2026-12-18: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-18: Implemented (bmad-dev-story). Status → review.

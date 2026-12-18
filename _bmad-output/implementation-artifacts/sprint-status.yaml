@@ -80,7 +80,7 @@ development_status:
 
   epic-4: in-progress
   4-1-graph-search-api: done
-  4-2-search-overlay-ui: ready-for-dev
+  4-2-search-overlay-ui: review
   4-3-responsive-scale-up-hover-enhancement: backlog
   epic-4-retrospective: optional
 
