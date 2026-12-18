@@ -84,6 +84,7 @@ export async function getCoverage(scope: { institution?: string; seatsOnly?: boo
     const { layer, tier } = p;
     const vacant = p.vacancies.some(sourced);
     // The holder the app shows today: a hidden Tenure or Person is not one.
+    // ponytail: a multi-holder Office (ministers, judges, Story 9.1 D-1) counts once, covered by its latest holder; strength-based coverage when 9.8/9.9 need it.
     const holder = resolvePersonActiveTenure(withSuppression(s, "Tenure", p.tenures).filter((t) => !s.has("Person", t.personId)), day);
     const covered = !vacant && !!holder && sourced(holder);
     add(layers, { layer }, vacant, covered);

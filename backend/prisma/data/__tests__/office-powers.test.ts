@@ -3,13 +3,16 @@ import { OFFICE_POWERS, citedArticles } from "../office-powers";
 import { statementSchema } from "@/lib/data/power-statements";
 import { ARTICLES_DATA } from "@/data/constitution/articles-data";
 import { POWER_ARTICLES } from "@/data/constitution/articles-powers-data";
+import { officeCatalogue } from "../office-catalogue";
 
-// The 23 Institutions seed.ts upserts (it throws on a slug without statements).
+// The 23 Institutions seed.ts upserts and the catalogue's (both seeds throw on a slug without statements).
 const SLUGS = [
   "attorney-general", "cabinet-secretary", "cag", "chief-minister", "constitution", "council-of-ministers",
   "district-collector", "district-courts", "eci", "governor", "high-courts", "lok-sabha", "municipalities",
   "niti-aayog", "panchayat-raj", "parliament", "people", "pm", "president", "rajya-sabha", "supreme-court", "upsc",
   "vice-president",
+  // Story 9.1: the Institutions prisma/seed-offices.ts creates from office-catalogue.json.
+  ...officeCatalogue.institutions.map((i) => i.slug),
 ];
 // Copy of partsData numbers in prisma/seed-constitution.ts (declared inside main(), not importable).
 const PARTS = [1, 2, 3, 4, 4.1, 5, 6, 8, 9, 9.1, 10, 11, 12, 13, 14, 14.1, 15, 16, 17, 18, 19, 20, 21, 22];

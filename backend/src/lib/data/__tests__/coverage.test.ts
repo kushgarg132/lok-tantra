@@ -61,6 +61,11 @@ describe("getCoverage", () => {
     ])).toEqual([4, 0, 1, 0.25]);
   });
 
+  it("Story 9.1: a multi-holder Office counts once, covered by its sourced holders; a catalogue Office with none is a shortfall", async () => {
+    const office = (o = {}) => pos({ layer: "UNION", jurisdiction: IN, ...o });
+    expect(await one([office({ tenures: [ten(), ten({ startDate: daysAgo(30) })] }), office()])).toEqual([2, 0, 1, 0.5]);
+  });
+
   it("asks the database only for open Tenures and Vacancies (a Vacancy ends the day it is filled)", async () => {
     await run([]);
     const { tenures, vacancies } = m.positions.mock.calls[0][0].select;

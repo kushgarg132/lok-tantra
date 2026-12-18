@@ -201,6 +201,7 @@ model Source {
   tenures          Tenure[]
   aliases          PersonAlias[]
   activity         ActivityRecord[]
+  portfolios       Portfolio[]
 
   @@map("DataSource")
 }
@@ -346,6 +347,8 @@ model Position {
   // Seat Positions (Story 8.3) only: 1 per Lok Sabha constituency; 1..n per State for Rajya Sabha (a slot, not a member identity).
   // Null for Offices. NULLs are distinct in Postgres, so Offices are not constrained.
   seatNo              Int?
+  // Office catalogue key (Story 9.1, prisma/data/office-catalogue.json); null for seats.
+  catalogueKey        String?       @unique
   vacancies           Vacancy[]
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
@@ -413,6 +416,27 @@ model JurisdictionAlias {
 
 // A seat Position with no sitting member over [startsOn, endsOn). No rows yet; Coverage reads it in Story 8.9.
 // sourceId has no FK until the Source register (Story 8.4) adds it.
+// A ministry (or Department) held during a Tenure (Story 9.1, D-2). A reshuffle closes the row; nothing overwrites it.
+model Portfolio {
+  id                   String    @id @default(cuid())
+  tenureId             String
+  ministry             String
+  startDate            DateTime
+  endDate              DateTime?
+  startDateApproximate Boolean   @default(false)
+  sourceId             String?
+  sourceUpdatedAt      DateTime?
+  lastCheckedAt        DateTime?
+  createdAt            DateTime  @default(now())
+
+  tenure Tenure  @relation(fields: [tenureId], references: [id], onDelete: Cascade)
+  source Source? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  @@unique([tenureId, ministry, startDate])
+  @@index([tenureId])
+  @@index([sourceId])
+}
+
 model Vacancy {
   id              String    @id @default(cuid())
   positionId      String
@@ -442,9 +466,10 @@ model Tenure {
   sourceUpdatedAt      DateTime? // the Source's own change date, when it publishes one
   lastCheckedAt        DateTime? // last completed fetch-and-compare that confirmed this row
 
-  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
-  position Position @relation(fields: [positionId], references: [id], onDelete: Restrict)
-  source   Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  person     Person      @relation(fields: [personId], references: [id], onDelete: Cascade)
+  position   Position    @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  source     Source?     @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  portfolios Portfolio[]
 
   @@unique([personId, positionId, startDate])
   @@index([personId])

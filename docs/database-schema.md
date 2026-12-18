@@ -80,10 +80,11 @@ Row-level provenance (Story 8.4): `Tenure.sourceId`, `sourceUpdatedAt` (the Sour
 | Model | Purpose |
 |-------|---------|
 | `Institution` | Any governmental body — branch, department, tribunal, or commission. Self-referential (parent/children) to build the hierarchy tree. |
-| `Position` | Specific roles within an institution (e.g., Prime Minister, Chief Justice). |
+| `Position` | An Office or a seat, with Layer, Tier and Jurisdiction. Offices come from `backend/prisma/data/office-catalogue.json` (Story 9.1, `catalogueKey`); seats from Story 8.3 (`seatNo`). Multi-holder Offices (ministers by rank, judges, Secretaries) are one Position with several open Tenures. |
+| `Portfolio` | A ministry or Department held during a Tenure, dated; a reshuffle closes the row (Story 9.1). |
 
 **Key indexes**: `Institution(branch, level)`, `Institution(slug)`, `Institution(parentId)`.  
-**Note**: `Position(currentHolderId)` is a unique FK — only one person can hold a position at a time. Also indexed on `institutionId`.
+**Note**: holders are `Tenure` rows, not a column on `Position`; an Office can have several open Tenures (story 9.1 D-1).
 
 ---
 

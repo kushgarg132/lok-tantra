@@ -179,6 +179,54 @@ export const OFFICE_POWERS: Record<string, PowerStatement[]> = {
     art("May levy taxes, duties, tolls and fees that State law authorises", "243X"),
     art("Are elected in polls the State Election Commission conducts", "243ZA"),
   ],
+  // ── Story 9.1: Institutions created by prisma/seed-offices.ts (office-catalogue.json) ──
+  "finance-commission": [
+    art("Recommends how the net proceeds of shared taxes are divided between the Union and the States, and among the States", "280"),
+    art("Recommends the principles for grants-in-aid to the States from the Consolidated Fund of India", "280"),
+  ],
+  nhrc: [
+    statute("Inquires into complaints of violation of human rights by a public servant, or of negligence in preventing it", "Protection of Human Rights Act, 1993, section 12"),
+    statute("Recommends compensation or proceedings against those responsible after an inquiry", "Protection of Human Rights Act, 1993, section 18"),
+  ],
+  cvc: [
+    statute("Supervises vigilance administration in the ministries and organisations of the Union", "Central Vigilance Commission Act, 2003, section 8"),
+    statute("Inquires into offences alleged under the Prevention of Corruption Act, 1988 against specified public servants", "Central Vigilance Commission Act, 2003, section 8"),
+  ],
+  cic: [
+    statute("Decides second appeals against the decisions of public authorities of the Union on requests for information", "Right to Information Act, 2005, section 19"),
+    statute("May impose penalties on Central Public Information Officers", "Right to Information Act, 2005, section 20"),
+  ],
+  rbi: [
+    statute("Has the sole right to issue bank notes in India", "Reserve Bank of India Act, 1934, section 22"),
+    statute("Conducts monetary policy to keep inflation within the target the Government sets", "Reserve Bank of India Act, 1934, sections 45ZA-45ZB"),
+    statute("Licenses and regulates banks", "Banking Regulation Act, 1949, sections 22 and 35"),
+  ],
+  "central-secretariat": [
+    statute("Each Secretary heads the administration of a Department of the Government of India", "Government of India (Allocation of Business) Rules, 1961; Government of India (Transaction of Business) Rules, 1961"),
+  ],
+  "ut-administrator": [
+    art("Administers a Union Territory on behalf of the President, under the designation the President gives", "239"),
+    art("A Governor made administrator of an adjoining Union Territory acts there independently of the State's Council of Ministers", "239"),
+  ],
+  "state-council-of-ministers": [
+    art("Aids and advises the Governor in the exercise of the Governor's functions", "163"),
+    art("Is collectively responsible to the Legislative Assembly of the State", "164"),
+  ],
+  "state-legislative-assembly": [
+    art("Is elected directly by the voters of the State's Assembly constituencies", "170"),
+    art("Makes laws for the State on the subjects in the State List and the Concurrent List", "246"),
+    art("Holds the State Council of Ministers collectively responsible to it", "164"),
+  ],
+  "state-government": [
+    statute("Conducts the business of the State Government under the Rules of Business the Governor makes", "Rules of Business of each State, made under Article 166(3)"),
+  ],
+  "state-police": [
+    art("Maintains public order and polices the State, both subjects of the State List", "246"),
+  ],
+  "state-election-commission": [
+    art("Superintends, directs and controls elections to the Panchayats, including the electoral rolls", "243K"),
+    art("Superintends, directs and controls elections to the Municipalities, including the electoral rolls", "243ZA"),
+  ],
 };
 
 /** Every Article number a statement cites, sorted (for the seed check and the ARTICLES_DATA gap). */

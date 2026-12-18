@@ -296,6 +296,16 @@ export const POWER_ARTICLES: ArticleData[] = [
     keywords: ["subordinate courts", "High Court", "control"],
   },
 
+  // ─── PART VIII — THE UNION TERRITORIES ────────────────────
+  {
+    number: "239",
+    title: "Administration of Union territories",
+    text: "(1) Save as otherwise provided by Parliament by law, every Union territory shall be administered by the President acting, to such extent as he thinks fit, through an administrator to be appointed by him with such designation as he may specify. (2) Notwithstanding anything contained in Part VI, the President may appoint the Governor of a State as the administrator of an adjoining Union territory, and where a Governor is so appointed, he shall exercise his functions as such administrator independently of his Council of Ministers.",
+    explanation: "The President runs each Union Territory through an administrator, whose title the President chooses (such as Lieutenant Governor or Administrator). A State's Governor may be made administrator of a neighbouring Union Territory and then acts there without the State's ministers.",
+    category: "union_territories", partNum: 8, relatedArticles: ["239A", "239AA", "240"],
+    keywords: ["Union territory", "administrator", "Lieutenant Governor"],
+  },
+
   // ─── PART IX — THE PANCHAYATS ─────────────────────────────
   {
     number: "243A",
@@ -396,6 +406,16 @@ export const POWER_ARTICLES: ArticleData[] = [
     explanation: "If two-thirds of the Rajya Sabha members present and voting agree, Parliament may legislate on a State List subject in the national interest, for up to a year at a time.",
     category: "parliament", partNum: 11, relatedArticles: ["246", "250", "312"],
     keywords: ["Rajya Sabha", "State List", "national interest", "two-thirds"],
+  },
+
+  // ─── PART XII — FINANCE ───────────────────────────────────
+  {
+    number: "280",
+    title: "Finance Commission",
+    text: "(1) The President shall, within two years from the commencement of this Constitution and thereafter at the expiration of every fifth year or at such earlier time as the President considers necessary, by order constitute a Finance Commission which shall consist of a Chairman and four other members to be appointed by the President. … (3) It shall be the duty of the Commission to make recommendations to the President as to— (a) the distribution between the Union and the States of the net proceeds of taxes which are to be, or may be, divided between them under this Chapter and the allocation between the States of the respective shares of such proceeds; (b) the principles which should govern the grants-in-aid of the revenues of the States out of the Consolidated Fund of India; … (4) The Commission shall determine their procedure and shall have such powers in the performance of their functions as Parliament may by law confer on them.",
+    explanation: "Every five years the President sets up a Finance Commission of a Chairman and four members. It recommends how the taxes shared between the Union and the States are divided, and on what principles the States receive grants from the Union.",
+    category: "finance", partNum: 12, relatedArticles: ["270", "275", "281"],
+    keywords: ["Finance Commission", "tax sharing", "grants-in-aid"],
   },
 
   // ─── PART XIV — SERVICES UNDER THE UNION AND THE STATES ───
