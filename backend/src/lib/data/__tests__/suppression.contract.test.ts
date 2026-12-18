@@ -150,6 +150,7 @@ Object.assign(fake.rows, {
     ...HIDDEN_WHOLE.map(([entityType, entityId]) => ({ entityType, entityId, field: "*" })),
     { entityType: "Person", entityId: "v-person", field: "photoUrl" },
     { entityType: "Position", entityId: "v-pos", field: "constitutionalBasis" },
+    { entityType: "Act", entityId: "v-actf", field: "enactedOn" },
   ],
   politicalParty: [party.v, party.h], institution: [inst.v, inst.h], position: [pos.v, pos.h], person: [person.v, person.h],
   tenure: Object.values(tenures), court: [court.v, court.h], landmarkCase: [lcase.v, lcase.h],
@@ -164,7 +165,8 @@ Object.assign(fake.rows, {
   bureaucraticLevel: pair((v) => ({ hierarchy: "central_secretariat", level: 1, title: N(v), description: "d" }), "bl"),
   civilService: pair((v) => ({ name: N(v), description: "d", exam: "e", cadre: "c" }), "cs"),
   jurisdiction: pair((v) => ({ code: v ? "IN-VJ" : "IN-HJ", name: N(v), aliases: [] }), "j"),
-  act: pair((v) => ({ title: `${N(v)} Act, 2023`, year: 2023, enactedOn: at(2023), summary: v ? "s" : "HIDDEN" }), "actx"), // Story 5.9
+  act: [...pair((v) => ({ title: `${N(v)} Act, 2023`, year: 2023, enactedOn: at(2023), summary: v ? "s" : "HIDDEN" }), "actx"), // Story 5.9
+    { id: "v-actf", title: "Visible Act, 2024", year: 2024, enactedOn: at(2024), summary: "HIDDEN date" }], // enactedOn hidden: the whole row goes
   bill: pair((v) => ({ title: `${N(v)} Bill, 2026`, type: "bill", introducedIn: "Lok Sabha", introducedOn: at(2026), status: "introduced", summary: null, ministry: N(v) }), "bill"),
   dataProvenance: [...(["v-actx", "h-actx"].map((entityId) => ({ id: `dp-${entityId}`, entityType: "act", entityId, fetchedAt: at(2026),
     rawData: { sourceUrl: `https://indiacode.gov.in/handle/${entityId}` }, source: { name: "india-code", publisher: "India Code", url: "https://indiacode.gov.in" } }))),
@@ -301,6 +303,11 @@ describe("Fact readers leave out hidden Facts", () => {
 });
 
 describe("field suppression", () => {
+  it("Story 5.9: a hidden Act date hides the whole Act, without a 500", async () => {
+    const { acts: rows } = await acts.getActsView(10, 0);
+    expect(rows.map((a) => a.id)).toEqual(["v-actx"]);
+  });
+
   it("a hidden photo is null with its thumbnail; a hidden basis is null", async () => {
     const p = await profiles.getPersonProfile("v-person", D);
     expect(p?.photoUrl).toBeNull();

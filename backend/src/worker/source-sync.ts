@@ -1,4 +1,5 @@
 import { readFile } from "fs/promises";
+import type { Prisma } from "@prisma/client";
 import { UnrecoverableError, Worker, type Job, type Queue } from "bullmq";
 import { redisConnection } from "@/lib/etl/queue";
 import { prisma } from "@/lib/db";
@@ -10,6 +11,7 @@ import { permissionLock } from "@/lib/updater/permission";
 import { HELD_RULE, openReviewCount, raiseReviewAlerts } from "@/lib/updater/review";
 import { runAdapter, ZeroItemsError } from "@/lib/updater/run";
 import { AdapterSchemaError } from "@/lib/updater/contract";
+import { RobotsDisallowedError } from "@/lib/updater/fetch";
 import type { SourceAdapter } from "@/lib/updater/types";
 
 // Data updater queue (Story 5.2): one job = one adapter run (Architecture Decision 8).
@@ -18,6 +20,11 @@ export const SOURCE_SYNC_QUEUE = "source-sync";
 export const SCHEDULER_PREFIX = "source-sync:";
 /** Message prefix of a zero-items failure: already alerted, so it skips the dlq alert. */
 export const ZERO_ITEMS = "zero-items:";
+/** Message prefix of a fetch the Source refuses (robots.txt, 401/403/451): already alerted, so it skips the dlq alert (Story 5.9). */
+export const FETCH_REFUSED = "fetch-refused:";
+/** Refusals a retry within the hour will not change: no BullMQ retries, one open alert per adapter. */
+const REFUSED_STATUS = new Set([401, 403, 451]);
+export const fetchRefused = (e: unknown) => e instanceof RobotsDisallowedError || REFUSED_STATUS.has((e as { httpStatus?: number })?.httpStatus as number);
 
 const log = createLogger("QUEUE:source-sync");
 
@@ -105,22 +112,32 @@ async function processRun(job: SyncJob, adapter: SourceAdapter, run: () => Retur
     );
   } catch (e) {
     if (e instanceof AdapterSchemaError) throw new UnrecoverableError(e.message); // deterministic: a retry parses the same output; dlq alerts
-    if (!(e instanceof ZeroItemsError)) throw e; // retried by BullMQ, then dlq
-    try {
-      // One open alert per adapter: the next scheduled runs fail the same way until the adapter is fixed.
-      const open = await prisma.alertEvent.findFirst({
-        where: { rule: "updater.zero-items", resolvedAt: null, context: { path: ["adapterId"], equals: adapter.id } }, select: { id: true },
-      });
-      if (!open) await prisma.alertEvent.create({ data: {
-        rule: "updater.zero-items", severity: "critical",
-        message: `${e.message}: source layout changed? No data was changed.`,
-        context: { adapterId: adapter.id, runId: e.runId, docs: e.docs, jobId: job.id ?? null },
-      } });
-    } catch (err) {
-      log.error("zero-items alert not written", { adapterId: adapter.id, error: (err as Error).message });
-      throw new UnrecoverableError(e.message); // no prefix: the dlq path raises the alert instead
+    if (fetchRefused(e)) {
+      // Story 5.9: robots.txt (or the server) refuses us; retries and a new dlq alert every run would only add noise.
+      const msg = (e as Error).message;
+      if (!(await alertOnce("updater.fetch-refused", "warning", adapter.id, `${adapter.id}: the Source refuses our requests (${msg}). No data was changed.`,
+        { url: (e as { url?: string }).url ?? null, httpStatus: (e as { httpStatus?: number }).httpStatus ?? null, jobId: job.id ?? null }))) throw new UnrecoverableError(msg);
+      throw new UnrecoverableError(`${FETCH_REFUSED} ${msg}`);
     }
+    if (!(e instanceof ZeroItemsError)) throw e; // retried by BullMQ, then dlq
+    if (!(await alertOnce("updater.zero-items", "critical", adapter.id, `${e.message}: source layout changed? No data was changed.`,
+      { runId: e.runId, docs: e.docs, jobId: job.id ?? null }))) throw new UnrecoverableError(e.message); // no prefix: the dlq path raises the alert instead
     throw new UnrecoverableError(`${ZERO_ITEMS} ${e.message}`); // a retry would parse the same page
+  }
+}
+
+/**
+ * One open alert of `rule` per adapter: the next scheduled runs fail the same way until the adapter or Source is fixed.
+ * False when it could not be written (the dlq path alerts instead).
+ */
+async function alertOnce(rule: string, severity: string, adapterId: string, message: string, context: Record<string, unknown>): Promise<boolean> {
+  try {
+    const open = await prisma.alertEvent.findFirst({ where: { rule, resolvedAt: null, context: { path: ["adapterId"], equals: adapterId } }, select: { id: true } });
+    if (!open) await prisma.alertEvent.create({ data: { rule, severity, message, context: { adapterId, ...context } as Prisma.InputJsonObject } });
+    return true;
+  } catch (err) {
+    log.error(`${rule} alert not written`, { adapterId, error: (err as Error).message });
+    return false;
   }
 }
 
@@ -132,9 +149,9 @@ export function retryDelay(attemptsMade: number, _type?: string, err?: Error): n
   return sec === undefined ? backoff : Math.max(backoff, Math.min(sec, MAX_RETRY_AFTER_SEC) * 1000);
 }
 
-/** True when a failed job will not run again: retries used up, or unrecoverable (except zero-items, alerted above). */
+/** True when a failed job will not run again: retries used up, or unrecoverable (except zero-items and fetch-refused, alerted above). */
 export function deadLettered(job: { attemptsMade?: number; opts?: { attempts?: number } } | undefined, err: Error): boolean {
-  if (err.name === "UnrecoverableError") return !err.message.startsWith(ZERO_ITEMS);
+  if (err.name === "UnrecoverableError") return ![ZERO_ITEMS, FETCH_REFUSED].some((x) => err.message.startsWith(x));
   return (job?.attemptsMade ?? 0) >= (job?.opts?.attempts ?? 3);
 }
 
@@ -147,7 +164,7 @@ export async function registerSourceSchedules(
   const attempt = async (key: string, fn: () => Promise<unknown>) => {
     try { await fn(); } catch (e) { failed.push({ key, error: (e as Error).message }); }
   };
-  adapters = adapters.filter((a) => !a.importOnly); // a scheduler left from before is removed below
+  adapters = adapters.filter((a) => !a.importOnly && !a.manualOnly); // a scheduler left from before is removed below
   for (const a of adapters) {
     const key = `${SCHEDULER_PREFIX}${a.id}`;
     await attempt(key, () => queue.upsertJobScheduler(key, { pattern: a.cadence }, { name: "run", data: { adapterId: a.id } }));

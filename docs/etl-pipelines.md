@@ -32,7 +32,7 @@ The worker runs separately from the API: `npm run worker -w backend` (compose se
 
 ## 2. Adapters
 
-Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `sansad-ls` (Story 8.11, below), `hand-entry` (Story 9.2, import-only, below) and `wikidata-offices` (Story 5.4: 11 national offices, incl. both Leaders of the Opposition since 9.2; since 9.3 also the 31 CMs and 36 Governors/LGs/Administrators. An open statement that starts before another known term of its Office goes to review as `later_holder`, and so does an open one that is not the latest. Wikidata lags on Governors by months, so hand entries fill the gap; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). `myneta` (Story 5.6) is registered but **locked** (below). `india-code` (Story 5.9, below). Stories 5.8 and 5.11 add `prs-bills` and `sci-judgments`.
+Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `sansad-ls` (Story 8.11, below), `hand-entry` (Story 9.2, import-only, below) and `wikidata-offices` (Story 5.4: 11 national offices, incl. both Leaders of the Opposition since 9.2; since 9.3 also the 31 CMs and 36 Governors/LGs/Administrators. An open statement that starts before another known term of its Office goes to review as `later_holder`, and so does an open one that is not the latest. Wikidata lags on Governors by months, so hand entries fill the gap; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). `myneta` (Story 5.6) is registered but **locked** (below). `india-code` (Story 5.9, below) is registered but **manual only** (no schedule). Stories 5.8 and 5.11 add `prs-bills` and `sci-judgments`.
 Media ingestion (profile photos, logos) is separate: queue `image-ingest`, on demand.
 
 ---
@@ -176,18 +176,28 @@ Runs daily (05:15). Source: PRS Legislative Research's Bill Track (`prsindia.org
 
 **Possible duplicates** (`lookalikes()` in `match.ts`, all adapters): a new person waits for review when a stored person has the same name, a similar name with the same birth date, State or Constituency, or initials that agree ("J.P. Nadda": two in any State, one in the same State). This is checked when the run proposes the person, before a spot-check is drawn, and again when the change is approved, because another import can store the same person in between. A change sent back that way shows the stored person; approving it again means "a new person". People who already have another id in the same system are skipped, unless the name is the same.
 
-### `india-code`: new Central Acts (Story 5.9) {#india-code}
+### `india-code`: new Central Acts (Story 5.9), MANUAL ONLY {#india-code}
 
-Runs weekly (Monday 05:15): the India Code Central Acts listing, newest 20 first (`LISTING_URL`), then each row's item page. `fetch()` reduces an item page to `{ handle, title, number, enactedOn, year, longTitle }` (doc `act:<handle>`); the listing doc keeps its rows for the zero-items check.
+**No schedule.** The parser has never been checked against real India Code pages, so the adapter is `manualOnly`: the worker registers no job scheduler for it (and removes one left from before). A run happens only when queued by hand: `docker compose -f docker-compose.vm.yml run --rm --no-deps worker npx tsx scripts/source-job.ts run india-code`.
 
-- One `act` create per Act not stored yet: not when its India Code id (`ExternalId` `act` / `india-code` / handle) exists, nor when an Act with the same normalized title and year exists.
-- Bill link: `after.billId` is the one Bill with `actId` null whose normalized title (`normTitle`: no "the", no trailing year, "bill" read as "act", no punctuation) equals the Act's and whose title year is not after the Act's year; none or several gives `null`. The applier refuses a Bill that is gone or already linked.
-- AI summary (section 4c): `ai: [{ kind: "act", field: "summary", text: title + Long Title }]`, so every Act waits for review (`ai_review`).
-- Rules: `no_title`, `no_enacted`, `year_mismatch` (`year` ≠ the year of `enactedOn`).
-- Applier `act`: creates the Act (`summary` null while pending), saves the India Code id and links the Bill. Undo deletes the Act, unlinks the Bill and removes the id.
-- Page: `/acts` reads `GET /api/views/acts` (`limit` ≤ 100, `offset`), with each Act's source link and last-updated date from its latest `DataProvenance` row. `Act` is a Fact entity (hideable, Story 8.5).
+- **Listing.** The India Code Central Acts listing, newest first, 20 a page (`LISTING_URL`, `&offset=` per page). Pages are read back until a page holds a row this feed already knows (mapped, or proposed and not failed), at most `MAX_PAGES` (5, so 100 Acts). Each listing page is a doc `listing:<n>` (rows only, for the zero-items check).
+- **Item pages.** For each new row (and each mapped Act still without a summary) the item page is read and reduced to `{ handle, title, number, enactedOn, year, longTitle[, refresh] }` (doc `act:<handle>`). A failing item page is skipped and logged; if more than half of the item pages read fail, the run fails. A robots refusal, or a 429/503 with `Retry-After`, stops the run.
+- **Year.** The item page's Act Year, else the short title's trailing year, else the year of the enactment date.
+- **New Act.** One `act` create per Act not stored yet: not when its India Code id (`ExternalId` `act` / `india-code` / handle) exists, nor when an Act with the same normalized title and year exists. When the year is unknown the title check is skipped and the Act goes to review (`no_year`).
+- **Bill link.** `after.billId` (and `after.billTitle`, for the reviewer) is the one Bill with `actId` null, a status that is not lapsed, withdrawn or negatived, the same normalized title (`normTitle`: no "the", no trailing year, "bill" read as "act", no punctuation) and a title year equal to the Act's year or the year before. A Bill title without a year, several candidates or none gives `null`.
+- **AI summary** (section 4c): `ai: [{ kind: "act", field: "summary", text: title + Long Title }]`, so every Act waits for review (`ai_review`). An item page without a Long Title gets no AI request and the check `no_long_title` instead.
+- **Summary later.** A mapped Act with a null summary (approved before the AI filled it) gets a summary-only `update` (`after: { label: <title>, summary }`, with the same AI request), once per change of its page doc. The applier writes only a missing summary, never replaces one; undo sets it back to null.
+- **Rules:** `no_title`, `no_enacted`, `no_year`, `year_mismatch` (`year` ≠ the year of `enactedOn`), `no_long_title`.
+- **Applier `act`.** Create: checks `enactedOn` is a real date, takes a numeric-string year, refuses a duplicate (India Code id or same title and year stored meanwhile), saves the id, links the Bill only while it is still unlinked. A whitespace-only summary is stored as null, in the proposal too. Undo deletes the Act, unlinks only the Bill that create linked and removes the id.
+- **Page.** `/acts` reads `GET /api/views/acts` (`limit` ≤ 100, `offset`), with each Act's source link and last-updated date from its latest `DataProvenance` row. `Act` is a Fact entity (hideable, Story 8.5); hiding its title, year or enactment date hides the whole Act.
 - Source row `india-code` (migration `20261218192000_act_summary_india_code`, `permissionStatus: "open"`, no licence text).
-- **Not yet checked against the live site.** On 2026-12-18 `indiacode.nic.in` redirected to `indiacode.gov.in`, whose `robots.txt` answered HTTP 500. `httpGet` reads that as "disallow all", so the run fails with a robots refusal until the site answers. The fixtures (`adapters/__fixtures__/india-code/`) are hand-written from the DSpace layout. Once robots.txt answers, fetch the listing and one item page by hand, compare them with the fixtures and fix `LISTING_URL`, `listingOf` or `actPageOf`.
+
+**To re-enable the schedule** (owner):
+
+1. On 2026-12-18 `indiacode.nic.in` redirected to `indiacode.gov.in`, whose `robots.txt` answered HTTP 500. `httpGet` reads that as "disallow all" (a run fails as `updater.fetch-refused`, section 4). Wait until `curl -sI https://indiacode.gov.in/robots.txt` answers 200 or 404, and check that it allows the listing and `/handle/` paths.
+2. Fetch the listing (`LISTING_URL`, then with `&offset=20`) and one item page by hand. Compare them with the hand-written fixtures in `backend/src/lib/updater/adapters/__fixtures__/india-code/`, replace the fixtures with the real pages and fix `LISTING_URL`, `listingOf` or `actPageOf` until `india-code.test.ts` passes. Check nested tables on the item page: `actPageOf` takes the first cell whose text is exactly the label.
+3. Queue one run by hand (above) and review the proposals.
+4. Remove `manualOnly: true` from `adapters/india-code.ts`. The worker registers the weekly schedule (`15 5 * * 1`) at its next start.
 
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 
@@ -213,6 +223,7 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 | The Review Queue has `REVIEW_QUEUE_PAUSE_AT` (default 50) or more open items and the adapter is marked `expansion: true` | the scheduled job finishes as `{ status: "paused", openReview }` without a run and logs it; other adapters and imports are never paused |
 | The adapter needs permission (`requiresPermission`, Story 5.6) and its Source row is missing or not `granted` | the job finishes as `{ status: "locked", reason }` without a run, logged as a warning; no request is sent; an import job's file is still deleted |
 | An import job whose file is gone (e.g. requeued by hand) | fails at once, `dlq` + alert: upload the file again |
+| The Source refuses the fetch: robots.txt disallows it (a robots.txt answering 5xx or 401/403 counts), or HTTP 401/403/451 (Story 5.9, `fetchRefused` in `worker/source-sync.ts`) | fails at once, no retry, no `dlq` alert; one open warning `AlertEvent` `updater.fetch-refused` per adapter (resolve it once the Source answers) |
 | Worker killed mid-run | the next run of that adapter closes the stale run and its unapplied proposals (`run interrupted`) |
 | A schedule cannot be registered | the other adapters still register; `AlertEvent` `updater.schedule` |
 | A proposal does not match its adapter's strict `schema` (Story 8.7) | run failed, nothing stored, no retry (the same output fails the same way): straight to `dlq`, which raises the alert; the error names the field path, never the value |

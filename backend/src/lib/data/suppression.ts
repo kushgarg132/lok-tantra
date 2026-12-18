@@ -32,6 +32,7 @@ const EMPTY: ReadonlySet<string> = new Set();
 const WHOLE_ROW_ANY = new Set(["id", "name", "title"]);
 const WHOLE_ROW_FIELDS: Partial<Record<FactEntity, ReadonlySet<string>>> = {
   Tenure: new Set(["startDate", "endDate", "personId", "positionId"]),
+  Act: new Set(["enactedOn", "year", "title"]), // Story 5.9: the acts view formats and sorts by them
 };
 export const wholeRow = (e: string, field: string) => WHOLE_ROW_ANY.has(field) || !!WHOLE_ROW_FIELDS[e as FactEntity]?.has(field);
 // A hidden field also hides the columns that carry the same value, and a hidden foreign key `<x>Id` hides the

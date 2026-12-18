@@ -1,6 +1,6 @@
 # Story 5.9: Acts Feed
 
-Status: review
+Status: done
 
 ## Story
 
@@ -64,6 +64,34 @@ Claude Opus 5.5 (claude-opus-5-5)
 - Not done (owner call): `/acts` is not in the main navigation; the review screen's entity-type filter (`UpdateReview.tsx` `ENTITY_TYPES`) does not list `act` (the queue still shows the rows); the worker's legacy `INDIA_CODE_API` health probe still points at `api.indiacode.nic.in`.
 - Checks: `npm test -w backend` 1379 passed / 27 skipped; `npm run typecheck -w backend` and `-w frontend` clean; `npm test -w frontend` 288 passed; `check:boundaries` ok; `next build --webpack` ok (`ƒ /acts`).
 
+### Review Findings (2026-12-18)
+
+**Decision (owner default):** the parser was never checked against real India Code pages (robots.txt answered 500). `india-code` is taken off the weekly schedule (`manualOnly`: no job scheduler, a run only through `scripts/source-job.ts run india-code`). `docs/etl-pipelines.md#india-code` says how to check the parser against real pages and re-enable the schedule.
+
+- [x] [Review][Patch] A hidden `Act.enactedOn` or `Act.year` 500'd the view: `Act: enactedOn, year, title` added to `WHOLE_ROW_FIELDS`; contract test for a field-hidden Act.
+- [x] [Review][Patch] Bill link: only a Bill whose title year is the Act year or the year before; a yearless Bill title is ambiguous (no link); lapsed, withdrawn or negatived Bills skipped; `after.billTitle` shown to the reviewer (an input key, not stored).
+- [x] [Review][Patch] Year: falls back to the UTC year of `enactedOn`; the applier takes a numeric-string year; a null year is `no_year`, not `year_mismatch`; the title duplicate check is skipped when the year is unknown (the Act goes to review).
+- [x] [Review][Patch] Robots refusals and HTTP 401/403/451 no longer burn retries or raise a dlq alert each run: `UnrecoverableError` with prefix `fetch-refused:` and one open `updater.fetch-refused` warning per adapter (generic, `worker/source-sync.ts`; shared `alertOnce` with zero-items). Tested.
+- [x] [Review][Patch] More than half the item pages failing (or all of them) fails the run.
+- [x] [Review][Patch] Paging: listing pages read back until a page holds a known row (mapped or proposed), at most `MAX_PAGES` = 5 (100 Acts); docs `listing:<n>`.
+- [x] [Review][Patch] Duplicates at apply: the applier re-checks the India Code id and title + year before `act.create`.
+- [x] [Review][Patch] Bill link race: `bill.updateMany({ where: { id, actId: null } })`, count 0 fails the apply.
+- [x] [Review][Patch] Undo unlinks only the Bill the original create linked (`after.billId` of the undone proposal).
+- [x] [Review][Patch] Summary later: a mapped Act with a null summary is read again (`refresh` doc) and gets a summary-only `update` (`after: { label, summary }`, same AI request, reviewed). The applier writes only a missing summary; undo sets it back to null. Limit: after a rejected or failed summary update, the next one comes only when the item page changes.
+- [x] [Review][Patch] Dates: `isoDate` and the applier use the round-trip check (`day()`), so 31-Feb is refused.
+- [x] [Review][Patch] A whitespace-only summary becomes null in the DB and in the proposal's `after`, so undo's comparison holds.
+- [x] [Review][Patch] Bounded queries in parse: Acts by year (`take` 500), Bills by title year (`endsWith`, `take` 200); fetch's lookups are by the page's handles.
+- [x] [Review][Patch] No Long Title: no AI request from the short title alone; the create goes to review with `no_long_title`.
+
+Dismissed: the migration's `ON CONFLICT ("name")` safety (the unique name index exists; verified on a throwaway Postgres in 5.6); DSpace nested-table parsing (re-checked against real pages before the schedule is re-enabled, per the Decision).
+
+Checks after the patches: `npm test -w backend` 1385 passed / 27 skipped; `npm run typecheck -w backend` clean. Frontend and migration unchanged.
+
+### Change Log
+
+- 2026-12-18: Story created and implemented (india-code feed, Act applier and rules, `/api/views/acts`, `/acts`).
+- 2026-12-18: Review patches applied (14); feed made manual-only (owner default decision); status done.
+
 ### File List
 
 - backend/prisma/schema.prisma
@@ -80,6 +108,9 @@ Claude Opus 5.5 (claude-opus-5-5)
 - backend/src/lib/updater/apply/index.ts
 - backend/src/lib/updater/rules/act.ts
 - backend/src/lib/updater/rules/index.ts
+- backend/src/lib/updater/types.ts
+- backend/src/worker/source-sync.ts
+- backend/src/worker/__tests__/source-sync.test.ts
 - backend/src/lib/updater/__tests__/fake-prisma.ts
 - backend/src/lib/data/acts.ts
 - backend/src/lib/data/suppression.ts

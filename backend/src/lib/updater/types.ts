@@ -70,6 +70,8 @@ export interface SourceAdapter {
   cadence: string;
   /** Takes manual imports only: no scheduled run is registered (hand-entry, Story 9.2). */
   importOnly?: boolean;
+  /** No scheduled run: queued by hand only (`scripts/source-job.ts run <id>`), e.g. a parser not yet checked against live pages (Story 5.9). */
+  manualOnly?: boolean;
   /** Strict Zod schema of what parse() returns; the runner rejects any proposal outside it (Story 8.7, D17). */
   schema: z.ZodTypeAny;
   /** Top-level `after` keys holding free text: not scanned by the privacy test, always passed through redactPII() (Story 8.7). */
