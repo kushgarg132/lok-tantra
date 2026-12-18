@@ -70,7 +70,7 @@ development_status:
   2-4-accountability-data: done
   epic-2-retrospective: optional
 
-  epic-3: in-progress
+  epic-3: done
   3-1-continuous-scrub-performance-spike: done
   3-2-client-side-tenure-resolver: done
   3-3-time-travel-scrubber-party-tag-palette: done
@@ -78,8 +78,8 @@ development_status:
   3-5-scrub-in-progress-edge-states: done
   epic-3-retrospective: optional
 
-  epic-4: backlog
-  4-1-graph-search-api: backlog
+  epic-4: in-progress
+  4-1-graph-search-api: ready-for-dev
   4-2-search-overlay-ui: backlog
   4-3-responsive-scale-up-hover-enhancement: backlog
   epic-4-retrospective: optional
