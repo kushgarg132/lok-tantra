@@ -1,6 +1,6 @@
 # Story 5.6: Accountability Feed (MyNeta)
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-18 from epics.md Epic 5 (Story 5.6), FR-5, CV-NFR-13, CV-FR-10, architecture.md (D34 adapters, licensing), Story 2.4 (stored shapes), Story 8.7 (adapter contract, privacy test), Story 8.16 (closest adapter: weekly, person-keyed), Story 10.10 (Affidavits feed, which inherits this parse path), docs/etl-pipelines.md and the updater code. -->
 
@@ -133,6 +133,24 @@ Claude Opus 5.5 (claude-opus-5-5)
 - **Limits.** One `myneta` id per person (applier rule): the next election needs re-mapping (Epic 10), and a person on two lists fails to map the second. RS matching by name + State code is what `matchPerson` allows; the Parliament adapters ask for more, the AC asks for the exact rules.
 - Checks: `npm test -w backend` 1287 passed / 27 skipped (95 files, 5 skipped); `npm run typecheck -w backend` clean. Frontend not touched.
 
+### Review Findings (2026-12-18)
+
+- [x] [Review][Patch] Privacy: MyNeta's free-text "other details" column dropped entirely (it can name complainants, victims, co-accused; IPC 228A). A case line keeps only IPC/BNS section numbers and the charged/convicted status; this also ends `redactPII` wiping whole lines (address words, 6-digit FIR numbers) [backend/src/lib/updater/adapters/myneta.ts `pageOf`, `summary`]
+- [x] [Review][Patch] Doc bodies from `pageOf` / `winnersOf` keep only stored fields (winners: id, name, seat), so no free text or PII sits in snapshots; test on the PII fixture's bodies [myneta.ts; myneta.test.ts]
+- [x] [Review][Patch] Winners-list proposals are mapping-only (hint, empty `after`): a list row can never erase or overwrite a stored record; the record comes only from the candidate page [myneta.ts schema union, parse]
+- [x] [Review][Patch] Every proposal that would create a new `myneta` ExternalId goes to NEEDS_REVIEW (`SourceAdapter.reviewNewIds`, failed check `new_mapping` in `run.ts`), not only on the first run; an RS winner whose State does not resolve gets a name-only hint and stays `unmatched` [run.ts, types.ts, myneta.ts]
+- [x] [Review][Patch] AC 3 after matching: the person applier refuses (non-undo) an `assets` / `criminalCases` record whose `affidavitYear` is below the stored one [apply/person.ts `checkAccountability`]
+- [x] [Review][Patch] New rule `cases_mismatch`: case lines ≠ declared count → review [rules/person.ts]
+- [x] [Review][Patch] Proposal identity ignores nested `fetchedAt` (`identity()` in `proposalKey`), so a changed page re-proposes neither a rejected nor an open record; tested, and a mutation (identity removed) fails the test [run.ts]
+- [x] [Review][Patch] Per-page resilience: a failing candidate page (404, 5xx, size limit) is skipped and logged by key; 429/503 with Retry-After or a robots refusal rethrows; `permissionLock` re-checked between lists and every 50 pages, the run stops and uses nothing when revoked [myneta.ts `fetch`]
+- [x] [Review][Patch] Migration `ON CONFLICT ("name") DO NOTHING` (edited in place: not deployed) [20261218170000_myneta_source]
+- [x] [Review][Patch] Stale-data alert and freshness view leave out Sources with `permissionStatus: "pending"` [lib/observability/alert-engine.ts, freshness.ts; __tests__/locked-sources.test.ts]
+- [x] [Review][Patch] `ADR_MYNETA` removed from `SOURCE_PROBE_URLS`; `POST /api/admin/scrapers/ADR_MYNETA/run` answers 400 "Source locked" without queueing [worker/index.ts, routes/admin.ts]
+- [x] [Review][Patch] Checked `checkAccountability` against other producers: no other adapter (hand-entry included) proposes `assets` / `criminalCases`, and review edits cannot change object fields, so the check stays general; undo is exempt, so legacy shapes can still be restored
+- Dismissed: one person with two myneta ids (the applier already refuses a second id); migration INSERT safety (verified on a throwaway Postgres, unique name index exists, no updatedAt).
+
+After the patches: `npm test -w backend` 1297 passed / 27 skipped (96 files, 5 skipped); `npm run typecheck -w backend` clean.
+
 ### File List
 
 - `backend/prisma/migrations/20261218170000_myneta_source/migration.sql` (new)
@@ -150,8 +168,10 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `backend/src/lib/updater/__tests__/rules.test.ts`
 - `backend/src/lib/updater/adapters/__tests__/privacy-allowlist.test.ts`
 - `docs/etl-pipelines.md`
+- Review patches: `backend/src/lib/updater/run.ts`, `backend/src/lib/observability/alert-engine.ts`, `backend/src/lib/observability/freshness.ts`, `backend/src/lib/observability/__tests__/locked-sources.test.ts` (new), `backend/src/worker/index.ts`, `backend/src/routes/admin.ts`, `backend/src/routes/__tests__/admin.test.ts`
 
 ## Change Log
 
 - 2026-12-18: story created (in-progress), owner decision "build it locked" recorded.
 - 2026-12-18: implemented (adapter `myneta`, permission lock, `affidavit_older`, applier shape check, Source migration, docs); status review.
+- 2026-12-18: code review patches applied (privacy, mapping-only lists, new-id review, applier year check, cases_mismatch, fetchedAt-free identity, page resilience, migration DO NOTHING, lock gaps in observability and manual sync); status done.
