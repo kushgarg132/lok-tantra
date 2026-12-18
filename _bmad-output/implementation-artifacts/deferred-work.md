@@ -275,3 +275,9 @@
 - An accepted error report leaves every admin view; 13.6 needs a list of accepted reports still to be entered by hand.
 - Review Queue card for `kind: error_report`: hide Edit, label Approve "Accept", hide an empty source link, add `Person` (PascalCase) to the entity filter (13.5/13.6).
 - Reports store `entityType` PascalCase (`Person`), feed proposals lowercase: 13.6's per-party counts must read both.
+
+## Deferred from: code review of 13-7-legal-pages-and-notices (2026-12-18)
+
+- Launch prerequisite (13.10): on-demand revalidation. A suppression write must clear cached pages (secret-guarded revalidate route on the frontend, called by `suppression-admin.ts`); TTLs alone leave a page nobody opens with one stale render on its next visit.
+- Launch prerequisite (13.10): Story 12.7 (stored Ask answers refreshed on a hide); the takedown text says shared answers are updated separately until then.
+- Coverage pages' Cache-Control is chosen at build; a middleware `private, no-store` while `COVERAGE_PUBLIC` is off would make it follow the runtime flag.

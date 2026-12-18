@@ -1,6 +1,6 @@
 # Story 13.7: Legal Pages and Notices
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-18 from epics.md Part II (Story 13.7), architecture.md Part II (D22, V3), CV-PRD (prd-lok-tantra-2026-12-16) CV-FR-20, §6.1, §6.2, CV-NFR-10/11 (epics.md requirements list), Story 8.6 (Admin Hide, noticeRef), and a read of frontend/next.config.mjs, frontend/src/lib/api/{server,coverage}.ts, lib/api/__tests__/fact-revalidate.test.ts, components/shell/AppShell.tsx, BottomNav.tsx, lib/i18n.ts, messages/en.json, app/me/page.tsx, components/coverage/PlaceTemplate.tsx, backend routes auth.ts / admin-suppressions.ts and prisma models User, AuditLog, AnswerCard, Suppression on 2026-12-18. Depends on 8.6 (done). Story 13.10 (launch gate) needs this story's written legal sign-off. -->
 
@@ -47,6 +47,22 @@ so that LokTantra can name real people safely.
 - [x] Task 6: Tests and checks
   - [x] 6.1 Render tests (`renderToStaticMarkup`, node): each page renders its h1 and sections; Privacy and Takedown show the pending text without the env var and a `mailto:` with it; Takedown text says 10 minutes; no `@` address appears in any page without the env; footer has the three links; `grievanceEmail` rejects junk.
   - [x] 6.2 `npm test -w frontend`, `typecheck`, `check:boundaries`, `next build --webpack` green.
+
+### Review Findings (2026-12-18)
+
+- [x] [Review][Patch] The 480 + 120 sum missed that `unstable_cache` serves an expired entry once more, so the CDN can store one last stale render (worst case about 720 s): `FACT_REVALIDATE` 360, test asserts `FACT_REVALIDATE + 2 × (s-maxage + swr) ≤ 600` [server.ts, cache-headers.test.ts] (blind+edge)
+- [x] [Review][Patch] The read-only Fact APIs (`/api/parties|timeline|institutions|judiciary`) kept `s-maxage=300, stale-while-revalidate=3600`: now `FACT_CACHE`; the dead `graph/:path*` part (never matched) removed [next.config.mjs] (blind+edge)
+- [x] [Review][Patch] The takedown page and runbook said Ask drops a hidden field at once; stored answers do not until Story 12.7: the text now says shared answers are updated separately [en.json, deployment.md, CLAUDE.md] (blind+edge)
+- [x] [Review][Patch] The coverage header rule covered `p|place|me` only: now every `COVERAGE_PAGES` entry (`o`, `groups` added); `COVERAGE_PAGES` exported and a test keeps the two lists equal [next.config.mjs, flags.ts] (edge)
+- [x] [Review][Patch] Legal text went live from every footer before the owner's sign-off, Terms saying "By using the site you accept them": a Draft note on each legal page, that sentence removed [LegalPage.tsx, en.json] (blind)
+- [x] [Review][Patch] Privacy draft understated what is handled: Google's sign-in cookies, the user agent in the security log, hosting request logs, and questions sent to the AI provider when AI answers are on [en.json] (blind+edge)
+- [x] [Review][Patch] Stale "10 min" comment [bureaucracy/page.tsx] (edge)
+- [ ] [Review][Defer] Hard bound: a page nobody opens keeps its expired data entry, and its next visit gets one stale render however late; and stored Ask answers are not refreshed on a hide. Story 13.10 needs on-demand revalidation (a suppression write calls a secret-guarded revalidate route) and Story 12.7 before launch (blind+edge)
+- [ ] [Review][Defer] The coverage header is chosen at build, the page's access check per request; a runtime flag different from the build's could cache an admin page. Low on Vercel (env snapshotted per deployment); a middleware `no-store` when the flag is off would close it (edge)
+
+Owner actions: set `NEXT_PUBLIC_GRIEVANCE_EMAIL` in Vercel and redeploy (until then privacy and takedown have no channel); review the legal text before 13.10.
+
+Dismissed: footer padding hiding Power Explorer controls on mobile (the canvas height already subtracts the bars; no page has its own sticky bottom element); relatives' names (5.6 keeps no relative's name; affidavit data stores none).
 
 ## Dev Notes
 
@@ -111,3 +127,4 @@ claude-opus-5-5
 - frontend/src/lib/api/__tests__/cache-headers.test.ts (new)
 - frontend/src/lib/api/__tests__/coverage.test.ts
 - frontend/src/lib/api/__tests__/fact-revalidate.test.ts
+- 2026-12-18: Code review: 7 patches applied, 2 deferred (13.10 / 12.7), 2 dismissed. Status → done.
