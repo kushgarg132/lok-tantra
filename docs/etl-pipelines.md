@@ -32,7 +32,7 @@ The worker runs separately from the API: `npm run worker -w backend` (compose se
 
 ## 2. Adapters
 
-Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `sansad-ls` (Story 8.11, below), `hand-entry` (Story 9.2, import-only, below) and `wikidata-offices` (Story 5.4: 11 national offices, incl. both Leaders of the Opposition since 9.2; since 9.3 also the 31 CMs and 36 Governors/LGs/Administrators. An open statement that starts before another known term of its Office goes to review as `later_holder`, and so does an open one that is not the latest. Wikidata lags on Governors by months, so hand entries fill the gap; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). `myneta` (Story 5.6) is registered but **locked** (below). Stories 5.7–5.11 add `prs-bills`, `india-code`, `eci-results` and `sci-judgments`.
+Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `sansad-ls` (Story 8.11, below), `hand-entry` (Story 9.2, import-only, below) and `wikidata-offices` (Story 5.4: 11 national offices, incl. both Leaders of the Opposition since 9.2; since 9.3 also the 31 CMs and 36 Governors/LGs/Administrators. An open statement that starts before another known term of its Office goes to review as `later_holder`, and so does an open one that is not the latest. Wikidata lags on Governors by months, so hand entries fill the gap; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). `myneta` (Story 5.6) is registered but **locked** (below). `india-code` (Story 5.9, below). Stories 5.8 and 5.11 add `prs-bills` and `sci-judgments`.
 Media ingestion (profile photos, logos) is separate: queue `image-ingest`, on demand.
 
 ---
@@ -152,6 +152,19 @@ For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman af
 **Matching by name** in the three Parliament adapters needs a birth date or Constituency that agrees, or for the Rajya Sabha a person already known from that House. A match by name and State only waits for review (`exists`).
 
 **Possible duplicates** (`lookalikes()` in `match.ts`, all adapters): a new person waits for review when a stored person has the same name, a similar name with the same birth date, State or Constituency, or initials that agree ("J.P. Nadda": two in any State, one in the same State). This is checked when the run proposes the person, before a spot-check is drawn, and again when the change is approved, because another import can store the same person in between. A change sent back that way shows the stored person; approving it again means "a new person". People who already have another id in the same system are skipped, unless the name is the same.
+
+### `india-code`: new Central Acts (Story 5.9) {#india-code}
+
+Runs weekly (Monday 05:15): the India Code Central Acts listing, newest 20 first (`LISTING_URL`), then each row's item page. `fetch()` reduces an item page to `{ handle, title, number, enactedOn, year, longTitle }` (doc `act:<handle>`); the listing doc keeps its rows for the zero-items check.
+
+- One `act` create per Act not stored yet: not when its India Code id (`ExternalId` `act` / `india-code` / handle) exists, nor when an Act with the same normalized title and year exists.
+- Bill link: `after.billId` is the one Bill with `actId` null whose normalized title (`normTitle`: no "the", no trailing year, "bill" read as "act", no punctuation) equals the Act's and whose title year is not after the Act's year; none or several gives `null`. The applier refuses a Bill that is gone or already linked.
+- AI summary (section 4c): `ai: [{ kind: "act", field: "summary", text: title + Long Title }]`, so every Act waits for review (`ai_review`).
+- Rules: `no_title`, `no_enacted`, `year_mismatch` (`year` ≠ the year of `enactedOn`).
+- Applier `act`: creates the Act (`summary` null while pending), saves the India Code id and links the Bill. Undo deletes the Act, unlinks the Bill and removes the id.
+- Page: `/acts` reads `GET /api/views/acts` (`limit` ≤ 100, `offset`), with each Act's source link and last-updated date from its latest `DataProvenance` row. `Act` is a Fact entity (hideable, Story 8.5).
+- Source row `india-code` (migration `20261218192000_act_summary_india_code`, `permissionStatus: "open"`, no licence text).
+- **Not yet checked against the live site.** On 2026-12-18 `indiacode.nic.in` redirected to `indiacode.gov.in`, whose `robots.txt` answered HTTP 500. `httpGet` reads that as "disallow all", so the run fails with a robots refusal until the site answers. The fixtures (`adapters/__fixtures__/india-code/`) are hand-written from the DSpace layout. Once robots.txt answers, fetch the listing and one item page by hand, compare them with the fixtures and fix `LISTING_URL`, `listingOf` or `actPageOf`.
 
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 
