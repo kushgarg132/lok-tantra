@@ -134,6 +134,12 @@ $C backend npx tsx scripts/source-job.ts run wikidata-offices        # now, not 
 $C -v $PWD/entry.json:/tmp/entry.json:ro backend npx tsx scripts/source-job.ts import hand-entry /tmp/entry.json <document url>
 ```
 
+Story 9.3 uses the same three steps: `seed-external-ids` (67 CM, Governor, LG and Administrator QIDs, and 24 seeded people), then a feed run, then the hand entries for the holders Wikidata lacks. Re-run `seed-offices` first on a fresh DB, or `seed-external-ids` stops at the first missing State Office.
+
+The feed skips a doc whose content hash is unchanged, so a held tenure on that doc is not re-checked after only the `PERSON_QIDS` mapping changed. To force that one doc to be re-parsed on the next run, delete its `SourceSnapshot` row (`source = 'wikidata-offices'`, `key = <office QID>`). The row is only a cache.
+
+A run makes about 80 SPARQL calls. The Wikidata Query Service may answer 429 or time out after heavy use. The job retries 3 times (it honours Retry-After), and the run every 6 h catches up on its own.
+
 Do not re-run `scripts/seed-neo4j.ts` after `seed-offices` until it filters to Tier A Offices (D16). Without the filter it would put ~330 Offices that have no holder into the Power Explorer.
 
 The `imports` volume (`/data/imports`, `IMPORT_DIR`) is shared by `backend` and `worker`: the API leaves manual import files there and the worker deletes each after its run, and at start sweeps files older than 7 days whose job never ran. It holds nothing worth a backup. Nginx must allow the 20 MB upload: `client_max_body_size 21m` for `/api/admin/imports` in `/etc/nginx/sites-available/loktantra.conf`.
