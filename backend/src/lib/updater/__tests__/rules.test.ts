@@ -20,6 +20,18 @@ describe("person rules", () => {
     expect(validate(prop({ dateOfBirth: "1889-11-14" }), { now })).toEqual([]);
   });
 
+  it("affidavit_older: an assets or cases year below the stored one (Story 5.6)", () => {
+    const extra = { person: new Map([["p1", { assets: 2024, criminalCases: 2024 }]]) };
+    const cases = { count: 0, cases: [], affidavitYear: 2019, sourceUrl: null, fetchedAt: "2026-12-01" };
+    const check = (after: Record<string, unknown>, entityId = "p1") => validate({ ...prop(after), entityId }, { now, extra });
+    expect(check({ assets })).toEqual([]);
+    expect(check({ assets: { ...assets, affidavitYear: 2025 } })).toEqual([]);
+    expect(check({ criminalCases: cases })).toEqual(["affidavit_older"]);
+    expect(check({ assets: { ...assets, affidavitYear: 2019 } })).toEqual(["affidavit_older"]);
+    expect(check({ criminalCases: cases }, "p2")).toEqual([]); // nothing stored
+    expect(validate(prop({ criminalCases: cases }), { now, extra })).toEqual([]); // no id yet: run.ts matches it later
+  });
+
   it("Lok Sabha numbers are whole, in range, sorted and not repeated", () => {
     const check = (lokSabhaTerms: unknown) => validate(prop({ lokSabhaTerms }), { now });
     expect([check([1, 5, 18]), check([0]), check([5, 5]), check([5, 1]), check(["5"]), check("5")])

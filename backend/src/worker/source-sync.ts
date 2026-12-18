@@ -6,6 +6,7 @@ import { withJobInstrumentation } from "@/lib/observability/instrumentation";
 import { createLogger } from "@/lib/observability/logger";
 import { ADAPTERS } from "@/lib/updater/adapters";
 import { buildDoc, removeUpload, sweepUploads, uploadPath, type ImportJob } from "@/lib/updater/import";
+import { permissionLock } from "@/lib/updater/permission";
 import { HELD_RULE, openReviewCount, raiseReviewAlerts } from "@/lib/updater/review";
 import { runAdapter, ZeroItemsError } from "@/lib/updater/run";
 import { AdapterSchemaError } from "@/lib/updater/contract";
@@ -85,6 +86,14 @@ async function processImport(job: SyncJob, adapter: SourceAdapter, deps: SourceS
 }
 
 async function processRun(job: SyncJob, adapter: SourceAdapter, run: () => ReturnType<typeof runAdapter>) {
+  if (adapter.requiresPermission) {
+    // CV-NFR-13 (Story 5.6): no request and no run until the publisher's permission is recorded; an import is bulk use too.
+    const reason = await permissionLock(adapter.id);
+    if (reason) {
+      log.warn("adapter locked: no permission recorded", { adapterId: adapter.id, job: job.name ?? "run", reason });
+      return { status: "locked" as const, reason };
+    }
+  }
   try {
     return await withJobInstrumentation(
       async () => {

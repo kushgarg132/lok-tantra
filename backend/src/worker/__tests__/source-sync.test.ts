@@ -4,14 +4,15 @@ import { tmpdir } from "os";
 import { dirname, join } from "path";
 import { UnrecoverableError } from "bullmq";
 
-const { alertCreate, alertFind, instrument, openCount } = vi.hoisted(() => ({
+const { alertCreate, alertFind, instrument, openCount, sourceFind } = vi.hoisted(() => ({
   openCount: vi.fn(),
+  sourceFind: vi.fn(),
   alertCreate: vi.fn(),
   alertFind: vi.fn(),
   instrument: vi.fn(async (fn: () => Promise<unknown>, _opts: unknown) => fn()),
 }));
 vi.mock("@/lib/etl/queue", () => ({ redisConnection: {} }));
-vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate, findFirst: alertFind }, changeProposal: { count: openCount } } }));
+vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate, findFirst: alertFind }, changeProposal: { count: openCount }, source: { findUnique: sourceFind } } }));
 vi.mock("@/lib/observability/instrumentation", () => ({ withJobInstrumentation: instrument }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
@@ -192,6 +193,32 @@ describe("expansion pause (CV-NFR-14, Story 8.8)", () => {
   });
 });
 
+describe("permission lock (CV-NFR-13, Story 5.6)", () => {
+  const locked = { ...a, requiresPermission: true };
+  const go = (adapter: typeof a) => {
+    const run = vi.fn().mockResolvedValue(result);
+    return processSourceSync({ id: "j", name: "run", data: { adapterId: "alpha" } }, { adapters: [adapter], runAdapter: run as never, raiseReviewAlerts: async () => {} }).then((r) => ({ r, run }));
+  };
+
+  it("refuses without a run while the Source row is missing, pending or anything but granted", async () => {
+    for (const row of [null, { permissionStatus: "pending" }, { permissionStatus: "unknown" }, { permissionStatus: "open" }]) {
+      sourceFind.mockResolvedValueOnce(row);
+      const { r, run } = await go(locked);
+      expect(r).toMatchObject({ status: "locked", reason: expect.stringContaining("alpha: permission") });
+      expect(run).not.toHaveBeenCalled();
+    }
+    expect(instrument).not.toHaveBeenCalled();
+    expect(sourceFind).toHaveBeenCalledWith({ where: { name: "alpha" }, select: { permissionStatus: true } });
+  });
+
+  it("runs once permission is granted, and never asks for other adapters", async () => {
+    sourceFind.mockResolvedValueOnce({ permissionStatus: "granted" });
+    expect((await go(locked)).run).toHaveBeenCalledTimes(1);
+    expect((await go(a)).run).toHaveBeenCalledTimes(1);
+    expect(sourceFind).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("import jobs (Story 8.8)", () => {
   const importMeta = { fileName: "roster.json", size: 2, sha256: "s", url: "https://example.org/x", key: "k1", uploadedBy: "admin-1" };
   let file: string;
@@ -206,6 +233,14 @@ describe("import jobs (Story 8.8)", () => {
     const exp = { ...a, expansion: true };
     await processSourceSync(job(), deps(run, exp));
     expect(run).toHaveBeenCalledWith(exp, { docs: [{ key: "k1", url: importMeta.url, body: "[]", contentType: "application/json" }], trigger: "import", importMeta });
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("refuses an import of a locked adapter and still deletes the file", async () => {
+    sourceFind.mockResolvedValueOnce({ permissionStatus: "pending" });
+    const run = vi.fn();
+    expect(await processSourceSync(job(), deps(run, { ...a, requiresPermission: true } as typeof a))).toMatchObject({ status: "locked" });
+    expect(run).not.toHaveBeenCalled();
     expect(existsSync(file)).toBe(false);
   });
 
