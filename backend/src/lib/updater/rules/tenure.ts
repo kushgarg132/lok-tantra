@@ -85,7 +85,8 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
     ? await prisma.tenure.findMany({ where: { positionId: { in: positions } }, select: { positionId: true, startDate: true } })
     : [];
   for (const t of stored) later(t.positionId, t.startDate.toISOString().slice(0, 10));
-  for (const p of tenures) if (p.op === "create" && day(p.after.startDate)) later(pos(p), String(p.after.startDate));
+  // A future start (an announced swearing-in, held as start_future) does not make today's holder an older one.
+  for (const p of tenures) if (p.op === "create" && day(p.after.startDate) && day(p.after.startDate)! <= ctx.now) later(pos(p), String(p.after.startDate));
   const openCreates = new Map<string, number>();
   // A statement without start or end is not an open term, just missing data (no_start). Counted at the latest start only (overlap).
   for (const p of tenures) if (p.op === "create" && p.after.endDate == null && day(p.after.startDate) && String(p.after.startDate) === latestStart.get(pos(p))) openCreates.set(pos(p), (openCreates.get(pos(p)) ?? 0) + 1);

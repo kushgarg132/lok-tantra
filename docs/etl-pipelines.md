@@ -118,11 +118,11 @@ For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman af
 - The run guard still applies: more than 3 ends (`endTenure` + `endVacancy`) in one file hold it for review.
 - A check by another Source does not take over a row whose last write was a hand entry. Example: Wikidata still has Azad's statement, but his term keeps the hand-entry Source and document, because its end came from there.
 - The usual rules apply:
-  - A second open holder of an Office is an `overlap` and goes to review.
+  - A second open holder of an Office is an `overlap` and goes to review. An open term that starts before another known term of the Office is a `later_holder` and goes to review (Story 9.3).
   - A future date waits for review.
   - Each change can be undone from the Review Queue.
 - Wikidata never re-opens a term, so an `endTenure` on a term the feed created stays closed.
-- If Wikidata later adds a statement for a term entered by hand, the feed proposes it as a second open term (`overlap`). Reject it in review.
+- If Wikidata later adds a statement for a term entered by hand, the feed proposes it as a second open term (`overlap`, or `later_holder` when it starts earlier). Reject it in review.
 
 **Matching by name** in the three Parliament adapters needs a birth date or Constituency that agrees, or for the Rajya Sabha a person already known from that House. A match by name and State only waits for review (`exists`).
 
@@ -180,7 +180,7 @@ Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the adm
   3. Approve the rest. It goes through the applier, 200 per transaction. One that fails to apply moves to the list as `apply_failed`, with its reason in the note. After an interruption, approve again to take up what is left.
   4. The Applied tab lists the batch with Undo batch. It undoes each bulk-approved change (not the spot-checked ones) with the rules of a single undo, and lists what it could not undo. It answers 409 while a run or another undo of the same source is in progress. Undo tenures before the people they belong to.
   Approve people before their tenures: a tenure needs its person.
-- Resolving a person clears the content hash of that source's `SourceSnapshot` rows and keeps their item counts, so the zero-items check and the row-count hold stay on. The next scheduled run then re-parses every doc, and held `overlap`/`person_pending` tenures are re-checked.
+- Resolving a person clears the content hash of that source's `SourceSnapshot` rows and keeps their item counts, so the zero-items check and the row-count hold stay on. The next scheduled run then re-parses every doc, and held `overlap`/`person_pending`/`later_holder` tenures are re-checked.
 
 Alerts appear in `/admin/observability` → Alerts:
 

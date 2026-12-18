@@ -280,6 +280,15 @@ describe("review patches", () => {
     expect(fake.current.rows("changeProposal").find((p) => p.entityType === "tenure")).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["later_holder"] });
   });
 
+  it("Story 9.3: a statement with a future start (announced, held as start_future) does not hold today's holder as later_holder", async () => {
+    await runAdapter({ ...wikidataOffices, fetch: async () => [custom("Q313383", [
+      bind("S1", "Q19901232", "Droupadi Murmu", { start: "2022-07-25" }), bind("S2", "Q112220939", "Rajiv Kumar", { start: "2099-01-01" }),
+    ])] }, { now });
+    const t = fake.current.rows("changeProposal").filter((p) => p.entityType === "tenure");
+    expect(t.find((p) => (p.after as { personQid: string }).personQid === "Q19901232")).toMatchObject({ status: "AUTO_APPLIED" });
+    expect(t.find((p) => (p.after as { personQid: string }).personQid === "Q112220939")!.failedChecks).toContain("start_future");
+  });
+
   it("Story 9.3: two open statements with the same latest start are an overlap (Tripura-style data error), not one current holder", async () => {
     await runAdapter({ ...wikidataOffices, fetch: async () => [custom("Q313383", [
       bind("S1", "Q19901232", "Droupadi Murmu", { start: "2022-05-15" }), bind("S2", "Q112220939", "Rajiv Kumar", { start: "2022-05-15" }),

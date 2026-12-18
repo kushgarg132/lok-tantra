@@ -19,6 +19,7 @@ const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "l
 const CHECK_LABELS: Record<string, string> = {
   no_start: "No start date", start_future: "Start in the future", close_without_end: "Close without end date",
   end_invalid: "Invalid end date", end_before_start: "Ends before it starts", overlap: "Office already has an open holder",
+  later_holder: "A later holder of this Office is known (add the end date, or reject)",
   person_pending: "Person not yet approved", exists: "Person already exists", possible_duplicate: "Same name as an existing person",
   unmatched: "No matching person", no_hint: "No source id for person", name_empty: "Empty name", dob_invalid: "Invalid date of birth",
   assets_invalid: "Assets data invalid", cases_invalid: "Criminal cases data invalid", after_invalid: "Unreadable source record",
