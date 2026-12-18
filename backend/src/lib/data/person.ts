@@ -76,7 +76,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
         orderBy: [{ startDate: "desc" }, { id: "asc" }],
         select: {
           id: true, startDate: true, endDate: true, startDateApproximate: true, partyName: true, termNo: true,
-          sourceUpdatedAt: true, lastCheckedAt: true, source: { select: SOURCE },
+          sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true, source: { select: SOURCE },
           position: { select: { id: true, title: true, layer: true, tier: true, institution: { select: { id: true, name: true } } } },
         },
       },
@@ -103,7 +103,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
       party: t.partyName, termNo: t.termNo, startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate,
       endDate: t.endDate ? ymd(t.endDate) : null,
       stale: t.endDate === null && age === "flagged", // an ended term does not go out of date
-      provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt),
+      provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt, t.sourceUrl),
     }];
   });
 

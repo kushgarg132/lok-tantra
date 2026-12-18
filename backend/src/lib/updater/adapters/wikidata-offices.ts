@@ -17,6 +17,9 @@ export const OFFICE_QIDS = [
   { qid: "Q3522413",  title: "Chief Election Commissioner of India",     institution: "eci" },
   { qid: "Q3519973",  title: "Comptroller and Auditor General of India", institution: "cag" },
   { qid: "Q16148198", title: "Cabinet Secretary of India",               institution: "cabinet-secretary" },
+  // Story 9.2: the Leaders of Opposition. Wikidata is behind for the Rajya Sabha one; hand entries fill the gap.
+  { qid: "Q63098715", title: "Leader of the Opposition in the Lok Sabha",  institution: "lok-sabha" },
+  { qid: "Q63098740", title: "Leader of the Opposition in the Rajya Sabha", institution: "rajya-sabha" },
 ] as const;
 
 const ENDPOINT = "https://query.wikidata.org/sparql";

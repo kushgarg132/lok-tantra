@@ -446,6 +446,7 @@ model Vacancy {
   sourceId        String?
   sourceUpdatedAt DateTime?
   lastCheckedAt   DateTime?
+  sourceUrl       String? // the Source's document for this row (Story 9.2); shown instead of the Source's base URL
   createdAt       DateTime  @default(now())
 
   @@index([positionId, startsOn, endsOn])
@@ -465,6 +466,7 @@ model Tenure {
   sourceId             String?
   sourceUpdatedAt      DateTime? // the Source's own change date, when it publishes one
   lastCheckedAt        DateTime? // last completed fetch-and-compare that confirmed this row
+  sourceUrl            String? // the Source's document for this row (Story 9.2); shown instead of the Source's base URL
 
   person     Person      @relation(fields: [personId], references: [id], onDelete: Cascade)
   position   Position    @relation(fields: [positionId], references: [id], onDelete: Restrict)

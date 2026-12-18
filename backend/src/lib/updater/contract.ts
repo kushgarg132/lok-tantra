@@ -6,6 +6,11 @@ import type { Proposal, ProposalOp, SourceAdapter } from "./types";
 
 // Adapter contract helpers (Story 8.7, D17, P4): strict schemas, enforced by the runner.
 
+/** The upload cannot be imported: HTTP 400 with this reason, which never quotes personal data from the file. */
+export class ImportInvalid extends Error {
+  constructor(message: string) { super(message); this.name = "ImportInvalid"; }
+}
+
 export class AdapterSchemaError extends Error {
   constructor(adapterId: string, docKey: string, path: string) {
     super(`${adapterId}: proposal from ${docKey} violates its schema at ${path || "(root)"}`); // never the value: it may be PII

@@ -10,7 +10,8 @@ export type Fields = Record<string, unknown>;
 /** reviewNote prefix of an undo proposal (undo.ts writes it, apply.ts reads it). */
 export const UNDO_NOTE = "undo of ";
 
-export interface ApplyMeta { sourceId: string; checkedAt: Date | null }
+/** `sourceUrl`: the document the proposal came from (Story 9.2), kept on Tenure and Vacancy rows. */
+export interface ApplyMeta { sourceId: string; checkedAt: Date | null; sourceUrl?: string }
 
 /** One entity type's writes. Runs inside the applier's transaction; never commits on its own. */
 export interface EntityApplier {

@@ -32,7 +32,7 @@ The worker runs separately from the API: `npm run worker -w backend` (compose se
 
 ## 2. Adapters
 
-Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `sansad-ls` (Story 8.11, below) and `wikidata-offices` (Story 5.4; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). Stories 5.6–5.11 add `myneta`, `prs-bills`, `india-code`, `eci-results` and `sci-judgments`.
+Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `sansad-ls` (Story 8.11, below), `hand-entry` (Story 9.2, import-only, below) and `wikidata-offices` (Story 5.4, 11 national offices incl. both Leaders of the Opposition since 9.2; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). Stories 5.6–5.11 add `myneta`, `prs-bills`, `india-code`, `eci-results` and `sci-judgments`.
 Media ingestion (profile photos, logos) is separate: queue `image-ingest`, on demand.
 
 ---
@@ -92,6 +92,34 @@ Runs weekly (Tuesday 04:45): one request for the PRS MP Track CSV of the 18th Lo
 - Matching: the saved `prs-mptrack` id, else the one member of that seat in the 18th Lok Sabha with that name (from their Tenures); otherwise review with candidates: the generic name match has no Lok Sabha number, so run.ts never auto-matches an `activity` row. So matches wait until the Lok Sabha Tenures are approved.
 - Every member's figures change each week, so this adapter allows updates up to 110% of the members with figures (`maxUpdateRatio`). The first import has none stored and is always held for review. A count lower than the stored one (`figure_decrease`) or a stored figure turning null (`figure_dropped`) needs a human. Each run replaces the open proposals of the last (`latestWins`), and the applier refuses an approval whose counts are lower than those stored (an older file). A member whose figures did not change is not proposed.
 - Import: `/admin/imports` takes the CSV from the MP Track page's "Download Data", if PRS ever blocks the VM.
+
+### `hand-entry`: holders and vacancies from one official document (Story 9.2) {#hand-entry}
+
+For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman after 2004 and still shows Ghulam Nabi Azad as Leader of the Opposition there. This adapter is import-only (`importOnly`): no scheduled run exists. An ADMIN uploads a small JSON file at `/admin/imports` (adapter `hand-entry`). The `url` is the document the entries come from, such as a PIB release, a gazette or a Secretariat page. One file holds the entries of one document. Every Tenure or Vacancy it writes keeps that URL (`sourceUrl`), and the public provenance links it.
+
+```json
+{ "entries": [
+  { "op": "addTenure",  "office": "parliament.rajya-sabha-deputy-chairman", "person": { "wikidata": "Q21228917", "name": "Harivansh" }, "startDate": "2026-04-17" },
+  { "op": "endTenure",  "office": "parliament.rajya-sabha-leader-of-opposition", "person": { "wikidata": "Q3595131", "name": "Ghulam Nabi Azad" }, "endDate": "2021-02-15" },
+  { "op": "addVacancy", "office": "parliament.lok-sabha-deputy-speaker", "startsOn": "2019-06-23" },
+  { "op": "endVacancy", "office": "parliament.lok-sabha-deputy-speaker", "endsOn": "2027-01-10" }
+] }
+```
+
+- `office` is the Office's catalogue key (Story 9.1, `backend/prisma/data/office-catalogue.json`).
+- `person` is `{ "wikidata": QID, "name": ... }` or `{ "personId": ... }` for a stored person without a QID.
+  - A QID nobody has yet creates the person through the usual matching: a namesake goes to review.
+  - Using the QID lets the `wikidata-offices` feed recognise the person later.
+- `addTenure` may carry `endDate` for a past term, and `startDateApproximate`.
+- `endTenure` closes the person's open term on that Office. `endVacancy` closes the Office's open vacancy. The upload is refused when there is none, or more than one.
+- Dates are `YYYY-MM-DD`. Unknown keys are refused. The upload error names the entry, never its value.
+- Name each file after its document, e.g. `pib-2252918.json`. The file name is the document key, and the 80% check holds a file with fewer entries than the last file of the same key.
+- The usual rules apply:
+  - A second open holder of an Office is an `overlap` and goes to review.
+  - A future date waits for review.
+  - Each change can be undone from the Review Queue.
+- Wikidata never re-opens a term, so an `endTenure` on a term the feed created stays closed.
+- If Wikidata later adds a statement for a term entered by hand, the feed proposes it as a second open term (`overlap`). Reject it in review.
 
 **Matching by name** in the three Parliament adapters needs a birth date or Constituency that agrees, or for the Rajya Sabha a person already known from that House. A match by name and State only waits for review (`exists`).
 
@@ -166,7 +194,7 @@ For a source the updater cannot reach. An ADMIN uploads a saved file at `/admin/
 2. The file is written to `IMPORT_DIR` (volume `imports` on the VM) under a random name, and an `import` job goes on `source-sync`. Concurrency 1 there keeps it apart from a scheduled run of the same adapter. A file already processed for the same key is refused (400), because the run would skip it.
 3. The worker runs the normal pipeline (`runAdapter` with `docs`): schema, redaction, rules, guards, apply or Review Queue. The file is deleted after the run, whatever its result.
 
-The `UpdateRun` has `trigger: "import"` and `importMeta` (file name, size, sha256, url, key, uploader). The `Source` gets its `lastFetchedAt`, and every attempt writes an `updater.import` `AuditLog` row. The document key defaults to the file name without its extension; use the same key each time, because the 80% check compares with the previous parse of that key. `wikidata-offices` needs the office QID as key and takes the saved SPARQL JSON result.
+The `UpdateRun` has `trigger: "import"` and `importMeta` (file name, size, sha256, url, key, uploader). The `Source` gets its `lastFetchedAt`, and every attempt writes an `updater.import` `AuditLog` row. The document key defaults to the file name without its extension; use the same key each time, because the 80% check compares with the previous parse of that key. `wikidata-offices` needs the office QID as key and takes the saved SPARQL JSON result. `hand-entry` takes its own JSON format (section 2).
 
 ## 5. Adding an adapter
 

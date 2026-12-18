@@ -151,6 +151,7 @@ describe("GET", () => {
     expect(res.json()).toEqual({ data: [
       { id: "wikidata-offices", importTypes: ["json"], needsKey: true, keyHint: expect.stringContaining("QID") },
       { id: "activity", importTypes: ["csv"], needsKey: false, keyHint: null },
+      { id: "hand-entry", importTypes: ["json"], needsKey: false, keyHint: null },
     ] });
   });
 });

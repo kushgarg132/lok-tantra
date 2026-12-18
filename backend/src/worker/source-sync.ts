@@ -138,6 +138,7 @@ export async function registerSourceSchedules(
   const attempt = async (key: string, fn: () => Promise<unknown>) => {
     try { await fn(); } catch (e) { failed.push({ key, error: (e as Error).message }); }
   };
+  adapters = adapters.filter((a) => !a.importOnly); // a scheduler left from before is removed below
   for (const a of adapters) {
     const key = `${SCHEDULER_PREFIX}${a.id}`;
     await attempt(key, () => queue.upsertJobScheduler(key, { pattern: a.cadence }, { name: "run", data: { adapterId: a.id } }));

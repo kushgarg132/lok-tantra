@@ -4,17 +4,14 @@ import path from "path";
 import { prisma } from "@/lib/db";
 import { IMPORT_TYPES, type ImportMeta, type ImportType } from "@/types/import";
 import { ADAPTERS } from "./adapters";
-import { AdapterSchemaError, assertProposals } from "./contract";
+import { AdapterSchemaError, assertProposals, ImportInvalid } from "./contract";
 import { changedDocs } from "./fetch";
 import type { Proposal, RawDoc, SourceAdapter } from "./types";
 
 // Manual import (Story 8.8, D34): an admin uploads a file of a Source we cannot fetch. The API checks it here and queues
 // it on source-sync; the worker runs the normal pipeline on it, so an import never overlaps a run of the same adapter.
 
-/** The upload cannot be imported: HTTP 400 with this reason, which never quotes the file. */
-export class ImportInvalid extends Error {
-  constructor(message: string) { super(message); this.name = "ImportInvalid"; }
-}
+export { ImportInvalid };
 
 /** Data of an `import` job on the source-sync queue. */
 export interface ImportJob { adapterId: string; path: string; key: string; url: string; contentType: string; ext: ImportType; importMeta: ImportMeta }
@@ -81,6 +78,7 @@ export async function checkUpload(u: Upload, adapters: readonly SourceAdapter[] 
     assertProposals(adapter, key, proposals);
   } catch (e) {
     if (e instanceof AdapterSchemaError) throw new ImportInvalid(e.message); // names the path, never the value
+    if (e instanceof ImportInvalid) throw e; // an adapter's own reason, written not to quote personal data (hand-entry)
     if (e instanceof Error && e.name.startsWith("PrismaClient")) throw e; // our database, not the file
     throw new ImportInvalid(`${adapter.id} could not parse this file`); // a parser's own message may quote the content
   }

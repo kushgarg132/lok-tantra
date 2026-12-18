@@ -62,7 +62,7 @@ async function applyOne(tx: Tx, p: ChangeProposal, ctx: Ctx) {
   const applier = applierFor(p.entityType);
   const before = p.entityId ? await applier.load(tx, p.entityId) : null;
   if (p.entityId && before === null) throw new Error(`${p.entityType} ${p.entityId} not found`);
-  const { entityId, afterCommit } = await applier.apply(tx, p, { sourceId, checkedAt });
+  const { entityId, afterCommit } = await applier.apply(tx, p, { sourceId, checkedAt, sourceUrl: p.sourceUrl });
 
   if (p.op === "delete") await tx.externalId.deleteMany({ where: { entityType: p.entityType, entityId } });
   const hint = p.person as PersonHint | null;

@@ -54,7 +54,7 @@ export async function getJurisdictionView(code: string, now = new Date()): Promi
       jurisdiction: { select: { id: true, code: true, name: true, reservation: true } },
       vacancies: {
         where: { startsOn: { lte: now }, OR: [{ endsOn: null }, { endsOn: { gt: now } }] }, orderBy: { startsOn: "desc" }, take: 1,
-        select: { startsOn: true, sourceId: true, sourceUpdatedAt: true, lastCheckedAt: true },
+        select: { startsOn: true, sourceId: true, sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true },
       },
     },
   });
@@ -68,11 +68,11 @@ export async function getJurisdictionView(code: string, now = new Date()): Promi
     where: { id: { in: sourceIds } }, select: PROVENANCE_SOURCE,
   }) : []).map((x) => [x.id, x]));
 
-  type Open = { startsOn: Date; sourceId: string | null; sourceUpdatedAt: Date | null; lastCheckedAt: Date | null } | undefined;
+  type Open = { startsOn: Date; sourceId: string | null; sourceUpdatedAt: Date | null; lastCheckedAt: Date | null; sourceUrl: string | null } | undefined;
   // Only an open Vacancy row makes a seat vacant; it carries its Source and goes stale like a member's term.
   const vacancy = (base: Pick<Seat, "id" | "constituency">, v: Open, layer: Parameters<typeof freshness>[0], tier: Parameters<typeof freshness>[1]): Seat =>
     v ? { ...base, state: "vacant", since: ymd(v.startsOn), stale: freshness(layer, tier, v.lastCheckedAt, now) !== "fresh",
-      provenance: buildProvenance(v.sourceId ? sources.get(v.sourceId) ?? null : null, v.sourceUpdatedAt, v.lastCheckedAt) } : { ...base, state: "unknown" };
+      provenance: buildProvenance(v.sourceId ? sources.get(v.sourceId) ?? null : null, v.sourceUpdatedAt, v.lastCheckedAt, v.sourceUrl) } : { ...base, state: "unknown" };
   const lokSabha: Seat[] = [], rajyaSabha: Seat[] = [];
   for (const p of seats) {
     const lok = p.institution.slug === "lok-sabha";
@@ -87,7 +87,7 @@ export async function getJurisdictionView(code: string, now = new Date()): Promi
       ? { ...base, state: "held", holder: {
           person: { id: t.person.id, name: t.person.name, slug: personSlug(t.person.id, t.person.name) },
           party: t.partyName, since: ymd(t.startDate), stale: age === "flagged",
-          provenance: buildProvenance(t.sourceId ? sources.get(t.sourceId) ?? null : null, t.sourceUpdatedAt, t.lastCheckedAt),
+          provenance: buildProvenance(t.sourceId ? sources.get(t.sourceId) ?? null : null, t.sourceUpdatedAt, t.lastCheckedAt, t.sourceUrl),
         } }
       : vacancy(base, p.vacancies[0], p.layer, p.tier);
     (lok ? lokSabha : rajyaSabha).push(seat);

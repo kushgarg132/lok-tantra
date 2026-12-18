@@ -9,7 +9,8 @@ export type ScraperSource =
   | "INDIA_CODE_API"
   | "IMAGE_INGEST"
   | "WIKIDATA"
-  | "SANSAD";
+  | "SANSAD"
+  | "HAND_ENTRY"; // Story 9.2: manual imports only, so not in the scraper health list
 
 export interface ScraperHealth {
   source:               ScraperSource;

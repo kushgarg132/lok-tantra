@@ -136,6 +136,17 @@ describe("registerSourceSchedules", () => {
     expect(alertCreate).not.toHaveBeenCalled();
   });
 
+  it("Story 9.2: registers no scheduler for an import-only adapter and removes one left from before", async () => {
+    const q = {
+      upsertJobScheduler: vi.fn().mockResolvedValue({}),
+      getJobSchedulers: vi.fn().mockResolvedValue([{ key: "source-sync:beta" }]),
+      removeJobScheduler: vi.fn().mockResolvedValue(true),
+    };
+    await registerSourceSchedules(q as never, [a, { ...b, importOnly: true }]);
+    expect(q.upsertJobScheduler.mock.calls.map((c) => c[0])).toEqual(["source-sync:alpha"]);
+    expect(q.removeJobScheduler.mock.calls).toEqual([["source-sync:beta"]]);
+  });
+
   it("keeps going when one adapter fails to register, still removes stale ones, and raises one alert", async () => {
     const q = {
       upsertJobScheduler: vi.fn().mockRejectedValueOnce(new Error("Invalid cron")).mockResolvedValue({}),

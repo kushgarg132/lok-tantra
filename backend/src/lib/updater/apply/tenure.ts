@@ -54,7 +54,7 @@ export const tenureApplier: EntityApplier = {
   async apply(tx, p, meta) {
     // Story 8.4: a Source-written Tenure carries its Source and, after a fetch-and-compare, when it was checked.
     // sourceUpdatedAt stays null: the Wikidata feed reads no per-statement change date (story 8.4, Open Question 4).
-    const prov = { sourceId: meta.sourceId, ...(meta.checkedAt ? { lastCheckedAt: meta.checkedAt } : {}) };
+    const prov = { sourceId: meta.sourceId, ...(meta.checkedAt ? { lastCheckedAt: meta.checkedAt } : {}), ...(meta.sourceUrl ? { sourceUrl: meta.sourceUrl } : {}) };
     const after = p.after as Fields;
     if (p.op === "create") {
       if (typeof after.positionId !== "string") throw new Error("tenure: create needs positionId");

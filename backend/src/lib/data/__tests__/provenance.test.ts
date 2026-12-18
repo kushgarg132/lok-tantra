@@ -19,6 +19,11 @@ describe("buildProvenance (P1)", () => {
     });
   });
 
+  it("Story 9.2: links the row's own document when it has one", () => {
+    expect(buildProvenance(WD, null, daysAgo(1), "https://pib.gov.in/PressReleasePage.aspx?PRID=1")?.source.url).toBe("https://pib.gov.in/PressReleasePage.aspx?PRID=1");
+    expect(buildProvenance(WD, null, daysAgo(1), null)?.source.url).toBe("https://www.wikidata.org");
+  });
+
   it("is null without a Source or a check (hand-entered or seeded Facts)", () => {
     expect(buildProvenance(null, null, daysAgo(1))).toBeNull();
     expect(buildProvenance(WD, null, null)).toBeNull();

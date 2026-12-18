@@ -12,12 +12,13 @@ type SourceRow = { id: string; name: string; publisher: string | null; url: stri
  * P1 Provenance, or null when the Fact has no Source or was never checked (hand-entered or seeded rows): callers show
  * copy.notAvailable then. A Source whose permission is unknown makes no licence claim (CV-PRD 6.4).
  */
-export function buildProvenance(src: SourceRow | null, sourceUpdatedAt: Date | null, lastCheckedAt: Date | null): Provenance | null {
+export function buildProvenance(src: SourceRow | null, sourceUpdatedAt: Date | null, lastCheckedAt: Date | null, itemUrl?: string | null): Provenance | null {
   if (!src || !lastCheckedAt) return null;
   // Only a Source whose terms allow use (open, or written permission granted) makes a licence claim (CV-PRD 6.4).
   const licence = ["open", "granted"].includes(src.permissionStatus) && src.licence ? src.licence : copy.licenceNotStated;
   return {
-    source: { id: src.id, publisher: src.publisher ?? src.name, url: src.url, licence },
+    // itemUrl: the row's own document (Story 9.2), e.g. the PIB release of a hand entry.
+    source: { id: src.id, publisher: src.publisher ?? src.name, url: itemUrl || src.url, licence },
     sourceUpdated: sourceUpdatedAt ? sourceUpdatedAt.toISOString() : null,
     lastChecked: lastCheckedAt.toISOString(),
   };
@@ -31,7 +32,7 @@ export async function tenureProvenance(tenureIds: string[], now = new Date()) {
   const rows = await prisma.tenure.findMany({
     where: { id: { in: tenureIds } },
     select: {
-      id: true, sourceUpdatedAt: true, lastCheckedAt: true,
+      id: true, sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true,
       source: { select: { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true } },
       position: { select: { layer: true, tier: true } },
     },
@@ -40,7 +41,7 @@ export async function tenureProvenance(tenureIds: string[], now = new Date()) {
     if (s.has("Tenure", t.id)) continue;
     if (!t.position.layer || !t.position.tier) throw new Error(`Position of Tenure ${t.id} has no layer/tier (Story 8.3 backfill)`);
     out.set(t.id, {
-      provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt),
+      provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt, t.sourceUrl),
       freshness: freshness(t.position.layer as PositionLayer, t.position.tier as PositionTier, t.lastCheckedAt, now),
     });
   }

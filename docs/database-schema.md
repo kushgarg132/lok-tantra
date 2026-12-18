@@ -55,7 +55,7 @@ The schema (`prisma/schema.prisma`) is divided into domain groups. All models us
 | `DataProvenance` | **Deprecated** (Story 8.4): entity-level legacy provenance, still written by the updater applier and summarised by `getProvenanceSummary()`, never shown. New code reads the row-level columns below. |
 | `EntityEvent` | Append-only event log for entity mutations (event sourcing). |
 
-Row-level provenance (Story 8.4): `Tenure.sourceId`, `sourceUpdatedAt` (the Source's own change date, null when it publishes none), `lastCheckedAt` (last completed fetch-and-compare that confirmed the row; null for hand-entered and seeded Tenures); `Person.fieldProvenance` (JSON `FieldProvenance`, incl. `photo: { licence, author, url }`). Reads go through `backend/src/lib/data/provenance.ts`, which returns the P1 `Provenance` and `freshness()` from `shared/src/freshness.ts` (CV-PRD §6.3 thresholds).
+Row-level provenance (Story 8.4): `Tenure.sourceId`, `sourceUpdatedAt` (the Source's own change date, null when it publishes none), `lastCheckedAt` (last completed fetch-and-compare that confirmed the row; null for seeded Tenures), `sourceUrl` (Story 9.2, also on `Vacancy`: the document the last write came from, linked instead of the Source's base URL); `Person.fieldProvenance` (JSON `FieldProvenance`, incl. `photo: { licence, author, url }`). Reads go through `backend/src/lib/data/provenance.ts`, which returns the P1 `Provenance` and `freshness()` from `shared/src/freshness.ts` (CV-PRD §6.3 thresholds).
 
 **Key indexes**: `DataProvenance(entityType, entityId)`, `DataProvenance(sourceId)`, `Tenure(sourceId)`, `PersonAlias(personId)`, `PersonAlias(name)`, `Suppression(entityType)`, `EntityEvent(entityType, entityId)`, `EntityEvent(timestamp)`.
 

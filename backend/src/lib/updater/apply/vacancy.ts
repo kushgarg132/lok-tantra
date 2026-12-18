@@ -16,7 +16,7 @@ export const vacancyApplier: EntityApplier = {
 
   async apply(tx, p, meta) {
     const after = p.after as Fields;
-    const prov = { sourceId: meta.sourceId, ...(meta.checkedAt ? { lastCheckedAt: meta.checkedAt } : {}) };
+    const prov = { sourceId: meta.sourceId, ...(meta.checkedAt ? { lastCheckedAt: meta.checkedAt } : {}), ...(meta.sourceUrl ? { sourceUrl: meta.sourceUrl } : {}) };
     if (p.op === "create") {
       const startsOn = date(after.startsOn), endsOn = date(after.endsOn);
       if (typeof after.positionId !== "string" || !startsOn) throw new Error("vacancy: create needs positionId and startsOn");

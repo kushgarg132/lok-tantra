@@ -52,6 +52,8 @@ export interface SourceAdapter {
   scraperSource: ScraperSource;
   /** Cron pattern (registered by Story 5.2). */
   cadence: string;
+  /** Takes manual imports only: no scheduled run is registered (hand-entry, Story 9.2). */
+  importOnly?: boolean;
   /** Strict Zod schema of what parse() returns; the runner rejects any proposal outside it (Story 8.7, D17). */
   schema: z.ZodTypeAny;
   /** Top-level `after` keys holding free text: not scanned by the privacy test, always passed through redactPII() (Story 8.7). */

@@ -44,6 +44,14 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       members: [{ id: "3", name: "Former Member", nameHi: "पूर्व सदस्य", dob: "1920-01-01", state: "Kerala", seat: "Kannur", terms: [2, 3] }], pending: [] }) }],
     seed: { stateUT: [{ id: "kl", name: "Kerala", code: "KL" }] },
   },
+  "hand-entry": {
+    docs: [{ key: "entry", url: "https://pib.gov.in/PressReleasePage.aspx?PRID=2252918", contentType: "application/json", body: JSON.stringify({ entries: [
+      { op: "addTenure", office: "parliament.rajya-sabha-deputy-chairman", person: { wikidata: "Q21228917", name: "Harivansh" }, startDate: "2026-04-17" },
+      { op: "addVacancy", office: "parliament.lok-sabha-deputy-speaker", startsOn: "2019-06-23" },
+    ] }) }],
+    seed: { position: [{ id: "pos-dc", catalogueKey: "parliament.rajya-sabha-deputy-chairman", title: "Deputy Chairman of the Rajya Sabha" },
+      { id: "pos-ds", catalogueKey: "parliament.lok-sabha-deputy-speaker", title: "Deputy Speaker of the Lok Sabha" }] },
+  },
   // fetch() keeps only the needed columns (activity.test.ts); this file still carries gender and education, which parse() drops.
   activity: {
     docs: [{ key: "ls-18", url: "https://prsindia.org/mptrack/18th-lok-sabha", contentType: "text/csv", body: readFileSync(join(__dirname, "../__fixtures__/activity/mp-track.csv"), "utf8") }],
