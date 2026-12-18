@@ -4,7 +4,7 @@ baseline_commit: ca03f417b6032efb81494d0d900ad64fe1bace08
 
 # Story 4.1: Graph Search API
 
-Status: review
+Status: done
 
 <!-- Created by bmad-create-story 2026-12-18 from epics.md Story 4.1 (FR-8, AR-9 searchGraph, AR-7), Story 4.2's ACs (the only consumer), CLAUDE.md "API Route Requirements", a read of backend/src/routes/graph.ts, lib/services/graph.service.ts, lib/services/temporal-graph.ts, routes/__tests__/graph.test.ts and lib/services/__tests__/temporal-graph.integration.test.ts, and the live Neo4j label counts and indexes on 2026-12-18. -->
 
@@ -19,7 +19,7 @@ Implements: FR-8, AR-9 (`searchGraph`), AR-7. First story of Epic 4; Story 4.2 (
 ## Acceptance Criteria
 
 1. `GraphService.searchGraph(query, date, { limit, offset })` queries Neo4j for Offices (Position title), Institutions (name) and Persons (name) and Parties (name or abbreviation) matching the term. Person and party matches are filtered to Tenures active at `date`.
-2. Matching is case-insensitive and partial (prefix and substring). Exact matches rank first, then prefix, then substring; ties by label (structural order, never salience).
+2. Matching is case-insensitive and partial (prefix and substring). Exact matches rank first, then a prefix of the text, then a word start, then a substring; ties by match field (title or name, then person, then party), then label, then node id (structural order, never salience; stable for paging). *(Amended in review 2026-12-18 to match the code.)*
 3. Each result has `nodeId`, `type` (`office` | `institution`, see Decision 1), `label`, `state`, `occupantName`, `partyAbbreviation` (of the occupant at `date`), `matchField` (`title` | `name` | `person` | `party`), and `tenureStartDate` / `tenureEndDate` / `startDateApproximate` when the Office is held at `date`.
 4. Response: `{ data, meta: { total, limit, offset } }`.
 5. `GET /api/graph/search?q=<query>&date=<YYYY-MM-DD>&limit=<n>&offset=<n>`, Zod-validated: `q` trimmed, 2 to 100 characters; `limit` 1 to 50 (default 20); `offset` ≥ 0 (default 0); `date` a real date (`isRealIsoDate`), default today in India.
@@ -44,11 +44,11 @@ Implements: FR-8, AR-9 (`searchGraph`), AR-7. First story of Epic 4; Story 4.2 (
 - [x] Task 2: State at `date`, suppression and filtering (AC 1, 3, 7, 9)
   - [x] 2.1 Load the matched node ids with the same node and tenure Cypher the graph uses: extract the node part of `subgraphNodesCypher` into a `NODES_BY_ID_CYPHER` (`MATCH (n) WHERE n.id IN $ids AND (n:Institution OR n:Position)` plus the same `RETURN` columns, owner included), and reuse `SUBGRAPH_TENURES_CYPHER` for the Position ids. No new mapping code.
   - [x] 2.2 `loadSuppressions(["Institution", "Position", "Tenure", "Person", "PoliticalParty"])` and `suppressSubgraph(s, { nodes, edges: [], tenures })`, then `buildTemporalGraph(raw, date)` gives each node's state, occupant and party at `date` exactly as the graph shows it. Search must never show a node or holder the graph would hide.
-  - [x] 2.3 Filter: `title` / `name` rows always stay (AC 7). A `person` row stays only if that person is the node's occupant at `date` (`node.personId === row.personId`); a `party` row only if the occupant at `date` is in that party. A Person suppressed whole is gone with their tenures (2.2), so a name search for them returns nothing.
+  - [x] 2.3 Filter: `title` / `name` rows always stay (AC 7). A `person` row stays only if that person is the node's occupant at `date` (`node.personId === row.personId`); a `party` row only if the occupant at `date` is in that party, as the result shows it (the tenure's party; none when its abbreviation is hidden). A Person suppressed whole is gone with their tenures (2.2), so a name search for them returns nothing.
   - [x] 2.4 One result per node id: keep the best match (`title`/`name` over `person` over `party`, then exact > prefix > substring on `matched`).
 
 - [x] Task 3: Rank and paginate in TypeScript (AC 2, 4)
-  - [x] 3.1 Pure `rankSearch(rows, q)` in a new `lib/services/graph-search.ts` (exported for tests): score 0 exact, 1 prefix (of the text or of any word in it), 2 substring; then `label.localeCompare`. Keep it pure (no driver import).
+  - [x] 3.1 Pure `rankSearch(rows, q)` in a new `lib/services/graph-search.ts` (exported for tests): score 0 exact, 1 prefix of the text, 2 word start (a multi-word query included), 3 substring; then title/name > person > party, then `label.localeCompare`, then id. *(Amended in review.)* Keep it pure (no driver import).
   - [x] 3.2 `total` = matches after filtering; `data` = `slice(offset, offset + limit)`. Sets are small (9 Positions, 23 Institutions today); paginating after the filter keeps `total` right. Note it in the same `shortcut:` comment as 1.3.
 
 - [x] Task 4: Route (AC 4, 5, 8)
@@ -65,7 +65,20 @@ Implements: FR-8, AR-9 (`searchGraph`), AR-7. First story of Epic 4; Story 4.2 (
 - [x] Task 6: Docs
   - [x] 6.1 `docs/api-reference.md`: the endpoint, params, limits, response shape, and that person/party matches return the Office node (Decision 1).
 
-## Dev Notes
+### Review Findings (2026-12-18)
+
+- [x] [Review][Patch] A party match must name the party the result shows: keep a `party` row only when the occupant's party in the graph (tenure `partyId`, abbreviation not hidden) is the matched party. Today any `BELONGS_TO` of the holder matches, so "inc" can return a card showing BJP [graph-search.ts `searchResults`, graph.service.ts `searchGraph`] (auditor+blind)
+- [x] [Review][Patch] Stable order: add `nodeId` as the last tie-break, or paging repeats or skips nodes with equal labels (Neo4j row order is not fixed) [graph-search.ts sort] (blind)
+- [x] [Review][Patch] Pick each node's best match with the ranking's own order (score, then field), so an exact holder-name hit is not replaced by a weaker title substring [graph-search.ts `searchResults`] (blind)
+- [x] [Review][Patch] Never drop a row Neo4j matched because JavaScript lowercases differently (score 4 → 3), and make the service-test mocks return only what the Cypher would match, so the hidden-party test fails without the filter; assert the hidden holder's Office reads vacant [graph-search.ts, graph-search.service.test.ts] (blind)
+- [x] [Review][Patch] An Office PART_OF a hidden Institution that is not its first owner by id is returned (search passes `edges: []`, so `suppressSubgraph`'s `hiddenOwner` never sees it); load the PART_OF edges of the matched Offices [graph.service.ts `searchGraph`] (edge)
+- [x] [Review][Patch] Spec text: AC 2 and Task 3.1 say 3 tiers and label ties; the code has 4 (exact, prefix, word start, substring) and then title/name > person > party > label. Update the story text to match [this file] (auditor)
+- [x] [Review][Defer] Party is the holder's current `BELONGS_TO`, not the party at the date (no temporal membership; same `ponytail:` note as `SUBGRAPH_TENURES_CYPHER`) — deferred, Epic 5 sources party history
+- [x] [Review][Defer] A 2-character query scans every Person and loads all tenures of the matched Offices, uncached, on a public route — deferred, the `shortcut:` comment covers it (full-text index and Cypher paging at Epic 9 scale)
+- [x] [Review][Defer] A field suppression on `Person.partyId` is not honoured by `suppressSubgraph` (the graph shows the party too); pre-existing, not search-specific — deferred
+
+Dismissed: hidden `name`/`title` fields searchable (`name` and `title` hide the whole row, `WHOLE_ROW_ANY`, so the Person, Office or party drops whole); Neo4j label `Party` vs `PoliticalParty` (live Neo4j uses `Party`, integration test passed); overlapping tenures (search shows the one holder the graph shows, by design); party-name hit dropped when only the abbreviation is hidden (after patch 1 consistent: the graph shows no party then).
+
 
 ### Current state (read 2026-12-18)
 
@@ -125,6 +138,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - Ranking change found by the integration test: a plain "prefix of any word" rule tied "Deputy Prime Minister" with "Prime Minister" for "prime"; prefix of the whole text now ranks above a word start.
 - Pre-existing fix: `temporal-graph.integration.test.ts` had failed since Story 8.5 (its `loadSuppressions` needs Postgres). It now mocks suppression to empty (suppression is unit-tested); all 6 tests pass against a throwaway `neo4j:5` on 127.0.0.1:7688 (container removed).
 - Backend `tsc` target rejects the regex `/u` flag; word characters are "has case or is a digit" (case-less scripts count as boundaries; labels are English).
+- Review patches (2026-12-18): a party match only for the party the result shows (`partyOf` from the suppressed tenures, so a hidden abbreviation never matches; the separate party filter is gone); best match and ranking share one order (`rank`: score, then field); `nodeId` as the last tie-break; a row Neo4j matched is never dropped by a JavaScript lowercase difference; the matched Offices' PART_OF edges load (`OWNER_EDGES_CYPHER`) so a hidden second owner hides the Office; service tests use a fake Neo4j that answers each query as its Cypher would. Backend 1236 tests, integration 6/6 against a throwaway Neo4j, typecheck clean.
 - Checks: backend 1232 tests passed (21 skipped), integration 6/6 with Neo4j, backend and frontend typecheck clean.
 
 ### File List
@@ -143,3 +157,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - 2026-12-18: Story created (bmad-create-story). Status → ready-for-dev.
 - 2026-12-18: Implemented (bmad-dev-story). Status → review.
+- 2026-12-18: Code review: 6 patches applied, 3 deferred, 4 dismissed. Status → done.

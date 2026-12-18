@@ -230,3 +230,9 @@
 
 - `PlacePicker` loads the whole State view (all seats, holders, provenance) to list its PCs. Fine at 80 seats; add a children-only response if it shows up in load or on slow phones.
 - `PlacePicker`'s stale-response guard and retry have no interaction test: the frontend tests render with react-dom/server only (no jsdom).
+
+## Deferred from: code review of 4-1-graph-search-api (2026-12-18)
+
+- Graph search party matches use the holder's current `BELONGS_TO`, not party at the date (no temporal membership yet; Epic 5).
+- Graph search scans every Person for a 2-character query, uncached, on a public route (`shortcut:` in `graph.service.ts`; full-text index and Cypher paging at Epic 9 scale).
+- `suppressSubgraph` ignores a field suppression on `Person.partyId` (graph and search both show the party).
