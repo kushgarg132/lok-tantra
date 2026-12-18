@@ -31,9 +31,10 @@ describe("Fact pages revalidate within 10 minutes", () => {
   });
 
   it.each(factFiles.map((p) => [p.f, p.src]))("%s", (_f, src) => {
-    // `revalidate: X` options and a route-segment `export const revalidate = X`; X must be FACT_REVALIDATE or a number <= 600.
+    // `revalidate: X` options and a route-segment `export const revalidate = X`; X must be FACT_REVALIDATE or a number not above
+    // it (the CDN adds up to 120 s on top, Story 13.7).
     const values = Array.from(src.matchAll(/\brevalidate\s*[:=]\s*([^,}\n;]+)/g)).map((m) => m[1].trim());
     expect(values.length, "no revalidate found").toBeGreaterThan(0);
-    for (const v of values) expect(v === "FACT_REVALIDATE" || (/^\d+$/.test(v) && Number(v) <= 600), `revalidate: ${v}`).toBe(true);
+    for (const v of values) expect(v === "FACT_REVALIDATE" || (/^\d+$/.test(v) && Number(v) <= FACT_REVALIDATE), `revalidate: ${v}`).toBe(true);
   });
 });

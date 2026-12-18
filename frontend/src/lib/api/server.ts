@@ -13,9 +13,10 @@ export function apiBaseUrl(): string {
 
 /**
  * Cache time of every page that shows Facts (CV-FR-20, Story 8.6): a hidden Fact leaves cached pages within 10 minutes.
- * Not a clamp inside apiGet: editorial pages may cache longer. A test fails if a Fact page sets more.
+ * 480 s here plus at most 120 s in the CDN (FACT_CACHE in next.config.mjs, Story 13.7) = 600 s.
+ * Not a clamp inside apiGet: editorial pages may cache longer. A test fails if a Fact page sets more than 600.
  */
-export const FACT_REVALIDATE = 600;
+export const FACT_REVALIDATE = 480;
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly path: string) {

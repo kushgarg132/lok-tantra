@@ -146,6 +146,16 @@ The `imports` volume (`/data/imports`, `IMPORT_DIR`) is shared by `backend` and 
 
 Run `migrate deploy` and `up -d` back to back: between them the old backend runs against the new schema. The migration is a separate step, not part of the container start, so a failed migration never leaves a half-started backend. Check the state any time with `... run --rm --no-deps backend npx prisma migrate status`.
 
+### Legal notices and takedown (Story 13.7)
+
+`/terms`, `/privacy` and `/takedown` are static frontend pages linked from every page footer. The grievance contact is `NEXT_PUBLIC_GRIEVANCE_EMAIL` in the Vercel project (empty = the pages say the contact is being set up); the pages bake it at build, so redeploy after changing it. The text is a draft until the owner's written legal sign-off (Story 13.10 gate).
+
+When a legal notice or court order arrives:
+
+1. Acknowledge it within 72 hours (the Takedown page promises this).
+2. Hide the disputed field at once in `/admin/suppressions`: the Fact reference, a reason, and the notice's reference (sender, date, number) in **Notice reference** (`noticeRef`, Story 8.6). The API and Ask drop it at once; cached pages clear within 10 minutes (data cache `FACT_REVALIDATE` 480 s + CDN `s-maxage=60, stale-while-revalidate=60`, `next.config.mjs`).
+3. Review it against the Source. Then Unhide (restore), correct it through a hand entry with a Source, or keep it hidden, and reply to the sender.
+
 ---
 
 ## 3b. Production Topology (legacy Kubernetes)
