@@ -140,14 +140,14 @@ describe("runAdapter with wikidata-offices", () => {
     expect(scope.rows).toHaveLength(3);
   });
 
-  it("two open holders of one office both go to review (overlap); the closed term applies", async () => {
+  it("Story 9.3 (AC 2): of two open holders, the older goes to review (later_holder), the latest applies; the closed term applies", async () => {
     const r = await runAdapter(adapter("Q3522413"));
     const props = fake.current.rows("changeProposal").filter((p) => p.entityType === "tenure");
     const byPerson = (q: string) => props.find((p) => (p.after as { personQid: string }).personQid === q)!;
-    expect(byPerson("Q112220939")).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["overlap"] });
-    expect(byPerson("Q124883782")).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["overlap"] });
+    expect(byPerson("Q112220939")).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["later_holder"] });
+    expect(byPerson("Q124883782")).toMatchObject({ status: "AUTO_APPLIED" });
     expect(byPerson("Q106481418")).toMatchObject({ status: "AUTO_APPLIED" });
-    expect(r.counts).toMatchObject({ review: 2 });
+    expect(r.counts).toMatchObject({ review: 1 });
   });
 
   it("closing the old holder and opening the new one in one run both apply", async () => {
@@ -260,17 +260,32 @@ describe("review patches", () => {
     expect(fake.current.rows("tenure").filter((t) => t.endDate === null)).toHaveLength(1);
   });
 
-  it("a held overlap is re-checked next run and applies once the old term has an end", async () => {
+  it("a held later_holder is re-checked next run and applies once the old term has an end", async () => {
     await runAdapter(adapter("Q3522413"));
     const fx = JSON.parse(doc("Q3522413").body);
     for (const b of fx.results.bindings) if (b.holder.value.endsWith("/Q112220939")) { b.end = { value: "+2025-02-18T00:00:00Z" }; b.endPrec = { value: "11" }; }
     await runAdapter({ ...wikidataOffices, fetch: async () => [{ ...doc("Q3522413"), body: JSON.stringify(fx) }] });
     const rows = fake.current.rows("changeProposal").filter((p) => p.entityType === "tenure");
-    expect(rows.filter((p) => String(p.reviewNote ?? "").startsWith("superseded by run"))).toHaveLength(2);
+    expect(rows.filter((p) => String(p.reviewNote ?? "").startsWith("superseded by run"))).toHaveLength(1);
     expect(rows.filter((p) => p.status === "NEEDS_REVIEW")).toEqual([]);
     const open = fake.current.rows("tenure").filter((t) => t.endDate === null);
     expect(open).toHaveLength(1);
     expect(fake.current.rows("externalId").find((e) => e.entityId === open[0].personId)?.value).toBe("Q124883782");
+    expect(fake.current.rows("tenure")).toHaveLength(3); // Rajiv Kumar's term, now closed, applied too
+  });
+
+  it("Story 9.3 (AC 2): an open statement older than a stored term (a later holder already recorded) goes to review, even with no open term stored", async () => {
+    seed({ tenure: [tenure("t-later", "p-rk", "pos-pres", "2020-01-01", "2024-01-01")] });
+    await runAdapter({ ...wikidataOffices, fetch: async () => [custom("Q313383", [bind("S1", "Q19901232", "Droupadi Murmu", { start: "2015-01-01" })])] });
+    expect(fake.current.rows("changeProposal").find((p) => p.entityType === "tenure")).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["later_holder"] });
+  });
+
+  it("Story 9.3: two open statements with the same latest start are an overlap (Tripura-style data error), not one current holder", async () => {
+    await runAdapter({ ...wikidataOffices, fetch: async () => [custom("Q313383", [
+      bind("S1", "Q19901232", "Droupadi Murmu", { start: "2022-05-15" }), bind("S2", "Q112220939", "Rajiv Kumar", { start: "2022-05-15" }),
+    ])] });
+    const t = fake.current.rows("changeProposal").filter((p) => p.entityType === "tenure");
+    expect(t.map((p) => p.failedChecks)).toEqual([["overlap"], ["overlap"]]);
   });
 
   it("a person create held for its own checks leaves its tenure waiting (person_pending), not FAILED", async () => {

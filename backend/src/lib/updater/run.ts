@@ -32,7 +32,7 @@ interface Staged { p: Proposal; entityId: string | null; failedChecks: string[];
 
 const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after">) => `${p.matchKey}|${p.op}|${stableJson(p.after)}`;
 /** Checks that can clear without a human (a seat freed later, a person approved later): such held proposals are re-checked. */
-const RECHECK = new Set(["overlap", "person_pending"]);
+const RECHECK = new Set(["overlap", "person_pending", "later_holder"]); // later_holder clears when the Source adds the end (9.3)
 
 /**
  * Keys of proposals a human turned down: the last decision on that matchKey and op was a rejection or an undo. The Source

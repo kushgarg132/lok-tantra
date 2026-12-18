@@ -14,6 +14,8 @@ export interface TenureRuleData {
   closeEnds: Map<string, string>;
   /** Open (no end) tenure creates of this run per position. */
   openCreates: Map<string, number>;
+  /** Latest start (YYYY-MM-DD) per position of any stored term or create in this run (Story 9.3, `later_holder`). */
+  latestStart: Map<string, string>;
   /** extKey() of the people the applier can resolve: already mapped, or a create in this run that will apply. */
   resolvable: Set<string>;
 }
@@ -31,10 +33,18 @@ export const tenureRules: Rule[] = [
   (p) => (p.op === "create" || "startDate" in p.after ? (day(p.after.startDate) ? null : "no_start") : null),
   (p, { now }) => { const s = day(p.after.startDate); return s && s > now ? "start_future" : null; },
   (p, ctx) => endCheck(p, ctx.now, data(ctx)),
+  // Story 9.3 (AC 2): an open-ended statement is not current when a later term of the Position is known (stored or in this run).
+  (p, ctx) => {
+    const d = data(ctx);
+    if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate)) return null;
+    return String(p.after.startDate) < (d.latestStart.get(pos(p)) ?? "") ? "later_holder" : null;
+  },
   // shortcut: every Position is one seat today; add a seat count to Position when a multi-holder office is seeded.
+  // Open creates that start before the latest are `later_holder` above, so only ties at the latest start count here.
   (p, ctx) => {
     const d = data(ctx);
     if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate)) return null; // no start: already no_start
+    if (String(p.after.startDate) < (d.latestStart.get(pos(p)) ?? "")) return null;
     return (d.openByPosition.get(pos(p))?.length ?? 0) > 0 || String(p.after.startDate) < (d.closeEnds.get(pos(p)) ?? "") || (d.openCreates.get(pos(p)) ?? 0) > 1 ? "overlap" : null;
   },
   (p, ctx) => {
@@ -69,9 +79,16 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
     : [];
   const openByPosition = new Map<string, string[]>();
   for (const t of open) if (!closing.has(t.id)) openByPosition.set(t.positionId, [...(openByPosition.get(t.positionId) ?? []), t.id]);
+  const latestStart = new Map<string, string>();
+  const later = (k: string, s: string) => { if (s > (latestStart.get(k) ?? "")) latestStart.set(k, s); };
+  const stored = positions.length
+    ? await prisma.tenure.findMany({ where: { positionId: { in: positions } }, select: { positionId: true, startDate: true } })
+    : [];
+  for (const t of stored) later(t.positionId, t.startDate.toISOString().slice(0, 10));
+  for (const p of tenures) if (p.op === "create" && day(p.after.startDate)) later(pos(p), String(p.after.startDate));
   const openCreates = new Map<string, number>();
-  // A statement without start or end is not an open term, just missing data (no_start).
-  for (const p of tenures) if (p.op === "create" && p.after.endDate == null && day(p.after.startDate)) openCreates.set(pos(p), (openCreates.get(pos(p)) ?? 0) + 1);
+  // A statement without start or end is not an open term, just missing data (no_start). Counted at the latest start only (overlap).
+  for (const p of tenures) if (p.op === "create" && p.after.endDate == null && day(p.after.startDate) && String(p.after.startDate) === latestStart.get(pos(p))) openCreates.set(pos(p), (openCreates.get(pos(p)) ?? 0) + 1);
 
   // A person create applies only when its id is unmapped and no existing person may be the same one (run.ts `possible_duplicate`).
   const refs = tenures.flatMap((p) => personRefOf(p.after) ?? []);
@@ -94,5 +111,5 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   // An update that run.ts matches by name saves the id when it applies, before the tenures of the run.
   const ids = new Map(mapped.map((m) => [extKey(m.system, m.value), m.entityId]));
   for (const u of updates) if ("personId" in matchPerson(u.person!, people, ids) && personRules.every((r) => r(u, ctx) === null)) resolvable.add(extKey(u.person!.system, u.person!.value));
-  return { openByPosition, closeStarts, closeEnds, openCreates, resolvable };
+  return { openByPosition, closeStarts, closeEnds, openCreates, latestStart, resolvable };
 }

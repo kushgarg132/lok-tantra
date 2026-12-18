@@ -13,6 +13,32 @@ const PERSON_QIDS = [
   { name: "Om Birla",         qid: "Q7089335" },   // Speaker of the Lok Sabha, b. 1962-12-04
   { name: "Rajiv Kumar",      qid: "Q112220939" }, // Chief Election Commissioner (not a namesake), b. 1960-02-19
   { name: "Sanjiv Khanna",    qid: "Q60675363" },  // Chief Justice of India, b. 1960-05-14
+  // Story 9.3: seeded people the CM/Governor and LoO feeds found as namesakes (2026-12-18). The seed has no birth dates; the
+  // seeded State agrees with the office each held per Wikidata.
+  { name: "Akhilesh Yadav", qid: "Q417657" },
+  { name: "Arvind Kejriwal", qid: "Q59155" },
+  { name: "Bhagwant Mann", qid: "Q4900687" },
+  { name: "Devendra Fadnavis", qid: "Q16728896" },
+  { name: "Farooq Abdullah", qid: "Q3517911" },
+  { name: "H.D. Kumaraswamy", qid: "Q251790" },
+  { name: "Hemant Soren", qid: "Q13619621" },
+  { name: "Himanta Biswa Sarma", qid: "Q5765114" },
+  { name: "Jitan Ram Manjhi", qid: "Q16910976" },
+  { name: "M.K. Stalin", qid: "Q983475" },
+  { name: "Mamata Banerjee", qid: "Q465041" },
+  { name: "Manohar Lal Khattar", qid: "Q18336221" },
+  { name: "Mohan Yadav", qid: "Q28794137" },
+  { name: "Nitish Kumar", qid: "Q122304" },
+  { name: "Pinarayi Vijayan", qid: "Q3595385" },
+  { name: "Rahul Gandhi", qid: "Q10218" },
+  { name: "Rajnath Singh", qid: "Q3506475" },
+  { name: "Sharad Pawar", qid: "Q982813" },
+  { name: "Shivraj Singh Chouhan", qid: "Q3180602" },
+  { name: "Siddaramaiah", qid: "Q7508046" },
+  { name: "Sonia Gandhi", qid: "Q163225" },
+  { name: "Sukhvinder Singh Sukhu", qid: "Q112191581" },
+  { name: "Vishnu Deo Sai", qid: "Q7935991" },
+  { name: "Yogi Adityanath", qid: "Q4683097" },
 ] as const;
 
 async function mapId(entityType: string, entityId: string, system: string, value: string) {
@@ -35,6 +61,8 @@ async function main() {
       constitutionalBasis: own ? inst.constitutionalBasis : null, appointedBy: own ? inst.appointedBy : null, removableBy: own ? inst.removableBy : null,
     };
     const existing = await prisma.position.findFirst({ where: { institutionId: inst.id, title: o.title, seatNo: null }, select: { id: true } });
+    // Story 9.3: State Offices come only from the catalogue (their State and Tier are there), never created here.
+    if (!existing && ["chief-minister", "governor", "ut-administrator"].includes(o.institution)) throw new Error(`${o.title} missing: run prisma/seed-offices.ts first`);
     // Story 8.3: layer/tier/jurisdiction are required. Offices here are all national Tier A (the India row comes from the 8.3 migration).
     const layer = ["lok-sabha", "rajya-sabha", "parliament"].includes(o.institution) ? "PARLIAMENT" : "UNION";
     const india = await prisma.jurisdiction.findUnique({ where: { code: "IN" }, select: { id: true } });
