@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { officeCatalogue } from "../office-catalogue";
 import { statesUtsFile } from "../eci";
+import { OFFICE_QIDS } from "@/lib/updater/adapters/wikidata-offices";
 
 // Story 9.1 AC 2. The counts are literals worked out by hand from the story's decisions (D-3 to D-5), not from the file:
 //  Union A 13: President, VP, PM, 3 minister ranks, CJI, SC judges, CAG, CEC, ECs, UPSC Chair, Finance Commission Chair
@@ -53,8 +54,13 @@ describe("office catalogue (Story 9.1)", () => {
     for (const o of offices) expect(known.has(o.institution), o.key).toBe(true);
     for (const i of institutions) {
       expect(seededSlugs, i.slug).not.toContain(i.slug);
-      expect(known.has(i.parentSlug), i.slug).toBe(true);
+      expect(seededSlugs, `${i.slug}: parent must exist before seed-offices runs`).toContain(i.parentSlug);
     }
+  });
+
+  it("has every Wikidata-mapped Office with the same Institution and title, so the two seeds never duplicate one", () => {
+    const rows = new Set(offices.map((o) => `${o.institution}|${o.title}`));
+    for (const q of OFFICE_QIDS) expect(rows.has(`${q.institution}|${q.title}`), q.title).toBe(true);
   });
 
   it("holds no seat and no District Office", () => {

@@ -240,3 +240,12 @@
 ## Deferred from: code review of 4-2-search-overlay-ui (2026-12-18)
 
 - No loading cue while a search result that was not in the graph is being fetched after the overlay closes.
+
+## Deferred from: code review of 9-1-office-catalogue (2026-12-18)
+
+- Low-confidence UT Offices (DNH & DD and Lakshadweep without a Chief Secretary or DGP; separate SEC Offices for Ladakh, A&N, DNH & DD and Lakshadweep; DGP and Chief Secretary for Chandigarh and Ladakh) rest on news and UT pages, not gazettes. Confirm each when 9.10 loads holders.
+- No updater writes multi-holder Positions yet. 9.4/9.5/9.8/9.9 must not treat a new Tenure as closing the other open Tenures of the same Position.
+- `Portfolio` has no reader or writer, no `endDate >= startDate` check, and is not in the suppression register. The first reader (9.4/9.11) classifies it and uses `withSuppression`.
+- Catalogue Positions have no `powerStatements`, `appointedBy` or `removableBy`. The Office page (9.11) reads them from the Institution.
+- `getInstitutionBySlug` lists at most 10 Positions and gives no total (36 under `state-election-commission`). This is API-only and was already the case.
+- Not catalogued (D-6): Attorney General, Advocates-General, NCSC/NCST chairs (Art. 338/338A), State PSC chairs, Legislative Council chairs, Lokayuktas.

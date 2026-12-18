@@ -29,7 +29,8 @@ docker-compose up -d
 
 # 4. Initialize and seed database
 npm run db:migrate -w backend
-npm run db:seed:all -w backend   # main seed, jurisdictions + seats (8.3), Office catalogue (9.1), political
+npm run db:seed -w backend
+npm run db:seed:jurisdictions -w backend && npm run db:seed:offices -w backend   # seats (8.3), Office catalogue (9.1)
 
 # 5. Start Next.js dev server
 npm run dev
@@ -116,6 +117,15 @@ docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx prisma mi
 docker compose -f docker-compose.vm.yml up -d backend worker
 curl -s https://loktantra.161.118.167.148.nip.io/api/health   # shows the new SHA
 ```
+
+Seeds are one-off, not part of every deploy. All upsert and are safe to re-run. When a story changes seed data, run it after `migrate deploy`, for example (Story 9.1):
+
+```bash
+docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prisma/seed-constitution.ts   # Articles cited by power statements
+docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prisma/seed-offices.ts        # Office catalogue + its Institutions
+```
+
+Do not re-run `scripts/seed-neo4j.ts` after `seed-offices` until it filters to Tier A Offices (D16). Without the filter it would put ~330 Offices that have no holder into the Power Explorer.
 
 The `imports` volume (`/data/imports`, `IMPORT_DIR`) is shared by `backend` and `worker`: the API leaves manual import files there and the worker deletes each after its run, and at start sweeps files older than 7 days whose job never ran. It holds nothing worth a backup. Nginx must allow the 20 MB upload: `client_max_body_size 21m` for `/api/admin/imports` in `/etc/nginx/sites-available/loktantra.conf`.
 

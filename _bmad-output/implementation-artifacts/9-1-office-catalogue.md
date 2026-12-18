@@ -79,6 +79,32 @@ As Aman, I want every public Office to exist before its holder is known, so that
   - [x] Deploy (direct): `migrate deploy`, then `docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prisma/seed-offices.ts`.
   - [x] Update `docs/etl-pipelines.md` or `docs/deployment.md` (where the seed order lives), CLAUDE.md "Commands", and the host `/home/ubuntu/CLAUDE.md` LokTantra row if the deploy steps change.
 
+### Review Findings (2026-12-18)
+
+Three layers ran: Blind Hunter, Edge Case Hunter and Acceptance Auditor. 11 patches, 6 defers (in `deferred-work.md`), and about 20 dismissed.
+
+- [x] [Review][Patch] The count check counted every keyed row, so dropping or renaming a catalogue key failed the seed for good and the "dropped" report could never print. It now counts only the file's keys. [backend/prisma/seed-offices.ts]
+- [x] [Review][Patch] A renamed key created a duplicate Office. Adoption now also matches a row whose key is no longer in the file. [backend/prisma/seed-offices.ts]
+- [x] [Review][Patch] Adoption ignored the Jurisdiction and picked an arbitrary row when several matched. It now requires the same Jurisdiction (or none) and throws when more than one row matches. [backend/prisma/seed-offices.ts]
+- [x] [Review][Patch] A future title drift between `OFFICE_QIDS` and the catalogue would make seed-external-ids create duplicates. A test now ties the two lists together. [backend/prisma/data/__tests__/office-catalogue.test.ts]
+- [x] [Review][Patch] The integration test did not prove that a hand-set basis survives, because its value equalled the catalogue's. It now sets a distinct value, renames a key and drops a row, then checks all three. [backend/prisma/data/__tests__/seed-offices.integration.test.ts]
+- [x] [Review][Patch] A catalogue Institution's parent must be a seed.ts Institution, so a parent listed later in the file cannot break the seed. [backend/prisma/data/__tests__/office-catalogue.test.ts]
+- [x] [Review][Patch] The State Institutions shared with Delhi, J&K and Puducherry stated State-only powers (advise the Governor, State List police). These are now scoped "In a State". The SEC's `appointedBy` now names the Administrator for UTs. [backend/prisma/data/office-powers.ts, office-catalogue.json]
+- [x] [Review][Patch] The Vacancy doc comment had been left above `Portfolio`. It is moved back. [backend/prisma/schema.prisma]
+- [x] [Review][Patch] T7 had not documented the VM one-off seed order (seed-constitution, then seed-offices) or the warning not to re-run seed-neo4j. Both are now in the deployment doc and in a guard comment in `seed-neo4j.ts`. The quickstart is back to `db:seed`, then jurisdictions and offices. [docs/deployment.md, backend/scripts/seed-neo4j.ts]
+- [x] [Review][Patch] epics.md was out of step with D-3/D-4/D-5. Updated: 9.3 has 31 CMs, 9.10 makes the Speaker Tier A, and 9.12 notes the HC court-to-States mapping. [_bmad-output/planning-artifacts/epics.md]
+- [x] [Review][Patch] Story 8.3's integration test asserted that every Office is national Tier A, which is no longer true after 9.1. It is now scoped to non-catalogue Offices. [backend/prisma/data/__tests__/seed-jurisdictions.integration.test.ts]
+- [x] [Review][Defer] Low-confidence UT Offices are to be confirmed when 9.10 loads holders. Also deferred: multi-holder Tenure handling in later adapters; Portfolio reader, check and suppression; powers on catalogue Positions (9.11); the 10-Position API cap; offices not catalogued (D-6 extended). See `deferred-work.md`.
+- Dismissed, with reasons:
+  - Positions carry no row provenance. By design: D11 puts provenance on fact rows, and the catalogue keeps its sources in the file.
+  - The seed overwrites layer/tier/title. By design: the file is the source of truth, and only the basis is protected.
+  - UTs are `kind STATE`. Verified by the seed run.
+  - Multi-holder coverage is optimistic. This is D-1, marked with `ponytail:`.
+  - The ISO codes follow the ISO 2023 change.
+  - The new Article categories are valid `ArticleCategory` values, and the `…` abridgement is the file's existing convention.
+  - A reviewer suggested re-running seed-neo4j after seed-offices. That contradicts D16 (Tier A only in Neo4j).
+  - Leaders of Opposition are Tier A per 9.2's 48 h set, and a Vacancy covers a vacant LoP.
+
 ## Dev Notes
 
 ### Live state (prod, 2026-12-18)
@@ -161,3 +187,4 @@ Modified: `backend/prisma/schema.prisma`, `backend/prisma/data/office-powers.ts`
 ## Change Log
 
 - 2026-12-18: Story created and implemented; status review.
+- 2026-12-18: Code review: 11 patches applied, 6 deferred; status done after deploy.

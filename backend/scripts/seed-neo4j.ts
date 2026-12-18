@@ -219,6 +219,8 @@ async function main() {
   // Position nodes, linked to their Institution
   console.log("[Neo4j] Seeding Position nodes...");
   // Seat Positions (seatNo set, Story 8.3) are 788 empty slots; they reach Neo4j only through a Tenure.
+  // Story 9.1: this also loads the ~330 catalogue Offices (mostly without holders) into the Power Explorer. Before
+  // re-running it after seed-offices, filter to Tier A Offices here (D16).
   const positions = await prisma.position.findMany({ where: { seatNo: null }, select: { id: true, title: true, constitutionalBasis: true, institutionId: true } });
   for (const pos of positions) {
     await run(driver, `

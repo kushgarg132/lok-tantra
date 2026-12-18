@@ -56,10 +56,10 @@ describe.skipIf(!url)("seed-jurisdictions against a real Postgres", () => {
     expect(db).toEqual(Object.fromEntries(file.states.map((s) => [s.stateIso, s.seats])));
   });
 
-  it("leaves no Office Position without layer, tier or (for national offices) a Jurisdiction", async () => {
+  it("leaves no Office Position without layer, tier or (for national offices) a Jurisdiction; catalogue Offices (9.1) have their own layer and tier", async () => {
     expect(await prisma.position.count({ where: { seatNo: null, jurisdictionId: null } })).toBe(0);
-    expect(await prisma.position.count({ where: { seatNo: null, layer: { notIn: ["UNION", "PARLIAMENT"] } } })).toBe(0);
-    expect(await prisma.position.count({ where: { seatNo: null, tier: { not: "A" } } })).toBe(0);
+    expect(await prisma.position.count({ where: { seatNo: null, catalogueKey: null, layer: { notIn: ["UNION", "PARLIAMENT"] } } })).toBe(0);
+    expect(await prisma.position.count({ where: { seatNo: null, catalogueKey: null, tier: { not: "A" } } })).toBe(0);
   });
 
   it("is idempotent: a second run changes no ids and no counts", async () => {

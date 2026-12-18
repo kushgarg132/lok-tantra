@@ -414,8 +414,6 @@ model JurisdictionAlias {
   @@index([name])
 }
 
-// A seat Position with no sitting member over [startsOn, endsOn). No rows yet; Coverage reads it in Story 8.9.
-// sourceId has no FK until the Source register (Story 8.4) adds it.
 // A ministry (or Department) held during a Tenure (Story 9.1, D-2). A reshuffle closes the row; nothing overwrites it.
 model Portfolio {
   id                   String    @id @default(cuid())
@@ -437,6 +435,8 @@ model Portfolio {
   @@index([sourceId])
 }
 
+// A seat Position with no sitting member over [startsOn, endsOn). No rows yet; Coverage reads it in Story 8.9.
+// sourceId has no FK until the Source register (Story 8.4) adds it.
 model Vacancy {
   id              String    @id @default(cuid())
   positionId      String

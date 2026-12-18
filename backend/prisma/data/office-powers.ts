@@ -209,19 +209,19 @@ export const OFFICE_POWERS: Record<string, PowerStatement[]> = {
     art("A Governor made administrator of an adjoining Union Territory acts there independently of the State's Council of Ministers", "239"),
   ],
   "state-council-of-ministers": [
-    art("Aids and advises the Governor in the exercise of the Governor's functions", "163"),
-    art("Is collectively responsible to the Legislative Assembly of the State", "164"),
+    art("In a State, aids and advises the Governor in the exercise of the Governor's functions", "163"),
+    art("In a State, is collectively responsible to the Legislative Assembly", "164"),
   ],
   "state-legislative-assembly": [
-    art("Is elected directly by the voters of the State's Assembly constituencies", "170"),
-    art("Makes laws for the State on the subjects in the State List and the Concurrent List", "246"),
-    art("Holds the State Council of Ministers collectively responsible to it", "164"),
+    art("In a State, is elected directly by the voters of the Assembly constituencies", "170"),
+    art("In a State, makes laws on the subjects in the State List and the Concurrent List", "246"),
+    art("In a State, holds the Council of Ministers collectively responsible to it", "164"),
   ],
   "state-government": [
     statute("Conducts the business of the State Government under the Rules of Business the Governor makes", "Rules of Business of each State, made under Article 166(3)"),
   ],
   "state-police": [
-    art("Maintains public order and polices the State, both subjects of the State List", "246"),
+    art("In a State, maintains public order and policing, both subjects of the State List", "246"),
   ],
   "state-election-commission": [
     art("Superintends, directs and controls elections to the Panchayats, including the electoral rolls", "243K"),

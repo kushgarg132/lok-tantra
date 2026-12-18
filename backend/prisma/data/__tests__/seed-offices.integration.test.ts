@@ -13,7 +13,7 @@ describe.skipIf(!url)("seed-offices against a real Postgres", () => {
   const seed = () => {
     const r = spawnSync("npx", ["tsx", "prisma/seed-offices.ts"], { cwd: path.join(__dirname, "../../.."), env: { ...process.env, DATABASE_URL: url }, encoding: "utf8" });
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    return r.stdout;
+    return r.stdout + r.stderr;
   };
   const ids = async () => (await prisma.position.findMany({ where: { seatNo: null }, select: { id: true, catalogueKey: true }, orderBy: { id: "asc" } }));
   let before: { id: string; title: string }[] = [];
@@ -40,17 +40,32 @@ describe.skipIf(!url)("seed-offices against a real Postgres", () => {
     for (const m of mapped) expect(await prisma.position.count({ where: { id: m.entityId, catalogueKey: { not: null } } })).toBe(1);
   });
 
-  it("moves the Cabinet Secretary to Tier B and keeps a hand-set basis", async () => {
+  it("moves the Cabinet Secretary to Tier B", async () => {
     const cs = await prisma.position.findUnique({ where: { catalogueKey: "union.cabinet-secretary" }, select: { tier: true } });
     expect(cs.tier).toBe("B");
-    const pm = await prisma.position.findUnique({ where: { catalogueKey: "union.prime-minister" }, select: { constitutionalBasis: true } });
-    expect(pm.constitutionalBasis).toBe("Art. 74-75");
   });
 
   it("is idempotent: a second run creates nothing and changes no id", async () => {
     const first = await ids();
     expect(seed()).toMatch(/0 created, 0 adopted, 338 kept/);
     expect(await ids()).toEqual(first);
+  });
+
+  it("keeps a hand-set basis, re-adopts a renamed key, and keeps (reports) a row dropped from the file", async () => {
+    const key = "union.prime-minister";
+    const pm = await prisma.position.findUnique({ where: { catalogueKey: key }, select: { id: true, constitutionalBasis: true } });
+    await prisma.position.update({ where: { id: pm.id }, data: { constitutionalBasis: "Art. 75 (hand-set)", catalogueKey: "union.old-pm-key" } });
+    const extra = await prisma.position.create({ data: { title: "Dropped Office", institutionId: (await prisma.institution.findUnique({ where: { slug: "pm" } })).id, layer: "UNION", tier: "A", catalogueKey: "union.dropped" }, select: { id: true } });
+    try {
+      const out = seed();
+      expect(out).toMatch(/0 created, 1 adopted, 337 kept/);
+      expect(out).toMatch(/union\.dropped/);
+      const after = await prisma.position.findUnique({ where: { id: pm.id }, select: { catalogueKey: true, constitutionalBasis: true } });
+      expect(after).toEqual({ catalogueKey: key, constitutionalBasis: "Art. 75 (hand-set)" });
+    } finally {
+      await prisma.position.delete({ where: { id: extra.id } });
+      await prisma.position.update({ where: { id: pm.id }, data: { constitutionalBasis: pm.constitutionalBasis } });
+    }
   });
 
   it("puts State Offices under their State and creates no Tenure", async () => {

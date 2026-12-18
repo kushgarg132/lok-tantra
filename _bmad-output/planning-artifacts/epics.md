@@ -1331,7 +1331,7 @@ Stories 8.1–8.10 are brownfield foundations the rest of Part II stands on; the
 **As** Aman, **I want** every State's CM and Governor current within two days, **so that** headline changes show quickly.
 **Implements:** CV-FR-6 (CM, Governor/LG), CV-FR-8 (history).
 ##### Acceptance Criteria
-1. `wikidata-offices` covers the 36 CM and 36 Governor/LG Positions with full history, every 6 h.
+1. `wikidata-offices` covers the 31 CM and 36 Governor/LG/Administrator Positions with full history, every 6 h. *(9.1: only 28 States + Delhi, J&K and Puducherry have a CM.)*
 2. An open-ended Wikidata statement is never treated as current on its own: if a later holder is already recorded, the proposal goes to review.
 3. CM and Governor Coverage (8.9) ≥ 98% per State.
 
@@ -1385,7 +1385,7 @@ Stories 8.1–8.10 are brownfield foundations the rest of Part II stands on; the
 **Implements:** CV-FR-6 (Speaker, Deputy Speaker, Chief Secretary, DGP, SEC).
 ##### Acceptance Criteria
 1. Holders arrive via `state-rosters` configs or manual import, each with a Source.
-2. Tier B; Offices without a holder or Vacancy are reported as a coverage shortfall in the 8.9 report and show "not available".
+2. Tier B, except the Speaker, who is Tier A (CV-PRD Glossary; 9.1 D-3). Offices without a holder or Vacancy are reported as a coverage shortfall in the 8.9 report and show "not available". Each UT Office in the 9.1 catalogue is confirmed against an official source when its holder is loaded (9.1 review).
 
 #### Story 9.11 — Office Page
 **As** Aman, **I want** a page per Office, **so that** I see what it does and who has held it.
@@ -1399,7 +1399,7 @@ Stories 8.1–8.10 are brownfield foundations the rest of Part II stands on; the
 **As** Priya, **I want** a State's leadership on any past date, **so that** I can show how it changed.
 **Implements:** CV-FR-8; CV-UJ-4.
 ##### Acceptance Criteria
-1. `/place/IN-xx` adds Governor, CM, ministers with portfolios, Speaker, HC Chief Justice, Chief Secretary and DGP.
+1. `/place/IN-xx` adds Governor, CM, ministers with portfolios, Speaker, HC Chief Justice, Chief Secretary and DGP. *(9.1 D-5: a High Court's Positions sit under its principal seat only, so Goa, Punjab, Haryana and the North-East States need a court-to-States mapping to show their HC.)*
 2. `?on=YYYY-MM-DD` shows holders on that date using Part I's last-known-state and approximate-date rules.
 3. Maharashtra on 2019-06-01 shows that date's CM and Governor.
 4. Suppression test extended.
