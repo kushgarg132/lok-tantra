@@ -146,7 +146,7 @@ Row-level provenance (Story 8.4): `Tenure.sourceId`, `sourceUpdatedAt` (the Sour
 | Model | Purpose |
 |-------|---------|
 | `Court` | Judicial body (Supreme Court, High Courts, Tribunals). |
-| `LandmarkCase` | Supreme Court and High Court landmark decisions with M2M links to interpreted articles. |
+| `LandmarkCase` | Supreme Court and High Court landmark decisions with M2M links to interpreted articles. `benchSize` and `pdfUrl` (Story 5.11) are set for Constitution Bench judgments from the `sci-judgments` feed (`ExternalId` system `sci`). |
 | `Writ` | Types of constitutional writs (Habeas Corpus, Mandamus, etc.). |
 
 **Key indexes**: `LandmarkCase(courtId)`, `LandmarkCase(year)`.  

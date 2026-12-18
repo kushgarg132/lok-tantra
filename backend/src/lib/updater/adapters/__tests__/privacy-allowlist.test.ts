@@ -10,6 +10,7 @@ import { ADAPTERS } from "../index";
 import { assertProposals, redactFreeText } from "../../contract";
 import { scanProposals } from "./privacy-allowlist";
 import { candidateUrl, pageOf, winnersOf } from "../myneta";
+import { sciJudgments } from "../sci-judgments";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -65,6 +66,12 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       { key: "candidate:LokSabha2024:101", url: candidateUrl("LokSabha2024", "101"), contentType: "application/json", body: JSON.stringify(pageOf(readFileSync(join(__dirname, "../__fixtures__/myneta/candidate-full.html"), "utf8"))) },
     ],
     seed: { externalId: [ext("person", "p1", "myneta", "LokSabha2024:101")], person: [{ id: "p1", name: "Asha Verma", assets: null, criminalCases: null }] },
+  },
+  // Story 5.11: hand-written listing whose advocate cell carries a phone and an email; the reduced doc drops it.
+  "sci-judgments": {
+    docs: [{ key: "judgments", url: "https://www.sci.gov.in/judgements-judgement-date/", contentType: "application/json",
+      body: sciJudgments.importBody!(readFileSync(join(__dirname, "../__fixtures__/sci-judgments/listing.html"), "utf8")) }],
+    seed: {},
   },
 };
 

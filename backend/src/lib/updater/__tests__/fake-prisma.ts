@@ -100,5 +100,6 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     try { return typeof arg === "function" ? await arg(client) : await Promise.all(arg as Promise<unknown>[]); }
     catch (e) { db = saved; throw e; }
   };
+  for (const n of ["landmarkCase", "court"]) client[n] = model(n); // Story 5.11
   return { prisma: client as never, rows: (n: string) => t(n), hooks };
 }

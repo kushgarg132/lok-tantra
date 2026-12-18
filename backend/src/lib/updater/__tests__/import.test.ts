@@ -126,6 +126,7 @@ describe("importAdapters", () => {
       expect.objectContaining({ id: "wikidata-offices", importTypes: ["json"], needsKey: true }),
       { id: "activity", importTypes: ["csv"], needsKey: false, keyHint: null },
       { id: "hand-entry", importTypes: ["json"], needsKey: false, keyHint: null },
+      { id: "sci-judgments", importTypes: ["html"], needsKey: false, keyHint: null },
     ]);
   });
 });

@@ -208,7 +208,8 @@ model Source {
 
 /// DEPRECATED (Story 8.4): entity-level legacy provenance. New code reads row-level columns
 /// (Tenure.sourceId / sourceUpdatedAt / lastCheckedAt, Person.fieldProvenance). Still written by
-/// lib/updater/apply/apply.ts and read by lib/observability/freshness.ts getProvenanceSummary(); never shown to users.
+/// lib/updater/apply/apply.ts and read by lib/observability/freshness.ts getProvenanceSummary(); shown to users only as the
+/// source link and date of updater-written LandmarkCases on the judiciary page (Story 5.11, AC 6).
 model DataProvenance {
   id                 String   @id @default(cuid())
   entityType         String
@@ -819,6 +820,8 @@ model LandmarkCase {
   citation            String?
   year                Int
   dateDecided         DateTime? // [NEW] Temporal
+  benchSize           Int? // judges on the bench (Story 5.11)
+  pdfUrl              String? // the judgment PDF on sci.gov.in (Story 5.11)
   courtId             String
   court               Court                 @relation(fields: [courtId], references: [id], onDelete: Restrict)
   summary             String

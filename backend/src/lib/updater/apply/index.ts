@@ -3,9 +3,11 @@ import { personApplier } from "./person";
 import { tenureApplier } from "./tenure";
 import { vacancyApplier } from "./vacancy";
 import type { EntityApplier } from "./types";
+import { caseApplier } from "./case";
 
 // Appliers that touch the graph publish Neo4jSyncEvent in afterCommit (Architecture §5.4).
 const APPLIERS: Record<string, EntityApplier> = { person: personApplier, tenure: tenureApplier, vacancy: vacancyApplier, activity: activityApplier };
+APPLIERS.case = caseApplier; // Story 5.11
 
 export function applierFor(entityType: string): EntityApplier {
   const a = APPLIERS[entityType];

@@ -167,7 +167,7 @@ function retryAfter(h: string | null): number | undefined {
 }
 
 /** The only way adapters reach the network: robots.txt honoured (except ROBOTS_API_EXCEPTIONS) on every redirect hop, 1 request/s per host, identifying User-Agent, 30 s timeout, 20 MB cap, throws on non-2xx. */
-export async function httpGet(url: string, accept = "*/*"): Promise<RawDoc & { status: number }> {
+export async function httpGet(url: string, accept = "*/*", binary = false): Promise<RawDoc & { status: number }> {
   let target = url, res: Response;
   for (let hop = 0; ; hop++) { // each redirect hop is checked against its own robots.txt and gated on its own host
     const u = new URL(target);
@@ -184,6 +184,11 @@ export async function httpGet(url: string, accept = "*/*"): Promise<RawDoc & { s
     throw Object.assign(new Error(`GET ${url} failed: HTTP ${res.status}${retryAfterSec !== undefined ? ` (retry-after ${retryAfterSec}s)` : ""}`), { httpStatus: res.status, retryAfterSec });
   }
   if (Number(res.headers.get("content-length") ?? 0) > MAX_BYTES) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);
+  if (binary) { // a PDF (Story 5.11): bytes, body ""
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.length > MAX_BYTES) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);
+    return { key: url, url, body: "", bytes, contentType: res.headers.get("content-type") ?? "", status: res.status };
+  }
   const body = await res.text();
   if (body.length > MAX_BYTES) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);
   return { key: url, url, body, contentType: res.headers.get("content-type") ?? "", status: res.status };

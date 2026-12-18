@@ -118,6 +118,17 @@ What it does once unlocked:
 2. The parser was written from the known page layout without fetching myneta.info (fixtures in `adapters/__fixtures__/myneta/` are hand-written). Before the first run, fetch one winners list and one candidate page by hand, compare them with the fixtures and fix `winnersOf` / `pageOf` and the site names in `LISTS` (each Rajya Sabha election still in office).
 3. Queue a run (`scripts/source-job.ts run myneta`) and approve the held run by group.
 
+### `sci-judgments`: Constitution Bench judgments (Story 5.11) {#sci-judgments}
+
+Runs daily (06:20): the Supreme Court's judgments-by-date results (`https://www.sci.gov.in/judgements-judgement-date/`). Source row `sci-judgments` (migration `20261218194000_sci_judgments`, `permissionStatus 'open'`: judgments are public documents, Copyright Act s.52(1)(q)(iv)).
+
+- **Not reachable from the VM** (2026-12-18): sci.gov.in answers 403 (Akamai) to this host, robots.txt included, so `httpGet` treats it as disallow-all and the scheduled run fails with `RobotsDisallowedError`. The search also needs an image CAPTCHA. **Working path: manual import** (`/admin/imports`, adapter `sci-judgments`, `.html`): run the search in a browser, save the results page, upload it with the search page's URL. The fixtures are hand-written from the site's column names; compare a real saved page with `__fixtures__/sci-judgments/listing.html` before trusting the parser.
+- The doc keeps only diary number, case number, parties, bench, date, neutral citation and PDF link (`fetch()` and `importBody` reduce the page); advocates and "Judgment By" never reach a snapshot.
+- Only rows with a PDF link and a bench of 5 or more judges (or no bench given) become `case` creates; a judgment already known (`ExternalId` system `sci`, value = PDF file name) is skipped. Every proposal is `NEEDS_REVIEW` (`ai_review`): an AI summary is always requested; a `judgment` request (bench, date) only when the listing lacks either.
+- A scheduled fetch downloads the PDF of each new candidate (at most 10 per run) and keeps the text of its first 10 pages (`pdf-parse`) as the AI input. An import cannot download, so its AI input is the listing line; the reviewer reads the PDF.
+- Rules: `bench_below_five`, `date_future`, `year_mismatch`. The applier refuses a bench that is still unknown, or below 5 (also when AI filled it), a missing year, or no "Supreme Court of India" Court row. It writes `LandmarkCase` with `benchSize`, `pdfUrl`, `summary` (`""` while none), a factual `significance` line, and the `ExternalId`.
+- The judiciary page shows each updater-written case's source link and last-updated date from its latest `DataProvenance` row.
+
 ### `hand-entry`: holders and vacancies from one official document (Story 9.2) {#hand-entry}
 
 For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman after 2004 and still shows Ghulam Nabi Azad as Leader of the Opposition there. This adapter is import-only (`importOnly`): no scheduled run exists. An ADMIN uploads a small JSON file at `/admin/imports` (adapter `hand-entry`). The `url` is the document the entries come from, such as a PIB release, a gazette or a Secretariat page. One file holds the entries of one document. Every Tenure or Vacancy it writes keeps that URL (`sourceUrl`), and the public provenance links it.
