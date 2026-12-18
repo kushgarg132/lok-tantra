@@ -111,7 +111,10 @@ export function SuppressionAdmin() {
           </div>
           <div>
             <label htmlFor="sup-notice" className="block text-xs text-slate-400 mb-1">Notice reference (optional)</label>
-            <input id="sup-notice" maxLength={200} value={form.noticeRef} onChange={(e) => setForm({ ...form, noticeRef: e.target.value })} className={input} />
+            <input id="sup-notice" maxLength={200} aria-describedby="sup-notice-hint" value={form.noticeRef} onChange={(e) => setForm({ ...form, noticeRef: e.target.value })} className={input} />
+            <p id="sup-notice-hint" className="text-xs text-slate-500 mt-1">
+              For a legal notice or court order, enter its reference here (sender, date, number). Acknowledge it within 72 hours (/takedown).
+            </p>
           </div>
         </div>
         <button type="submit" disabled={busy} className="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-amber-500 disabled:opacity-50">

@@ -6,6 +6,7 @@ vi.mock("next/cache", () => ({ unstable_cache: (fn: () => unknown, _k: unknown, 
 
 import { isCoveragePage } from "@shared/flags";
 import { coverageGet } from "../coverage";
+import { FACT_REVALIDATE } from "../server";
 
 const fetchMock = vi.fn();
 const answer = (status: number, body: unknown = {}) => fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status }));
@@ -35,7 +36,7 @@ describe("coverageGet", () => {
     m.cookies = [{ value: "tok" }];
     answer(200, { id: "x" });
     await coverageGet("/api/views/person/x");
-    expect(m.cached).toHaveBeenCalledWith(expect.objectContaining({ revalidate: 600 }));
+    expect(m.cached).toHaveBeenCalledWith(expect.objectContaining({ revalidate: FACT_REVALIDATE }));
     expect(JSON.stringify(fetchMock.mock.calls[0])).not.toContain("tok");
   });
 });

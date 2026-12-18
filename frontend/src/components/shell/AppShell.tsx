@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { AskBar } from "./AskBar";
 import { BottomNav } from "./BottomNav";
 import { ExplainThis } from "./ExplainThis";
+import { SiteFooter } from "./SiteFooter";
 import { TopNav } from "./TopNav";
 
 // Loaded on first open, so Radix Dialog and the card code stay out of the first load.
@@ -51,7 +52,9 @@ export function AppShell({ children, coveragePublic = false }: { children: React
   return (
     <>
       <TopNav onSearch={() => setOpen(true)} coveragePublic={coveragePublic} />
-      <main className={cn("flex-1 md:pb-0", showAskBar ? "pb-[calc(7.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(3.5rem+env(safe-area-inset-bottom))]")}>{children}</main>
+      <main className="flex-1">{children}</main>
+      {/* The footer, not main, keeps the mobile space for the fixed AskBar and BottomNav, so they never cover its links. */}
+      <SiteFooter className={cn("md:pb-4", showAskBar ? "pb-[calc(7.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(3.5rem+env(safe-area-inset-bottom))]")} />
       {showAskBar && <AskBar onAsk={(q) => { setOpen(true); askOn(q); }} />}
       <BottomNav coveragePublic={coveragePublic} />
       <ExplainThis state={state} onAsk={askOn} onRetry={retry} />
