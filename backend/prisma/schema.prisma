@@ -1184,7 +1184,8 @@ model ChangeProposal {
   person       Json? // PersonHint to match the target person
   aiGenerated  Boolean      @default(false)
   aiPending    Boolean      @default(false) // AI field still to be filled
-  aiInput      Json? // AiRequest[] with done flags: what the model reads, kept for the later fill and the reviewer (Story 5.7)
+  aiInput      Json? // AiRequest[] with done/tries: what the model reads (truncated as sent), for the later fill and the reviewer (Story 5.7)
+  aiKeys       String[]     @default([]) // `after` keys AI writes: left out when a re-parse is compared (Story 5.7)
   reviewGroup  String       @default("") // adapter's label for bulk review, e.g. a State or an election (Story 8.10)
   batchId      String? // set while a bulk-approved change stands; cleared by its undo (Story 8.10)
   batch        ReviewBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)

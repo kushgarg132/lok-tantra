@@ -40,14 +40,17 @@ export interface Proposal {
 
 export type SummaryKind = "bill" | "act" | "case";
 
+/** Set by the runner on stored requests (`ChangeProposal.aiInput`); adapters leave them out. */
+interface AiRequestState { done?: boolean; tries?: number; gaveUp?: boolean }
+
 /**
  * An AI field of a proposal (Story 5.7). `text` is what the model reads (the official text). A summary request writes a
- * plain-language string to `after[field]`; a `judgment` request fills `after.benchSize` / `after.dateDecided` where null
- * or absent. `done` is set by the runner (stored in `ChangeProposal.aiInput`); adapters leave it out.
+ * plain-language string to `after.summary` (no other field may take AI text); a `judgment` request fills
+ * `after.benchSize` / `after.dateDecided` where null or absent.
  */
 export type AiRequest =
-  | { kind: SummaryKind; field: string; text: string; done?: boolean }
-  | { kind: "judgment"; text: string; done?: boolean };
+  | ({ kind: SummaryKind; field: "summary"; text: string } & AiRequestState)
+  | ({ kind: "judgment"; text: string } & AiRequestState);
 
 /** Other spellings an adapter may send for a person (Story 8.4; `after.aliases` on person proposals, wired into the adapter contract by 8.7). */
 export interface ProposalAlias { name: string; lang: string; script: string }

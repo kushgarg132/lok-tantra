@@ -216,33 +216,6 @@ Alerts appear in `/admin/observability` → Alerts:
 | `updater.held` (warning) | a run is held, one open alert per adapter | when that adapter has no held run left |
 | `updater.review-stale` (warning) | any review item is older than 7 days; checked after every `source-sync` job | when none is |
 
-## 4c. AI fields (Story 5.7) {#ai}
-
-AI is used only for plain-language summaries (Bill, Act, Constitution Bench case) and as a fallback to read a judgment's bench size and date (NFR-7). Facts come from deterministic parsing. The one wrapper is `backend/src/lib/updater/ai.ts`:
-
-```ts
-aiComplete({ purpose: "summary" | "judgment", prompt: string, maxTokens: number }): Promise<string | null>
-summarize(kind: "bill" | "act" | "case", sourceText: string): Promise<string | null>   // plain language, ≤ 120 words, no opinion
-readJudgmentFields(pdfText: string): Promise<{ benchSize: number | null; dateDecided: string | null } | null>
-```
-
-`summarize` and `readJudgmentFields` are the only callers of `aiComplete`, and feeds call neither: **a feed marks fields, the runner fills them.** In `parse()`, add `ai` to the proposal (`AiRequest`, `types.ts`; allowed by `proposalSchema()`):
-
-```ts
-{ entityType: "bill", op: "create", matchKey, after: { title, status }, sourceUrl,
-  ai: [{ kind: "bill", field: "summary", text: billText }] }        // after.summary = summary
-// Constitution Bench case without bench or date in the listing:
-  ai: [{ kind: "case", field: "summary", text }, { kind: "judgment", text: pdfText }]  // fills after.benchSize / after.dateDecided only where null or absent
-```
-
-- The adapter's strict `after` schema must not require the AI field (it is absent at parse); its applier must accept it missing (a reviewer can approve before the fill).
-- `runAdapter` calls AI only for proposals that survive dedup and the no-op check, so a repeat costs nothing. Any proposal with `ai` goes to `NEEDS_REVIEW`, with `aiGenerated = true` when output was written and `aiPending = true` while a request is not done. `ChangeProposal.aiInput` keeps the requests (with `done`) for the later fill and the reviewer.
-- Each run first fills its source's pending proposals (still `NEEDS_REVIEW`), even when no doc changed; it stops at the first one it cannot fill. `counts.aiFilled` in the run log.
-- AI-filled keys are ignored when a re-parse is compared with open or turned-down proposals, so a changed listing does not re-propose them.
-- `text` is official text only (bill, act, judgment). The runner passes it through `redactPII()` before it is stored or sent, like `freeTextFields`, and the privacy test skips it.
-- Cap: Redis key `ai:calls:<UTC date>`, `AI_DAILY_CALL_CAP` (default 50) attempts per day. Off (any of `OMNIROUTE_URL`, `OMNIROUTE_API_KEY`, `OMNIROUTE_MODEL` empty): `null`, logged once. Provider error or timeout (60 s): `null`, logged. Never throws.
-- VM: the worker joins the external `ai-gateway` network; `OMNIROUTE_URL=http://omniroute:20128/v1` and a key from the OmniRoute dashboard (Endpoints) go in the deploy clone's `backend/.env`.
-
 ## 4b. Manual import (Story 8.8)
 
 For a source the updater cannot reach. An ADMIN uploads a saved file at `/admin/imports` (API: `POST /api/admin/imports`, `routes/admin-imports.ts`; checks in `lib/updater/import.ts`).
@@ -252,6 +225,53 @@ For a source the updater cannot reach. An ADMIN uploads a saved file at `/admin/
 3. The worker runs the normal pipeline (`runAdapter` with `docs`): schema, redaction, rules, guards, apply or Review Queue. The file is deleted after the run, whatever its result.
 
 The `UpdateRun` has `trigger: "import"` and `importMeta` (file name, size, sha256, url, key, uploader). The `Source` gets its `lastFetchedAt`, and every attempt writes an `updater.import` `AuditLog` row. The document key defaults to the file name without its extension; use the same key each time, because the 80% check compares with the previous parse of that key. `wikidata-offices` needs the office QID as key and takes the saved SPARQL JSON result. `hand-entry` takes its own JSON format (section 2).
+
+## 4c. AI fields (Story 5.7) {#ai}
+
+AI is used only for plain-language summaries (Bill, Act, Constitution Bench case) and as a fallback to read a judgment's bench size and date (NFR-7). Facts come from deterministic parsing. The one wrapper is `backend/src/lib/updater/ai.ts`:
+
+```ts
+aiComplete({ purpose: "summary" | "judgment", prompt: string, maxTokens: number }): Promise<string | null>
+summarize(kind: "bill" | "act" | "case", sourceText: string): Promise<string | null>   // plain language, ≤ 120 words, ≤ 2,000 chars, no opinion
+readJudgmentFields(pdfText: string): Promise<{ benchSize: number | null; dateDecided: string | null } | null>
+// *Result forms (aiCompleteResult, summarizeResult, readJudgmentFieldsResult) also say why there is no output:
+// "off" | "cap" | "unreachable" | "invalid"
+```
+
+`summarize` and `readJudgmentFields` are the only callers of `aiComplete`, and feeds call neither: **a feed marks fields, the runner fills them.**
+
+1. Build the schema with AI allowed: `proposalSchema(entityType, op, after, person, true)` (5th argument). `checkAdapter` refuses it on a `latestWins` adapter: its open rows are superseded every run and would spend the cap again.
+2. In `parse()`, add `ai` to the proposal (`AiRequest`, `types.ts`). The summary field is always `summary`, since no other field may take AI text:
+
+```ts
+{ entityType: "bill", op: "create", matchKey, after: { title, status }, sourceUrl,
+  ai: [{ kind: "bill", field: "summary", text: billText }] }        // after.summary = summary
+// Constitution Bench case without bench or date in the listing:
+  ai: [{ kind: "case", field: "summary", text }, { kind: "judgment", text: pdfText }]  // fills after.benchSize / after.dateDecided only where null or absent
+```
+
+3. The adapter's strict `after` schema must not require `summary` (it is absent at parse). Its applier must accept `summary: null`: while the summary is pending the runner sets it to null, so a reviewer can write one by hand.
+
+What the runner does:
+- **When.** It calls AI only for proposals that survive dedup and the no-op check, so a repeat costs nothing.
+- **Always reviewed.** Every proposal with `ai` gets the failed check `ai_review` and goes to `NEEDS_REVIEW`. It is never part of a held run's bulk group (`HELD_ROW` needs no failed check) and is never superseded by a re-parse. `aiGenerated = true` once output is written; `aiPending = true` while a request is not done.
+- **Stored.** `ChangeProposal.aiInput` holds the requests with `done`, `tries` and `gaveUp`, and their text as the model gets it (12,000 characters for a summary, 8,000 for a judgment). `aiKeys` lists the keys AI writes.
+- **Dedup.** Those keys are ignored when a re-parse is compared with open or turned-down proposals, also where the adapter sets them itself. A changed listing does not re-propose open items.
+- **Later fill.** Each run first fills its source's pending proposals (still `NEEDS_REVIEW`), even when no doc changed. `counts.aiFilled` in the run log.
+  - A bad answer (empty, over 2,000 characters, unreadable JSON, HTTP 400/413/422) is a try. After 3 tries the request is given up (done, nothing written) and the row leaves `aiPending`. A bad row does not stop the next.
+  - A field already written (a reviewer's edit) is never overwritten. The write only lands while `after` is what the fill read.
+- **Breaker.** After the first `off`, `cap` or `unreachable` (network, timeout, 5xx, 429, auth, Redis) in a run, no more AI calls are made in that run; the rest stay pending.
+- **Privacy.** `text` is official text only (bill, act, judgment). The runner passes it through `redactPII()` before it is stored or sent, like `freeTextFields`, and the privacy test skips it.
+
+Review (`/admin/updates`):
+- The card shows "AI-generated" or "AI summary pending", and "What the model read" (first 1,000 characters).
+- `POST /api/admin/updates/:id/approve` takes `afterHash` (from the list, `afterHash` per row). It answers 409 `{ error: "Changed" }` when `after` changed since it was shown, for example by a late fill.
+- A proposal still `aiPending` is refused with 409 unless the body has `allowPending: true`. The UI's "Approve without AI field" sends it.
+
+Limits and setup:
+- **Cap.** Redis key `ai:calls:<UTC date>`. `AI_DAILY_CALL_CAP` attempts per day: default 50 when unset or not a number, `0` means no calls. The Redis check times out after 2 s and fails closed.
+- **Off.** With any of `OMNIROUTE_URL`, `OMNIROUTE_API_KEY`, `OMNIROUTE_MODEL` empty, AI is off (logged once). Provider timeout: 60 s. Never throws.
+- **VM.** The worker joins the external `ai-gateway` network (`docker network create ai-gateway` on a fresh host; it exists on this VM). `OMNIROUTE_URL=http://omniroute:20128/v1` and a key from the OmniRoute dashboard (Endpoints) go in the deploy clone's `backend/.env`.
 
 ## 5. Adding an adapter
 

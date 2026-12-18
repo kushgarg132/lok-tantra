@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BatchRow, GroupRow, HeldRunCard } from "../UpdateReview";
+import { BatchRow, GroupRow, HeldRunCard, ProposalCard } from "../UpdateReview";
 import type { HeldRun, ReviewGroup, ReviewProposal } from "@/types/updater";
 
 const p: ReviewProposal = {
   id: "c1", runId: "r1", source: "s", entityType: "person", op: "create", matchKey: "k:1", entityId: null, before: null, after: { name: "Sampled Person" },
-  status: "NEEDS_REVIEW", failedChecks: [], candidates: null, person: null, aiGenerated: false, sourceUrl: "https://example.org", reviewedBy: null, reviewNote: null, createdAt: "2026-12-17T00:00:00Z", appliedAt: null,
+  status: "NEEDS_REVIEW", failedChecks: [], candidates: null, person: null, aiGenerated: false, aiPending: false, aiInput: null, afterHash: "h", sourceUrl: "https://example.org", reviewedBy: null, reviewNote: null, createdAt: "2026-12-17T00:00:00Z", appliedAt: null,
 };
 const g = (batch: ReviewGroup["batch"] = null): ReviewGroup => ({ entityType: "person", op: "create", reviewGroup: "IN-RJ", open: 15, batch });
 const row = (batch: ReviewGroup["batch"]) => renderToStaticMarkup(<GroupRow runId="r1" g={g(batch)} onDone={() => {}} />);
@@ -34,5 +34,24 @@ describe("bulk approval (Story 8.10)", () => {
     const html = renderToStaticMarkup(<BatchRow b={{ id: "b", source: "s", entityType: "person", op: "create", reviewGroup: "", approvedBy: "u", approvedAt: null, changes: 390 }} onDone={() => {}} />);
     expect(html).toContain("390 change(s)");
     expect(html).toContain("Undo batch");
+  });
+});
+
+describe("AI proposals (Story 5.7)", () => {
+  const card = (o: Partial<ReviewProposal>) => renderToStaticMarkup(<ProposalCard p={{ ...p, ...o }} view="review" onDone={() => {}} />);
+  it("shows the pending badge, what the model read, and only approve-without-AI while pending", () => {
+    const html = card({ aiPending: true, failedChecks: ["ai_review"], aiInput: [{ kind: "bill", text: "The Bill amends section 2.", truncated: true, done: false, gaveUp: false }] });
+    expect(html).toContain("AI summary pending");
+    expect(html).toContain("What the model read");
+    expect(html).toContain("The Bill amends section 2. …");
+    expect(html).toContain("AI output: check it against the source");
+    expect(html).toContain("Approve without AI field");
+    expect(html).not.toContain(">Approve<");
+  });
+  it("a filled one has the normal approve", () => {
+    const html = card({ aiGenerated: true, aiInput: [{ kind: "bill", text: "t", truncated: false, done: true, gaveUp: false }] });
+    expect(html).toContain("AI-generated");
+    expect(html).not.toContain("AI summary pending");
+    expect(html).toContain(">Approve<");
   });
 });

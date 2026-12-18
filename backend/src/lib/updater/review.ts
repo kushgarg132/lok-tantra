@@ -1,10 +1,12 @@
+import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { applyProposals } from "./apply/apply";
 import { undo } from "./apply/undo";
-import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from "./review-errors";
+import { stableJson } from "./json";
+import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected, ReviewStale } from "./review-errors";
 import { groupKey, groupWhere, HELD_ROW, MATCHED_NOTE, OPEN, spotChecks } from "./spot-check";
-import type { PersonHint } from "./types";
+import type { AiRequest, PersonHint } from "./types";
 
 // Review Queue (Story 5.3): human decisions on held proposals. Domain rows are written only through applyProposals.
 
@@ -16,9 +18,17 @@ const STALE_DAYS = 7;
 
 const SELECT = {
   id: true, runId: true, source: true, entityType: true, op: true, matchKey: true, entityId: true, before: true, after: true,
-  status: true, failedChecks: true, candidates: true, person: true, aiGenerated: true, sourceUrl: true, reviewedBy: true,
+  status: true, failedChecks: true, candidates: true, person: true, aiGenerated: true, aiPending: true, aiInput: true, sourceUrl: true, reviewedBy: true,
   reviewNote: true, createdAt: true, appliedAt: true, kind: true,
 } as const;
+
+/** What the reviewer saw of `after`: approve answers 409 when it changed since (a late AI fill, another edit; Story 5.7). */
+export const afterHash = (after: unknown) => createHash("sha256").update(stableJson(after)).digest("hex").slice(0, 16);
+/** Characters of the model's input shown in the queue. */
+const AI_INPUT_SHOWN = 1_000;
+const shownAiInput = (v: Prisma.JsonValue) => ((v as AiRequest[] | null) ?? []).map((r) => ({
+  kind: r.kind, text: r.text.slice(0, AI_INPUT_SHOWN), truncated: r.text.length > AI_INPUT_SHOWN, done: !!r.done, gaveUp: !!r.gaveUp,
+}));
 
 export type Edits = Record<string, string | boolean | null>;
 
@@ -41,7 +51,10 @@ export async function listProposals(q: { view: "review" | "applied"; source?: st
     prisma.changeProposal.count({ where }),
     prisma.changeProposal.findMany({ distinct: ["source"], select: { source: true }, orderBy: { source: "asc" } }),
   ]);
-  return { data, total, limit: q.limit, offset: q.offset, sources: sources.map((s) => s.source) };
+  return {
+    data: data.map((p) => ({ ...p, aiInput: p.aiInput ? shownAiInput(p.aiInput) : null, afterHash: afterHash(p.after) })),
+    total, limit: q.limit, offset: q.offset, sources: sources.map((s) => s.source),
+  };
 }
 
 export async function listHeldRuns(q: { limit: number; offset: number }) {
@@ -84,7 +97,7 @@ export async function listHeldRuns(q: { limit: number; offset: number }) {
 async function openProposal(id: string) {
   const p = await prisma.changeProposal.findUnique({ where: { id }, select: {
     id: true, runId: true, status: true, appliedAt: true, after: true, entityType: true, op: true, person: true, source: true, candidates: true, reviewNote: true,
-    kind: true,
+    kind: true, aiPending: true,
   } });
   if (!p) throw new ReviewNotFound(`proposal ${id} not found`);
   if (p.status !== "NEEDS_REVIEW" || p.appliedAt) throw new ReviewConflict(`proposal ${id} is ${p.status}`);
@@ -149,11 +162,17 @@ export async function settleRun(runId: string, status?: "applied" | "rejected") 
   await resolveHeldAlert(run.source);
 }
 
-/** Approve, or edit then approve. Rules are not re-run: approving is the human override; the applier keeps the hard invariants. */
-export async function approve(id: string, reviewer: string, edits: Edits = {}, note?: string) {
+/**
+ * Approve, or edit then approve. Rules are not re-run: approving is the human override; the applier keeps the hard invariants.
+ * `afterHash`: what the reviewer saw (409 when `after` changed since). A proposal whose AI field is still pending needs
+ * `allowPending` (approved without it; Story 5.7).
+ */
+export async function approve(id: string, reviewer: string, edits: Edits = {}, note?: string, opts: { afterHash?: string; allowPending?: boolean } = {}) {
   const p = await openProposal(id);
   if (p.kind === "error_report") return acceptReport(p, reviewer, edits, note);
   const after = p.after as Record<string, unknown>;
+  if (opts.afterHash && opts.afterHash !== afterHash(after)) throw new ReviewStale(`proposal ${id} changed since it was shown`);
+  if (p.aiPending && !opts.allowPending) throw new ReviewStale(`proposal ${id}: its AI field is still pending (approve without it, or wait for the next run)`);
   const keys = Object.keys(edits);
   let original: Record<string, unknown> | undefined;
   let restore: Restore | undefined;
@@ -169,7 +188,8 @@ export async function approve(id: string, reviewer: string, edits: Edits = {}, n
     original = Object.fromEntries(keys.map((k) => [k, after[k]]));
     restore = { after: after as Prisma.InputJsonValue, reviewNote: p.reviewNote };
     // The original values are recorded in the same guarded write as the edit (Decision 3).
-    const n = await prisma.changeProposal.updateMany({ where: { id, ...OPEN }, data: {
+    // Guarded on `after` as read: a late AI fill in between must not be approved unseen.
+    const n = await prisma.changeProposal.updateMany({ where: { id, ...OPEN, after: { equals: after as Prisma.InputJsonValue } }, data: {
       after: { ...after, ...edits } as Prisma.InputJsonValue, reviewNote: `edited: ${JSON.stringify(original)}`,
     } });
     if (!n.count) throw new ReviewConflict(`proposal ${id} already handled`);
@@ -177,7 +197,7 @@ export async function approve(id: string, reviewer: string, edits: Edits = {}, n
   await applyReviewed(id, reviewer, restore);
   // Always rewritten: an earlier failure reason must not stay on an approved item.
   const reviewNote = [original ? `edited: ${JSON.stringify(original)}` : "", noteText(note)].filter(Boolean).join(" | ");
-  await prisma.changeProposal.update({ where: { id }, data: { reviewNote: reviewNote || null } });
+  await prisma.changeProposal.update({ where: { id }, data: { reviewNote: reviewNote || null, ...(p.aiPending ? { aiPending: false } : {}) } });
   await settleRun(p.runId);
   if (p.entityType === "person") await refreshSource(p.source);
   return { edited: original ?? null };

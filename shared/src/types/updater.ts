@@ -19,12 +19,20 @@ export interface ReviewProposal {
   candidates:   MatchCandidate[] | null;
   person:       { system: string; value: string; name: string } | null;
   aiGenerated:  boolean;
+  /** An AI field is still to be filled (Story 5.7): approving needs `allowPending`. */
+  aiPending:    boolean;
+  /** What the model reads, truncated for display; null without AI fields. */
+  aiInput:      ReviewAiInput[] | null;
+  /** Sent back on approve: 409 when `after` changed since (a late AI fill). */
+  afterHash:    string;
   sourceUrl:    string;
   reviewedBy:   string | null;
   reviewNote:   string | null;
   createdAt:    string;
   appliedAt:    string | null;
 }
+
+export interface ReviewAiInput { kind: string; text: string; truncated: boolean; done: boolean; gaveUp: boolean }
 
 export interface ProposalListResponse {
   data:    ReviewProposal[];

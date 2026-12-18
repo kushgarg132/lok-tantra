@@ -27,16 +27,16 @@ export const personHintSchema = z.object({
 
 /** A proposal's AI requests (Story 5.7, `AiRequest`): a feed marks fields, the runner fills them. */
 export const aiRequestSchema = z.union([
-  z.object({ kind: z.enum(["bill", "act", "case"]), field: z.string().min(1), text: z.string().min(1) }).strict(),
+  z.object({ kind: z.enum(["bill", "act", "case"]), field: z.literal("summary"), text: z.string().min(1) }).strict(),
   z.object({ kind: z.literal("judgment"), text: z.string().min(1) }).strict(),
 ]);
 
-/** One strict proposal shape: the envelope keys, a fixed entityType and op, and a strict `after`. */
-export const proposalSchema = (entityType: string, op: ProposalOp, after: z.ZodTypeAny, person = false) =>
+/** One strict proposal shape: the envelope keys, a fixed entityType and op, and a strict `after`; `ai` allows AI requests (Story 5.7). */
+export const proposalSchema = (entityType: string, op: ProposalOp, after: z.ZodTypeAny, person = false, ai = false) =>
   z.object({
     entityType: z.literal(entityType), op: z.literal(op), matchKey: z.string(), entityId: z.string().optional(),
     ...(person ? { person: personHintSchema } : {}), after, sourceUrl: z.string(), group: z.string().max(100).optional(),
-    ai: z.array(aiRequestSchema).optional(),
+    ...(ai ? { ai: z.array(aiRequestSchema).optional() } : {}),
   }).strict();
 
 /** Throws AdapterSchemaError on the first proposal the adapter's schema rejects. */
@@ -101,6 +101,8 @@ export function checkAdapter(a: SourceAdapter): void {
   if (badType !== undefined) throw new Error(`${a.id}: importTypes "${badType}" is not one of ${IMPORT_TYPES.join(", ")}`);
   const loose = looseAt(a.schema, "");
   if (loose) throw new Error(`${a.id}: schema must be .strict() objects only (loose at ${loose})`);
+  // Its NEEDS_REVIEW rows are superseded each run: every run would spend the AI cap again (Story 5.7).
+  if (a.latestWins && branches(a.schema).some((b) => b instanceof z.ZodObject && "ai" in b.shape)) throw new Error(`${a.id}: a latestWins adapter cannot propose AI fields`);
   const afters = branches(a.schema)
     .map((b) => (b instanceof z.ZodObject ? unwrap(b.shape.after as z.ZodTypeAny) : undefined))
     .filter((o): o is z.AnyZodObject => o instanceof z.ZodObject);

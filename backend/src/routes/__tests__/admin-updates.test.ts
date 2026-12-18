@@ -15,7 +15,7 @@ vi.mock("@/lib/updater/review", () => ({
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent, queryAuditLog: vi.fn(), getAuditStats: vi.fn() }));
 
 import { testApp, sessionCookie } from "./helpers";
-import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from "@/lib/updater/review-errors";
+import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected, ReviewStale } from "@/lib/updater/review-errors";
 
 let app: FastifyInstance;
 let admin: string;
@@ -84,7 +84,7 @@ describe("actions", () => {
     m.approve.mockResolvedValue({ edited: null });
     const res = await post("/api/admin/updates/c1/approve");
     expect(res.statusCode).toBe(200);
-    expect(m.approve).toHaveBeenCalledWith("c1", "user-admin", {}, undefined);
+    expect(m.approve).toHaveBeenCalledWith("c1", "user-admin", {}, undefined, { afterHash: undefined, allowPending: undefined });
     expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({
       action: "updates.approve", resource: "ChangeProposal", resourceId: "c1", userId: "user-admin", result: "success",
     }));
@@ -94,10 +94,17 @@ describe("actions", () => {
     m.approve.mockResolvedValue({ edited: { startDate: null } });
     const res = await post("/api/admin/updates/c1/approve", { after: { startDate: "1999-04-01" }, note: "gazette" });
     expect(res.statusCode).toBe(200);
-    expect(m.approve).toHaveBeenCalledWith("c1", "user-admin", { startDate: "1999-04-01" }, "gazette");
+    expect(m.approve).toHaveBeenCalledWith("c1", "user-admin", { startDate: "1999-04-01" }, "gazette", { afterHash: undefined, allowPending: undefined });
     expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({
       action: "updates.edit_approve", payload: expect.objectContaining({ edits: { startDate: "1999-04-01" }, note: "gazette", result: { edited: { startDate: null } } }),
     }));
+  });
+
+  it("passes the after hash the reviewer saw and allowPending (Story 5.7)", async () => {
+    m.approve.mockResolvedValue({ edited: null });
+    expect((await post("/api/admin/updates/c1/approve", { afterHash: "abc123", allowPending: true })).statusCode).toBe(200);
+    expect(m.approve).toHaveBeenCalledWith("c1", "user-admin", {}, undefined, { afterHash: "abc123", allowPending: true });
+    expect((await post("/api/admin/updates/c1/approve", { allowPending: "yes" })).statusCode).toBe(400);
   });
 
   it("refuses edit values that are not text, boolean or null", async () => {
@@ -109,6 +116,7 @@ describe("actions", () => {
   it.each([
     [new ReviewNotFound("x"), 404, { error: "Not found" }],
     [new ReviewConflict("x"), 409, { error: "Already handled" }],
+    [new ReviewStale("changed since it was shown"), 409, { error: "Changed", reason: "changed since it was shown" }],
     [new ReviewRejected("tenure: create needs startDate"), 422, { error: "Not applied", reason: "tenure: create needs startDate" }],
     [new ReviewInvalid("not editable: personQid"), 400, { error: "Invalid request", reason: "not editable: personQid" }],
   ])("maps %s and audits the failure", async (err, code, body) => {

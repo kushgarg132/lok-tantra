@@ -7,7 +7,7 @@ import {
 } from "@/lib/updater/review";
 import { approveBatch, listBatches, undoBatch } from "@/lib/updater/bulk";
 import { drawSpotCheck } from "@/lib/updater/spot-check";
-import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from "@/lib/updater/review-errors";
+import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected, ReviewStale } from "@/lib/updater/review-errors";
 
 // Review Queue API (Story 5.3). Registered inside adminRoutes with prefix "/updates": the ADMIN guard covers it.
 
@@ -21,6 +21,7 @@ const Note = z.string().max(500).optional();
 /** The HTTP answer for a review outcome, or null for an unexpected error (500 via the central handler). */
 function outcome(e: unknown): [number, { error: string; reason?: string }] | null {
   if (e instanceof ReviewNotFound) return [404, { error: "Not found" }];
+  if (e instanceof ReviewStale) return [409, { error: "Changed", reason: e.message }];
   if (e instanceof ReviewConflict) return [409, { error: "Already handled" }];
   if (e instanceof ReviewRejected) return [422, { error: "Not applied", reason: e.message }];
   if (e instanceof ReviewInvalid) return [400, { error: "Invalid request", reason: e.message }];
@@ -74,15 +75,17 @@ export const adminUpdatesRoutes: FastifyPluginAsyncZod = async (app) => {
       body: z.object({
         after: z.record(z.string().max(100), z.union([z.string().max(2000), z.boolean(), z.null()])).optional(),
         note:  Note,
+        afterHash:    z.string().max(64).optional(), // what the reviewer saw (Story 5.7)
+        allowPending: z.boolean().optional(),        // approve although the AI field is still pending
       }).default({}),
     },
   }, async (req, reply) => {
-    const { after, note } = req.body;
+    const { after, note, afterHash, allowPending } = req.body;
     const edited = !!after && Object.keys(after).length > 0;
     return act(req, reply, {
       action: edited ? "updates.edit_approve" : "updates.approve", resource: "ChangeProposal", resourceId: req.params.id,
-      payload: { ...(edited ? { edits: after } : {}), ...(note ? { note } : {}) },
-    }, () => approve(req.params.id, req.user!.id, after ?? {}, note));
+      payload: { ...(edited ? { edits: after } : {}), ...(note ? { note } : {}), ...(allowPending ? { allowPending } : {}) },
+    }, () => approve(req.params.id, req.user!.id, after ?? {}, note, { afterHash, allowPending }));
   });
 
   app.post("/:id/reject", {
