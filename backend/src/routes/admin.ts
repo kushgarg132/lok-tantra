@@ -184,6 +184,8 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
     if (!parsed.success) {
       return reply.code(400).send({ error: "Invalid source", details: parsed.error.flatten() });
     }
+    // CV-NFR-13 (Story 5.6): no probe of myneta.info until ADR's permission is recorded.
+    if (parsed.data === "ADR_MYNETA") return reply.code(400).send({ error: "Source locked: ADR permission not recorded" });
     const { apiFetchQueue } = await import("@/lib/etl/queue");
     const job = await apiFetchQueue.add(
       "manual-sync",

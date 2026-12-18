@@ -331,6 +331,13 @@ describe("POST /api/admin/scrapers/:source/run", () => {
     );
   });
 
+  it("refuses the locked MyNeta source without queueing a probe (Story 5.6)", async () => {
+    const res = await post("/api/admin/scrapers/ADR_MYNETA/run");
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "Source locked: ADR permission not recorded" });
+    expect(m.apiFetchQueue.add).not.toHaveBeenCalled();
+  });
+
   it("rejects an unknown source with the flattened Zod error", async () => {
     const res = await post("/api/admin/scrapers/BOGUS/run");
     expect(res.statusCode).toBe(400);

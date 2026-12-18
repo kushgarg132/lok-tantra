@@ -22,10 +22,18 @@ function toData(after: Fields): Prisma.PersonUncheckedUpdateInput {
  * Story 5.6: an approval cannot store a malformed figure (approving skips the rules). An undo (no checkedAt) may restore
  * whatever was stored before, legacy shapes included.
  */
-function checkAccountability(after: Fields, meta: ApplyMeta) {
+async function checkAccountability(tx: Tx, personId: string | null, after: Fields, meta: ApplyMeta) {
   if (meta.checkedAt === null) return;
   if (after.assets != null && !assetsSchema.safeParse(after.assets).success) throw new Error("person: assets are not a valid declared-assets record");
   if (after.criminalCases != null && !casesSchema.safeParse(after.criminalCases).success) throw new Error("person: criminalCases are not a valid declared-cases record");
+  // AC 3 after matching: the rule sees only proposals that named their person; this holds whoever matched it.
+  if (!personId || (after.assets == null && after.criminalCases == null)) return;
+  const stored = await tx.person.findUnique({ where: { id: personId }, select: { assets: true, criminalCases: true } });
+  const year = (v: unknown) => (v as { affidavitYear?: unknown } | null)?.affidavitYear;
+  for (const k of ["assets", "criminalCases"] as const) {
+    const was = year(stored?.[k]), now = year(after[k]);
+    if (typeof was === "number" && typeof now === "number" && now < was) throw new Error(`person: ${k} affidavit ${now} is older than the stored ${was}`);
+  }
 }
 
 // `aliases` is an input, not a Person column (Story 8.4): written to PersonAlias, ignored by undo's change check.
@@ -99,7 +107,7 @@ export const personApplier: EntityApplier = {
     const aliases = readAliases(p.after as Fields);
     const after = { ...(p.after as Fields) };
     delete after.aliases;
-    checkAccountability(after, meta);
+    await checkAccountability(tx, p.entityId, after, meta);
     if (p.op === "create") {
       if (typeof after.name !== "string") throw new Error("person: create needs a name");
       const fp = await fieldProvenance(tx, null, after, meta);

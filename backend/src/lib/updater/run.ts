@@ -31,12 +31,16 @@ const isValid = (p: Proposal) => !!p && typeof p.after === "object" && p.after !
 
 interface Staged { p: Proposal; entityId: string | null; failedChecks: string[]; candidates: MatchCandidate[] | null; ai?: { requests: AiRequest[]; generated: boolean } }
 
+/** `after` without the date the Source was read (`fetchedAt` of nested records, Story 5.6): a new read date alone is not new data. */
+const identity = (after: Record<string, unknown>) => Object.fromEntries(Object.entries(after ?? {}).map(([k, v]) =>
+  [k, v && typeof v === "object" && !Array.isArray(v) ? { ...(v as Record<string, unknown>), fetchedAt: undefined } : v]));
 /** A stored proposal's `after` without its AI-filled keys, as the adapter emitted it (Story 5.7 D-7). */
 const withoutAi = (after: unknown, aiInput: unknown): Record<string, unknown> => {
   const omit = new Set(((aiInput as AiRequest[] | null) ?? []).flatMap(aiFields));
   return Object.fromEntries(Object.entries(after as Record<string, unknown>).filter(([k]) => !omit.has(k)));
 };
-const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after"> & { aiInput?: unknown }) => `${p.matchKey}|${p.op}|${stableJson(withoutAi(p.after, p.aiInput))}`;
+/** Proposal identity: neither AI-filled keys (5.7) nor read dates (5.6) make a proposal new. */
+const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after"> & { aiInput?: unknown }) => `${p.matchKey}|${p.op}|${stableJson(identity(withoutAi(p.after, p.aiInput)))}`;
 
 /**
  * Fills AI fields of this source's open proposals left pending by an earlier run (Story 5.7, AC 4). Stops at the first one
@@ -252,6 +256,8 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     for (const p of fresh) {
       const s: Staged = { p, entityId: p.entityId ?? null, failedChecks: validate(p, { now, extra }), candidates: null };
       if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, taken, hintsSeen, namesSeen, claimed);
+      // Story 5.6: a person this Source has no id for yet waits for a human, even when the name match is exact.
+      if (adapter.reviewNewIds && p.person && !extMap.has(extKey(p.person.system, p.person.value)) && !s.failedChecks.length) s.failedChecks.push("new_mapping");
       if (await isNoOp(s)) { unchanged++; continue; }
       staged.push(s);
     }
