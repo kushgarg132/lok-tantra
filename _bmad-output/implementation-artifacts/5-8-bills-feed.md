@@ -1,6 +1,6 @@
 # Story 5.8: Bills Feed
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -35,13 +35,13 @@ so that the bills pages stay current.
 
 ## Tasks / Subtasks
 
-- [ ] T1 Adapter `prs-bills`: listing parse, bill page reduce, fetch selection and cap, parse to create/update proposals with AI request (AC 1, 2; D-1–D-3, D-6–D-9)
-- [ ] T2 Rules `bill` (`title_empty`, `status_backward`) with a prepare step loading stored statuses (AC 3; D-4, D-5)
-- [ ] T3 Applier `bill`: load/create/update/delete, ExternalId on create, forward check (D-5, D-6)
-- [ ] T4 Register adapter, rules, applier; Source row migration (D-11)
-- [ ] T5 Tests with saved PRS pages: new bill, status advance, backward status rejected, listing filter, fetch selection, applier; privacy allowlist fixture (AC 4)
-- [ ] T6 `GET /api/views/bills`, `lib/data/bills.ts` (suppression), shared type, ParliamentPanel shows source link and updated date (AC 5; D-10)
-- [ ] T7 `docs/etl-pipelines.md` adapter section
+- [x] T1 Adapter `prs-bills`: listing parse, bill page reduce, fetch selection and cap, parse to create/update proposals with AI request (AC 1, 2; D-1–D-3, D-6–D-9)
+- [x] T2 Rules `bill` (`title_empty`, `status_backward`) with a prepare step loading stored statuses (AC 3; D-4, D-5)
+- [x] T3 Applier `bill`: load/create/update/delete, ExternalId on create, forward check (D-5, D-6)
+- [x] T4 Register adapter, rules, applier; Source row migration (D-11)
+- [x] T5 Tests with saved PRS pages: new bill, status advance, backward status rejected, listing filter, fetch selection, applier; privacy allowlist fixture (AC 4)
+- [x] T6 `GET /api/views/bills`, `lib/data/bills.ts` (suppression), shared type, ParliamentPanel shows source link and updated date (AC 5; D-10)
+- [x] T7 `docs/etl-pipelines.md` adapter section
 
 ## Dev Notes
 
@@ -66,4 +66,37 @@ claude-opus-5-5
 
 ### Completion Notes List
 
+- Adapter `prs-bills` (`adapters/prs-bills.ts`): `listingOf`, `inScope`, `pageOf` (reduce), `statusOf`, `typeOf`, `needsPage`, `isBackward`; `fetch()` reads the listing and at most `MAX_PAGES` (60) bill pages; `parse()` gives a `create` with `ai` (summary) for a new bill, an `update { status }` for a known one. Not `latestWins`; schema built with `proposalSchema(..., false, true)`.
+- Rules `rules/bill.ts` (`title_empty`, `status_backward`, prepare loads stored statuses); applier `apply/bill.ts` (create + `ExternalId prs-bill:<slug>`, update with the order check on non-undo writes, delete for undo). Registered by appended lines in `adapters/index.ts`, `apply/index.ts`, `rules/index.ts`; `fake-prisma.ts` gains a `bill` model.
+- The run guard's default 25% update ratio applies to the feed's bill count: while few bills are stored, a status change holds the run for a human. Left as is.
+- Known limit: if a bill's status moves while its `create` still waits for review, the next run proposes a second `create`; approving the newer one and then the older fails cleanly (`ExternalId … already maps`), so reject the older one.
+- Fixtures: 3 PRS requests (robots.txt, listing, one bill page) and 2 sansad.in requests (robots.txt: 404; the bill list page: labels only, JS-loaded data). No sansad.in fixture (D-1).
+- Migration `20261218190000_prs_bills_source`: data only (Source row, idempotent upsert). Checked on a throwaway `postgres:16-alpine` (127.0.0.1:5451): `migrate deploy` applies all migrations, `migrate diff` against the schema is empty, row present; container stopped. No schema change.
+- AC 5: `lib/data/bills.ts` `getBillsView()` (suppression via `Bill` in `FACT_ENTITIES`, classified in the contract test with a hidden fixture), `GET /api/views/bills`, `shared/src/types/views/bills.ts`; `/democracy-live` is now `force-dynamic` and passes the bills to `ParliamentPanel`, which shows each with "Source: <publisher link> · Updated: <date>"; with none stored it keeps the static list, marked "Sample list".
+- Tests: `prs-bills.test.ts` 16 (listing/page/status/order, fetch selection, cap, failures, new bill with AI pending + approve + provenance, no description, status advance auto-applied, backward status to review, unchanged not proposed, rules, older approval refused + undo, undo of create); `lib/data/__tests__/bills.test.ts` 1; privacy allow-list fixture; contract test (+Bill). Frontend `parliament-panel.test.tsx` 3.
+- Checks: backend 1383 passed, 27 skipped; backend typecheck clean; frontend 291 passed; frontend typecheck clean; `check:boundaries` ok; `next build --webpack` ok (`/democracy-live` dynamic).
+- Owner decisions: (1) D-1, sansad.in not read (AC 1 deviation); (2) D-8, the model reads PRS's description, not the Bill Text PDF, until `httpGet` returns bytes; (3) D-2 scope from 2024.
+- Deploy: pull the deploy clone, build backend + worker, `prisma migrate deploy` (adds the `prs-bills` Source row), `up -d backend worker`. The worker registers the daily 05:15 schedule at start. First run reads ~60 bill pages (~10 min), the rest the next day; every new bill waits in `/admin/updates` with "AI summary pending" (AI off) until approved (or "Approve without AI field").
+
+### Change Log
+
+- 2026-12-18: story created, implemented, to review.
+
 ### File List
+
+- backend/src/lib/updater/adapters/prs-bills.ts (new)
+- backend/src/lib/updater/apply/bill.ts (new)
+- backend/src/lib/updater/rules/bill.ts (new)
+- backend/src/lib/updater/adapters/__tests__/prs-bills.test.ts (new)
+- backend/src/lib/updater/adapters/__fixtures__/prs-bills/ (new: billtrack.html, the-tribunals-reforms-bill-2026.html, README.md)
+- backend/src/lib/updater/adapters/index.ts, apply/index.ts, rules/index.ts
+- backend/src/lib/updater/__tests__/fake-prisma.ts
+- backend/src/lib/updater/adapters/__tests__/privacy-allowlist.test.ts
+- backend/prisma/migrations/20261218190000_prs_bills_source/migration.sql (new)
+- backend/src/lib/data/bills.ts (new), backend/src/lib/data/__tests__/bills.test.ts (new)
+- backend/src/lib/data/suppression.ts, backend/src/lib/data/__tests__/suppression.contract.test.ts
+- backend/src/routes/views/bills.ts (new), backend/src/routes/views/index.ts
+- shared/src/types/views/bills.ts (new)
+- frontend/src/app/democracy-live/page.tsx
+- frontend/src/components/live/LiveDashboard.tsx, ParliamentPanel.tsx, __tests__/parliament-panel.test.tsx (new)
+- docs/etl-pipelines.md
