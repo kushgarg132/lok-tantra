@@ -1,6 +1,6 @@
 # Story 13.4: Error Report Intake
 
-Status: review
+Status: done
 
 ## Story
 
@@ -42,6 +42,20 @@ As a reader, I want my error report to reach the reviewer reliably, so that it g
 - [x] Tests: service (fake Prisma), routes (`rateLimit: false`), 6th POST → 429 (`"memory"`), migration on a throwaway Postgres
 - [x] docs/api-reference.md
 
+### Review Findings (2026-12-18)
+
+- [x] [Review][Patch] The cap counted the reference text, so the whole-row spellings (`name`, `title`, `id`, `*`) each had their own 20: lock and count on the normalised key `Entity.<hidden field>#id` (stored as `matchKey`) [report.ts] (edge)
+- [x] [Review][Patch] A row hidden whole (Suppression `*`) answered 201 while a missing one answered 404: a hidden row now answers 404; the existence check runs inside the transaction [report.ts] (blind+edge)
+- [x] [Review][Patch] No ceiling across Facts: at most 500 reports per IST day, then 503 until the day turns [report.ts, reports.ts] (blind)
+- [x] [Review][Patch] The day's first two reports on different Facts could race on the run insert (P2002, 500): the run upsert runs before the transaction and a P2002 is ignored [report.ts] (blind+edge)
+- [x] [Review][Patch] Fastify's access log paired the request (and the status token in the GET URL) with the reader's IP: both routes log at `warn` only. Nginx still keeps an access log on the VM (outside the app) [reports.ts] (blind+edge)
+- [x] [Review][Patch] The cap count had no index: `@@index([kind, matchKey, status])`, in this story's migration (not deployed yet) [schema.prisma, migration] (blind)
+- [ ] [Review][Defer] An accepted report drops out of every admin view, so nothing lists the fixes to enter: Story 13.6 (hand entry) gives it a list (edge)
+- [ ] [Review][Defer] Review Queue card for a report: Edit always fails, "Approve" reads as applying data, empty source link, entity filter is lowercase only: Stories 13.5/13.6 (edge)
+- [ ] [Review][Defer] `entityType` is PascalCase on reports, lowercase on feed proposals: 13.6's per-party counts must use both (edge)
+
+Dismissed: a query string skipping the `report` rate class (the class is taken from `routeOptions.url` or the path without `?`); a run or batch approve applying a report (bulk approve needs empty `failedChecks`, and `applierFor("Person")` has no applier); the daily run left `running` (stale-run sweeps and source guards are per adapter id; no adapter is `error-reports`).
+
 ## Dev Notes
 
 - Route rules (CLAUDE.md): Zod on body and params, central error envelope, `req.ip` only through the rate limiter, tests via `buildApp({ rateLimit: false })`.
@@ -78,3 +92,4 @@ claude-opus-5-5
 - backend/src/routes/__tests__/reports.test.ts (new)
 - backend/src/lib/security/__tests__/route-class.test.ts
 - docs/api-reference.md
+- 2026-12-18: Code review: 6 patches applied, 3 deferred to 13.5/13.6, 3 dismissed. Status → done.

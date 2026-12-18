@@ -269,3 +269,9 @@
 - A closed hand-entry term that starts after a stored open term applies without closing it (not a regression).
 - `prepareTenureRules` loads all stored terms of the run's Positions next to the open-term query; one query would do.
 - Wikidata lags months on Governors/LGs (15 of 36 stale on 2026-12-18): changes need hand entries until a Rashtrapati Bhavan feed exists.
+
+## Deferred from: code review of 13-4-error-report-intake (2026-12-18)
+
+- An accepted error report leaves every admin view; 13.6 needs a list of accepted reports still to be entered by hand.
+- Review Queue card for `kind: error_report`: hide Edit, label Approve "Accept", hide an empty source link, add `Person` (PascalCase) to the entity filter (13.5/13.6).
+- Reports store `entityType` PascalCase (`Person`), feed proposals lowercase: 13.6's per-party counts must read both.

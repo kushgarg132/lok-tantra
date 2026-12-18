@@ -84,7 +84,7 @@ development_status:
   4-3-responsive-scale-up-hover-enhancement: done
   epic-4-retrospective: optional
 
-  epic-5: backlog
+  epic-5: in-progress
   5-1-updater-core-pipeline-data-model: done
   5-2-updater-worker-scheduler-legacy-ingestor-removal: done
   5-3-review-queue-alerts: done
@@ -188,11 +188,11 @@ development_status:
   12-10-pin-code-helper: backlog
   epic-12-retrospective: optional
 
-  epic-13: backlog
+  epic-13: in-progress
   13-1-coverage-snapshots-and-page: backlog
   13-2-monthly-accuracy-audit: backlog
   13-3-feed-health-alerts: backlog
-  13-4-error-report-intake: backlog
+  13-4-error-report-intake: done
   13-5-report-an-error-ui: backlog
   13-6-hand-entry-and-report-counts: backlog
   13-7-legal-pages-and-notices: backlog
