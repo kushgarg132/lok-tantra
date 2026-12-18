@@ -97,7 +97,8 @@ function stylesheet(theme: Theme): cytoscape.StylesheetJson {
     { selector: "node.field", style: { opacity: 0.45, "text-opacity": 0.7 } },
     // Hover preview (Story 4.3, fine pointers only): a glow, and a Field node up to the Connected layer. Class styles
     // apply instantly (no transition), so reduced motion needs nothing. Before stateStyles: `corrected` and
-    // `expanding` underlays win.
+    // `expanding` underlays win, and a not-established or discontinued node keeps its 0.2 (that dimming says the Office
+    // does not exist on the date; hover lifts only depth dimming).
     { selector: "node.hovered", style: { "underlay-color": theme === "dark" ? "#93c5fd" : "#000080", "underlay-opacity": 0.3, "underlay-padding": 6 } },
     { selector: "node.field.hovered", style: { opacity: 0.85, "text-opacity": 1 } },
     ...stateStyles(theme),
@@ -202,10 +203,11 @@ export function PowerExplorerGraph() {
             (evt.target as cytoscape.NodeSingular).addClass("hovered");
             cy!.container()!.style.cursor = "pointer";
           });
-          cy.on("mouseout", "node", (evt) => {
-            (evt.target as cytoscape.NodeSingular).removeClass("hovered");
-            cy!.container()!.style.cursor = "";
-          });
+          const clear = () => { cy!.nodes(".hovered").removeClass("hovered"); cy!.container()!.style.cursor = ""; };
+          cy.on("mouseout", "node", clear);
+          // No node mouseout when the pointer leaves onto a DOM overlay (side panel, ×) or the node is removed under it.
+          cy.container()!.addEventListener("mouseleave", clear);
+          cy.on("remove", "node.hovered", clear);
         }
         cyRef.current = cy;
         cy.style(stylesheet(theme));
@@ -241,7 +243,11 @@ export function PowerExplorerGraph() {
       const focus = fid ? cy.$id(fid) : cy.collection();
       cy.stop(true); // a traverse started before this layout no longer applies
       if (focus.nonempty()) cy.pan(panTo(cy, focus as cytoscape.NodeSingular, cy.zoom()));
-      else cy.center();
+      else {
+        // No focus to centre: the graph's centre, still clear of an open side panel.
+        const bb = cy.elements().boundingBox();
+        cy.pan(centredPan({ x: bb.x1 + bb.w / 2, y: bb.y1 + bb.h / 2 }, cy.zoom(), cy.width(), cy.height(), currentInset()));
+      }
       centredRef.current = focus.nonempty() ? fid : null;
       belowRef.current = null; // new elements: re-apply the tap state
       cy.emit("zoom");
@@ -278,11 +284,21 @@ export function PowerExplorerGraph() {
     if (cyRef.current) followFocus(cyRef.current); // followFocus reads the store and refs only
   }, [focusedNodeId, baseNodeIds, centreSeq]);
 
-  // Story 4.3: a side panel opening at md recentres the focus clear of it; closing leaves the camera alone (AC 2).
+  // Story 4.3: a side panel opening at md recentres the focus clear of it; closing leaves the camera alone (AC 2). While
+  // one is open, crossing 768 px (resize, rotation) turns the sheet into the panel or back: recentre then too. Camera
+  // only: the layout switch itself is CSS (AC 9).
   useEffect(() => {
-    if (!panelOpen || !cyRef.current || !mdUp()) return;
-    centredRef.current = null;
-    followFocus(cyRef.current);
+    if (!panelOpen) return;
+    const recentre = () => {
+      if (!cyRef.current) return;
+      cyRef.current.resize(); // on a breakpoint change the canvas has a new size cytoscape has not read yet
+      centredRef.current = null;
+      followFocus(cyRef.current);
+    };
+    if (mdUp()) recentre();
+    const q = window.matchMedia("(min-width: 768px)");
+    q.addEventListener("change", recentre);
+    return () => q.removeEventListener("change", recentre);
   }, [panelOpen]);
 
   // Refocus or expand state change: recompute the depth layers and the loading halo only.

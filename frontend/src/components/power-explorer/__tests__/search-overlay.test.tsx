@@ -64,8 +64,9 @@ describe("search overlay (Story 4.2)", () => {
 
   it("full-bleed below md, a centred 600 px modal from md (Story 4.3)", () => {
     const html = renderToStaticMarkup(<SearchOverlay open onOpenChange={noop} date="2020-01-01" returnFocus={{ current: null }} />);
-    expect(html).toContain("fixed inset-0");
-    for (const c of ["md:max-w-[600px]", "md:left-1/2", "md:-translate-x-1/2", "md:top-[10vh]", "md:max-h-[80vh]"]) expect(html).toContain(c);
+    const dialog = html.match(/role="dialog"[^>]*class="([^"]*)"/)?.[1].split(" ") ?? [];
+    expect(dialog).toEqual(expect.arrayContaining(["fixed", "inset-0", "z-60"])); // full-bleed below md, above every sheet
+    for (const c of ["md:inset-auto", "md:max-w-[600px]", "md:left-1/2", "md:-translate-x-1/2", "md:top-[10vh]", "md:max-h-[80vh]"]) expect(dialog).toContain(c);
   });
 
   it("no rows, no listbox (the empty state)", () => {
