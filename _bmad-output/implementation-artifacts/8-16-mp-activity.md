@@ -1,6 +1,6 @@
 # Story 8.16: MP Activity
 
-Status: review
+Status: done
 
 ## Story
 
@@ -14,7 +14,7 @@ As in `epics.md`, Story 8.16:
 
 1. `ActivityRecord` (personId, legislature, session, kind, value, provenance columns) by migration.
 2. Adapter `activity` (weekly) reads sansad.in and PRS. Both are in the `Source` register with licence and attribution. PRS records match MPs by name + Constituency + Lok Sabha number; unmatched rows go to review.
-3. The Person page shows an Activity section with each figure linked to its Source. Where a legislature publishes nothing, it shows "not published by this legislature".
+3. The Person page shows an Activity section with each figure linked to its Source (review 2026-12-18, decision 2a: one `ProvenanceLine` per legislature and session block meets this, since its figures come from one row of one file). Where a legislature publishes nothing, it shows "not published by this legislature".
 
 ## Source check (2026-12-17)
 
@@ -92,7 +92,7 @@ The tasks below assume (a). Under (b), add task 3b.
   - [x] `getPersonView` adds `activity` from `ActivityRecord`, filtered through `withSuppression`.
   - [x] Type `{ legislature, session, figures: { kind, value | null, note }[], provenance }[]`.
   - [x] `PersonTemplate` "activity" section:
-    - each figure with its `ProvenanceLine`;
+    - each figure with its `ProvenanceLine` (one per block: decision 2a, review 2026-12-18);
     - a minister's `NA` shows the note, never 0;
     - a Person whose seat's legislature has no feed (Rajya Sabha, MLAs, anything not LS-18) shows "not published by this legislature". Add that string to `shared/src/copy.ts`.
     - Today the section always says "not available" (8.14).
@@ -101,8 +101,27 @@ The tasks below assume (a). Under (b), add task 3b.
   - [x] parse, match, apply and undo.
   - [x] Suppression contract: the new reader path, plus `ActivityRecord` in `HIDDEN_WHOLE`.
   - [x] Template: figures, minister note, "not published".
-  - [x] Rehearsal on a copy of the live DB: run counts, matched share, review count. Record them in the completion notes.
+  - [ ] Rehearsal on a copy of the live DB: run counts, matched share, review count. Record them in the completion notes. (Unticked in review 2026-12-18: only the read-only live parse was done, see the completion notes; the copy rehearsal waits for the 8.11 approval.)
 - [x] 6. Docs: `docs/etl-pipelines.md` gets the adapter row; CLAUDE.md gets one line.
+
+### Review Findings (2026-12-18)
+
+- [x] [Review][Patch] Fallback match ignores the Lok Sabha number (AC 2; decided 1a): no generic fallback, unresolved rows go to review with candidates [backend/src/lib/updater/adapters/activity.ts:270]
+- [x] [Review][Patch] One Source line per block (AC 3; decided 2a): accept, amend AC 3 / Task 4 wording [_bmad-output/implementation-artifacts/8-16-mp-activity.md]
+- [x] [Review][Patch] Held weekly runs pile up, stale approval regresses figures (decided 3a): supersede open activity proposals with the same matchKey in run.ts; applier refuses lower counts [backend/src/lib/updater/run.ts:183, backend/src/lib/updater/apply/activity.ts:368]
+- [x] [Review][Patch] Manual import keeps gender and education (decided 4a): trim an activity upload to COLUMNS before it is stored [backend/src/lib/updater/import.ts]
+- [x] [Review][Patch] Activity template tests nested inside `it("formats dates and ordinals")`, never registered [frontend/src/components/coverage/__tests__/person-template.test.tsx:67]
+- [x] [Review][Patch] `isNoOp` never true for activity: `load()` returns no `label`; skip the applier's `inputKeys` in the comparison [backend/src/lib/updater/run.ts:96]
+- [x] [Review][Patch] Stored number to null passes every rule: add a `figure_dropped` rule (to review) [backend/src/lib/updater/rules/activity.ts:18]
+- [x] [Review][Patch] Column check runs after `toCsv` rewrites headers, so a renamed PRS column never fails; check in `fetch()` before trimming, and throw when no row has a parseable attendance [backend/src/lib/updater/adapters/activity.ts:99]
+- [x] [Review][Patch] Invalid note date (31-02-2026) passes `z.string()` and the rules, then `new Date` throws in apply; validate `periodFrom`/`periodTo` as real YYYY-MM-DD [backend/src/lib/updater/adapters/activity.ts:88]
+- [x] [Review][Patch] 17th-only members whose Tenure ended 2024-06-05 read as 18th ("not available" instead of "not published"); test `termNo === 18` [frontend/src/components/coverage/PersonTemplate.tsx:64]
+- [x] [Review][Patch] CSV reader: a stray quote mid-cell opens quoted mode and merges rows silently; treat it as literal and throw on an unterminated quote [backend/src/lib/updater/csv.ts:12]
+- [x] [Review][Patch] `markChecked` for activity updates every ActivityRecord of the Person; scope to LS-18/term [backend/src/lib/updater/run.ts:131]
+- [x] [Review][Patch] Person hint carries the raw PRS seat spelling (Kurnoolu, Patliputra); pass the aliased seat name so the fallback can match [backend/src/lib/updater/adapters/activity.ts:118] — not needed: decision 1a removed the name fallback for activity
+- [x] [Review][Patch] `noteOf`: "Deputy Speaker" maps to SPEAKER; only the Speaker is SPEAKER [backend/src/lib/updater/adapters/activity.ts:33]
+- [x] [Review][Patch] A value hidden by suppression shows as the Source's "not reported"; show `copy.notAvailable` instead [backend/src/lib/data/person.ts:156]
+- [x] [Review][Patch] Rehearsal task ticked but the copy rehearsal with 8.11 approved was not done; untick and keep the note [_bmad-output/implementation-artifacts/8-16-mp-activity.md:104]
 
 ## Dev Notes
 
@@ -164,3 +183,4 @@ Claude Opus 5.5
 
 - 2026-12-17: Story created with source check; status ready-for-dev pending the scope decision.
 - 2026-12-17: Built (CSV only), deployed; status review.
+- 2026-12-18: Code review (3 layers): 4 decisions (1a 2a 3a 4a) and 12 patches applied; 15 dismissed. Status done.
