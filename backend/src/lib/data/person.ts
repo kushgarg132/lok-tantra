@@ -55,8 +55,8 @@ function activityOf(rows: ActivityRow[]): PersonActivity[] {
       periodFrom: r.periodFrom ? ymd(r.periodFrom) : null, periodTo: r.periodTo ? ymd(r.periodTo) : null,
       figures: [], provenance: buildProvenance(r.source, r.sourceUpdatedAt, r.lastCheckedAt),
     });
-    // A hidden value is not a zero: it reads as not reported.
-    out.get(key)!.figures.push({ kind: r.kind, value: r.value == null ? null : Number(r.value), note: r.value == null ? (r.note ?? "NOT_REPORTED") : null });
+    // The applier stores a note with every null; a null without one was hidden by an admin: "not available", never the Source's "not reported".
+    out.get(key)!.figures.push({ kind: r.kind, value: r.value == null ? null : Number(r.value), note: r.value == null ? r.note : null });
   }
   return Array.from(out.values());
 }

@@ -6,6 +6,7 @@ import type { EntityApplier, Fields } from "./types";
 // ponytail: one legislature and session per applier (LS-18, "term"); a per-session feed needs them in the entity id.
 
 const KINDS: Record<string, ActivityKind> = { attendancePct: "ATTENDANCE_PCT", questions: "QUESTIONS", debates: "DEBATES", privateMemberBills: "PRIVATE_MEMBER_BILLS" };
+const COUNTS = ["questions", "debates", "privateMemberBills"];
 const ymd = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const date = (v: unknown) => (typeof v === "string" ? new Date(`${v}T00:00:00Z`) : null);
 const scope = (personId: string) => ({ personId, legislature: LEGISLATURE, session: SESSION });
@@ -34,6 +35,12 @@ export const activityApplier: EntityApplier = {
     if (a.legislature == null) {
       await tx.activityRecord.deleteMany({ where: scope(p.entityId) });
       return { entityId: p.entityId };
+    }
+    // An approval may come after a newer file applied: counts to date never go down (an undo may, checkedAt null).
+    if (meta.checkedAt) {
+      const now = await activityApplier.load(tx, p.entityId);
+      const lower = COUNTS.find((k) => typeof a[k] === "number" && typeof now?.[k] === "number" && (a[k] as number) < (now[k] as number));
+      if (lower) throw new Error(`activity: ${lower} lower than stored; an older file`);
     }
     const periodFrom = date(a.periodFrom), periodTo = date(a.periodTo);
     const prov = { sourceId: meta.sourceId, sourceUpdatedAt: periodTo, ...(meta.checkedAt ? { lastCheckedAt: meta.checkedAt } : {}) };

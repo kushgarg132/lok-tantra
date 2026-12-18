@@ -21,7 +21,7 @@ export type PersonTenure = {
 export type PersonPartySpell = { id: string; party: string; from: string; fromApproximate: boolean; to: string | null; sources: Provenance[] };
 
 export type ActivityKind = "ATTENDANCE_PCT" | "QUESTIONS" | "DEBATES" | "PRIVATE_MEMBER_BILLS";
-/** Figures for one legislature and session (Story 8.16). `value` null: not reported, `note` says why (e.g. MINISTER). */
+/** Figures for one legislature and session (Story 8.16). `value` null: not reported, `note` says why (e.g. MINISTER); null `note` too: hidden by an admin. */
 export type PersonActivity = {
   legislature: string; // "LS-18"
   session: string; // "term": the House to date

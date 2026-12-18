@@ -24,7 +24,6 @@ const HEADING: Record<Section, MessageKey> = {
 const period = (from: string, approximate: boolean, to: string | null) =>
   `${formatDate(from)}${approximate ? ` (${copy.approximate})` : ""} – ${to ? formatDate(to) : t("person.present")}`;
 
-const LS18_FROM = "2024-06-01";
 const NOTE: Record<string, MessageKey> = {
   MINISTER: "person.activity.note.MINISTER", SPEAKER: "person.activity.note.SPEAKER",
   LEADER_OF_OPPOSITION: "person.activity.note.LEADER_OF_OPPOSITION", NOT_REPORTED: "person.activity.note.NOT_REPORTED",
@@ -61,7 +60,7 @@ function content(section: Section, p: PersonView): ReactNode {
   if (section === "activity") {
     if (!p.activity.length) {
       // Only the 18th Lok Sabha has a feed (PRS MP Track); anyone else's House publishes nothing we can read.
-      const ls18 = p.tenures.some((x) => x.institution === "Lok Sabha" && (x.endDate === null || x.endDate >= LS18_FROM));
+      const ls18 = p.tenures.some((x) => x.institution === "Lok Sabha" && (x.termNo === 18 || (x.termNo == null && x.endDate === null)));
       return <p className="m-0 text-ink-muted">{ls18 ? copy.notAvailable : copy.notPublished}</p>;
     }
     return (
@@ -75,9 +74,9 @@ function content(section: Section, p: PersonView): ReactNode {
             {a.figures.map((f) => (
               <Fragment key={f.kind}>
                 <dt>{t(`person.activity.${f.kind}`)}</dt>
-                {/* A figure that is not reported shows why, never 0. */}
+                {/* A figure that is not reported shows why, never 0; one without a note was hidden: not available. */}
                 <dd className={`m-0 ${f.value === null ? "text-ink-muted" : ""}`}>
-                  {f.value === null ? t(NOTE[f.note ?? ""] ?? "person.activity.note.NOT_REPORTED") : f.kind === "ATTENDANCE_PCT" ? `${f.value}%` : f.value}
+                  {f.value === null ? (f.note ? t(NOTE[f.note] ?? "person.activity.note.NOT_REPORTED") : copy.notAvailable) : f.kind === "ATTENDANCE_PCT" ? `${f.value}%` : f.value}
                 </dd>
               </Fragment>
             ))}

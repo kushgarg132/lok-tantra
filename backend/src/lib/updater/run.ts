@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { createLogger } from "@/lib/observability/logger";
 import type { ImportMeta } from "@/types/import";
+import { LEGISLATURE, SESSION } from "./adapters/activity";
 import { applyProposals, origin } from "./apply/apply";
 import { applierFor } from "./apply/index";
 import { UNDO_NOTE, type Tx } from "./apply/types";
@@ -75,6 +76,12 @@ function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>,
   }
   if (!p.person || s.entityId) return;
   const m = matchPerson(p.person, people, extMap);
+  if (p.entityType === "activity") {
+    // The adapter matched what it could by seat and Lok Sabha number (AC 2); a name match here has no term, so a human picks.
+    s.failedChecks.push("unmatched");
+    s.candidates = "personId" in m ? people.filter((x) => x.id === m.personId).map((x) => ({ personId: x.id, name: x.name, score: 1 })) : m.candidates;
+    return;
+  }
   if ("personId" in m) {
     const first = claimed.get(m.personId);
     if (!first || extKey(first.p.person!.system, first.p.person!.value) === extKey(p.person.system, p.person.value)) { s.entityId = m.personId; claimed.set(m.personId, first ?? s); return; }
@@ -93,7 +100,9 @@ async function isNoOp(s: Staged): Promise<boolean> {
   if (s.p.op !== "update" || !s.entityId || s.failedChecks.length) return false;
   let current: Record<string, unknown> | null;
   try { current = await applierFor(s.p.entityType).load(prisma as unknown as Tx, s.entityId); } catch { return false; }
-  return !!current && Object.keys(s.p.after).every((k) => stableJson(current![k] ?? null) === stableJson(s.p.after[k] ?? null));
+  // Activity's only input is the label the reviewer reads (load() cannot return it); a tenure's inputs name its person.
+  const inputs = s.p.entityType === "activity" ? ["label"] : [];
+  return !!current && Object.keys(s.p.after).filter((k) => !inputs.includes(k)).every((k) => stableJson(current![k] ?? null) === stableJson(s.p.after[k] ?? null));
 }
 
 /**
@@ -128,7 +137,7 @@ async function markChecked(adapter: SourceAdapter, runId: string, docs: RawDoc[]
     const data = { lastCheckedAt: now, sourceId: source.id };
     // Activity scopes are Person ids: their stored figures are confirmed (Story 8.16).
     const { count } = entityType === "activity"
-      ? await prisma.activityRecord.updateMany({ where: { personId: { in: confirmed } }, data })
+      ? await prisma.activityRecord.updateMany({ where: { personId: { in: confirmed }, legislature: LEGISLATURE, session: SESSION }, data })
       : await prisma.tenure.updateMany({ where: { id: { in: confirmed } }, data });
     return count;
   } catch (e) {
@@ -179,7 +188,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
       where: { source: adapter.id, status: { in: ["PENDING", "NEEDS_REVIEW"] }, matchKey: { in: valid.map((p) => p.matchKey) } },
       select: { id: true, matchKey: true, op: true, after: true, status: true, failedChecks: true },
     }) : [];
-    const recheck = (o: (typeof open)[number]) => o.status === "NEEDS_REVIEW" && o.failedChecks.length > 0 && o.failedChecks.every((c) => RECHECK.has(c));
+    const recheck = (o: (typeof open)[number]) => o.status === "NEEDS_REVIEW" && (!!adapter.latestWins || (o.failedChecks.length > 0 && o.failedChecks.every((c) => RECHECK.has(c))));
     const superseded = open.filter(recheck).map((o) => o.id);
     const seen = await turnedDown(adapter.id, valid.map((p) => p.matchKey));
     for (const o of open) if (!recheck(o)) seen.add(proposalKey(o as Pick<Proposal, "matchKey" | "op" | "after">));

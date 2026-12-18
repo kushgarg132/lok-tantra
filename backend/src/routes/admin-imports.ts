@@ -78,7 +78,7 @@ export const adminImportsRoutes: FastifyPluginAsyncZod = async (app) => {
       const { key, url, contentType } = ok.doc;
       Object.assign(payload, { key, url });
       const importMeta: ImportMeta = { fileName: file.fileName, size: ok.size, sha256: ok.sha256, url, key, uploadedBy: userId };
-      const stored = await storeUpload(file.data, ok.type);
+      const stored = await storeUpload(ok.file, ok.type); // trimmed by the adapter when it trims (Story 8.16)
       let jobId: string;
       try {
         const { sourceSyncQueue } = await import("@/lib/etl/queue"); // opens Redis at import

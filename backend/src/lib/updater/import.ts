@@ -72,10 +72,11 @@ export async function checkUpload(u: Upload, adapters: readonly SourceAdapter[] 
   if (!u.key && adapter.importKey) throw new ImportInvalid(`key is required: ${adapter.importKey}`);
   const key = u.key || name;
   if (!KEY.test(key)) throw new ImportInvalid("key must be 1 to 200 letters, digits or _ . : / - (default: the file name without its extension)");
-  const doc = buildDoc(type, u.file, { key, url, contentType });
+  let doc = buildDoc(type, u.file, { key, url, contentType });
 
   let proposals: Proposal[];
   try {
+    if (adapter.importBody && !doc.bytes) doc = { ...doc, body: adapter.importBody(doc.body) };
     proposals = await adapter.parse(doc);
     assertProposals(adapter, key, proposals);
   } catch (e) {
@@ -86,7 +87,9 @@ export async function checkUpload(u: Upload, adapters: readonly SourceAdapter[] 
   if (!proposals.length) throw new ImportInvalid("nothing to import: the file holds no change for this adapter");
   // The run skips a document it has already processed, so queueing it would report success and do nothing.
   if (!(await changedDocs(adapter.id, [doc])).length) throw new ImportInvalid("this file was already processed for this key: look for its changes in the Review Queue");
-  return { adapter: adapter.id, type, doc, proposals: proposals.length, size: u.file.length, sha256: sha256(u.file) };
+  // `file`: what to store, the trimmed text when the adapter trims; size and sha256 stay those of the upload.
+  const file = adapter.importBody && !doc.bytes ? Buffer.from(doc.body, "utf8") : u.file;
+  return { adapter: adapter.id, type, doc, file, proposals: proposals.length, size: u.file.length, sha256: sha256(u.file) };
 }
 
 export const sha256 = (file: Buffer) => createHash("sha256").update(file).digest("hex");

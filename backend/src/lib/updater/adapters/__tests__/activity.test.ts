@@ -40,6 +40,11 @@ describe("csv", () => {
     const kept = toCsv(csvRecords("a,gender,b\n1,F,2\n"), ["a", "b"]);
     expect(kept).toBe('"a","b"\n"1","2"\n');
   });
+
+  it("a quote inside an unquoted cell is a character; an unclosed quote is an error, not a merged file", () => {
+    expect(parseCsv('a,b\n5" tall,x\n')).toEqual([["a", "b"], ['5" tall', "x"]]);
+    expect(() => parseCsv('a,b\n"x,y\n1,2\n')).toThrow(/never closed/);
+  });
 });
 
 it.each([["Andhra Pradesh", "Kurnoolu", "Kurnool"], ["Dadra and Nagar Haveli", "Daman and Diu", "Daman and Diu"], ["Bihar", "Patliputra", "Pataliputra"]])(
@@ -55,6 +60,29 @@ describe("rowsOf", () => {
 
   it("refuses a file that is not the MP Track CSV", () => {
     expect(() => rowsOf(doc("name,seat\nx,y\n"))).toThrow(/not the MP Track CSV/);
+  });
+
+  it("a figure no member has is a format change, not 545 members not reported", () => {
+    const pct = CSV.replace(/,0\.(\d)\d*,"/g, ",$1.0,\""); // attendance as 75.0 instead of 0.75
+    expect(() => rowsOf(doc(pct))).toThrow(/attendancePct: the MP Track format changed/);
+  });
+
+  it("an impossible date in the note is no period; a Deputy Speaker is not the Speaker", () => {
+    const [asha] = rowsOf(doc(CSV.replace("to 03-12-2026", "to 31-02-2026")));
+    expect(asha).toMatchObject({ periodFrom: "2024-06-24", periodTo: null });
+    const dep = CSV.replace("This MP is a minister, so", "This MP is the Deputy Speaker, so");
+    expect(rowsOf(doc(dep))[2].note).toBe("NOT_REPORTED");
+  });
+
+  it("fetch() fails when PRS renames a column, instead of writing it back under the old name", async () => {
+    http.get.mockResolvedValue({ body: CSV.replace(",attendance,", ",attendance_pct,") });
+    await expect(activity.fetch()).rejects.toThrow(/not the MP Track CSV/);
+  });
+
+  it("an import is trimmed before it is parsed or stored", () => {
+    const body = activity.importBody!(CSV);
+    expect(body).not.toMatch(/gender|Graduate|Female/);
+    expect(rowsOf(doc(body))).toHaveLength(5);
   });
 
   it("fetch() keeps only the needed columns", async () => {
@@ -79,6 +107,32 @@ describe("parse and match", () => {
     const unknown = rows("changeProposal").find((p) => p.matchKey === "prs-mptrack:104")!;
     expect(unknown.failedChecks).toContain("unmatched");
   });
+
+  it("a row the seat did not match is never matched by name alone (no Lok Sabha number): review with the candidate", async () => {
+    seed({ person: [{ id: "old", name: "Unknown Name", constituency: "Kollam", stateCode: "KL" }] as never });
+    await runAdapter(activity, { now: NOW, docs: [doc()] });
+    const unknown = rows("changeProposal").find((p) => p.matchKey === "prs-mptrack:104")!;
+    expect(unknown).toMatchObject({ entityId: null, failedChecks: ["unmatched"], candidates: [{ personId: "old" }] });
+  });
+
+  it("a member whose stored figures equal the file's is not proposed again", async () => {
+    const rec = (kind: string, value: number) => ({ id: kind, personId: "p1", legislature: "LS-18", session: "term", kind, value, note: null,
+      periodFrom: new Date("2024-06-24"), periodTo: new Date("2026-12-03") });
+    seed({ activityRecord: [rec("ATTENDANCE_PCT", 75.4), rec("QUESTIONS", 12), rec("DEBATES", 5), rec("PRIVATE_MEMBER_BILLS", 1)] as never });
+    const res = await runAdapter(activity, { now: NOW, docs: [doc()] });
+    expect(res.counts.unchanged).toBe(1);
+    expect(rows("changeProposal").some((p) => p.matchKey === "prs-mptrack:101")).toBe(false);
+  });
+
+  it("the next run replaces a held proposal", async () => {
+    await runAdapter(activity, { now: NOW, docs: [doc()] });
+    const first = rows("changeProposal").filter((p) => p.matchKey === "prs-mptrack:101");
+    expect(first).toHaveLength(1);
+    await runAdapter(activity, { now: new Date("2026-12-24T00:00:00Z"), docs: [doc(CSV.replace("Wayanad,Kerala,Party A,5,1,12", "Wayanad,Kerala,Party A,6,1,12"))] });
+    const asha = rows("changeProposal").filter((p) => p.matchKey === "prs-mptrack:101");
+    expect(asha.map((p) => p.status)).toEqual(["FAILED", "NEEDS_REVIEW"]);
+    expect(asha[0].reviewNote).toMatch(/^superseded by run/);
+  });
 });
 
 const p = (after: Row, entityId = "p1"): Proposal => ({ entityType: "activity", op: "update", matchKey: "prs-mptrack:101", entityId, sourceUrl: "https://prsindia.org/mptrack",
@@ -101,6 +155,19 @@ describe("activity applier and rules", () => {
     expect(stored()).toMatchObject({ QUESTIONS: [12, null], ATTENDANCE_PCT: [75.4, null] });
     await undo("c1", "kush");
     expect(rows("activityRecord")).toEqual([]);
+  });
+
+  it("an older file approved after a newer one applied is refused; undo still goes back", async () => {
+    rows("changeProposal").push(row("c1", p({ questions: 15 })) as never);
+    await applyProposals(["c1"], { status: "APPROVED" });
+    rows("changeProposal").push(row("c0", p({})) as never);
+    expect((await applyProposals(["c0"], { status: "APPROVED" })).failed).toEqual(["c0"]);
+    expect(stored()).toMatchObject({ QUESTIONS: [15, null] });
+  });
+
+  it("a stored figure that turns to not reported needs a human", async () => {
+    rows("activityRecord").push({ id: "a", personId: "p1", legislature: "LS-18", session: "term", kind: "ATTENDANCE_PCT", value: 70, note: null } as never);
+    expect(await check(p({ attendancePct: null, note: "NOT_REPORTED" }))).toEqual(["figure_dropped"]);
   });
 
   it("refuses a Person that does not exist", async () => {
