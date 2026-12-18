@@ -94,7 +94,7 @@ development_status:
   5-7-ai-wrapper-plain-language-summaries: backlog
   5-8-bills-feed: backlog
   5-9-acts-feed: backlog
-  5-10-elections-feed: backlog
+  5-10-elections-feed: done  # superseded 2026-12-18 by Story 10.7 (same eci-results adapter on the Epic 10 model; needs spike S2), not built
   5-11-constitution-bench-judgments-feed: backlog
   epic-5-retrospective: optional
 

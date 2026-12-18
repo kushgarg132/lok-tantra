@@ -837,6 +837,8 @@ A user can ask any question about how India is governed and get a short, sourced
 
 #### Story 5.10 — Elections Feed
 
+*(Superseded 2026-12-18 by Story 10.7: both define adapter `eci-results`; election results are built once, on the Epic 10 model, after spike S2. Not built.)*
+
 **As a** user,
 **I want** official results to appear after each election,
 **so that** election pages and Accountability election history stay current.
