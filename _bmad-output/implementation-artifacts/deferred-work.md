@@ -170,7 +170,7 @@
 
 ## Deferred from: code review of 3-4, 8-1, 8-2, 8-3 (2026-12-16)
 
-- 3.4: a failed rewind snaps the canvas back to the loaded date (Story 3.5 scope).
+- 3.4: a failed rewind snaps the canvas back to the loaded date (Story 3.5 scope). Done in 3.5 (2026-12-18): the canvas keeps the client graph, unverified, with Retry.
 - 3.4: a release reveal followed by a server-changed occupant can take ~600 ms on one node.
 - 8.1: `npm run db:migrate` (migrate dev) has no guard against a VM `DATABASE_URL`.
 - 8.1: the pre-migration backup is a documented deploy step, not enforced by a wrapper.

@@ -1,6 +1,10 @@
+---
+baseline_commit: 4c7ea2a48a89c54a9413797234e2bb259a3d1ce8
+---
+
 # Story 3.5: Scrub-in-Progress & Edge States
 
-Status: ready-for-dev
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-18 from epics.md Story 3.5 (FR-7 edge cases, NFR-3), EXPERIENCE.md (scrub in progress, approximate historical date, reduced motion rows), DESIGN.md (time-marker-approximate, time-travel-scrubber), decision-3-1-scrub-performance.md, Stories 3.3 and 3.4 and their reviews, deferred-work.md (3.4: a failed rewind snaps back), and a read of powerExplorerStore.ts, PowerExplorerGraph.tsx, PowerExplorer.tsx, TimeTravelScrubber.tsx, graph-model.ts, scrub-model.ts and time-rewind.ts on 2026-12-18. -->
 
@@ -24,47 +28,47 @@ Implements: FR-7 (edge cases), NFR-3. Closes Epic 3. Builds on Story 3.3 (anchor
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Unverified state in the store (AC 1, 2, 5)
-  - [ ] 1.1 Add `unverifiedDate: string | null` to `powerExplorerStore.ts`: the date the canvas shows from the client only. `setScrub` sets it to the scrub date. `rewindTo` clears it on success (both branches: in-place and `freshGraph`). `loadGraph` (date bar, Return to today, Retry of a full load) clears it on success.
-  - [ ] 1.2 `rewindTo` failure (AC 5): keep `unverifiedDate = date`, set `activeDate = date` (expands and citations then ask the server for the date the canvas shows), keep `loadedDate` (the last server-confirmed date), set a new `verifyError` (not `error`: `error` drives the full-load banner and its Retry calls `loadGraph` at the old date). `isLoading: false`. Leave a comment that this replaces the 3.4 behaviour (deferred-work.md "a failed rewind snaps the canvas back").
-  - [ ] 1.3 `commitScrub` keeps clearing `scrubDate` in `finally` (overlays come back); the canvas must then draw at `unverifiedDate` when it is set, not at `loadedDate` (Task 3.1).
-  - [ ] 1.4 `retryVerify()`: `rewindTo(unverifiedDate)`; no-op when null. `loadSeq` guards as today, so a date bar change during a retry wins.
-  - [ ] 1.5 `setActiveDate` shortcut (`loadedDate === date`, no reload): it must not keep a stale `unverifiedDate`. If `unverifiedDate` is set, take the load path.
+- [x] Task 1: Unverified state in the store (AC 1, 2, 5)
+  - [x] 1.1 Add `unverifiedDate: string | null` to `powerExplorerStore.ts`: the date the canvas shows from the client only. `setScrub` sets it to the scrub date. `rewindTo` clears it on success (both branches: in-place and `freshGraph`). `loadGraph` (date bar, Return to today, Retry of a full load) clears it on success.
+  - [x] 1.2 `rewindTo` failure (AC 5): keep `unverifiedDate = date`, set `activeDate = date` (expands and citations then ask the server for the date the canvas shows), keep `loadedDate` (the last server-confirmed date), set a new `verifyError` (not `error`: `error` drives the full-load banner and its Retry calls `loadGraph` at the old date). `isLoading: false`. Leave a comment that this replaces the 3.4 behaviour (deferred-work.md "a failed rewind snaps the canvas back").
+  - [x] 1.3 `commitScrub` keeps clearing `scrubDate` in `finally` (overlays come back); the canvas must then draw at `unverifiedDate` when it is set, not at `loadedDate` (Task 3.1).
+  - [x] 1.4 `retryVerify()`: `rewindTo(unverifiedDate)`; no-op when null. `loadSeq` guards as today, so a date bar change during a retry wins.
+  - [x] 1.5 `setActiveDate` shortcut (`loadedDate === date`, no reload): it must not keep a stale `unverifiedDate`. If `unverifiedDate` is set, take the load path.
 
-- [ ] Task 2: Mismatch list (AC 3)
-  - [ ] 2.1 Pure helper in `scrub-model.ts`: `corrections(shown: GraphNodeData[], server: GraphNodeData[]): string[]`, the ids where `occupantChanged(shownNode, serverNode)` (after party slots are assigned the way `toElements` does, or compare `partyAbbreviation` instead of `partyTagSlot`: decide and test). `shown` is `resolveGraphAt(s.nodes, s.tenureCache, date)` from before the response is merged.
-  - [ ] 2.2 `rewindTo` in-place branch stores `corrected: { ids: string[]; seq: number } | null` (new `seq` each time, so the same ids flash twice). The `freshGraph` branch sets none (a new layout is not a correction).
+- [x] Task 2: Mismatch list (AC 3)
+  - [x] 2.1 Pure helper in `scrub-model.ts`: `corrections(shown: GraphNodeData[], server: GraphNodeData[]): string[]`, the ids where `occupantChanged(shownNode, serverNode)` (after party slots are assigned the way `toElements` does, or compare `partyAbbreviation` instead of `partyTagSlot`: decide and test). `shown` is `resolveGraphAt(s.nodes, s.tenureCache, date)` from before the response is merged.
+  - [x] 2.2 `rewindTo` in-place branch stores `corrected: { ids: string[]; seq: number } | null` (new `seq` each time, so the same ids flash twice). The `freshGraph` branch sets none (a new layout is not a correction).
 
-- [ ] Task 3: Canvas (AC 1, 2, 3, 6) in `PowerExplorerGraph.tsx`
-  - [ ] 3.1 `patchScrub` date: `scrubDate ?? unverifiedDate ?? loadedDate ?? activeDate`; node list resolved with `resolveGraphAt` when `scrubDate ?? unverifiedDate` is set. The provenance line comes from `cardLabel(node, date)` already (AC 6 holds once the date is right); add a test for the unverified date.
-  - [ ] 3.2 `node.unverified` class while `scrubDate || unverifiedDate`: dotted border, same width as today's card border, no colour change (put it next to `stateStyles` in `nodes/card.ts`; keep it after the state styles so it wins, and check it does not hide the ghost dashed border meaning: ghost stays dashed + low opacity, unverified ghost shows dotted + low opacity, which still reads as both).
-  - [ ] 3.3 Flash: on a new `corrected.seq`, add `corrected` class to those nodes (underlay in the chakra tone used by `node.expanding`, stronger opacity) and remove it after `FLASH_MS = 600`. With motion: tween `underlay-opacity` up and down; reduced motion: static class, removed after the timer. Clear timers on unmount and when a new flash starts. Run it after the swap fade-in (`REWIND_MS / 2` delay) so the flash lands on the new data.
-  - [ ] 3.4 Keep 3.3/3.4 rules: no animation while `scrubLite`; overlays hidden only while `scrubDate` is set (not while only `unverifiedDate` is set: the user can tap and cite in the unverified state).
+- [x] Task 3: Canvas (AC 1, 2, 3, 6) in `PowerExplorerGraph.tsx`
+  - [x] 3.1 `patchScrub` date: `scrubDate ?? unverifiedDate ?? loadedDate ?? activeDate`; node list resolved with `resolveGraphAt` when `scrubDate ?? unverifiedDate` is set. The provenance line comes from `cardLabel(node, date)` already (AC 6 holds once the date is right); add a test for the unverified date.
+  - [x] 3.2 `node.unverified` class while `scrubDate || unverifiedDate`: dotted border, same width as today's card border, no colour change (put it next to `stateStyles` in `nodes/card.ts`; keep it after the state styles so it wins, and check it does not hide the ghost dashed border meaning: ghost stays dashed + low opacity, unverified ghost shows dotted + low opacity, which still reads as both).
+  - [x] 3.3 Flash: on a new `corrected.seq`, add `corrected` class to those nodes (underlay in the chakra tone used by `node.expanding`, stronger opacity) and remove it after `FLASH_MS = 600`. With motion: tween `underlay-opacity` up and down; reduced motion: static class, removed after the timer. Clear timers on unmount and when a new flash starts. Run it after the swap fade-in (`REWIND_MS / 2` delay) so the flash lands on the new data.
+  - [x] 3.4 Keep 3.3/3.4 rules: no animation while `scrubLite`; overlays hidden only while `scrubDate` is set (not while only `unverifiedDate` is set: the user can tap and cite in the unverified state).
 
-- [ ] Task 4: Approximate tenure date on the card (AC 4)
-  - [ ] 4.1 `cardLabel` in `graph-model.ts`: for an occupied node with `tenureStartDate`, add "since YYYY" to the occupant line ("since ≈ YYYY" when `startDateApproximate`). Keep three lines (title, occupant + since, provenance): the card is fixed size (`NODE_W` × `NODE_H`); check it still fits at `CONNECTED_W` and the lite card is unaffected (lite has no label).
-  - [ ] 4.2 Accessible text: the canvas is `role="img"`; per-node text lives in `AccessibilityCompanionList`. Add the tenure year and, when approximate, the sentence "Date is approximate — only the year is recorded." to the focused node's entry and to each connection button there. Reuse `profile.career.approx` (or move it to a shared key; do not duplicate the string).
-  - [ ] 4.3 `≈` is `aria-hidden` wherever it is in DOM text (the companion list), like `ProfileSheet.tsx` line ~153.
+- [x] Task 4: Approximate tenure date on the card (AC 4)
+  - [x] 4.1 `cardLabel` in `graph-model.ts`: for an occupied node with `tenureStartDate`, add "since YYYY" to the occupant line ("since ≈ YYYY" when `startDateApproximate`). Keep three lines (title, occupant + since, provenance): the card is fixed size (`NODE_W` × `NODE_H`); check it still fits at `CONNECTED_W` and the lite card is unaffected (lite has no label).
+  - [x] 4.2 Accessible text: the canvas is `role="img"`; per-node text lives in `AccessibilityCompanionList`. Add the tenure year and, when approximate, the sentence "Date is approximate — only the year is recorded." to the focused node's entry and to each connection button there. Reuse `profile.career.approx` (or move it to a shared key; do not duplicate the string).
+  - [x] 4.3 `≈` is `aria-hidden` wherever it is in DOM text (the companion list), like `ProfileSheet.tsx` line ~153.
 
-- [ ] Task 5: Notice and Retry (AC 5) in `PowerExplorer.tsx`
-  - [ ] 5.1 Show `LoadNotice` with message `t("explorer.unverified")` = "Unable to verify — showing approximate data" and `onRetry={retryVerify}`, `busy={isLoading}`, when `verifyError` is set. It sits in the same top overlay stack as the other notices (non-blocking: the canvas stays interactive, `role="alert"` as today). Add the key to `messages/en.json`.
-  - [ ] 5.2 The date bar shows the canvas date: `unverifiedDate ?? loadedDate`, with "(unverified)" appended when `unverifiedDate` is set and no scrub is in progress. Return to today compares with the same date.
+- [x] Task 5: Notice and Retry (AC 5) in `PowerExplorer.tsx`
+  - [x] 5.1 Show `LoadNotice` with message `t("explorer.unverified")` = "Unable to verify — showing approximate data" and `onRetry={retryVerify}`, `busy={isLoading}`, when `verifyError` is set. It sits in the same top overlay stack as the other notices (non-blocking: the canvas stays interactive, `role="alert"` as today). Add the key to `messages/en.json`.
+  - [x] 5.2 The date bar shows the canvas date: `unverifiedDate ?? loadedDate`, with "(unverified)" appended when `unverifiedDate` is set and no scrub is in progress. Return to today compares with the same date.
 
-- [ ] Task 6: Scrubber disabled until the first render (AC 7)
-  - [ ] 6.1 Add `graphReady: boolean` to the store (false initially). `PowerExplorerGraph` sets it true after its first full layout runs (the `cy.layout(...).run()` branch), and false on unmount (the store is global; leaving the page and coming back must disable it again until the canvas draws).
-  - [ ] 6.2 `TimeTravelScrubber`: render as today, but `disabled={!graphReady}` on the input, with `aria-disabled` and the muted style; the controller ignores moves while disabled.
+- [x] Task 6: Scrubber disabled until the first render (AC 7)
+  - [x] 6.1 Add `graphReady: boolean` to the store (false initially). `PowerExplorerGraph` sets it true after its first full layout runs (the `cy.layout(...).run()` branch), and false on unmount (the store is global; leaving the page and coming back must disable it again until the canvas draws).
+  - [x] 6.2 `TimeTravelScrubber`: render as today, but `disabled={!graphReady}` on the input, with `aria-disabled` and the muted style; the controller ignores moves while disabled.
 
-- [ ] Task 7: Tests (all ACs). Vitest, node environment, no jsdom, no Cytoscape instance (same as 3.3/3.4).
-  - [ ] 7.1 Store: `setScrub` sets `unverifiedDate`; success clears it (in-place and fresh branches); failure keeps the client date, sets `verifyError`, keeps `loadedDate`; `retryVerify` reloads that date; a `loadGraph` clears it; `setActiveDate` to the old loaded date with `unverifiedDate` set reloads; `corrected` ids and a new `seq` on a mismatch, none on the fresh branch.
-  - [ ] 7.2 `scrub-model`: `corrections` (changed occupant, changed state, changed party, unchanged; a node only in one list is ignored).
-  - [ ] 7.3 `graph-model`: `cardLabel` with "since YYYY", "since ≈ YYYY", vacant (no since), and the provenance line at a given date.
-  - [ ] 7.4 `TimeTravelScrubber`/`scrubController`: moves ignored while disabled (pure controller test); static markup has `disabled` before `graphReady`.
-  - [ ] 7.5 `PowerExplorer` static markup: the unverified notice with Retry when `verifyError` is set; the date bar shows "(unverified)".
-  - [ ] 7.6 Browser check (as 3.4 Debug Log): `next dev --webpack` against the live API, block `/api/graph/temporal` after the first load, scrub to 1947 and release: notice shows, canvas stays at 1947 with dotted borders, Retry after unblocking clears it. Record it in the Debug Log.
+- [x] Task 7: Tests (all ACs). Vitest, node environment, no jsdom, no Cytoscape instance (same as 3.3/3.4).
+  - [x] 7.1 Store: `setScrub` sets `unverifiedDate`; success clears it (in-place and fresh branches); failure keeps the client date, sets `verifyError`, keeps `loadedDate`; `retryVerify` reloads that date; a `loadGraph` clears it; `setActiveDate` to the old loaded date with `unverifiedDate` set reloads; `corrected` ids and a new `seq` on a mismatch, none on the fresh branch.
+  - [x] 7.2 `scrub-model`: `corrections` (changed occupant, changed state, changed party, unchanged; a node only in one list is ignored).
+  - [x] 7.3 `graph-model`: `cardLabel` with "since YYYY", "since ≈ YYYY", vacant (no since), and the provenance line at a given date.
+  - [x] 7.4 `TimeTravelScrubber`/`scrubController`: moves ignored while disabled (pure controller test); static markup has `disabled` before `graphReady`.
+  - [x] 7.5 `PowerExplorer` static markup: the unverified notice with Retry when `verifyError` is set; the date bar shows "(unverified)".
+  - [x] 7.6 Browser check (as 3.4 Debug Log): `next dev --webpack` against the live API, block `/api/graph/temporal` after the first load, scrub to 1947 and release: notice shows, canvas stays at 1947 with dotted borders, Retry after unblocking clears it. Record it in the Debug Log.
 
-- [ ] Task 8: Close-out
-  - [ ] 8.1 deferred-work.md: mark the 3.4 item "a failed rewind snaps the canvas back" done by 3.5.
-  - [ ] 8.2 Run `npm test -w frontend`, `npm run typecheck -w frontend`, `npm run check:boundaries -w frontend`, `next build --webpack` (see 3.4 Debug Log for why not Turbopack in a worktree).
+- [x] Task 8: Close-out
+  - [x] 8.1 deferred-work.md: mark the 3.4 item "a failed rewind snaps the canvas back" done by 3.5.
+  - [x] 8.2 Run `npm test -w frontend`, `npm run typecheck -w frontend`, `npm run check:boundaries -w frontend`, `next build --webpack` (see 3.4 Debug Log for why not Turbopack in a worktree).
 
 ## Dev Notes
 
@@ -117,14 +121,40 @@ Vitest, node environment, no jsdom (`frontend/vitest.config.ts`). Components thr
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- Browser check (Task 7.6): the `next dev --webpack` server already running from the main checkout (port 3311, live API via its rewrite), headless Chromium from the repo's Playwright, `/api/graph/temporal` aborted after the first load. Scrubber enabled only after the first layout; Home on the scrubber (keyboard settle-commit) to 1947-08-15: notice "Unable to verify — showing approximate data" with Retry, date bar "Graph for 1947-08-15 (unverified)", every card dotted, cards drawn at 1947 ("Jawaharlal Nehru · since 1947", provenance line at 1947-08-15). Unblocked, Retry: notice gone, "(unverified)" gone, date stays 1947-08-15. Only console error: the Google Fonts CSP block (present before this story).
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- Store: `unverifiedDate` (set by `setScrub`, cleared by any applied server graph), `verifyError` + `retryVerify` (a failed release keeps the client graph at that date; `activeDate` follows it, `loadedDate` stays the last confirmed date; `error` and its full-load banner untouched), `corrected` (ids from `corrections()` with a new `seq`; none on the fresh-layout branch), `graphReady`. `setActiveDate` no longer short-circuits to the loaded date while the canvas shows an unverified one.
+- The 3.4 test "a failed rewind keeps the loaded graph and date" asserted the snap-back; it now asserts the 3.5 behaviour (decision in the story).
+- Canvas: `patchScrub` draws at `scrubDate ?? unverifiedDate`; `node.unverified` = dotted border (in `stateStyles`, after the ghost dashed rule); `node.corrected` = chakra underlay, added `REWIND_MS / 2` after release (on the faded-in data), faded over `FLASH_MS` = 600 ms, static under reduced motion; bypass removed at the end. `graphReady` set after the first full layout, reset on unmount. Overlays still hide only while `scrubDate` is set.
+- `corrections()` compares party by abbreviation (slots are assigned at draw time).
+- Card: "Name · since YYYY" / "since ≈ YYYY" on the occupant line; checked in the browser at Connected size. Accessible text: the companion list's state text says "since 2014" or "since about 1950. Date is approximate — only the year is recorded." (`profile.career.approx`). Task 4.3: no ≈ is put in DOM text (words instead), so nothing to hide.
+- Notice: `LoadNotice` reused with `explorer.unverified`; date bar via `dateLine()` with `explorer.unverifiedTag`.
+- Scrubber: native `disabled` until `graphReady` (exposes the disabled state to assistive tech; no separate `aria-disabled`), and the controller ignores moves while not ready.
+- Tests not as written: 7.4's static markup and 7.5's notice markup are not testable statically (the scrubber renders nothing before its mount effect sets "today"; `PowerExplorer` needs the theme provider and dynamic chunks). Covered by the controller test, the `dateLine` test and the browser check instead.
+- Checks: frontend 236 tests passed, typecheck and `check:boundaries` clean, `next build --webpack` clean.
 
 ### File List
+
+- frontend/src/store/powerExplorerStore.ts (+ __tests__/powerExplorerStore.test.ts)
+- frontend/src/components/power-explorer/PowerExplorerGraph.tsx
+- frontend/src/components/power-explorer/PowerExplorer.tsx (dateLine, unverified notice)
+- frontend/src/components/power-explorer/TimeTravelScrubber.tsx
+- frontend/src/components/power-explorer/scrub-model.ts (corrections) + __tests__/scrub-model.test.ts
+- frontend/src/components/power-explorer/graph-model.ts (sinceText, cardLabel) + __tests__/graph-model.test.ts
+- frontend/src/components/power-explorer/connections.ts (stateText) + __tests__/connections.test.ts
+- frontend/src/components/power-explorer/nodes/card.ts (unverified, corrected styles)
+- frontend/src/components/power-explorer/__tests__/scrub-controller.test.ts, __tests__/date-line.test.tsx (new)
+- frontend/messages/en.json
+- _bmad-output/implementation-artifacts/deferred-work.md
 
 ## Change Log
 
 - 2026-12-18: Story created (bmad-create-story). Status → ready-for-dev.
+- 2026-12-18: Implemented (bmad-dev-story). Status → review.
