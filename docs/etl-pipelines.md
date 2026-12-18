@@ -32,7 +32,7 @@ The worker runs separately from the API: `npm run worker -w backend` (compose se
 
 ## 2. Adapters
 
-Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `sansad-ls` (Story 8.11, below), `hand-entry` (Story 9.2, import-only, below) and `wikidata-offices` (Story 5.4: 11 national offices, incl. both Leaders of the Opposition since 9.2; since 9.3 also the 31 CMs and 36 Governors/LGs/Administrators. An open statement that starts before another known term of its Office goes to review as `later_holder`, and so does an open one that is not the latest. Wikidata lags on Governors by months, so hand entries fill the gap; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). Stories 5.6–5.11 add `myneta`, `prs-bills`, `india-code`, `eci-results` and `sci-judgments`.
+Registered in `backend/src/lib/updater/adapters/index.ts` (`ADAPTERS`). Registered: `sansad-ls` (Story 8.11, below), `hand-entry` (Story 9.2, import-only, below) and `wikidata-offices` (Story 5.4: 11 national offices, incl. both Leaders of the Opposition since 9.2; since 9.3 also the 31 CMs and 36 Governors/LGs/Administrators. An open statement that starts before another known term of its Office goes to review as `later_holder`, and so does an open one that is not the latest. Wikidata lags on Governors by months, so hand entries fill the gap; it also reads Prisma to decide create/update/close, a known exception to "adapters never write Prisma": it never writes). `myneta` (Story 5.6) is registered but **locked** (below). Stories 5.7–5.11 add `prs-bills`, `india-code`, `eci-results` and `sci-judgments`.
 Media ingestion (profile photos, logos) is separate: queue `image-ingest`, on demand.
 
 ---
@@ -93,6 +93,30 @@ Runs weekly (Tuesday 04:45): one request for the PRS MP Track CSV of the 18th Lo
 - Every member's figures change each week, so this adapter allows updates up to 110% of the members with figures (`maxUpdateRatio`). The first import has none stored and is always held for review. A count lower than the stored one (`figure_decrease`) or a stored figure turning null (`figure_dropped`) needs a human. Each run replaces the open proposals of the last (`latestWins`), and the applier refuses an approval whose counts are lower than those stored (an older file). A member whose figures did not change is not proposed.
 - Import: `/admin/imports` takes the CSV from the MP Track page's "Download Data", if PRS ever blocks the VM.
 
+### `myneta`: declared assets and criminal cases (Story 5.6), LOCKED {#myneta}
+
+ADR has not granted permission for bulk use of MyNeta (CV-NFR-13). The Source row `myneta` (migration `20261218170000_myneta_source`) has `permissionStatus: "pending"`. While it is anything but `"granted"`:
+
+- the `source-sync` job returns `{ status: "locked", reason }` with a warning in the worker log, and runs nothing (no `UpdateRun`, no request, no proposal); imports of a locked adapter are refused the same way (`requiresPermission` on the adapter);
+- `fetch()` checks the row again before its first request, so a direct `runAdapter` call cannot reach myneta.info either.
+
+The weekly schedule (Wednesday 05:30) is therefore a no-op. There is no manual import: an uploaded MyNeta page is bulk use too.
+
+What it does once unlocked:
+
+- **Winners lists** (`LISTS` in the adapter: Lok Sabha 2024, Rajya Sabha 2024). A winner without a `myneta` id becomes a person `update` with a hint (Lok Sabha: Constituency, `(SC)`/`(ST)` dropped; Rajya Sabha: State code). `run.ts` matches it by the exact rules; unmatched winners go to review with candidates. Approving saves the id (`<site>:<candidate_id>`, e.g. `LokSabha2024:101`) and the list's totals and case count.
+- **Candidate pages**, from the next run on, for every person with a `myneta` id: assets total, case count and one summary per declared case (IPC sections, other acts, whether charges were framed, "Convicted:" for the convicted table), passed through `redactPII()`. No relative's name, age, address, education, PAN or ADR "serious" tag is kept: `fetch()` reduces each page to those fields.
+- Stored as the Story 2.4 shapes (`Person.assets`, `Person.criminalCases`, with `affidavitYear`, `sourceUrl` and `fetchedAt`). A page equal to the stored record apart from `fetchedAt` is not proposed again.
+- Rules: `assets_invalid` / `cases_invalid` (a figure that is not a whole rupee amount or count, e.g. "Rs 12,3x,000"), `affidavit_older` (a year below the stored one). The person applier also refuses a malformed record on approval.
+- The first run is held (nobody mapped yet): approve it by group (the list's site).
+- Limits: one `myneta` id per person, so the next election needs re-mapping (Epic 10); only one Rajya Sabha election site is listed.
+
+**To unlock** (owner, after ADR's written permission):
+
+1. `UPDATE "DataSource" SET "permissionStatus" = 'granted', "licence" = '<terms>', "attributionText" = '<ADR wording>' WHERE "name" = 'myneta';`
+2. The parser was written from the known page layout without fetching myneta.info (fixtures in `adapters/__fixtures__/myneta/` are hand-written). Before the first run, fetch one winners list and one candidate page by hand, compare them with the fixtures and fix `winnersOf` / `pageOf` and the site names in `LISTS` (each Rajya Sabha election still in office).
+3. Queue a run (`scripts/source-job.ts run myneta`) and approve the held run by group.
+
 ### `hand-entry`: holders and vacancies from one official document (Story 9.2) {#hand-entry}
 
 For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman after 2004 and still shows Ghulam Nabi Azad as Leader of the Opposition there. This adapter is import-only (`importOnly`): no scheduled run exists. An ADMIN uploads a small JSON file at `/admin/imports` (adapter `hand-entry`). The `url` is the document the entries come from, such as a PIB release, a gazette or a Secretariat page. One file holds the entries of one document. Every Tenure or Vacancy it writes keeps that URL (`sourceUrl`), and the public provenance links it.
@@ -150,6 +174,7 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 | A changed document parses to no valid item when its previous parse had items (`expectsItems`; count kept per document on `SourceSnapshot`) | run failed, nothing applied, snapshots not saved (the next run checks again), one open critical `AlertEvent` `updater.zero-items` per adapter, no retry |
 | A changed document parses to fewer than 80% of the items of its previous parse (`shrinkHold` in `guard.ts`, Story 8.8; needs a previous count, zero items is the row above) | run `held`, reason `rows <n> < 80% of <prev> (<key>)`, its clean proposals go to review, that document's snapshot is not saved (the next run checks it again); scheduled runs and imports alike |
 | The Review Queue has `REVIEW_QUEUE_PAUSE_AT` (default 50) or more open items and the adapter is marked `expansion: true` | the scheduled job finishes as `{ status: "paused", openReview }` without a run and logs it; other adapters and imports are never paused |
+| The adapter needs permission (`requiresPermission`, Story 5.6) and its Source row is missing or not `granted` | the job finishes as `{ status: "locked", reason }` without a run, logged as a warning; no request is sent; an import job's file is still deleted |
 | An import job whose file is gone (e.g. requeued by hand) | fails at once, `dlq` + alert: upload the file again |
 | Worker killed mid-run | the next run of that adapter closes the stale run and its unapplied proposals (`run interrupted`) |
 | A schedule cannot be registered | the other adapters still register; `AlertEvent` `updater.schedule` |

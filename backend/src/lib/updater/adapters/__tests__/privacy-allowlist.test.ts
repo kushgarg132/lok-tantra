@@ -9,6 +9,7 @@ vi.mock("@/lib/db", () => ({ get prisma() { return fake.current.prisma; } }));
 import { ADAPTERS } from "../index";
 import { assertProposals, redactFreeText } from "../../contract";
 import { scanProposals } from "./privacy-allowlist";
+import { candidateUrl, pageOf, winnersOf } from "../myneta";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -56,6 +57,14 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
   activity: {
     docs: [{ key: "ls-18", url: "https://prsindia.org/mptrack/18th-lok-sabha", contentType: "text/csv", body: readFileSync(join(__dirname, "../__fixtures__/activity/mp-track.csv"), "utf8") }],
     seed: {},
+  },
+  // Hand-written pages (no permission to fetch myneta.info) carrying a relative's name, age, address and PAN: fetch() drops them.
+  myneta: {
+    docs: [
+      { key: "winners:LokSabha2024", url: "https://myneta.info/LokSabha2024/", contentType: "application/json", body: JSON.stringify({ rows: winnersOf(readFileSync(join(__dirname, "../__fixtures__/myneta/winners-ls.html"), "utf8")) }) },
+      { key: "candidate:LokSabha2024:101", url: candidateUrl("LokSabha2024", "101"), contentType: "application/json", body: JSON.stringify(pageOf(readFileSync(join(__dirname, "../__fixtures__/myneta/candidate-full.html"), "utf8"))) },
+    ],
+    seed: { externalId: [ext("person", "p1", "myneta", "LokSabha2024:101")], person: [{ id: "p1", name: "Asha Verma", assets: null, criminalCases: null }] },
   },
 };
 
