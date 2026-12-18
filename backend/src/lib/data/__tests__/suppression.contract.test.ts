@@ -61,6 +61,7 @@ vi.mock("@/lib/answer/store", () => ({ findByKey: async () => null, findBySlug: 
 import { sessionCookie, testApp } from "@/routes/__tests__/helpers";
 import { DiscoveryService } from "@/lib/services/discovery.service";
 import { GraphService } from "@/lib/services/graph.service";
+import * as acts from "../acts";
 import * as constitution from "../constitution";
 import * as coverage from "../coverage";
 import * as elections from "../elections";
@@ -140,7 +141,7 @@ const HIDDEN_WHOLE: [string, string][] = [
   ["Court", "h-court"], ["LandmarkCase", "h-case"], ["ElectionSummary", "h-es"], ["PartyElectionResult", "h-per"],
   ["StateElectionResult", "h-ser"], ["StateAssemblyElection", "h-sae"], ["StateUT", "h-sut"], ["TimelineEvent", "h-ev"],
   ["Ministry", "h-min"], ["BureaucraticLevel", "h-bl"], ["CivilService", "h-cs"], ["Jurisdiction", "h-j"],
-  ["ActivityRecord", "h-act"],
+  ["ActivityRecord", "h-act"], ["Act", "h-actx"],
 ];
 Object.assign(fake.rows, {
   suppression: [
@@ -161,6 +162,9 @@ Object.assign(fake.rows, {
   bureaucraticLevel: pair((v) => ({ hierarchy: "central_secretariat", level: 1, title: N(v), description: "d" }), "bl"),
   civilService: pair((v) => ({ name: N(v), description: "d", exam: "e", cadre: "c" }), "cs"),
   jurisdiction: pair((v) => ({ code: v ? "IN-VJ" : "IN-HJ", name: N(v), aliases: [] }), "j"),
+  act: pair((v) => ({ title: `${N(v)} Act, 2023`, year: 2023, enactedOn: at(2023), summary: v ? "s" : "HIDDEN" }), "actx"), // Story 5.9
+  dataProvenance: ["v-actx", "h-actx"].map((entityId) => ({ id: `dp-${entityId}`, entityType: "act", entityId, fetchedAt: at(2026),
+    rawData: { sourceUrl: `https://indiacode.gov.in/handle/${entityId}` }, source: { name: "india-code", publisher: "India Code", url: "https://indiacode.gov.in" } })),
 });
 
 // ── Classification ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -225,6 +229,7 @@ const FACT_READERS: Record<string, Check> = {
   "timeline.getTimelineEvents": { visible: [() => timeline.getTimelineEvents()] },
   "timeline.listTimelineEvents": { visible: [() => timeline.listTimelineEvents(undefined, 10, 0)] },
   "timeline.getTimelineViewEvents": { visible: [() => timeline.getTimelineViewEvents()] },
+  "acts.getActsView": { visible: [() => acts.getActsView(10, 0)] },
 };
 const EDITORIAL = "editorial explainer written by the project (not a Fact, Open Question 1)";
 const NOT_FACT: Record<string, string> = {
@@ -252,7 +257,7 @@ const DATA_DIR = join(__dirname, "..");
 const SRC = join(__dirname, "../../..");
 const FACT_MODELS = ["person", "tenure", "position", "institution", "politicalParty", "electionSummary", "partyElectionResult",
   "stateElectionResult", "stateAssemblyElection", "stateUT", "court", "landmarkCase", "timelineEvent", "ministry",
-  "bureaucraticLevel", "civilService", "jurisdiction"];
+  "bureaucraticLevel", "civilService", "jurisdiction", "act"];
 const noLeak = (label: string, result: unknown) => {
   const json = JSON.stringify(result ?? null);
   expect(json, `${label} leaks a hidden Fact`).not.toContain("HIDDEN");

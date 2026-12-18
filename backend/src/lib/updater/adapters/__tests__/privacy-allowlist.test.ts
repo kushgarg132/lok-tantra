@@ -10,6 +10,7 @@ import { ADAPTERS } from "../index";
 import { assertProposals, redactFreeText } from "../../contract";
 import { scanProposals } from "./privacy-allowlist";
 import { candidateUrl, pageOf, winnersOf } from "../myneta";
+import { actPageOf, listingOf } from "../india-code";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -65,6 +66,13 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       { key: "candidate:LokSabha2024:101", url: candidateUrl("LokSabha2024", "101"), contentType: "application/json", body: JSON.stringify(pageOf(readFileSync(join(__dirname, "../__fixtures__/myneta/candidate-full.html"), "utf8"))) },
     ],
     seed: { externalId: [ext("person", "p1", "myneta", "LokSabha2024:101")], person: [{ id: "p1", name: "Asha Verma", assets: null, criminalCases: null }] },
+  },
+  // Story 5.9: hand-written India Code pages (robots.txt answered 500), reduced as fetch() does.
+  "india-code": {
+    docs: [{ key: "act:123456789/19868", url: "https://indiacode.gov.in/handle/123456789/19868?view_type=browse", contentType: "application/json", body: JSON.stringify({
+      ...listingOf(readFileSync(join(__dirname, "../__fixtures__/india-code/listing.html"), "utf8"))[0], year: 2023,
+      longTitle: actPageOf(readFileSync(join(__dirname, "../__fixtures__/india-code/act-19868.html"), "utf8")).longTitle }) }],
+    seed: {},
   },
 };
 

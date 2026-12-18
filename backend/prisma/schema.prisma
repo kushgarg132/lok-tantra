@@ -857,6 +857,7 @@ model Act {
   title     String
   year      Int
   enactedOn DateTime
+  summary   String? // AI plain-language summary, reviewed before it is applied (Story 5.9)
   bill      Bill?
   createdAt DateTime @default(now())
 }
