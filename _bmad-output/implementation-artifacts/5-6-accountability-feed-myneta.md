@@ -1,6 +1,6 @@
 # Story 5.6: Accountability Feed (MyNeta)
 
-Status: in-progress
+Status: review
 
 <!-- Created by bmad-create-story 2026-12-18 from epics.md Epic 5 (Story 5.6), FR-5, CV-NFR-13, CV-FR-10, architecture.md (D34 adapters, licensing), Story 2.4 (stored shapes), Story 8.7 (adapter contract, privacy test), Story 8.16 (closest adapter: weekly, person-keyed), Story 10.10 (Affidavits feed, which inherits this parse path), docs/etl-pipelines.md and the updater code. -->
 
@@ -37,27 +37,27 @@ CV-NFR-13 says ADR's permission comes before bulk use of MyNeta. ADR has **not**
 
 ## Tasks / Subtasks
 
-- [ ] 1. Permission lock (AC 6)
-  - [ ] 1.1 `SourceAdapter.requiresPermission?: boolean` in `lib/updater/types.ts`.
-  - [ ] 1.2 `lib/updater/permission.ts`: `permissionLock(adapterId)` returns the reason string, or null when the Source row says `granted`.
-  - [ ] 1.3 `worker/source-sync.ts` `processSourceSync`: for `requiresPermission` adapters, before the import/run branch, log a warning and return `{ status: "locked", reason }` (same pattern as the `expansion` pause).
-  - [ ] 1.4 Migration `<ts>_myneta_source`: `INSERT ... ON CONFLICT` the `myneta` Source (`permissionStatus 'pending'`, publisher ADR, url pattern, fallback "ECI affidavits (Story 10.10)"); never downgrades a row already `granted`.
-- [ ] 2. Adapter `adapters/myneta.ts` (AC 1, 2, 4)
-  - [ ] 2.1 Config `LISTS`: the current Lok Sabha (`LokSabha2024`, 2024) and Rajya Sabha winners lists; URLs built from the election slug.
-  - [ ] 2.2 `winnersOf(html)`: rows `{ id, name, seat, house, cases, assets }` from the table whose header has "Candidate" and "Total Assets"; `(SC)`/`(ST)` stripped from the seat; columns found by header text, so their order may change. Throws when no such table exists.
-  - [ ] 2.3 `pageOf(html)`: `{ name, assets, cases: { count, rows } }` from a candidate page. Keeps only these fields: no relative's name, age, address, education, PAN or ADR "serious" tag.
-  - [ ] 2.4 `fetch()`: lock check, then each winners list, then the candidate page of each winner whose `<election>:<id>` has a `myneta` ExternalId. Docs carry the reduced JSON, not the page.
-  - [ ] 2.5 `parse()`: winners doc → one `person` `update` per winner **not yet mapped**, with a person hint (LS: Constituency; RS: State code from `StateUT`) and the list's summary figures; candidate doc → one `person` `update` with `entityId` (the mapped Person), assets and cases with summaries, unless only `fetchedAt` differs from what is stored.
-  - [ ] 2.6 Figures: "Rs 1,23,45,678 ~ 1 Crore+" → 12345678, "Nil" → 0, anything else → null (the rule then sends it to review).
-  - [ ] 2.7 Case summary: sections, other acts, "charges framed: Yes/No", "convicted" for the convicted table; at most 300 chars; passed through `redactPII()`.
-  - [ ] 2.8 `countItems` (winners rows; 1 per readable candidate page), `recordCounts` (people with a `myneta` id), `expectsItems: true`, `cadence` weekly, `scraperSource: "ADR_MYNETA"`, strict schema.
-  - [ ] 2.9 Register in `ADAPTERS`; add to `FIXTURES` in the privacy allow-list test.
-- [ ] 3. Rules (AC 3)
-  - [ ] 3.1 Numeric totals and counts ≥ 0: already `assets_invalid` / `cases_invalid` (Story 2.4 schemas in `rules/person.ts`).
-  - [ ] 3.2 New `affidavit_older`: a person proposal whose `assets` or `criminalCases` year is lower than the stored one. Stored years come from a `person` PREPARE hook (`rules/index.ts`).
-  - [ ] 3.3 Person applier refuses an `assets`/`criminalCases` value outside the Story 2.4 shapes on a non-undo write (an approval cannot store a malformed figure).
-- [ ] 4. Tests (AC 5) with hand-written fixtures: full record, record with no cases, malformed figure rejected (rule + applier), winners parse and unmapped/mapped split, lock in the worker and in `fetch()`, stored-year rule.
-- [ ] 5. Docs: `docs/etl-pipelines.md` adapter section (locked; how to unlock); CLAUDE.md untouched unless needed.
+- [x] 1. Permission lock (AC 6)
+  - [x] 1.1 `SourceAdapter.requiresPermission?: boolean` in `lib/updater/types.ts`.
+  - [x] 1.2 `lib/updater/permission.ts`: `permissionLock(adapterId)` returns the reason string, or null when the Source row says `granted`.
+  - [x] 1.3 `worker/source-sync.ts` `processSourceSync`: for `requiresPermission` adapters, before the import/run branch, log a warning and return `{ status: "locked", reason }` (same pattern as the `expansion` pause).
+  - [x] 1.4 Migration `<ts>_myneta_source`: `INSERT ... ON CONFLICT` the `myneta` Source (`permissionStatus 'pending'`, publisher ADR, url pattern, fallback "ECI affidavits (Story 10.10)"); never downgrades a row already `granted`.
+- [x] 2. Adapter `adapters/myneta.ts` (AC 1, 2, 4)
+  - [x] 2.1 Config `LISTS`: the current Lok Sabha (`LokSabha2024`, 2024) and Rajya Sabha winners lists; URLs built from the election slug.
+  - [x] 2.2 `winnersOf(html)`: rows `{ id, name, seat, house, cases, assets }` from the table whose header has "Candidate" and "Total Assets"; `(SC)`/`(ST)` stripped from the seat; columns found by header text, so their order may change. Throws when no such table exists.
+  - [x] 2.3 `pageOf(html)`: `{ name, assets, cases: { count, rows } }` from a candidate page. Keeps only these fields: no relative's name, age, address, education, PAN or ADR "serious" tag.
+  - [x] 2.4 `fetch()`: lock check, then each winners list, then the candidate page of each winner whose `<election>:<id>` has a `myneta` ExternalId. Docs carry the reduced JSON, not the page.
+  - [x] 2.5 `parse()`: winners doc → one `person` `update` per winner **not yet mapped**, with a person hint (LS: Constituency; RS: State code from `StateUT`) and the list's summary figures; candidate doc → one `person` `update` with `entityId` (the mapped Person), assets and cases with summaries, unless only `fetchedAt` differs from what is stored.
+  - [x] 2.6 Figures: "Rs 1,23,45,678 ~ 1 Crore+" → 12345678, "Nil" → 0, anything else → null (the rule then sends it to review).
+  - [x] 2.7 Case summary: sections, other acts, "charges framed: Yes/No", "convicted" for the convicted table; at most 300 chars; passed through `redactPII()`.
+  - [x] 2.8 `countItems` (winners rows; 1 per readable candidate page), `recordCounts` (people with a `myneta` id), `expectsItems: true`, `cadence` weekly, `scraperSource: "ADR_MYNETA"`, strict schema.
+  - [x] 2.9 Register in `ADAPTERS`; add to `FIXTURES` in the privacy allow-list test.
+- [x] 3. Rules (AC 3)
+  - [x] 3.1 Numeric totals and counts ≥ 0: already `assets_invalid` / `cases_invalid` (Story 2.4 schemas in `rules/person.ts`).
+  - [x] 3.2 New `affidavit_older`: a person proposal whose `assets` or `criminalCases` year is lower than the stored one. Stored years come from a `person` PREPARE hook (`rules/index.ts`).
+  - [x] 3.3 Person applier refuses an `assets`/`criminalCases` value outside the Story 2.4 shapes on a non-undo write (an approval cannot store a malformed figure).
+- [x] 4. Tests (AC 5) with hand-written fixtures: full record, record with no cases, malformed figure rejected (rule + applier), winners parse and unmapped/mapped split, lock in the worker and in `fetch()`, stored-year rule.
+- [x] 5. Docs: `docs/etl-pipelines.md` adapter section (locked; how to unlock); CLAUDE.md untouched unless needed.
 
 ## Dev Notes
 
@@ -91,7 +91,7 @@ CV-NFR-13 says ADR's permission comes before bulk use of MyNeta. ADR has **not**
 
 ### Project Structure Notes
 
-- New: `backend/src/lib/updater/adapters/myneta.ts`, `backend/src/lib/updater/permission.ts`, `adapters/__fixtures__/myneta/*.html`, `adapters/__tests__/myneta.test.ts`, migration `backend/prisma/migrations/<ts>_myneta_source/`.
+- New: `backend/src/lib/updater/adapters/myneta.ts`, `backend/src/lib/updater/permission.ts`, `adapters/__fixtures__/myneta/*.html`, `adapters/__tests__/myneta.test.ts`, migration `backend/prisma/migrations/20261218170000_myneta_source/`.
 - Updated: `types.ts`, `adapters/index.ts`, `rules/person.ts`, `rules/index.ts`, `apply/person.ts`, `worker/source-sync.ts`, the privacy allow-list test, `docs/etl-pipelines.md`.
 - No schema change (the Source register and Person JSON fields exist).
 
@@ -114,12 +114,44 @@ CV-NFR-13 says ADR's permission comes before bulk use of MyNeta. ADR has **not**
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- `contract.test.ts` "no adapter reaches the network except through httpGet" flagged a comment ("since fetch (an undo)") as a `fetch(` call: comment reworded.
+- Migration checked on a throwaway `postgres:16-alpine` (127.0.0.1:5446): `prisma migrate deploy` applies all migrations, `prisma migrate diff` against the schema is empty, the row is `myneta | pending | ECI affidavits (Story 10.10)`, and re-running the SQL after setting `granted` keeps `granted`. Container stopped.
 
 ### Completion Notes List
 
+- **Locked (AC 6, owner decision).** `SourceAdapter.requiresPermission`; `permissionLock()` reads `Source.permissionStatus`. `processRun` in the worker returns `{ status: "locked", reason }` before instrumentation and the run (scheduled and import jobs; an import's file is still deleted). `myneta.fetch()` checks again before its first `httpGet`. No `importTypes`. With the migration's `pending` row the weekly job is a no-op. No `UpdateRun` or `ScraperRun` is written for a locked job, only the worker log line (same as the `expansion` pause).
+- **myneta.info was never fetched.** Fixtures in `adapters/__fixtures__/myneta/` are hand-written from the known layout (README there). `winnersOf` finds columns by header text; `pageOf` reads the `Assets:` cell, "Number of Criminal Cases:" and the tables after "Cases where accused/convicted" headings. These selectors and the Rajya Sabha site name (`RajyaSabha2024`) are unverified: see "When permission is granted".
+- **AC 1/4.** Winners of each list without a `myneta` id → person `update` with a hint (LS: Constituency without `(SC)/(ST)`; RS: State code from `StateUT` via `stateKey`). `run.ts` matches by `matchPerson` (exact rules); unmatched → `unmatched` with 3 candidates. Applying saves the ExternalId `<site>:<candidate_id>` (existing applier path). Mapped winners are skipped on the list and their candidate page is fetched.
+- **AC 2.** `after` = `{ assets: { total, affidavitYear, sourceUrl, fetchedAt }, criminalCases: { count, cases: [{ summary }], affidavitYear, sourceUrl, fetchedAt } }` (Story 2.4 shapes). Affidavit year = the list's election year. Case summary = IPC sections; other acts; "charges framed: Yes/No"; "Convicted:" prefix for the convicted table; `redactPII()`, ≤ 300 chars. A candidate page equal to the stored record apart from `fetchedAt` is not proposed.
+- **AC 3.** Numeric totals / counts ≥ 0: existing `assets_invalid` / `cases_invalid`. New `affidavit_older` with a `person` PREPARE hook (`preparePersonRules`, reads stored years only for proposals that carry an `entityId` and assets/cases). Winner-list proposals have no `entityId` at validate time, so the year rule cannot run on them; they are only for people with no `myneta` id, who have never had MyNeta data (the only writer of these fields). Backstop: the person applier refuses a record outside the Story 2.4 shapes on any non-undo write, so an approval cannot store a malformed figure.
+- **AC 5.** `myneta.test.ts` (15 tests): page readers, lock, fetch order, winners parse and hints, a held first run with exact matches / unmatched / malformed and the ExternalId saved on approval, full record, no-cases record, malformed figure rejected by rule and applier, `affidavit_older`, unchanged record not re-proposed, `countItems`, `recordCounts`.
+- **Run guard.** `recordCounts` = people with a `myneta` id, so the first run is held for the spot-check (group = list site).
+- **Limits.** One `myneta` id per person (applier rule): the next election needs re-mapping (Epic 10), and a person on two lists fails to map the second. RS matching by name + State code is what `matchPerson` allows; the Parliament adapters ask for more, the AC asks for the exact rules.
+- Checks: `npm test -w backend` 1287 passed / 27 skipped (95 files, 5 skipped); `npm run typecheck -w backend` clean. Frontend not touched.
+
 ### File List
+
+- `backend/prisma/migrations/20261218170000_myneta_source/migration.sql` (new)
+- `backend/src/lib/updater/adapters/myneta.ts` (new)
+- `backend/src/lib/updater/permission.ts` (new)
+- `backend/src/lib/updater/adapters/__fixtures__/myneta/README.md`, `winners-ls.html`, `winners-rs.html`, `candidate-full.html`, `candidate-no-cases.html`, `candidate-malformed.html` (new)
+- `backend/src/lib/updater/adapters/__tests__/myneta.test.ts` (new)
+- `backend/src/lib/updater/types.ts`
+- `backend/src/lib/updater/adapters/index.ts`
+- `backend/src/lib/updater/rules/person.ts`
+- `backend/src/lib/updater/rules/index.ts`
+- `backend/src/lib/updater/apply/person.ts`
+- `backend/src/worker/source-sync.ts`
+- `backend/src/worker/__tests__/source-sync.test.ts`
+- `backend/src/lib/updater/__tests__/rules.test.ts`
+- `backend/src/lib/updater/adapters/__tests__/privacy-allowlist.test.ts`
+- `docs/etl-pipelines.md`
 
 ## Change Log
 
 - 2026-12-18: story created (in-progress), owner decision "build it locked" recorded.
+- 2026-12-18: implemented (adapter `myneta`, permission lock, `affidavit_older`, applier shape check, Source migration, docs); status review.
