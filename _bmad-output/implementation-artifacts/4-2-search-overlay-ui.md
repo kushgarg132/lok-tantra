@@ -1,0 +1,129 @@
+# Story 4.2: Search Overlay UI
+
+Status: ready-for-dev
+
+<!-- Created by bmad-create-story 2026-12-18 from epics.md Story 4.2 (FR-8, UX-DR11, UX-DR14, UX-DR17), EXPERIENCE.md (Search rows, states and copy), DESIGN.md (`search-overlay`), the implementation-readiness report (U7), Story 4.1 (API, decisions, review), and a read of frontend/src/components/power-explorer/{PowerExplorer,PowerExplorerGraph}.tsx, store/powerExplorerStore.ts, components/ui/{Dialog,Skeleton}.tsx, lib/api/client.ts, components/shell/AppShell.tsx. -->
+
+## Story
+
+As a Power Explorer user,
+I want to open a search overlay, type a query, and see matching results that respect the active Time Travel date,
+so that I can quickly find and navigate to any Node in the graph.
+
+Implements: FR-8, UX-DR11. Uses UX-DR14 (`graph-traverse`) and UX-DR17 (reduced motion). Consumes `GET /api/graph/search` (Story 4.1, done).
+
+## Acceptance Criteria
+
+1. A search trigger in the Power Explorer date bar (the page's toolbar): magnifying-glass icon with a visible "Search" label or `aria-label`, at least 44×44 px.
+2. The trigger opens a full-bleed overlay (`SearchOverlay`): a modal dialog (focus trapped, `aria-modal`), a `font-body` input with a visible focus ring, focused on open. Idle, it shows "Search by person, office, or party." (EXPERIENCE: Search — idle).
+3. Typing fires `GET /api/graph/search?q=…&date=…` 300 ms after the last keystroke, with the date the canvas shows (`unverifiedDate ?? loadedDate`, as the date bar). Below 2 characters (trimmed) no request is sent and the idle prompt shows. Only the latest request may write results: a slower older response is dropped.
+4. Each result is a compact row echoing the node card: a type icon (Office: rounded square; Institution: square with a ruled top), the label in `font-display`, and a `font-mono` metadata line: the holder (`occupantName`) and party tag when held, the state when not occupied (Vacant, Not yet established, Discontinued), and why it matched when not by title (`matchField` person or party: "Matched holder" / "Matched party").
+5. Choosing a result (tap, click, or Enter): (a) closes the overlay, (b) the graph centres on that Node with `graph-traverse` (the existing 400 ms camera move; an instant cut under reduced motion), (c) it becomes the Focused Node in the store. The Time Travel date does not change (EXPERIENCE: "centers the graph there and keeps the date").
+6. A result not in the loaded graph is fetched first (its one-hop neighborhood through `/api/graph/expand`), merged as an expansion of that Node, placed next to a loaded neighbor when it has one, then focused. If that fetch fails or answers 404, the overlay stays closed, focus stays where it was, and the date bar notice says "{label} could not be loaded." (the existing `notice`, announced).
+7. No matches: "No matches for '{query}'." with, under it, the provenance line in `font-mono`. No suggestions and no "did you mean" (EXPERIENCE Search — no results; readiness report U7 resolved to the EXPERIENCE copy).
+8. While a request is in flight: skeleton rows (the `Skeleton` component, no pulse under reduced motion); the input stays editable (EXPERIENCE Search — pending).
+9. Keyboard: Escape closes the overlay; ↑/↓ move the highlighted result (wrapping is not required; the highlight starts on the first result when results arrive); Enter chooses the highlighted result. The input is a combobox (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`) over a `role="listbox"` of `role="option"` rows.
+10. Closing without a choice (Escape, the close button, the backdrop) leaves the graph exactly as it was: no camera move, no focus or expansion change; keyboard focus returns to the trigger.
+11. Each result row, and the empty state, carry the provenance line "Power Graph · {date} · Search".
+12. Paginated (FR-8): the first request asks `limit=20`; when `meta.total` is larger, a "Show more" button appends the next page (`offset` = rows shown). A new query resets to the first page.
+13. A failed search shows "Search is unavailable. Try again." with a Retry button that re-sends the same query; the input stays usable.
+14. Tests (Vitest, node): the pure search model (debounce/latest-wins sequencing, query gating, row text and provenance, keyboard index, page merge), the store's `focusSearchResult` (in graph, not in graph merged as an expansion, fetch failure → notice, stale after a reload), and a static render of the overlay's idle, empty and results states.
+
+## Tasks / Subtasks
+
+- [ ] Task 1: Pure search model (AC 3, 4, 7, 9, 11, 12, 14)
+  - [ ] 1.1 New `components/power-explorer/search-model.ts`, no React or DOM:
+    - `searchable(q)`: trimmed length ≥ 2 (the API's own rule; keep 2 in one constant).
+    - `searchPath(q, date, offset)`: `/api/graph/search?q=${encodeURIComponent(q.trim())}&date=${date}&limit=20&offset=${offset}`.
+    - `resultMeta(r)`: the metadata line (holder · party, or the state word, plus "Matched holder" / "Matched party" when `matchField` is `person` / `party`). State words from i18n.
+    - `searchProvenance(date)`: "Power Graph · {date} · Search".
+    - `moveIndex(i, key, count)`: ↑/↓ clamped to `[0, count-1]`, −1 when empty.
+  - [ ] 1.2 Sequencing: a small `createSearch({ fetch, delay = 300, onState })` controller (the `scrubController` pattern in `TimeTravelScrubber.tsx`, Story 3.3/3.5): `input(q, date)` restarts the timer; each fire gets a sequence number and only the latest writes; `more()` fetches the next page for the current query and appends; `retry()` re-sends; `dispose()` clears the timer. States: `idle | pending | results | empty | error`. Fake timers in tests.
+- [ ] Task 2: Store action (AC 5, 6, 14)
+  - [ ] 2.1 `focusSearchResult(id, label)` in `powerExplorerStore.ts`:
+    - In `nodes`: `focusNode(id)` (already expands it when needed and moves the camera through `followFocus`).
+    - Not in `nodes`: fetch `/api/graph/expand?nodeId=…&date=${activeDate}` (same shape and stale guard as `expandNode`: `loadSeq`, `inFlight`). Merge with `mergeNeighborhood`, record it as `expansions[id]` (so `collapse` can remove it later and Story 3.4's rewind keeps it), merge its tenures into `tenureCache`, then set `focusedNodeId: id`.
+    - Failure or 404: `notice` "{label} could not be loaded." (new i18n key); focus unchanged.
+  - [ ] 2.2 `expandNode` refuses a node that is not in `nodes`; do not change that guard, the new action owns the "not loaded yet" case.
+- [ ] Task 3: Placement (AC 6)
+  - [ ] 3.1 In `PowerExplorerGraph.tsx` `placeAround`: for a node an expansion added whose anchor is the node itself (the search result), anchor on a loaded neighbor (an edge to a node already placed) when there is one, else on the focused node. Existing nodes never move (unchanged rule).
+- [ ] Task 4: Overlay component (AC 2, 4, 7–13)
+  - [ ] 4.1 New `components/power-explorer/SearchOverlay.tsx`, loaded with `next/dynamic` on first open (like `ProfileSheet`), built on Radix Dialog (`@radix-ui/react-dialog`, already used by `components/ui/Dialog.tsx`) for the focus trap, Escape, backdrop and focus return. Full-bleed: `fixed inset-0`, content max width ~40rem centred from `md`, full screen below. Use `focusRing` / `motionColors` from `components/ui/focus.ts`.
+  - [ ] 4.2 Rows are buttons inside `role="option"` elements; the highlighted one gets the focus-ring style and `aria-selected`. Results live in an `aria-live="polite"` count line ("{n} results" / the empty copy).
+  - [ ] 4.3 On choose: close the dialog first (so Radix returns focus to the trigger, then focus moves with the graph), then `focusSearchResult(r.nodeId, r.label)`.
+  - [ ] 4.4 i18n keys in `messages/en.json` under `explorer.search.*`: trigger label, idle prompt, empty ("No matches for '{query}'."), error, retry, show more, results count, matched holder, matched party, could not load, provenance. Use `t()`; no hard-coded strings.
+- [ ] Task 5: Trigger (AC 1)
+  - [ ] 5.1 In `PowerExplorer.tsx`'s date bar: a `Button variant="secondary"` with an inline SVG magnifying glass and the label, before "Return to today". Shown once the graph has loaded (`nodes.length > 0`). Disabled while a full load is in flight.
+  - [ ] 5.2 Ctrl/⌘K stays the site search (`AppShell`); add no new global shortcut.
+- [ ] Task 6: Tests and checks (AC 14)
+  - [ ] 6.1 `__tests__/search-model.test.ts`: gating, path encoding, debounce with fake timers, latest-wins (an older response resolving last is dropped), `more()` appends and stops at `total`, retry, error state, `resultMeta` for each state and match field, `moveIndex`.
+  - [ ] 6.2 Store tests (`store/__tests__/powerExplorerStore.test.ts`): `focusSearchResult` for a loaded node (no fetch), an unloaded node (fetch, merged as `expansions[id]`, tenures merged, focused), a 404 (notice, focus unchanged), and a response arriving after a `loadGraph` (dropped).
+  - [ ] 6.3 `__tests__/search-overlay.test.tsx` with `renderToStaticMarkup` (mock `next/dynamic` and the Radix portal as `date-line.test.tsx` does): idle prompt, empty copy with provenance, result rows with icon, label and metadata.
+  - [ ] 6.4 `npm test -w frontend`, `npm run typecheck -w frontend`, `npm run check:boundaries -w frontend`, `next build --webpack` (with `API_BASE_URL` set).
+  - [ ] 6.5 Browser check against the live API (dev server on a free port, `BACKEND_URL` the VM): "modi" → Prime Minister of India centred and focused; an Institution outside the depth-2 view (if one exists) → fetched, placed, focused; Escape → nothing moved; keyboard ↑/↓/Enter; reduced motion → instant cut. Record what was checked.
+
+## Dev Notes
+
+### API (Story 4.1, live)
+
+`GET /api/graph/search?q&date&limit&offset` → `{ data: GraphSearchResult[], meta: { total, limit, offset } }`; type in `shared/src/types/power-explorer.ts` (`@/types/power-explorer`). `q` trimmed 2–100 chars (400 otherwise), `limit` ≤ 50. Results are `office` or `institution` only: a person or party match is the Office that person holds at the date (`matchField` `person` / `party`, `occupantName` set). Ranking is server-side (exact > prefix > word start > substring, then field, label, id); keep the server order.
+
+### Current code to reuse (read 2026-12-18)
+
+- `PowerExplorer.tsx`: the date bar (`min-h-12` row: date line, `notice`, "Return to today" `Button variant="secondary"`); `ProfileSheet` and `CitationPanel` load with `next/dynamic` on first use; `shownDate = unverifiedDate ?? loadedDate`.
+- Store: `focusNode(id)` sets `focusedNodeId` and expands non-root nodes; `expandNode` fetches `/api/graph/expand`, guards with `loadSeq` + `inFlight`, merges with `mergeNeighborhood`, records `expansions[id]` and merges tenures (`mergeTenures`); `notice` with `noticeSeq`; `focusOffice` shows the `notInView` notice pattern.
+- `PowerExplorerGraph.tsx`: `followFocus` on `focusedNodeId` change runs `traverse` (400 ms `cy.animate`, instant under `prefers-reduced-motion`); `placeAround` puts expansion-added nodes in free slots next to their anchor.
+- UI: `components/ui/Dialog.tsx` (Radix, focus trap, `t("ui.close")` close button), `Skeleton` (pulse off under reduced motion), `Button`, `focus.ts` (`focusRing`, `motionColors`, `labelCaps`). Fonts: `font-body`, `font-display`, `font-mono` (data, see `CitationPanel`, `AccountabilityBlock`).
+- `scrubController` (exported from `TimeTravelScrubber.tsx`, tested in `__tests__/scrub-controller.test.ts`, Story 3.3) is the pattern for a timer controller that is unit-tested without a DOM.
+
+### Decisions taken in this story (change them in review if wrong)
+
+1. **Search date = the date the canvas shows**, not `scrubDate`: the trigger sits outside the scrubber, so no search starts mid-drag; after a failed verify (Story 3.5) the canvas shows `unverifiedDate`, and results should match it. The expand fetch for an unloaded result uses `activeDate`, which equals it in both cases.
+2. **No Person rows**: the API returns Offices and Institutions (4.1 Decision 1), so AC 4's "person circle" icon has no row to draw; a person match shows as the Office with "Matched holder".
+3. **Search results join the graph as an expansion of the result**, so they collapse like any expansion and survive a rewind (Story 3.4) like any expansion.
+4. **Empty copy is EXPERIENCE's** "No matches for '{query}'." (readiness U7); the date is in the provenance line under it.
+5. **Ctrl/⌘K stays the site search**; Power Explorer search is the toolbar button only.
+
+### Must keep
+
+- The graph never leaves the screen (EXPERIENCE: single canvas plus overlays); closing without a choice changes nothing (AC 10).
+- Reduced motion: traverse is an instant cut (existing); the overlay has no entrance animation that ignores `prefers-reduced-motion`.
+- 44 px tap targets for the trigger, rows, Retry, Show more and close.
+- Frontend boundaries (CLAUDE.md "Frontend on the API only"): browser fetch through `apiFetch` with a relative `/api` path; no backend imports.
+- No new dependency.
+
+### Testing standards
+
+Frontend Vitest runs in node (no jsdom, no Cytoscape): pure models and the store are unit-tested; components by `renderToStaticMarkup`. The camera and the placement are checked in the browser (Task 6.5), as in Stories 3.4 and 3.5.
+
+### Project Structure Notes
+
+- New: `frontend/src/components/power-explorer/search-model.ts`, `SearchOverlay.tsx`, `__tests__/search-model.test.ts`, `__tests__/search-overlay.test.tsx`.
+- Changed: `frontend/src/store/powerExplorerStore.ts` (+ its test), `frontend/src/components/power-explorer/PowerExplorer.tsx`, `PowerExplorerGraph.tsx` (`placeAround`), `frontend/messages/en.json`.
+
+### References
+
+- epics.md Story 4.2 (~615–638), FR-8 (46), UX-DR11 (132), UX-DR14 (138), UX-DR17 (144)
+- EXPERIENCE.md lines 24, 32, 47, 61, 75, 80, 81, 127; DESIGN.md lines 76, 176
+- implementation-readiness-report-2026-12-07.md U7 (line 138)
+- Story 4.1 file (API, Decisions 1–4, review findings)
+
+### Open questions
+
+1. A Person who held an Office only at other dates gives no result (4.1). A "not at this date" hint in the empty state would need a second query; out of scope.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- Ultimate context engine analysis completed - comprehensive developer guide created
+
+### File List
+
+## Change Log
+
+- 2026-12-18: Story created (bmad-create-story). Status → ready-for-dev.
