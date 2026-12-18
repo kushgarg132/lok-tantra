@@ -153,7 +153,7 @@ Run `migrate deploy` and `up -d` back to back: between them the old backend runs
 When a legal notice or court order arrives:
 
 1. Acknowledge it within 72 hours (the Takedown page promises this).
-2. Hide the disputed field at once in `/admin/suppressions`: the Fact reference, a reason, and the notice's reference (sender, date, number) in **Notice reference** (`noticeRef`, Story 8.6). The API and Ask drop it at once; cached pages clear within 10 minutes (data cache `FACT_REVALIDATE` 480 s + CDN `s-maxage=60, stale-while-revalidate=60`, `next.config.mjs`).
+2. Hide the disputed field at once in `/admin/suppressions`: the Fact reference, a reason, and the notice's reference (sender, date, number) in **Notice reference** (`noticeRef`, Story 8.6). The API drops it at once; cached pages clear within 10 minutes (data cache `FACT_REVALIDATE` 360 s, served once stale, + CDN `s-maxage=60, stale-while-revalidate=60` twice: 600 s, `next.config.mjs`). Stored Ask answers that quote it are not refreshed until Story 12.7: check `/a/<slug>` pages by hand. A page nobody opens keeps its old data entry until its next visit, which then gets one stale render; Story 13.10 needs on-demand revalidation for a hard bound.
 3. Review it against the Source. Then Unhide (restore), correct it through a hand entry with a Source, or keep it hidden, and reply to the sender.
 
 ---

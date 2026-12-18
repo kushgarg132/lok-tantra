@@ -61,9 +61,9 @@ nextConfig.redirects = async () => [
 ];
 
 // ── CDN + Cache-Control headers ───────────────────────────────────────────────
-// Fact pages: the CDN keeps a page at most 2 min (s-maxage + stale-while-revalidate, tested <= 600 s in
-// cache-headers.test.ts) on top of the data cache's FACT_REVALIDATE (480 s), so a hidden Fact clears within
-// 10 minutes. No browser max-age, so a browser does not add its own minute.
+// Fact pages: the CDN keeps a page at most 2 min (s-maxage + stale-while-revalidate). With the data cache's
+// FACT_REVALIDATE (360 s) served once stale, the worst case is 360 + 2 × 120 = 600 s (cache-headers.test.ts), so a
+// hidden Fact clears within 10 minutes. No browser max-age, so a browser does not add its own minute.
 const FACT_CACHE = "public, s-maxage=60, stale-while-revalidate=60";
 nextConfig.headers = async () => [
   // Immutable long cache for all hashed Next.js static chunks
@@ -90,15 +90,16 @@ nextConfig.headers = async () => [
   },
   // People and place pages (Story 13.7 AC 3). Cached by the CDN only once they are public: while COVERAGE_PUBLIC
   // is off they are ADMIN-only per request, and a shared cache would hand an admin's page to anyone.
-  ...["/(p|place|me)", "/(p|place|me)/:path*"].map((source) => ({
+  // Every COVERAGE_PAGES entry (shared/src/flags.ts; cache-headers.test.ts keeps the two lists equal).
+  ...["/(p|o|place|me|groups)", "/(p|o|place|me|groups)/:path*"].map((source) => ({
     source,
     headers: [{ key: "Cache-Control", value: process.env.COVERAGE_PUBLIC === "true" ? FACT_CACHE : "private, no-store" }],
   })),
-  // API routes that are safe to cache at edge (read-only, source-verified data)
+  // Read-only Fact APIs: the same 10-minute bound as the pages (the backend drops a hidden Fact at once).
   {
-    source: "/api/(parties|timeline|institutions|judiciary|graph/:path*)",
+    source: "/api/(parties|timeline|institutions|judiciary)/:path*",
     headers: [
-      { key: "Cache-Control", value: "public, max-age=60, s-maxage=300, stale-while-revalidate=3600" },
+      { key: "Cache-Control", value: FACT_CACHE },
     ],
   },
   // No cache for auth, user-specific, AI, and admin routes

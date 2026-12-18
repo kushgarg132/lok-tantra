@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function BureaucracyPage() {
-  // Facts: cached at most FACT_REVALIDATE (10 min), so a hide shows soon (CV-FR-20).
+  // Facts: cached at most FACT_REVALIDATE (6 min), so a hide shows soon (CV-FR-20).
   const { levels, services, ministryCount } = await apiGetOr("/api/views/bureaucracy", EMPTY, { revalidate: FACT_REVALIDATE });
 
   return (

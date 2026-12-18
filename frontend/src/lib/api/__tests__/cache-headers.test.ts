@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { COVERAGE_PAGES } from "@shared/flags";
+import { FACT_REVALIDATE } from "../server";
 
 // Story 13.7 AC 3 (CV-FR-20, V3): the CDN may keep a Fact page (people, places, the Fact hubs) at most s-maxage +
 // stale-while-revalidate <= 600 s, so the Takedown page's "cached pages clear within 10 minutes" holds.
@@ -25,7 +27,8 @@ function cacheControl(all: Rule[], path: string): string | undefined {
 }
 
 const seconds = (v: string, d: string) => Number(new RegExp(`${d}=(\\d+)`).exec(v)?.[1] ?? 0);
-const PEOPLE_AND_PLACES = ["/p/some-person", "/place/IN", "/place/PC-IN-KL-4", "/me"];
+const PEOPLE_AND_PLACES = ["/p/some-person", "/place/IN", "/place/PC-IN-KL-4", "/me", "/o/some-office", "/groups/x"];
+const FACT_APIS = ["/api/parties", "/api/parties/bjp", "/api/timeline", "/api/institutions/x", "/api/judiciary"];
 const FACT_HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/power-explorer"];
 
 afterEach(() => { vi.unstubAllEnvs(); });
@@ -33,11 +36,12 @@ afterEach(() => { vi.unstubAllEnvs(); });
 describe("Fact page Cache-Control", () => {
   it("people and place pages: public, s-maxage + stale-while-revalidate <= 600 s once public", async () => {
     const all = await rules("true");
-    for (const path of [...PEOPLE_AND_PLACES, ...FACT_HUBS]) {
+    for (const path of [...PEOPLE_AND_PLACES, ...FACT_HUBS, ...FACT_APIS]) {
       const v = cacheControl(all, path);
       expect(v, path).toMatch(/\bpublic\b/);
       expect(seconds(v!, "s-maxage"), path).toBeGreaterThan(0);
-      expect(seconds(v!, "s-maxage") + seconds(v!, "stale-while-revalidate"), path).toBeLessThanOrEqual(600);
+      // An expired data entry is served once more, so the CDN can hold one stale render twice over (review).
+      expect(FACT_REVALIDATE + 2 * (seconds(v!, "s-maxage") + seconds(v!, "stale-while-revalidate")), path).toBeLessThanOrEqual(600);
     }
   });
 
@@ -49,5 +53,10 @@ describe("Fact page Cache-Control", () => {
   it("other pages are untouched", async () => {
     const all = await rules("true");
     for (const path of ["/", "/pa", "/terms", "/takedown", "/places"]) expect(cacheControl(all, path), path).toBeUndefined();
+  });
+
+  it("covers every coverage page (COVERAGE_PAGES)", async () => {
+    const all = await rules("false");
+    for (const page of COVERAGE_PAGES) expect(cacheControl(all, `/${page}/x`), page).toBe("private, no-store");
   });
 });

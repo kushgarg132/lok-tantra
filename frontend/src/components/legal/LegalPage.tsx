@@ -14,6 +14,8 @@ export function LegalPage({ title, lead, sections }: { title: MessageKey; lead: 
     <article className="mx-auto max-w-3xl px-4 py-8 font-body text-ink md:py-12">
       <h1 className="m-0 font-display text-3xl font-semibold md:text-4xl">{t(title)}</h1>
       <p className={`m-0 mt-2 text-ink-muted ${labelCaps}`}>{t("legal.updated", { date: LEGAL_UPDATED })}</p>
+      {/* Until the owner's legal sign-off (Story 13.10 gate): says so on every legal page (13.7 review). */}
+      <p role="note" className="m-0 mt-4 border-l-4 border-line pl-3 text-ink-muted">{t("legal.draft")}</p>
       <p className="m-0 mt-4">{t(lead)}</p>
       {sections.map((s) => (
         <section key={s.h} aria-labelledby={s.h} className="mt-8 border-t border-line pt-3">
