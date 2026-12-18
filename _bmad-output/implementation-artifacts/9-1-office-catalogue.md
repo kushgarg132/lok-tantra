@@ -4,7 +4,7 @@ baseline_commit: 8008cb3c90db90fe7f3e739c9fb0b4c0a5590b8a
 
 # Story 9.1: Office Catalogue
 
-Status: review
+Status: done
 
 ## Story
 
