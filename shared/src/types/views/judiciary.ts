@@ -28,6 +28,8 @@ export interface JudiciaryCaseView {
   significance: string;
   impact: string | null;
   articlesInterpreted: { id: string; number: string }[];
+  /** Where the updater got it and when (Story 5.11, from DataProvenance); null for seeded cases. */
+  source: { url: string; updatedAt: string } | null;
 }
 
 export interface JudiciaryWritView {

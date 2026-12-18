@@ -77,6 +77,15 @@ describe("httpGet politeness", () => {
   });
 });
 
+describe("httpGet binary (Story 5.11)", () => {
+  it("returns the bytes, with an empty body", async () => {
+    vi.stubGlobal("fetch", async (url: string) => url.endsWith("/robots.txt") ? new Response("", { status: 404 }) : new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200, headers: { "content-type": "application/pdf" } }));
+    const r = await httpGet("https://a.test/j.pdf", "application/pdf", true);
+    expect(r).toMatchObject({ body: "", contentType: "application/pdf", status: 200 });
+    expect(Array.from(r.bytes!)).toEqual([0x25, 0x50, 0x44, 0x46]);
+  });
+});
+
 describe("httpGet review fixes", () => {
   const stub = (routes: Record<string, () => Response>) => vi.stubGlobal("fetch", async (url: string, init: { headers: Record<string, string>; redirect?: string }) => {
     calls.push({ url, at: now, ua: init.headers["User-Agent"] });

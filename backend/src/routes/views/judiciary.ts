@@ -14,6 +14,17 @@ export const judiciaryView: FastifyPluginAsyncZod = async (app) => {
       prisma.writ.findMany({ select: { id: true, name: true, meaning: true, usage: true } }),
     ]);
 
-    return { courts, cases, writs } satisfies JudiciaryView;
+    // Story 5.11 (AC 6): the latest provenance row of each case the updater wrote; http(s) links only.
+    const prov = cases.length ? await prisma.dataProvenance.findMany({
+      where: { entityType: "case", entityId: { in: cases.map((c) => c.id) } },
+      select: { entityId: true, fetchedAt: true, rawData: true }, orderBy: { fetchedAt: "desc" },
+    }) : [];
+    const source = new Map<string, { url: string; updatedAt: string }>();
+    for (const p of prov) {
+      const url = (p.rawData as { sourceUrl?: unknown } | null)?.sourceUrl;
+      if (!source.has(p.entityId) && typeof url === "string" && /^https?:\/\//i.test(url)) source.set(p.entityId, { url, updatedAt: p.fetchedAt.toISOString() });
+    }
+
+    return { courts, cases: cases.map((c) => ({ ...c, source: source.get(c.id) ?? null })), writs } satisfies JudiciaryView;
   });
 };

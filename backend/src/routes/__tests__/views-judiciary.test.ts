@@ -6,6 +6,7 @@ const prisma = vi.hoisted(() => ({
   court:        { findMany: vi.fn() },
   landmarkCase: { findMany: vi.fn() },
   writ:         { findMany: vi.fn() },
+  dataProvenance: { findMany: vi.fn() },
 }));
 vi.mock("@/lib/db", () => ({ prisma }));
 
@@ -21,6 +22,7 @@ beforeEach(() => {
   prisma.court.findMany.mockResolvedValue([]);
   prisma.landmarkCase.findMany.mockResolvedValue([]);
   prisma.writ.findMany.mockResolvedValue([]);
+  prisma.dataProvenance.findMany.mockResolvedValue([]);
 });
 
 const court = {
@@ -41,7 +43,7 @@ describe("GET /api/views/judiciary", () => {
     prisma.writ.findMany.mockResolvedValue([writ]);
     const res = await get();
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ courts: [court], cases: [kase], writs: [writ] });
+    expect(res.json()).toEqual({ courts: [court], cases: [{ ...kase, source: null }], writs: [writ] });
   });
 
   it("selects only the rendered fields", async () => {
@@ -55,6 +57,18 @@ describe("GET /api/views/judiciary", () => {
     expect(caseCall.select).not.toHaveProperty("court");
     expect(caseCall.select.articlesInterpreted).toEqual({ select: { id: true, number: true } });
     expect(prisma.writ.findMany).toHaveBeenCalledWith({ select: { id: true, name: true, meaning: true, usage: true } });
+  });
+
+  it("adds each case's source link and last-updated date from its latest DataProvenance row (Story 5.11)", async () => {
+    prisma.landmarkCase.findMany.mockResolvedValue([kase, { ...kase, id: "new" }]);
+    prisma.dataProvenance.findMany.mockResolvedValue([ // newest first, as ordered
+      { entityId: "new", fetchedAt: new Date("2026-12-18T06:20:00Z"), rawData: { sourceUrl: "https://api.sci.gov.in/j.pdf", proposalId: "p2" } },
+      { entityId: "new", fetchedAt: new Date("2026-12-01T06:20:00Z"), rawData: { sourceUrl: "https://api.sci.gov.in/old.pdf" } },
+      { entityId: "kes", fetchedAt: new Date("2026-12-01T06:20:00Z"), rawData: { sourceUrl: "javascript:alert(1)" } },
+    ]);
+    const { cases } = (await get()).json();
+    expect(cases.map((c: { source: unknown }) => c.source)).toEqual([null, { url: "https://api.sci.gov.in/j.pdf", updatedAt: "2026-12-18T06:20:00.000Z" }]);
+    expect(prisma.dataProvenance.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { entityType: "case", entityId: { in: ["kes", "new"] } }, orderBy: { fetchedAt: "desc" } }));
   });
 
   it("an empty DB gives empty lists", async () => {
