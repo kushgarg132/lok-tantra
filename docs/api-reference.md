@@ -324,7 +324,8 @@ Response `{ data: GraphSearchResult[], meta: { total, limit, offset } }` (`share
 
 - The graph has no Person nodes, so a person or party match returns the Office that person holds at `date`; a Person holding nothing then gives no result.
 - An Office or Institution matched by title or name is always returned, with its state (a vacant Office is not dropped).
-- One result per Node. Ranked exact > prefix > word start > substring, then title/name over person over party, then label.
+- A party match is the party the result shows (the holder's current party; party history is not modelled yet).
+- One result per Node. Ranked exact > prefix > word start > substring, then title/name over person over party, then label, then id (stable for paging).
 
 ## Admin APIs (ADMIN role required)
 

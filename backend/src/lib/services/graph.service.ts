@@ -42,6 +42,12 @@ RETURN n.id AS id,
        n.slug AS slug,
        CASE WHEN n:Position THEN owner.id END AS ownerId`;
 
+// Every owner of the matched Offices, so suppressSubgraph sees a hidden owner that is not the first by id.
+const OWNER_EDGES_CYPHER = `
+MATCH (a:Position)-[:PART_OF]->(b:Institution) WHERE a.id IN $ids
+RETURN a.id AS source, "PART_OF" AS rel, b.id AS target, null AS basis
+`;
+
 const NODES_BY_ID_CYPHER = `MATCH (n) WHERE n.id IN $ids AND (n:Institution OR n:Position)
 ${NODE_RETURN}`;
 
@@ -193,16 +199,20 @@ export class GraphService {
    */
   static async searchGraph(query: string, date: string, page: { limit: number; offset: number }): Promise<{ data: GraphSearchResult[]; total: number }> {
     const q = query.trim().toLowerCase();
-    const rows = await this.executeQuery<SearchMatch & { partyId: string | null }>(SEARCH_CYPHER, { q }, true);
+    const rows = await this.executeQuery<SearchMatch>(SEARCH_CYPHER, { q }, true);
     const ids = Array.from(new Set(rows.map((r) => r.id)));
     if (!ids.length) return { data: [], total: 0 };
     const nodes = await this.executeQuery<RawNode>(NODES_BY_ID_CYPHER, { ids }, true);
-    const tenures = await this.executeQuery<RawTenure>(SUBGRAPH_TENURES_CYPHER, { ids: nodes.filter((n) => n.kind === "office").map((n) => n.id) }, true);
-    const s = await loadSuppressions(["Institution", "Position", "Tenure", "Person", "PoliticalParty"]);
-    // A hidden party (or its abbreviation) never matches; hidden Nodes, Persons and Tenures go with suppressSubgraph.
-    const visible = rows.filter((r) => !r.partyId || !(s.has("PoliticalParty", r.partyId) || s.has("PoliticalParty", r.partyId, "abbreviation")));
-    const graph = buildTemporalGraph(suppressSubgraph(s, { nodes, edges: [], tenures }), date);
-    const all = searchResults(visible, graph.nodes, q);
+    const offices = nodes.filter((n) => n.kind === "office").map((n) => n.id);
+    const [tenures, edges, s] = await Promise.all([
+      this.executeQuery<RawTenure>(SUBGRAPH_TENURES_CYPHER, { ids: offices }, true),
+      this.executeQuery<RawEdge>(OWNER_EDGES_CYPHER, { ids: offices }, true),
+      loadSuppressions(["Institution", "Position", "Tenure", "Person", "PoliticalParty"]),
+    ]);
+    // Hidden Nodes, owners, Persons and Tenures drop here; a hidden party's abbreviation is null, so it never matches.
+    const raw = suppressSubgraph(s, { nodes, edges, tenures });
+    const partyOf = new Map(raw.tenures.filter((t) => t.partyAbbreviation).map((t) => [t.personId, t.partyId ?? null]));
+    const all = searchResults(rows, buildTemporalGraph(raw, date).nodes, q, partyOf);
     return { data: all.slice(page.offset, page.offset + page.limit), total: all.length };
   }
 
