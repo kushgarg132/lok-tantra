@@ -5,7 +5,8 @@ import { isRealIsoDate, todayInIndia } from "@/lib/services/temporal-graph";
 import { getOfficeProfile, getPersonProfile } from "@/lib/data/profiles";
 
 const isoDate = z.string().refine(isRealIsoDate, "date must be a real YYYY-MM-DD date");
-// Not list endpoints: bounded subgraphs (depth max 3) and one-hop neighborhoods, so no pagination.
+// Bounded subgraphs (depth max 3) and one-hop neighborhoods are not lists, so no pagination. Search (Story 4.1) is the
+// one paginated list here.
 export const graphRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/graph/temporal", {
     schema: {
@@ -17,6 +18,21 @@ export const graphRoutes: FastifyPluginAsyncZod = async (app) => {
   }, async (req) => {
     const { date = todayInIndia(), depth } = req.query;
     return { data: await GraphService.getTemporalSubgraph(date, depth) };
+  });
+
+  app.get("/graph/search", {
+    schema: {
+      querystring: z.object({
+        q:      z.string().trim().min(2).max(100),
+        date:   isoDate.optional(),
+        limit:  z.coerce.number().int().min(1).max(50).default(20),
+        offset: z.coerce.number().int().min(0).default(0),
+      }),
+    },
+  }, async (req) => {
+    const { q, date = todayInIndia(), limit, offset } = req.query;
+    const { data, total } = await GraphService.searchGraph(q, date, { limit, offset });
+    return { data, meta: { total, limit, offset } };
   });
 
   app.get("/graph/expand", {

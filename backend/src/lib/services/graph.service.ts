@@ -2,7 +2,8 @@ import { getNeo4jDriver } from "../neo4j/driver";
 import neo4j from "neo4j-driver";
 import { buildTemporalGraph, suppressSubgraph, type RawEdge, type RawNode, type RawTenure } from "./temporal-graph";
 import { loadSuppressions } from "@/lib/data/suppression";
-import type { TemporalGraph } from "@/types/power-explorer";
+import { searchResults, type SearchMatch } from "./graph-search";
+import type { GraphSearchResult, TemporalGraph } from "@/types/power-explorer";
 
 // ── Temporal subgraph Cypher (Story 1.3) ─────────────────────────────────────
 // Structure only; Office state is resolved in TypeScript by resolveOfficeState so the
@@ -24,7 +25,10 @@ ${withOffices ? `UNWIND reached AS r
 OPTIONAL MATCH (pos:Position)-[:PART_OF]->(r)
 WITH reached, collect(DISTINCT pos) AS positions
 UNWIND reached + positions AS n` : "UNWIND reached AS n"}
-WITH DISTINCT n
+${NODE_RETURN}`;
+
+/** Columns of an Institution or Office row (RawNode), shared by the subgraph and search loads. */
+const NODE_RETURN = `WITH DISTINCT n
 OPTIONAL MATCH (n:Position)-[:PART_OF]->(o:Institution)
 WITH n, o ORDER BY o.id
 WITH n, head(collect(o)) AS owner
@@ -36,7 +40,33 @@ RETURN n.id AS id,
        toString(w.establishedOn) AS establishedOn,
        toString(w.abolishedOn) AS abolishedOn,
        n.slug AS slug,
-       CASE WHEN n:Position THEN owner.id END AS ownerId
+       CASE WHEN n:Position THEN owner.id END AS ownerId`;
+
+const NODES_BY_ID_CYPHER = `MATCH (n) WHERE n.id IN $ids AND (n:Institution OR n:Position)
+${NODE_RETURN}`;
+
+// Graph search (Story 4.1): Offices by title, Institutions by name, and the Offices a matching Person or Party member
+// holds (any date: searchResults keeps those held at the search date). $q is lowercased in TypeScript; never interpolated.
+// shortcut: CONTAINS scans every Position, Institution and Person (9, 23 and 203 on 2026-12-18) and pagination runs in
+// TypeScript after the date filter; use a Neo4j full-text index and paginate in Cypher once Epic 9 loads thousands of offices.
+const SEARCH_CYPHER = `
+CALL {
+  MATCH (n:Position) WHERE toLower(n.title) CONTAINS $q
+  RETURN n.id AS id, "title" AS matchField, n.title AS matched, null AS personId, null AS partyId
+  UNION ALL
+  MATCH (n:Institution) WHERE toLower(n.name) CONTAINS $q
+  RETURN n.id AS id, "name" AS matchField, n.name AS matched, null AS personId, null AS partyId
+  UNION ALL
+  MATCH (p:Person)-[:HOLDS_POSITION]->(n:Position) WHERE toLower(p.name) CONTAINS $q
+  RETURN n.id AS id, "person" AS matchField, p.name AS matched, p.id AS personId, null AS partyId
+  UNION ALL
+  MATCH (party:Party)<-[:BELONGS_TO]-(p:Person)-[:HOLDS_POSITION]->(n:Position)
+  WHERE toLower(party.name) CONTAINS $q OR toLower(party.abbreviation) CONTAINS $q
+  RETURN n.id AS id, "party" AS matchField,
+         CASE WHEN toLower(party.abbreviation) CONTAINS $q THEN party.abbreviation ELSE party.name END AS matched,
+         p.id AS personId, party.id AS partyId
+}
+RETURN DISTINCT id, matchField, matched, personId, partyId
 `;
 
 const SUBGRAPH_EDGES_CYPHER = `
@@ -155,6 +185,25 @@ export class GraphService {
     if (graph) return graph;
     console.warn("[GraphService] No visible Institution with slug 'pm' (missing in Neo4j, or hidden); returning an empty graph.");
     return { nodes: [], edges: [], resolvedDate: date, tenures: [], rootId: null };
+  }
+
+  /**
+   * Story 4.1: Offices and Institutions matching `query` (title, name, holder, holder's party), each with its state at
+   * `date` as the graph shows it. Never cached (AR-7); hidden Facts never match (Story 8.5).
+   */
+  static async searchGraph(query: string, date: string, page: { limit: number; offset: number }): Promise<{ data: GraphSearchResult[]; total: number }> {
+    const q = query.trim().toLowerCase();
+    const rows = await this.executeQuery<SearchMatch & { partyId: string | null }>(SEARCH_CYPHER, { q }, true);
+    const ids = Array.from(new Set(rows.map((r) => r.id)));
+    if (!ids.length) return { data: [], total: 0 };
+    const nodes = await this.executeQuery<RawNode>(NODES_BY_ID_CYPHER, { ids }, true);
+    const tenures = await this.executeQuery<RawTenure>(SUBGRAPH_TENURES_CYPHER, { ids: nodes.filter((n) => n.kind === "office").map((n) => n.id) }, true);
+    const s = await loadSuppressions(["Institution", "Position", "Tenure", "Person", "PoliticalParty"]);
+    // A hidden party (or its abbreviation) never matches; hidden Nodes, Persons and Tenures go with suppressSubgraph.
+    const visible = rows.filter((r) => !r.partyId || !(s.has("PoliticalParty", r.partyId) || s.has("PoliticalParty", r.partyId, "abbreviation")));
+    const graph = buildTemporalGraph(suppressSubgraph(s, { nodes, edges: [], tenures }), date);
+    const all = searchResults(visible, graph.nodes, q);
+    return { data: all.slice(page.offset, page.offset + page.limit), total: all.length };
   }
 
   /** One-hop neighborhood of an Institution or Office at `date`; null if the node does not exist. */

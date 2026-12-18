@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-const { getTemporalSubgraph, expandNode } = vi.hoisted(() => ({
-  getTemporalSubgraph: vi.fn(), expandNode: vi.fn(),
+const { getTemporalSubgraph, expandNode, searchGraph } = vi.hoisted(() => ({
+  getTemporalSubgraph: vi.fn(), expandNode: vi.fn(), searchGraph: vi.fn(),
 }));
 vi.mock("@/lib/services/graph.service", () => ({
-  GraphService: { getTemporalSubgraph, expandNode },
+  GraphService: { getTemporalSubgraph, expandNode, searchGraph },
   MAX_TEMPORAL_DEPTH: 3,
 }));
 
@@ -18,6 +18,38 @@ const get = (url: string) => app.inject({ method: "GET", url });
 beforeAll(async () => { app = await buildApp({ rateLimit: false }); });
 afterAll(async () => { await app.close(); });
 beforeEach(() => { vi.clearAllMocks(); });
+
+describe("GET /api/graph/search (Story 4.1)", () => {
+  const hit = { nodeId: "pm", type: "office", label: "Prime Minister", state: "occupied", occupantName: "Person B", partyAbbreviation: "BJP",
+    matchField: "title", tenureStartDate: "2014-05-26", tenureEndDate: null, startDateApproximate: false };
+
+  it("returns results with meta, passing the trimmed query, date and page", async () => {
+    searchGraph.mockResolvedValue({ data: [hit], total: 7 });
+    const res = await get("/api/graph/search?q=%20prime%20&date=2014-05-26&limit=5&offset=5");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: [hit], meta: { total: 7, limit: 5, offset: 5 } });
+    expect(searchGraph).toHaveBeenCalledWith("prime", "2014-05-26", { limit: 5, offset: 5 });
+  });
+
+  it("defaults: limit 20, offset 0, today in India; no match is an empty list", async () => {
+    searchGraph.mockResolvedValue({ data: [], total: 0 });
+    const res = await get("/api/graph/search?q=zz");
+    expect(res.json()).toEqual({ data: [], meta: { total: 0, limit: 20, offset: 0 } });
+    expect(searchGraph).toHaveBeenCalledWith("zz", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), { limit: 20, offset: 0 });
+  });
+
+  it.each([
+    ["no q", "/api/graph/search"], ["empty q", "/api/graph/search?q="], ["1 character", "/api/graph/search?q=a"],
+    ["blank after trim", "/api/graph/search?q=%20a%20"], ["q over 100", `/api/graph/search?q=${"x".repeat(101)}`],
+    ["limit 51", "/api/graph/search?q=pm&limit=51"], ["limit 0", "/api/graph/search?q=pm&limit=0"],
+    ["negative offset", "/api/graph/search?q=pm&offset=-1"], ["impossible date", "/api/graph/search?q=pm&date=2026-02-30"],
+  ])("400 for %s, never an empty 200", async (_, url) => {
+    const res = await get(url);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe("Invalid query parameters");
+    expect(searchGraph).not.toHaveBeenCalled();
+  });
+});
 
 describe("GET /api/graph/temporal", () => {
   it("returns the graph in the data envelope", async () => {

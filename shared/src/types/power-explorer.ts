@@ -70,6 +70,24 @@ export interface TemporalGraph {
   rootId: string | null;
 }
 
+// ── Graph search (Story 4.1) ─────────────────────────────────
+/**
+ * One result of GET /api/graph/search: a graph Node and its state at the search date. A person or party match is the
+ * Office that person holds at the date (the graph has no Person nodes), with `matchField` saying why it matched.
+ */
+export interface GraphSearchResult {
+  nodeId: string;
+  type: "office" | "institution";
+  label: string;
+  state: GraphNodeData["state"];
+  occupantName: string | null;
+  partyAbbreviation: string | null;
+  matchField: "title" | "name" | "person" | "party";
+  tenureStartDate: string | null;
+  tenureEndDate: string | null;
+  startDateApproximate: boolean | null;
+}
+
 // ── Neo4j Sync Event ─────────────────────────────────────────
 // Published to BullMQ `neo4j-sync` queue on Tenure create/update/delete.
 // Consumed by the sync worker (Story 1.2).

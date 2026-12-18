@@ -1,5 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import neo4j, { type Driver } from "neo4j-driver";
+
+// Neo4j only: no Postgres here, so no Suppressions (suppression is unit-tested: temporal-graph.test, graph-search.service.test).
+vi.mock("@/lib/data/suppression", async (orig) => {
+  const real = await orig<typeof import("@/lib/data/suppression")>();
+  return { ...real, loadSuppressions: async () => real.suppressionsOf([]) };
+});
 
 // Runs only against a real Neo4j: NEO4J_TEST_URI=bolt://127.0.0.1:7688 NEO4J_TEST_PASSWORD=... npx vitest run <this file>
 const uri = process.env.NEO4J_TEST_URI;
@@ -67,5 +73,32 @@ describe.skipIf(!uri)("GraphService temporal methods against a real Neo4j", () =
     const fromOffice = await GraphService.expandNode(p + "dpm", "2025-01-01");
     expect(fromOffice?.nodes.map((n) => n.id).sort()).toEqual([p + "dpm", p + "pmo"].sort());
     expect(await GraphService.expandNode(p + "missing", "2025-01-01")).toBeNull();
+  });
+
+  // Story 4.1. Matches are scoped to this run's fixture by id.
+  const mine = (r: { data: { nodeId: string }[] }) => r.data.filter((x) => x.nodeId.startsWith(p));
+  const page = { limit: 50, offset: 0 };
+
+  it("search: the same Office with its holder at each date; vacant Offices stay; exact ranks first", async () => {
+    const at2010 = mine(await GraphService.searchGraph("Prime Minister", "2010-01-01", page));
+    expect(at2010.map((x) => x.nodeId)).toEqual([p + "pm", p + "pmo", p + "dpm"]); // exact, prefix, word start
+    expect(at2010[0]).toMatchObject({ type: "office", state: "occupied", occupantName: "Person A", matchField: "title" });
+    expect(at2010[1]).toMatchObject({ type: "institution", matchField: "name" });
+    expect(at2010[2]).toMatchObject({ state: "vacant", occupantName: null });
+    expect(mine(await GraphService.searchGraph("prime", "2020-01-01", page))[0]).toMatchObject({ occupantName: "Person B", partyAbbreviation: "BJP" });
+  });
+
+  it("search: person and party matches only while that person holds the Office", async () => {
+    expect(mine(await GraphService.searchGraph("person b", "2010-01-01", page))).toEqual([]);
+    expect(mine(await GraphService.searchGraph("person b", "2020-01-01", page))).toMatchObject([{ nodeId: p + "pm", matchField: "person" }]);
+    expect(mine(await GraphService.searchGraph("bjp", "2020-01-01", page))).toMatchObject([{ nodeId: p + "pm", matchField: "party" }]);
+    expect(mine(await GraphService.searchGraph("bjp", "2010-01-01", page))).toEqual([]);
+  });
+
+  it("search: pagination keeps the total", async () => {
+    const all = await GraphService.searchGraph("prime minister", "2020-01-01", page);
+    const second = await GraphService.searchGraph("prime minister", "2020-01-01", { limit: 1, offset: 1 });
+    expect(second.total).toBe(all.total);
+    expect(second.data).toEqual(all.data.slice(1, 2));
   });
 });

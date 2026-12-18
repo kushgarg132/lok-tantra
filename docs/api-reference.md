@@ -307,7 +307,24 @@ Generates a simplified, politically neutral explanation of a specific constituti
 
 ## Graph APIs
 
-Power Explorer only: `GET /api/graph/temporal`, `/api/graph/expand`, `/api/graph/office/:id`, `/api/graph/person/:id` (`backend/src/routes/graph.ts`). The untimed `/graph/hierarchy`, `/network` and `/path` were removed in Story 8.5: no page used them and they returned hidden Facts.
+Power Explorer only: `GET /api/graph/temporal`, `/api/graph/expand`, `/api/graph/search`, `/api/graph/office/:id`, `/api/graph/person/:id` (`backend/src/routes/graph.ts`). The untimed `/graph/hierarchy`, `/network` and `/path` were removed in Story 8.5: no page used them and they returned hidden Facts.
+
+### `GET /api/graph/search`
+
+Story 4.1. Offices by title, Institutions by name, and the Office a matching Person (by name) or Party member (by name or abbreviation) holds, each at `date`. Never cached; hidden Facts never match.
+
+| Param | Rule |
+|---|---|
+| `q` | required, trimmed, 2 to 100 characters (else 400) |
+| `date` | `YYYY-MM-DD`, a real date; default today in India |
+| `limit` | 1 to 50, default 20 |
+| `offset` | ≥ 0, default 0 |
+
+Response `{ data: GraphSearchResult[], meta: { total, limit, offset } }` (`shared/src/types/power-explorer.ts`). Each result: `nodeId`, `type` (`office` or `institution`), `label`, `state` at `date` (`occupied`, `vacant`, `not-established`, `discontinued`), `occupantName`, `partyAbbreviation`, `matchField` (`title`, `name`, `person`, `party`), `tenureStartDate`, `tenureEndDate`, `startDateApproximate`.
+
+- The graph has no Person nodes, so a person or party match returns the Office that person holds at `date`; a Person holding nothing then gives no result.
+- An Office or Institution matched by title or name is always returned, with its state (a vacant Office is not dropped).
+- One result per Node. Ranked exact > prefix > word start > substring, then title/name over person over party, then label.
 
 ## Admin APIs (ADMIN role required)
 
