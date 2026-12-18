@@ -8,7 +8,8 @@ export type { FreshnessEntry };
 export async function getDataFreshness(): Promise<FreshnessEntry[]> {
   try {
     const { prisma } = await import("@/lib/db");
-    const sources = await prisma.source.findMany({ orderBy: { name: "asc" } });
+    // Story 5.6: a Source waiting for permission (myneta) is locked, not stale.
+    const sources = await prisma.source.findMany({ where: { permissionStatus: { not: "pending" } }, orderBy: { name: "asc" } });
 
     return sources.map((s): FreshnessEntry => {
       const ageMs    = s.lastFetchedAt ? Date.now() - s.lastFetchedAt.getTime() : null;

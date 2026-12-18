@@ -62,6 +62,8 @@ export interface SourceAdapter {
   expectsItems: boolean;
   /** Bulk use needs the publisher's permission (CV-NFR-13): no run, scheduled or imported, until the Source row says "granted" (Story 5.6). */
   requiresPermission?: boolean;
+  /** Every proposal whose person hint has no ExternalId yet goes to review (`new_mapping`), never auto-applied (Story 5.6). */
+  reviewNewIds?: boolean;
   /** New State or District configs: paused while the Review Queue is full (CV-NFR-14, Story 8.8). */
   expansion?: boolean;
   /** Updates allowed in one run, as a share of `recordCounts().total` (default MAX_UPDATE_RATIO in guard.ts). */

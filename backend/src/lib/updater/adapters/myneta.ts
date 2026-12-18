@@ -2,19 +2,21 @@ import { load } from "cheerio";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { proposalSchema } from "../contract";
-import { httpGet } from "../fetch";
+import { createLogger } from "@/lib/observability/logger";
+import { httpGet, RobotsDisallowedError } from "../fetch";
 import { stableJson } from "../json";
 import { permissionLock } from "../permission";
-import { redactPII } from "../redact";
 import type { PersonHint, Proposal, RawDoc, SourceAdapter } from "../types";
 import { stateKey } from "./sansad-ls";
 
 // Declared assets and criminal cases from ADR's MyNeta (Story 5.6, FR-5). LOCKED: ADR has not granted permission for bulk
 // use (CV-NFR-13), so the worker and fetch() refuse to run until the `myneta` Source row says "granted".
-// Phase 1: the winners lists of the current Houses. A winner without a `myneta` id becomes a person update with a hint:
-// run.ts matches it (exact rules) and the applier saves the id. Phase 2, from the next run: the candidate page of every
-// mapped winner gives the case summaries. fetch() reduces each page to the fields below, so a relative's name, age,
-// address, education, PAN or ADR's "serious" tag never reach a proposal.
+// Phase 1: the winners lists of the current Houses. A winner without a `myneta` id becomes a mapping-only proposal (a
+// hint, empty `after`): run.ts matches it (exact rules), it always waits for review (`reviewNewIds`), and approving saves
+// the id. A list row never writes a record. Phase 2, from the next run: the candidate page of every mapped winner gives
+// the record. fetch() reduces each page to the fields below, so no free text (the "other details" column can name
+// complainants, victims or co-accused), relative's name, age, address, education, PAN or ADR "serious" tag is kept,
+// not even in a snapshot.
 // The parser was written from the known page layout without fetching myneta.info (no permission): check it against real
 // pages before the first run (story 5.6, "When permission is granted").
 
@@ -34,11 +36,16 @@ export const LISTS: readonly List[] = [
 export const listUrl = (l: List) => `${BASE}/${l.slug}/index.php?action=show_winners&sort=default`;
 export const candidateUrl = (slug: string, id: string) => `${BASE}/${slug}/candidate.php?candidate_id=${id}`;
 
-export interface Winner { id: string; name: string; seat: string; cases: string; assets: string }
-export interface CaseRow { ipc: string; other: string; charged: string; convicted: boolean }
+export interface Winner { id: string; name: string; seat: string }
+/** Section numbers only ("420, 120B"), and "Yes"/"No"/"" for charges framed. */
+export interface CaseRow { ipc: string; bns: string; charged: string; convicted: boolean }
 export interface Page { name: string; assets: string | null; count: string | null; cases: CaseRow[] }
 
+const log = createLogger("UPDATER:myneta");
 const clean = (s: string) => s.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+/** Section numbers such as 143, 120B, 3(5), 506(ii) out of a cell; any other text is dropped. */
+const sections = (s: string) => (s.match(/\b\d{1,3}[A-Z]{0,2}(?:\([0-9a-z]{1,4}\))*/gi) ?? []).join(", ");
+const yesNo = (s: string) => (/^yes\b/i.test(s) ? "Yes" : /^no\b/i.test(s) ? "No" : "");
 
 /** The winners table: the one whose header names "Candidate" and "Total Assets". Columns are found by their header. */
 export function winnersOf(html: string): Winner[] {
@@ -47,14 +54,14 @@ export function winnersOf(html: string): Winner[] {
   if (!table.length) throw new Error("myneta: no winners table (the page layout changed?)");
   const head = table.find("tr").first().children().map((_, c) => clean($(c).text())).get();
   const col = (re: RegExp) => head.findIndex((h) => re.test(h));
-  const at = { candidate: col(/^candidate/i), seat: col(/constituency|state/i), cases: col(/criminal/i), assets: col(/total assets/i) };
+  const at = { candidate: col(/^candidate/i), seat: col(/constituency|state/i) };
   if (Object.values(at).some((i) => i < 0)) throw new Error(`myneta: winners table lacks a column (${head.join(" | ")})`);
   return table.find("tr").slice(1).toArray().flatMap((tr) => {
     const td = $(tr).children("td");
     const a = td.eq(at.candidate).find("a[href*='candidate_id=']").first();
     const id = /candidate_id=(\d+)/.exec(a.attr("href") ?? "")?.[1];
     if (!id) return [];
-    return [{ id, name: clean(a.text()), seat: clean(td.eq(at.seat).text()).replace(/\((?:SC|ST)\)/gi, "").trim(), cases: clean(td.eq(at.cases).text()), assets: clean(td.eq(at.assets).text()) }];
+    return [{ id, name: clean(a.text()), seat: clean(td.eq(at.seat).text()).replace(/\((?:SC|ST)\)/gi, "").trim() }];
   });
 }
 
@@ -72,10 +79,10 @@ export function pageOf(html: string): Page {
     const table = $(h).nextUntil("h3").filter("table").first();
     const head = table.find("tr").first().children().map((_, c) => clean($(c).text())).get();
     const col = (re: RegExp) => head.findIndex((x) => re.test(x));
-    const at = { ipc: col(/ipc sections/i), other: col(/other details|other acts/i), charged: col(/charges framed$/i) };
+    const at = { ipc: col(/^ipc sections/i), bns: col(/^bns sections/i), charged: col(/charges framed$/i) };
     table.find("tr").slice(1).each((_, tr) => {
       const td = $(tr).children("td"), cell = (i: number) => (i < 0 ? "" : clean(td.eq(i).text()));
-      if (td.length) cases.push({ ipc: cell(at.ipc), other: cell(at.other), charged: cell(at.charged), convicted: kind === "convicted" });
+      if (td.length) cases.push({ ipc: sections(cell(at.ipc)), bns: sections(cell(at.bns)), charged: yesNo(cell(at.charged)), convicted: kind === "convicted" });
     });
   });
   return { name, assets, count, cases };
@@ -90,15 +97,14 @@ export function rupees(text: string | null): number | null {
 }
 const caseCount = (text: string | null) => (/^\d+$/.test(clean(text ?? "")) ? Number(clean(text!)) : null);
 
-/** One factual line per case, as declared: sections, other acts, whether charges were framed. Never a "serious" tag. */
+/** One line per case from structured fields only: sections and status as declared. Never free text or a "serious" tag. */
 export function summary(c: CaseRow): string {
-  const parts = [c.ipc && `IPC ${c.ipc}`, c.other, c.charged && `charges framed: ${c.charged}`].filter(Boolean);
-  const line = `${c.convicted ? "Convicted: " : ""}${parts.join("; ") || "sections not stated"}`;
-  return redactPII(line).slice(0, 300);
+  const parts = [c.ipc && `IPC ${c.ipc}`, c.bns && `BNS ${c.bns}`, c.charged && `charges framed: ${c.charged}`].filter(Boolean);
+  return `${c.convicted ? "Convicted: " : ""}${parts.join("; ") || "sections not stated"}`.slice(0, 300);
 }
 
 const affidavit = { affidavitYear: z.number().int(), sourceUrl: z.string().nullable(), fetchedAt: z.string() };
-const after = z.object({
+const record = z.object({
   assets: z.object({ total: z.number().nullable(), ...affidavit }).strict(),
   criminalCases: z.object({ count: z.number().nullable(), cases: z.array(z.object({ summary: z.string() }).strict()), ...affidavit }).strict(),
 }).strict();
@@ -106,7 +112,7 @@ const after = z.object({
 const listOf = (slug: string) => { const l = LISTS.find((x) => x.slug === slug); if (!l) throw new Error(`myneta: unknown list ${slug}`); return l; };
 const today = () => new Date().toISOString().slice(0, 10);
 
-function record(total: number | null, count: number | null, cases: string[], year: number, url: string) {
+function toRecord(total: number | null, count: number | null, cases: string[], year: number, url: string) {
   const a = { affidavitYear: year, sourceUrl: url, fetchedAt: today() };
   return { assets: { total, ...a }, criminalCases: { count, cases: cases.map((s) => ({ summary: s })), ...a } };
 }
@@ -127,21 +133,38 @@ export const myneta: SourceAdapter = {
   scraperSource: "ADR_MYNETA",
   cadence: "30 5 * * 3", // Wednesdays
   requiresPermission: true, // CV-NFR-13: ADR's permission first; the Source row starts "pending"
-  schema: proposalSchema("person", "update", after, true),
+  // A list row maps only (empty after); a candidate page carries the record.
+  schema: z.union([proposalSchema("person", "update", z.object({}).strict(), true), proposalSchema("person", "update", record, true)]),
+  reviewNewIds: true,
   expectsItems: true,
 
   async fetch(): Promise<RawDoc[]> {
     const locked = await permissionLock(ID); // the worker checks too; this keeps a direct runAdapter() off the network
     if (locked) throw new Error(locked);
+    // Permission can be withdrawn mid-run: checked again between lists and every 50 pages; then nothing read is used.
+    const revoked = async () => { const r = await permissionLock(ID); if (r) log.warn("permission withdrawn: run stopped, nothing used", { reason: r }); return !!r; };
     const mapped = await mappedIds();
     const docs: RawDoc[] = [];
+    let pages = 0;
     for (const l of LISTS) {
+      if (l !== LISTS[0] && await revoked()) return [];
       const url = listUrl(l), rows = winnersOf((await httpGet(url, "text/html")).body);
       docs.push({ key: `winners:${l.slug}`, url, body: JSON.stringify({ rows }), contentType: "application/json" });
       for (const r of rows) {
         if (!mapped.has(`${l.slug}:${r.id}`)) continue;
-        const page = candidateUrl(l.slug, r.id);
-        docs.push({ key: `candidate:${l.slug}:${r.id}`, url: page, body: JSON.stringify(pageOf((await httpGet(page, "text/html")).body)), contentType: "application/json" });
+        if (++pages % 50 === 0 && await revoked()) return [];
+        const key = `candidate:${l.slug}:${r.id}`, page = candidateUrl(l.slug, r.id);
+        let body: string;
+        try {
+          body = (await httpGet(page, "text/html")).body;
+        } catch (e) {
+          // Throttling and robots refusals stop the run (the queue retries); one bad page (404, 5xx, too large) is skipped.
+          const { httpStatus, retryAfterSec } = e as { httpStatus?: number; retryAfterSec?: number };
+          if (e instanceof RobotsDisallowedError || ((httpStatus === 429 || httpStatus === 503) && retryAfterSec !== undefined)) throw e;
+          log.warn("candidate page skipped", { key, error: e instanceof Error ? e.message : String(e) });
+          continue;
+        }
+        docs.push({ key, url: page, body: JSON.stringify(pageOf(body)), contentType: "application/json" });
       }
     }
     return docs;
@@ -157,8 +180,9 @@ export const myneta: SourceAdapter = {
       // A mapped winner is read from its candidate page instead.
       return rows.filter((r) => !mapped.has(`${slug}:${r.id}`)).map((r) => {
         const value = `${slug}:${r.id}`, url = candidateUrl(slug, r.id), stateCode = states?.get(stateKey(r.seat));
+        // An RS State that does not resolve gives a name-only hint: matchPerson needs an agreeing field, so it goes to review unmatched.
         const person: PersonHint = { system: SYSTEM, value, name: r.name, ...(states ? (stateCode ? { stateCode } : {}) : { constituency: r.seat }) };
-        return { entityType: "person", op: "update", matchKey: `${SYSTEM}:${value}`, person, sourceUrl: url, group: slug, after: record(rupees(r.assets), caseCount(r.cases), [], list.year, url) };
+        return { entityType: "person", op: "update", matchKey: `${SYSTEM}:${value}`, person, sourceUrl: url, group: slug, after: {} };
       });
     }
     if (kind !== "candidate" || !id) throw new Error(`myneta: unknown document ${doc.key}`);
@@ -166,7 +190,7 @@ export const myneta: SourceAdapter = {
     const personId = (await mappedIds()).get(value);
     if (!personId) return []; // unmapped after the page was read (an undo): no one to update
     const page = JSON.parse(doc.body) as Page;
-    const next = record(rupees(page.assets), caseCount(page.count), page.cases.map(summary), list.year, doc.url);
+    const next = toRecord(rupees(page.assets), caseCount(page.count), page.cases.map(summary), list.year, doc.url);
     const stored = await prisma.person.findUnique({ where: { id: personId }, select: { assets: true, criminalCases: true } });
     if (stored && sameRecord(stored.assets, next.assets) && sameRecord(stored.criminalCases, next.criminalCases)) return [];
     return [{ entityType: "person", op: "update", matchKey: `${SYSTEM}:${value}`, entityId: personId, person: { system: SYSTEM, value, name: page.name }, sourceUrl: doc.url, group: slug, after: next }];

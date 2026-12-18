@@ -13,8 +13,8 @@ import { neo4jSyncQueue, neo4jSyncDlq } from "../lib/neo4j/sync-queue";
 import { ADAPTERS } from "../lib/updater/adapters";
 import { deadLettered, registerSourceSchedules, startSourceSyncWorker } from "./source-sync";
 
+// No ADR_MYNETA: myneta.info is not contacted at all until ADR's permission is recorded (CV-NFR-13, Story 5.6).
 const SOURCE_PROBE_URLS: Partial<Record<ScraperSource, string>> = {
-  ADR_MYNETA:    "https://myneta.info",
   ECI_PORTAL:    "https://results.eci.gov.in",
   PRS_INDIA:     "https://prsindia.org",
   SUPREME_COURT: "https://sci.gov.in",

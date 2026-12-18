@@ -86,6 +86,7 @@ export const ALERT_RULES: AlertRule[] = [
           where: {
             OR: [{ lastFetchedAt: null }, { lastFetchedAt: { lt: cutoff } }],
             name: { not: "hand-entry" }, // Story 9.2: import-only, nothing to refresh
+            permissionStatus: { not: "pending" }, // Story 5.6: locked until permission (myneta), so never fetched
           },
         });
         if (stale.length === 0) return { fired: false };

@@ -30,7 +30,10 @@ const isValid = (p: Proposal) => !!p && typeof p.after === "object" && p.after !
 
 interface Staged { p: Proposal; entityId: string | null; failedChecks: string[]; candidates: MatchCandidate[] | null }
 
-const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after">) => `${p.matchKey}|${p.op}|${stableJson(p.after)}`;
+/** `after` without the date the Source was read (`fetchedAt` of nested records, Story 5.6): a new read date alone is not new data. */
+const identity = (after: Record<string, unknown>) => Object.fromEntries(Object.entries(after ?? {}).map(([k, v]) =>
+  [k, v && typeof v === "object" && !Array.isArray(v) ? { ...(v as Record<string, unknown>), fetchedAt: undefined } : v]));
+const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after">) => `${p.matchKey}|${p.op}|${stableJson(identity(p.after))}`;
 /** Checks that can clear without a human (a seat freed later, a person approved later): such held proposals are re-checked. */
 const RECHECK = new Set(["overlap", "person_pending", "later_holder"]); // later_holder clears when the Source adds the end (9.3)
 
@@ -220,6 +223,8 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     for (const p of fresh) {
       const s: Staged = { p, entityId: p.entityId ?? null, failedChecks: validate(p, { now, extra }), candidates: null };
       if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, taken, hintsSeen, namesSeen, claimed);
+      // Story 5.6: a person this Source has no id for yet waits for a human, even when the name match is exact.
+      if (adapter.reviewNewIds && p.person && !extMap.has(extKey(p.person.system, p.person.value)) && !s.failedChecks.length) s.failedChecks.push("new_mapping");
       if (await isNoOp(s)) { unchanged++; continue; }
       staged.push(s);
     }

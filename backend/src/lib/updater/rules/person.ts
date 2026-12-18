@@ -19,6 +19,9 @@ export const personRules: Rule[] = [
   },
   (p) => (p.after.assets != null && !assetsSchema.safeParse(p.after.assets).success ? "assets_invalid" : null),
   (p) => (p.after.criminalCases != null && !casesSchema.safeParse(p.after.criminalCases).success ? "cases_invalid" : null),
+  // Story 5.6: a case list that does not add up to the declared count (a row the parser missed or read twice).
+  (p) => { const c = p.after.criminalCases as { count?: unknown; cases?: unknown } | null | undefined;
+    return c && typeof c.count === "number" && Array.isArray(c.cases) && c.cases.length !== c.count ? "cases_mismatch" : null; },
   (p) => ("lokSabhaTerms" in p.after && !termsValid(p.after.lokSabhaTerms) ? "terms_invalid" : null),
   // Story 5.6: an older affidavit never replaces a newer one (a stale page, or the wrong election's list).
   (p, ctx) => {
