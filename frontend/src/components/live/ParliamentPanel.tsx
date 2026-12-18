@@ -1,6 +1,8 @@
 "use client";
 
 import { PARLIAMENT_SESSIONS, BILLS, BILL_STATUS_META } from "@/data/live";
+import { formatDate, safeHref } from "@/components/coverage/format";
+import type { BillsViewItem } from "@/types/views/bills";
 
 const SESSION_STATUS_META: Record<string, { label: string; color: string; dot: string }> = {
   ongoing:   { label: "In Session",  color: "text-emerald-600 dark:text-emerald-400", dot: "bg-emerald-500 animate-pulse" },
@@ -30,6 +32,49 @@ const TYPE_BADGE: Record<string, string> = {
   private:        "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
 };
 
+/** Statuses of stored bills (prs-bills feed, Story 5.8): the static list's labels plus `passed` and `negatived`. */
+const STORED_STATUS: Record<string, { label: string; color: string }> = {
+  ...BILL_STATUS_META,
+  passed:    { label: "Passed both Houses", color: "text-emerald-600 bg-emerald-100 dark:bg-emerald-900/30" },
+  negatived: { label: "Negatived", color: "text-red-600 bg-red-100 dark:bg-red-900/30" },
+};
+
+/** Bills from the database, each with its source link and last-updated date (Story 5.8, AC 5). */
+function StoredBills({ bills }: { bills: BillsViewItem[] }) {
+  return (
+    <div className="space-y-2">
+      {bills.map((bill) => {
+        const sm = STORED_STATUS[bill.status] ?? { label: bill.status, color: STORED_STATUS.introduced.color };
+        const href = bill.source ? safeHref(bill.source.url) : undefined;
+        return (
+          <div key={bill.id} className="card p-3">
+            <div className="flex flex-wrap items-center gap-1.5 mb-1">
+              <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-bold ${sm.color}`}>{sm.label}</span>
+              {TYPE_BADGE[bill.type] && (
+                <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-medium ${TYPE_BADGE[bill.type]}`}>{bill.type}</span>
+              )}
+            </div>
+            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">{bill.title}</p>
+            <p className="text-[10px] text-slate-500 mt-0.5">
+              {[bill.ministry, `Introduced in ${bill.introducedIn}${bill.introducedOn ? ` on ${formatDate(bill.introducedOn)}` : ""}`].filter(Boolean).join(" · ")}
+            </p>
+            {bill.summary && (
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+                {bill.summary} <span className="text-slate-500">(plain-language summary, AI-assisted and reviewed)</span>
+              </p>
+            )}
+            <p className="text-[10px] text-slate-500 mt-1">
+              Source:{" "}
+              {bill.source ? (href ? <a href={href} className="underline" rel="noopener noreferrer" target="_blank">{bill.source.publisher}</a> : bill.source.publisher) : "not available"}
+              {" · "}Updated: {bill.lastUpdated ? formatDate(bill.lastUpdated) : "not available"}
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function StatBox({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
     <div className="card p-3 text-center">
@@ -40,7 +85,7 @@ function StatBox({ label, value, sub }: { label: string; value: string | number;
   );
 }
 
-export function ParliamentPanel() {
+export function ParliamentPanel({ bills = [] }: { bills?: BillsViewItem[] }) {
   const recent = PARLIAMENT_SESSIONS[0];
   const last = PARLIAMENT_SESSIONS[1];
   const sessionMeta = SESSION_STATUS_META[recent.status];
@@ -106,6 +151,9 @@ export function ParliamentPanel() {
         <h4 className="text-sm font-display font-bold text-slate-700 dark:text-slate-300 mb-3">
           Recent Bills — 18th Lok Sabha
         </h4>
+        {bills.length > 0 ? <StoredBills bills={bills} /> : (
+        <>
+        <p className="text-[10px] text-slate-500 mb-2">Sample list: no bills from the source are stored yet.</p>
         <div className="space-y-2">
           {BILLS.map((bill) => {
             const sm = BILL_STATUS_META[bill.status];
@@ -141,6 +189,8 @@ export function ParliamentPanel() {
             );
           })}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

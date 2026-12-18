@@ -1,6 +1,7 @@
 import type { Proposal, Rule, RuleContext } from "../types";
 import { activityRules, prepareActivityRules } from "./activity";
 import { actRules } from "./act";
+import { billRules, prepareBillRules } from "./bill";
 import { personRules, preparePersonRules } from "./person";
 import { prepareTenureRules, tenureRules } from "./tenure";
 import { prepareVacancyRules, vacancyRules } from "./vacancy";
@@ -11,6 +12,7 @@ RULES.act = actRules; // Story 5.9
 RULES.case = caseRules; // Story 5.11
 /** Per entity type: loads what its rules need from the DB once per run (rules stay pure). Gets the run's valid proposals. */
 const PREPARE: Record<string, (all: Proposal[], ctx: RuleContext) => Promise<unknown>> = { person: preparePersonRules, tenure: prepareTenureRules, vacancy: prepareVacancyRules, activity: prepareActivityRules };
+RULES.bill = billRules; PREPARE.bill = prepareBillRules; // Story 5.8
 
 export const rulesFor = (entityType: string): Rule[] => RULES[entityType] ?? [];
 

@@ -1,5 +1,6 @@
 import { activityApplier } from "./activity";
 import { actApplier } from "./act";
+import { billApplier } from "./bill";
 import { personApplier } from "./person";
 import { tenureApplier } from "./tenure";
 import { vacancyApplier } from "./vacancy";
@@ -10,6 +11,7 @@ import { caseApplier } from "./case";
 const APPLIERS: Record<string, EntityApplier> = { person: personApplier, tenure: tenureApplier, vacancy: vacancyApplier, activity: activityApplier };
 APPLIERS.act = actApplier; // Story 5.9
 APPLIERS.case = caseApplier; // Story 5.11
+APPLIERS.bill = billApplier; // Story 5.8
 
 export function applierFor(entityType: string): EntityApplier {
   const a = APPLIERS[entityType];

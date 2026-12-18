@@ -12,6 +12,7 @@ import { scanProposals } from "./privacy-allowlist";
 import { candidateUrl, pageOf, winnersOf } from "../myneta";
 import { actPageOf, listingOf } from "../india-code";
 import { sciJudgments } from "../sci-judgments";
+import * as prs from "../prs-bills";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -79,6 +80,13 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
   "sci-judgments": {
     docs: [{ key: "judgments", url: "https://www.sci.gov.in/judgements-judgement-date/", contentType: "application/json",
       body: sciJudgments.importBody!(readFileSync(join(__dirname, "../__fixtures__/sci-judgments/listing.html"), "utf8")) }],
+    seed: {},
+  },
+  // Story 5.8: a saved PRS bill page, reduced as fetch() does; its description goes only into the AI request.
+  "prs-bills": {
+    docs: [{ key: "bill:t", url: prs.billUrl("the-tribunals-reforms-bill-2026"), contentType: "application/json", body: JSON.stringify(prs.pageOf(
+      readFileSync(join(__dirname, "../__fixtures__/prs-bills/the-tribunals-reforms-bill-2026.html"), "utf8"),
+      { slug: "the-tribunals-reforms-bill-2026", title: "", label: "Passed" }, prs.billUrl("the-tribunals-reforms-bill-2026"))) }],
     seed: {},
   },
 };

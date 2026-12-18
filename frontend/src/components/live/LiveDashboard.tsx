@@ -10,6 +10,7 @@ import { ParliamentPanel } from "./ParliamentPanel";
 import { CourtPanel } from "./CourtPanel";
 import { ElectionPanel } from "./ElectionPanel";
 import { ExecutivePanel } from "./ExecutivePanel";
+import type { BillsViewItem } from "@/types/views/bills";
 
 type MainTab = "parliament" | "courts" | "elections" | "executive" | "timeline";
 
@@ -51,7 +52,7 @@ function MetricCard({
   );
 }
 
-export function LiveDashboard() {
+export function LiveDashboard({ bills = [] }: { bills?: BillsViewItem[] }) {
   const [activeTab, setActiveTab] = useState<MainTab>("parliament");
   const tick = useLiveStore((s) => s.tick);
   const isLive = useLiveStore((s) => s.isLive);
@@ -164,7 +165,7 @@ export function LiveDashboard() {
 
             {/* Panel content */}
             <div>
-              {activeTab === "parliament" && <ParliamentPanel />}
+              {activeTab === "parliament" && <ParliamentPanel bills={bills} />}
               {activeTab === "courts"     && <CourtPanel />}
               {activeTab === "elections"  && <ElectionPanel />}
               {activeTab === "executive"  && <ExecutivePanel />}

@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import { LiveDashboard } from "@/components/live/LiveDashboard";
+import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
+import type { BillsView } from "@/types/views/bills";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Democracy Live — Real-time Governance Dashboard",
@@ -7,7 +11,10 @@ export const metadata: Metadata = {
     "Live tracking of Parliament sessions, bills, Supreme Court constitutional cases, elections, cabinet reshuffles, governor changes, and ordinances with real-time event streams.",
 };
 
-export default function DemocracyLivePage() {
+export default async function DemocracyLivePage() {
+  // Stored bills from the prs-bills feed (Story 5.8); Facts: cached at most FACT_REVALIDATE (10 min).
+  const { bills } = await apiGetOr<BillsView>("/api/views/bills", { bills: [] }, { revalidate: FACT_REVALIDATE });
+
   return (
     <div className="min-h-screen">
       {/* Hero */}
@@ -39,7 +46,7 @@ export default function DemocracyLivePage() {
 
       {/* Dashboard */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
-        <LiveDashboard />
+        <LiveDashboard bills={bills} />
       </div>
     </div>
   );
