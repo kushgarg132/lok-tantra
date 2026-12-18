@@ -49,13 +49,26 @@ function applyClasses(cy: cytoscape.Core) {
   });
 }
 
-/** Place nodes an expansion added in free slots next to the expanded node; existing nodes never move. */
+/**
+ * Place nodes an expansion added in free slots next to the expanded node; existing nodes never move. A search result
+ * that was not in the graph (Story 4.2) is its own expansion: it goes next to a loaded neighbour (else the graph's
+ * centre) first, then its neighbours go around it.
+ */
 function placeAround(cy: cytoscape.Core, added: cytoscape.NodeCollection) {
   const { expansions, focusedNodeId } = usePowerExplorerStore.getState();
-  const taken = cy.nodes().not(added).map((n: cytoscape.NodeSingular) => ({ ...n.position() }));
-  added.forEach((n) => {
-    const anchor = Object.keys(expansions).find((id) => expansions[id].nodeIds.includes(n.id())) ?? focusedNodeId;
-    const c = anchor && cy.$id(anchor).nonempty() ? cy.$id(anchor).position() : { x: 0, y: 0 };
+  const old = cy.nodes().not(added);
+  const taken = old.map((n: cytoscape.NodeSingular) => ({ ...n.position() }));
+  const roots = added.filter((n) => !!expansions[n.id()]?.nodeIds.includes(n.id()));
+  roots.union(added.not(roots)).forEach((n) => {
+    let c: cytoscape.Position;
+    if (roots.has(n)) {
+      const near = n.neighborhood("node").intersection(old).nodes().first();
+      const bb = old.boundingBox();
+      c = near.nonempty() ? near.position() : old.nonempty() ? { x: bb.x1 + bb.w / 2, y: bb.y1 + bb.h / 2 } : { x: 0, y: 0 };
+    } else {
+      const anchor = Object.keys(expansions).find((id) => expansions[id].nodeIds.includes(n.id())) ?? focusedNodeId;
+      c = anchor && cy.$id(anchor).nonempty() ? cy.$id(anchor).position() : { x: 0, y: 0 };
+    }
     const p = freeSlot(c, taken);
     n.position(p);
     taken.push(p);

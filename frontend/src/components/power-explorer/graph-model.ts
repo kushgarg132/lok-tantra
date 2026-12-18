@@ -26,7 +26,7 @@ const CHIP_INK: Record<Theme, { fill: string; ink: string }> = {
   dark:  { fill: "#1e293b", ink: "#e2e8f0" },
 };
 
-const STATE_TEXT: Record<GraphNodeData["state"], string> = {
+export const STATE_TEXT: Record<GraphNodeData["state"], string> = {
   occupied: "", vacant: "Vacant", "not-established": "Not yet established", discontinued: "Discontinued",
 };
 

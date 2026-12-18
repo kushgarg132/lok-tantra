@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, Ref } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { focusRing, labelCaps, motionColors } from "./focus";
@@ -19,7 +19,7 @@ export const buttonVariants = cva(
 );
 
 type Variants = VariantProps<typeof buttonVariants>;
-type ButtonProps = Variants & ButtonHTMLAttributes<HTMLButtonElement> & { href?: undefined };
+type ButtonProps = Variants & ButtonHTMLAttributes<HTMLButtonElement> & { href?: undefined; ref?: Ref<HTMLButtonElement> };
 type LinkProps = Variants & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };
 
 /** Renders an `<a>` when given `href`, else a `<button>` (type defaults to "button"). */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { todayInIndia, usePowerExplorerStore } from "@/store/powerExplorerStore";
 import { t } from "@/lib/i18n";
@@ -15,6 +15,16 @@ import { TimeTravelScrubber } from "./TimeTravelScrubber";
 // The profile sheet and citation panel (and motion with them) load on first use, not with the page.
 const ProfileSheet = dynamic(() => import("./ProfileSheet").then((m) => m.ProfileSheet), { ssr: false });
 const CitationPanel = dynamic(() => import("./CitationPanel").then((m) => m.CitationPanel), { ssr: false });
+const SearchOverlay = dynamic(() => import("./SearchOverlay").then((m) => m.SearchOverlay), { ssr: false });
+
+function SearchIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="8.5" cy="8.5" r="5.5" />
+      <line x1="13" y1="13" x2="17.5" y2="17.5" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 // Cytoscape needs the DOM: client-only, in its own chunk (Architecture Decision 6).
 const PowerExplorerGraph = dynamic(() => import("./PowerExplorerGraph").then((m) => m.PowerExplorerGraph), {
@@ -51,6 +61,10 @@ export function PowerExplorer() {
   // The date the canvas shows: a release the server did not confirm stays on screen, marked (Story 3.5, AC 5).
   const shownDate = unverifiedDate ?? loadedDate;
   const [requested, setRequested] = useState(false);
+  // Search (Story 4.2): mounted on first open, then kept, so closing hands focus back to the trigger.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchUsed, setSearchUsed] = useState(false);
+  const searchTrigger = useRef<HTMLButtonElement>(null);
   // Read after mount: the server render has no "today" in the browser's sense, so no hydration mismatch.
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(todayInIndia()), []);
@@ -104,8 +118,20 @@ export function PowerExplorer() {
         {shownDate && <p className={`text-ink-muted ${labelCaps}`}>{dateLine(shownDate, !!unverifiedDate && !scrubDate)}</p>}
         {/* Also read out by the companion list's live region; shown here for sighted users. */}
         {notice && <p className="text-sm text-ink">{notice.text}</p>}
+        {nodes.length > 0 && shownDate && (
+          <Button
+            variant="secondary"
+            className="ml-auto shrink-0 whitespace-nowrap"
+            disabled={isLoading}
+            ref={searchTrigger}
+            aria-label={t("explorer.search.title")} // not just "Search": the header's site search has that name
+            onClick={() => { setSearchUsed(true); setSearchOpen(true); }}
+          >
+            <SearchIcon />{t("explorer.search.open")}
+          </Button>
+        )}
         {today && shownDate && shownDate !== today && (
-          <Button variant="secondary" className="ml-auto shrink-0 whitespace-nowrap" onClick={() => void setActiveDate(todayInIndia())}>{t("explorer.returnToday")}</Button>
+          <Button variant="secondary" className={`${nodes.length > 0 ? "" : "ml-auto "}shrink-0 whitespace-nowrap`} onClick={() => void setActiveDate(todayInIndia())}>{t("explorer.returnToday")}</Button>
         )}
       </div>
       {/* Canvas + scrubber (3.5rem) fit the viewport, so the scrubber is never under fixed chrome: below md, ~11.5rem
@@ -116,6 +142,7 @@ export function PowerExplorer() {
         {profile && <ProfileSheet />}
         {citation && <CitationPanel />}
       </div>
+      {searchUsed && shownDate && <SearchOverlay open={searchOpen} onOpenChange={setSearchOpen} date={shownDate} returnFocus={searchTrigger} />}
       {nodes.length > 0 && <TimeTravelScrubber />}
     </SheetStack>
   );

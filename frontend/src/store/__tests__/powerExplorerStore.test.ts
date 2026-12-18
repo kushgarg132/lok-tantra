@@ -360,6 +360,48 @@ describe("expansion (Story 1.5)", () => {
     expect(apiFetch).toHaveBeenCalledTimes(1);
   });
 
+  describe("focusSearchResult (Story 4.2)", () => {
+    it("a node already in the graph is focused like a tap (its expansion fetch only)", async () => {
+      apiFetch.mockResolvedValue({ data: { nodes: [node("a")], edges: [] } });
+      await st().focusSearchResult("a", "A");
+      expect(st().focusedNodeId).toBe("a");
+      expect(apiFetch).toHaveBeenCalledTimes(1);
+      expect(apiFetch).toHaveBeenCalledWith(`/api/graph/expand?nodeId=a&date=${st().activeDate}`);
+    });
+
+    it("a node not in the graph is fetched, joins as its own expansion with its tenures, and is focused", async () => {
+      const tenure = { ...graph.tenures[0], positionId: "far" };
+      apiFetch.mockResolvedValue({ data: { nodes: [node("far"), node("a")], edges: [e("far", "a")], tenures: [tenure] } });
+      await st().focusSearchResult("far", "Far Office");
+      expect(apiFetch).toHaveBeenCalledWith(`/api/graph/expand?nodeId=far&date=${st().activeDate}`);
+      expect(st().nodes.map((n) => n.id)).toEqual(["pm", "a", "far"]);
+      expect(st().expansions).toEqual({ far: { nodeIds: ["far"], edgeIds: ["reports_to:far:a"], seenIds: ["far", "a"] } });
+      expect(st().tenureCache).toContainEqual(tenure);
+      expect(st().focusedNodeId).toBe("far");
+      st().collapse("far"); // collapsing it keeps the node itself, as for any expansion
+      expect(st().nodes.map((n) => n.id)).toContain("far");
+    });
+
+    it("a failed or 404 fetch sets the notice and leaves focus and the graph alone", async () => {
+      apiFetch.mockRejectedValue(new Error("404"));
+      await st().focusSearchResult("gone", "Gone Office");
+      expect(st()).toMatchObject({ focusedNodeId: "pm", expansions: {}, notice: { text: "Gone Office could not be loaded." } });
+      expect(st().nodes.map((n) => n.id)).toEqual(["pm", "a"]);
+    });
+
+    it("an answer arriving after a new graph load is dropped", async () => {
+      let resolve!: (v: unknown) => void;
+      apiFetch.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+      const pending = st().focusSearchResult("far", "Far");
+      apiFetch.mockResolvedValueOnce({ data: base });
+      await st().loadGraph();
+      resolve({ data: { nodes: [node("far")], edges: [] } });
+      await pending;
+      expect(st().nodes.map((n) => n.id)).toEqual(["pm", "a"]);
+      expect(st().focusedNodeId).toBe("pm");
+    });
+  });
+
   it("the root never fetches", async () => {
     await st().focusNode("pm");
     expect(apiFetch).not.toHaveBeenCalled();

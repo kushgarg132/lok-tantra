@@ -61,6 +61,11 @@ interface PowerExplorerState {
   closeProfile: () => void;
   /** Set the Time Travel date and load the graph at it (Story 2.2; the Epic 3 scrubber calls this too). */
   setActiveDate: (date: string) => Promise<void>;
+  /**
+   * Search (Story 4.2): focus a result. One not in the graph is fetched first (its one-hop neighbourhood at activeDate)
+   * and joins as its own expansion; a failure sets `notice` and leaves focus alone.
+   */
+  focusSearchResult: (id: string, label: string) => Promise<void>;
   /** Load the graph at `date`, then focus the Office node, or keep the root and set `notice` when it is not in the view. */
   focusOffice: (date: string, positionId: string, title: string) => Promise<void>;
   /** Time Travel (Story 3.3): the date the scrubber shows while it is dragged (client-resolved), null otherwise. */
@@ -238,6 +243,35 @@ export const usePowerExplorerStore = create<PowerExplorerState>((set, get) => ({
       // An older full-load error would hide this notice: this failure is the current state. A newer drag owns the canvas.
       if (get().scrubDate && get().scrubDate !== date) set({ isLoading: false });
       else set({ isLoading: false, error: null, unverifiedDate: date, activeDate: date, verifyError: t("explorer.unverified") });
+    }
+  },
+
+  focusSearchResult: async (id, label) => {
+    if (get().nodes.some((n) => n.id === id)) return get().focusNode(id);
+    if (inFlight.has(id)) return;
+    const seq = loadSeq; // a loadGraph meanwhile makes this result stale
+    const token = ++requestSeq;
+    inFlight.set(id, token);
+    try {
+      const { data } = await apiFetch<{ data: { nodes: GraphNodeData[]; edges: GraphEdgeData[]; tenures?: TenureSummary[] } }>(
+        `/api/graph/expand?nodeId=${encodeURIComponent(id)}&date=${get().activeDate}`,
+      );
+      if (seq !== loadSeq) return;
+      const cur = get();
+      if (cur.nodes.some((n) => n.id === id)) return cur.focusNode(id); // arrived meanwhile (another expansion)
+      const m = mergeNeighborhood(cur, data);
+      set((s) => ({
+        nodes: m.nodes, edges: m.edges, focusedNodeId: id, expandError: null,
+        tenureCache: mergeTenures(s.tenureCache, data.tenures ?? []),
+        // Its own expansion: collapses like any other and is kept by a rewind (Story 3.4).
+        expansions: { ...s.expansions, [id]: { nodeIds: m.newNodeIds, edgeIds: m.newEdgeIds, seenIds: data.nodes.map((n) => n.id) } },
+      }));
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      console.error("[power-explorer]", err);
+      set({ notice: { text: t("explorer.search.notLoaded", { label }), seq: ++noticeSeq } });
+    } finally {
+      if (inFlight.get(id) === token) inFlight.delete(id);
     }
   },
 
