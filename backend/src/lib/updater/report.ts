@@ -1,0 +1,72 @@
+import { createHash, randomBytes } from "node:crypto";
+import { prisma } from "@/lib/db";
+import { parseFactRef, SuppressionInvalid } from "@/lib/data/suppression-admin";
+
+// Error reports (Story 13.4, D19, CV-FR-19): a reader's report on one Fact becomes a held ChangeProposal
+// (kind "error_report") in the Review Queue. No email or IP is stored; the status token is returned once, kept hashed.
+
+export const REPORT_SOURCE = "error-reports";
+export const REPORT_CHECK = "error_report"; // the failedChecks code: shows the report in the Review Queue list
+/** Open reports one Fact may have; the next is refused (409). */
+export const MAX_OPEN_PER_FACT = 20;
+const IST_MS = 5.5 * 3_600_000;
+
+/** 404: the reported Fact does not exist. */
+export class ReportFactNotFound extends Error { name = "ReportFactNotFound"; }
+/** 409: the Fact already has MAX_OPEN_PER_FACT open reports. */
+export class ReportCapReached extends Error { name = "ReportCapReached"; }
+
+export type ReportInput = { ref: string; value?: string; link?: string; note?: string };
+
+/** null when `ref` is a valid `Entity.field#id` (P5) for a Fact entity and field, else why not. */
+export function factRefError(ref: string): string | null {
+  try { parseFactRef(ref); return null; } catch (e) {
+    if (e instanceof SuppressionInvalid) return e.message;
+    throw e;
+  }
+}
+
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+/** The day's synthetic run, one per IST day. */
+export const reportRunId = (now: Date) => `${REPORT_SOURCE}-${new Date(now.getTime() + IST_MS).toISOString().slice(0, 10)}`;
+
+type Delegate = { findUnique(a: { where: { id: string }; select: { id: true } }): Promise<unknown> };
+
+/** Files a report and returns its status token (shown once). Throws ReportFactNotFound or ReportCapReached. */
+export async function fileReport(input: ReportInput, now = new Date()): Promise<{ token: string }> {
+  const ref = input.ref.trim();
+  const { entityType, entityId } = parseFactRef(ref);
+  const field = ref.slice(ref.indexOf(".") + 1, ref.indexOf("#")); // as reported, not the "*" a whole-row field hides as
+  const model = (prisma as unknown as Record<string, Delegate>)[entityType[0].toLowerCase() + entityType.slice(1)];
+  if (!(await model.findUnique({ where: { id: entityId }, select: { id: true } }))) throw new ReportFactNotFound(`${entityType} ${entityId} not found`);
+
+  const token = randomBytes(32).toString("base64url");
+  const runId = reportRunId(now);
+  await prisma.$transaction(async (tx) => {
+    // Serialises reports on one Fact, so two parallel requests cannot both be the 20th.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ref}))`;
+    const open = await tx.changeProposal.count({ where: { kind: "error_report", matchKey: ref, status: "NEEDS_REVIEW" } });
+    if (open >= MAX_OPEN_PER_FACT) throw new ReportCapReached(`${ref} has ${open} open reports`);
+    await tx.updateRun.upsert({
+      where: { id: runId }, update: {},
+      create: { id: runId, source: REPORT_SOURCE, status: "running", trigger: "report", startedAt: now },
+    });
+    await tx.changeProposal.create({ data: {
+      runId, kind: "error_report", source: REPORT_SOURCE, entityType, entityId, matchKey: ref, op: "update",
+      after: { field, value: input.value ?? null, link: input.link ?? null, note: input.note ?? null },
+      status: "NEEDS_REVIEW", failedChecks: [REPORT_CHECK], sourceUrl: input.link ?? "", reportTokenHash: hashToken(token),
+    } });
+  });
+  return { token };
+}
+
+const STATUS: Record<string, "open" | "accepted" | "rejected"> = { NEEDS_REVIEW: "open", APPROVED: "accepted", REJECTED: "rejected" };
+
+/** The reader's view of their report: never the report text. null when the token is unknown. */
+export async function reportStatus(token: string) {
+  const p = await prisma.changeProposal.findUnique({
+    where: { reportTokenHash: hashToken(token) }, select: { matchKey: true, status: true, createdAt: true, kind: true },
+  });
+  if (!p || p.kind !== "error_report") return null;
+  return { ref: p.matchKey, status: STATUS[p.status] ?? "open", createdAt: p.createdAt.toISOString() };
+}

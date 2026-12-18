@@ -1156,7 +1156,7 @@ model UpdateRun {
   source     String
   status     String // "running" | "applied" | "held" | "failed"
   heldReason String?
-  trigger    String           @default("schedule") // "schedule" | "import" (Story 8.8)
+  trigger    String           @default("schedule") // "schedule" | "import" (Story 8.8) | "report" (the daily error-reports run, Story 13.4)
   importMeta Json? // import only: fileName, size, sha256, url, key, uploadedBy
   shrunk     Json? // [{ key, items, prevItems }]: docs the 80% row-count hold fired on (Story 8.8)
   startedAt  DateTime
@@ -1192,6 +1192,8 @@ model ChangeProposal {
   reviewNote   String?
   createdAt    DateTime     @default(now())
   appliedAt    DateTime?
+  kind            String  @default("source") // "source" | "error_report" | "hand_entry" (Story 13.4)
+  reportTokenHash String? @unique // error_report only: sha256 hex of the reader's status token (Story 13.4)
 
   @@index([status, createdAt])
   @@index([entityType, entityId])

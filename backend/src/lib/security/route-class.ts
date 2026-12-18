@@ -3,10 +3,13 @@
 export type RouteClass = { cls: string; limit: number };
 
 const AUTH_CREDENTIAL_ROUTES = /^\/api\/auth\/(login|register|google)\/?$/;
+// Filing an error report only (D19); GET /api/reports/:token, the status page, stays "api".
+const REPORT_ROUTE = /^\/api\/reports\/?$/;
 
 export function classifyRoute(pathname: string): RouteClass {
   // Credential endpoints only: /api/auth/me runs on every page load and is "api".
   if (AUTH_CREDENTIAL_ROUTES.test(pathname))     return { cls: "auth",   limit: 15  };
+  if (REPORT_ROUTE.test(pathname))                return { cls: "report", limit: 5   };
   if (pathname.startsWith("/api/assistant"))       return { cls: "ai",     limit: 10  };
   if (pathname.startsWith("/api/search"))          return { cls: "search", limit: 60  };
   if (pathname.startsWith("/api/admin"))           return { cls: "admin",  limit: 300 };
