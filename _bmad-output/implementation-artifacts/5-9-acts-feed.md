@@ -1,6 +1,6 @@
 # Story 5.9: Acts Feed
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -38,15 +38,55 @@ As a user, I want newly enacted Acts to appear on their own, so that the legisla
 
 ## Tasks
 
-- [ ] T1 Migration `20261218192000_act_summary_india_code`: `Act.summary`, Source row (D-7)
-- [ ] T2 Adapter `india-code`: `listingOf`, `actPageOf`, `normTitle`, fetch/parse, registered (D-1–D-4)
-- [ ] T3 Rules `act` + applier `act` (create, delete for undo; bill link) (D-2, D-3, D-6)
-- [ ] T4 Tests: fixtures (listing + act pages), new act, linked to bill, year mismatch rejected, applier + undo, privacy allow-list entry
-- [ ] T5 `GET /api/acts` + test; `/acts` page (D-5)
-- [ ] T6 Docs (`docs/etl-pipelines.md` §2)
+- [x] T1 Migration `20261218192000_act_summary_india_code`: `Act.summary`, Source row (D-7)
+- [x] T2 Adapter `india-code`: `listingOf`, `actPageOf`, `normTitle`, fetch/parse, registered (D-1–D-4)
+- [x] T3 Rules `act` + applier `act` (create, delete for undo; bill link) (D-2, D-3, D-6)
+- [x] T4 Tests: fixtures (listing + act pages), new act, linked to bill, year mismatch rejected, applier + undo, privacy allow-list entry
+- [x] T5 `GET /api/acts` + test; `/acts` page (D-5)
+- [x] T6 Docs (`docs/etl-pipelines.md` §2)
 
 ## Dev Agent Record
 
+### Agent Model Used
+
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Completion Notes List
 
+- AC 1: adapter `india-code`, cadence `15 5 * * 1`, registered in `ADAPTERS`. Listing + item pages through `httpGet`; `fetch()` reduces each item page to JSON (D-1). A failing item page is skipped; a robots refusal or a 429/503 with Retry-After stops the run.
+- AC 2: `act` create with `ai: [{ kind: "act", field: "summary" }]` (schema opts in with the 5th `proposalSchema` argument; `summary` optional/nullable; no `latestWins`). Bill link by `normTitle` (D-3). Already mapped or stored Acts are not proposed (D-2).
+- AC 3: rules `no_title`, `no_enacted`, `year_mismatch` (`rules/act.ts`).
+- AC 4: `adapters/__tests__/india-code.test.ts` (11 tests): pages parsed, fetch reduction, skip/stop on errors, contract, new act, act linked to bill (and the later-year / linked / ambiguous Bills not linked), year mismatch rejected, mapped/stored acts skipped, run → review with summary pending (AI off) → approve → Act, ExternalId, Bill link and DataProvenance → undo removes all; reviewer's summary stored; a Bill linked meanwhile fails the apply. Privacy allow-list has the adapter's fixture.
+- AC 5: there was no acts page. Added `GET /api/views/acts` (`limit` ≤ 100, `offset`; source link = `rawData.sourceUrl` of the latest DataProvenance row, else the Source URL; last updated = its `fetchedAt`) and a server-rendered `/acts` page (newest 100). `Act` joined `FACT_ENTITIES` so it can be hidden (Story 8.5); the contract test covers `acts.getActsView` and the view.
+- Migration `20261218192000_act_summary_india_code`: `Act.summary TEXT` + Source row `india-code` (`open`, no licence text, `ON CONFLICT DO NOTHING`). Additive only. Checked on a throwaway Postgres 16: `migrate deploy` of all migrations, then `migrate diff` against the schema was empty.
+- **Fixtures are hand-written.** Probe: `indiacode.nic.in` → 301 → `indiacode.gov.in`, whose `robots.txt` answered HTTP 500 (3 requests in total, no listing fetched). `httpGet` treats that as "disallow all", so on the VM the run fails with a robots refusal until India Code fixes it. `LISTING_URL`, `listingOf` and `actPageOf` must be checked against real pages first (`docs/etl-pipelines.md` `#india-code`).
+- AI is off on the VM (no OmniRoute key), so every Act proposal waits with "AI summary pending"; a reviewer may write one or use "Approve without AI field".
+- Not done (owner call): `/acts` is not in the main navigation; the review screen's entity-type filter (`UpdateReview.tsx` `ENTITY_TYPES`) does not list `act` (the queue still shows the rows); the worker's legacy `INDIA_CODE_API` health probe still points at `api.indiacode.nic.in`.
+- Checks: `npm test -w backend` 1379 passed / 27 skipped; `npm run typecheck -w backend` and `-w frontend` clean; `npm test -w frontend` 288 passed; `check:boundaries` ok; `next build --webpack` ok (`ƒ /acts`).
+
 ### File List
+
+- backend/prisma/schema.prisma
+- backend/prisma/migrations/20261218192000_act_summary_india_code/migration.sql
+- backend/src/lib/updater/adapters/india-code.ts
+- backend/src/lib/updater/adapters/index.ts
+- backend/src/lib/updater/adapters/__fixtures__/india-code/listing.html
+- backend/src/lib/updater/adapters/__fixtures__/india-code/act-19868.html
+- backend/src/lib/updater/adapters/__fixtures__/india-code/act-19842.html
+- backend/src/lib/updater/adapters/__fixtures__/india-code/act-20001.html
+- backend/src/lib/updater/adapters/__tests__/india-code.test.ts
+- backend/src/lib/updater/adapters/__tests__/privacy-allowlist.test.ts
+- backend/src/lib/updater/apply/act.ts
+- backend/src/lib/updater/apply/index.ts
+- backend/src/lib/updater/rules/act.ts
+- backend/src/lib/updater/rules/index.ts
+- backend/src/lib/updater/__tests__/fake-prisma.ts
+- backend/src/lib/data/acts.ts
+- backend/src/lib/data/suppression.ts
+- backend/src/lib/data/__tests__/suppression.contract.test.ts
+- backend/src/routes/views/acts.ts
+- backend/src/routes/views/index.ts
+- backend/src/routes/__tests__/acts-view.test.ts
+- shared/src/types/views/acts.ts
+- frontend/src/app/acts/page.tsx
+- docs/etl-pipelines.md
