@@ -27,6 +27,7 @@ import { askRoutes } from "@/routes/ask";
 import { mediaRoutes } from "@/routes/media";
 import { moderationRoutes } from "@/routes/moderation";
 import { adminRoutes } from "@/routes/admin";
+import { reportsRoutes } from "@/routes/reports";
 
 
 /** rateLimit: true = Redis (default), "memory" = the plugin's local store (tests), false = off. */
@@ -146,6 +147,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   await app.register(askRoutes, { prefix: "/api" });
   await app.register(mediaRoutes, { prefix: "/api" });
   await app.register(moderationRoutes, { prefix: "/api" });
+  await app.register(reportsRoutes, { prefix: "/api" });
   await app.register(adminRoutes, { prefix: "/api/admin" });
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(viewRoutes, { prefix: "/api" });

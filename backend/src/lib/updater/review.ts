@@ -17,7 +17,7 @@ const STALE_DAYS = 7;
 const SELECT = {
   id: true, runId: true, source: true, entityType: true, op: true, matchKey: true, entityId: true, before: true, after: true,
   status: true, failedChecks: true, candidates: true, person: true, aiGenerated: true, sourceUrl: true, reviewedBy: true,
-  reviewNote: true, createdAt: true, appliedAt: true,
+  reviewNote: true, createdAt: true, appliedAt: true, kind: true,
 } as const;
 
 export type Edits = Record<string, string | boolean | null>;
@@ -84,6 +84,7 @@ export async function listHeldRuns(q: { limit: number; offset: number }) {
 async function openProposal(id: string) {
   const p = await prisma.changeProposal.findUnique({ where: { id }, select: {
     id: true, runId: true, status: true, appliedAt: true, after: true, entityType: true, op: true, person: true, source: true, candidates: true, reviewNote: true,
+    kind: true,
   } });
   if (!p) throw new ReviewNotFound(`proposal ${id} not found`);
   if (p.status !== "NEEDS_REVIEW" || p.appliedAt) throw new ReviewConflict(`proposal ${id} is ${p.status}`);
@@ -151,6 +152,7 @@ export async function settleRun(runId: string, status?: "applied" | "rejected") 
 /** Approve, or edit then approve. Rules are not re-run: approving is the human override; the applier keeps the hard invariants. */
 export async function approve(id: string, reviewer: string, edits: Edits = {}, note?: string) {
   const p = await openProposal(id);
+  if (p.kind === "error_report") return acceptReport(p, reviewer, edits, note);
   const after = p.after as Record<string, unknown>;
   const keys = Object.keys(edits);
   let original: Record<string, unknown> | undefined;
@@ -181,6 +183,17 @@ export async function approve(id: string, reviewer: string, edits: Edits = {}, n
   return { edited: original ?? null };
 }
 
+/**
+ * An error report changes no data (Story 13.4): approving marks it accepted, the fix itself goes in by hand entry.
+ * Its run is the day's synthetic run, never held, so there is nothing to settle.
+ */
+async function acceptReport(p: { id: string }, reviewer: string, edits: Edits, note?: string) {
+  if (Object.keys(edits).length) throw new ReviewInvalid("an error report cannot be edited: fix the Fact by hand entry");
+  const n = await prisma.changeProposal.updateMany({ where: { id: p.id, ...OPEN }, data: { status: "APPROVED", reviewedBy: reviewer, reviewNote: noteText(note) || null } });
+  if (!n.count) throw new ReviewConflict(`proposal ${p.id} already handled`);
+  return { edited: null };
+}
+
 export async function reject(id: string, reviewer: string, note?: string) {
   const p = await openProposal(id);
   const n = await prisma.changeProposal.updateMany({ where: { id, ...OPEN }, data: { status: "REJECTED", reviewedBy: reviewer, reviewNote: noteText(note) || null } });
@@ -195,6 +208,7 @@ export async function reject(id: string, reviewer: string, note?: string) {
 export async function pickCandidate(id: string, personId: string, reviewer: string) {
   const p = await openProposal(id);
   const hint = p.person as PersonHint | null;
+  if (p.kind === "error_report") throw new ReviewInvalid("an error report has no person to match");
   if (p.entityType !== "person") throw new ReviewInvalid(`a ${p.entityType} proposal has no person to match`);
   if (!hint) throw new ReviewInvalid("proposal has no person to match");
   if (!(await prisma.person.findUnique({ where: { id: personId }, select: { id: true } }))) throw new ReviewInvalid(`person ${personId} not found`);
@@ -233,8 +247,9 @@ export async function pickCandidate(id: string, personId: string, reviewer: stri
 
 /** Undo through apply/undo.ts. Its refusals (plain Errors) are 422; Prisma "not found" is 404; anything else stays a 500. */
 export async function undoProposal(id: string, reviewer: string, runId?: string) {
-  const p = await prisma.changeProposal.findUnique({ where: { id }, select: { op: true, reviewNote: true } });
+  const p = await prisma.changeProposal.findUnique({ where: { id }, select: { op: true, reviewNote: true, kind: true } });
   if (!p) throw new ReviewNotFound(`proposal ${id} not found`);
+  if (p.kind === "error_report") throw new ReviewRejected("an error report changed nothing, there is nothing to undo");
   // A candidate pick created nothing: undoing it as a create would delete the person who already existed.
   if (p.op === "create" && p.reviewNote?.startsWith(MATCHED_NOTE)) throw new ReviewRejected("matched to an existing person, nothing was created to undo");
   try {
@@ -283,7 +298,8 @@ export async function rejectRun(runId: string, reviewer: string, note?: string) 
 }
 
 /** Items waiting in the Review Queue, for the expansion pause (CV-NFR-14, Story 8.8). */
-export const openReviewCount = () => prisma.changeProposal.count({ where: OPEN });
+// Error reports are left out: a burst of public reports must not pause the feeds (Story 13.4).
+export const openReviewCount = () => prisma.changeProposal.count({ where: { ...OPEN, NOT: { kind: "error_report" } } });
 
 /** One open `updater.review-stale` alert while any review item is older than 7 days; resolved once none is. */
 export async function raiseReviewAlerts(now = new Date()) {

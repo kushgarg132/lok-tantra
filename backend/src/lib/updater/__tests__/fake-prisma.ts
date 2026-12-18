@@ -38,7 +38,7 @@ const pick = (r: Row, select?: Record<string, boolean>) =>
 
 let seq = 0;
 const DEFAULTS: Record<string, () => Record<string, unknown>> = {
-  changeProposal: () => ({ before: null, candidates: null, person: null, entityId: null, aiGenerated: false, aiPending: false, reviewGroup: "", batchId: null, reviewedBy: null, reviewNote: null, appliedAt: null, createdAt: new Date() }),
+  changeProposal: () => ({ before: null, candidates: null, person: null, entityId: null, aiGenerated: false, aiPending: false, reviewGroup: "", batchId: null, reviewedBy: null, reviewNote: null, appliedAt: null, createdAt: new Date(), kind: "source", reportTokenHash: null }),
   alertEvent: () => ({ context: null, resolvedAt: null, createdAt: new Date() }),
   person: () => ({ dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null, fieldProvenance: null, lokSabhaTerms: [] }),
   source: () => ({ lastFetchedAt: null, fetchCount: 0, status: "active", permissionStatus: "unknown" }),
@@ -92,6 +92,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
 
   const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch", "vacancy", "position", "stateUT", "activityRecord"];
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
+  client.$executeRaw = async () => 0; // raw SQL (advisory locks) is a no-op here
   client.$transaction = async (arg: unknown) => {
     const saved = structuredClone(db);
     try { return typeof arg === "function" ? await arg(client) : await Promise.all(arg as Promise<unknown>[]); }

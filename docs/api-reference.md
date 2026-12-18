@@ -48,6 +48,7 @@ All list endpoints accept:
 
 | Route class | Limit | Window |
 |-------------|-------|--------|
+| `POST /api/reports` | 5 req | 60s |
 | `/api/assistant` | 10 req | 60s |
 | `/api/search` | 60 req | 60s |
 | `/api/admin/*` | 300 req | 60s |
@@ -326,6 +327,32 @@ Response `{ data: GraphSearchResult[], meta: { total, limit, offset } }` (`share
 - An Office or Institution matched by title or name is always returned, with its state (a vacant Office is not dropped).
 - A party match is the party the result shows (the holder's current party; party history is not modelled yet).
 - One result per Node. Ranked exact > prefix > word start > substring, then title/name over person over party, then label, then id (stable for paging).
+
+## Error Reports (Story 13.4)
+
+Public, no login. A report on one Fact becomes a held `ChangeProposal` (`kind: "error_report"`, `source: "error-reports"`) on the day's synthetic `UpdateRun` (`error-reports-YYYY-MM-DD`, IST day) and shows in the Review Queue (`/api/admin/updates`). No email or IP is stored; report text is never published.
+
+### `POST /api/reports`
+
+`Content-Type: application/json` only (415 otherwise). Rate class `report`: 5 per minute per IP.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `ref` | string | Fact reference `Entity.field#id` (P5): Entity is a Fact model (`Person`, `Tenure`, `Position`, ...), field one of its columns or `*` (whole row). Required |
+| `value` | string ≤ 500 | The correct value |
+| `link` | http(s) URL ≤ 2000 | A source for it |
+| `note` | string ≤ 2000 | Free text. `value` or `note` is required |
+| `website` | string | Honeypot: leave empty. Filled → `204`, nothing stored |
+
+Responses: `201 { "token": "<43 chars>" }` (the private status token, shown only once; stored as a sha256 hash), `400` invalid body or ref, `404` no such Fact, `409` the Fact already has 20 open reports, `429` rate limit.
+
+### `GET /api/reports/:token`
+
+`200 { "ref": "Person.name#clx123", "status": "open" | "accepted" | "rejected", "createdAt": "<ISO>" }`; `404` unknown token; `400` malformed token. Never returns the report text.
+
+In the Review Queue an error report is accepted (`approve`, no data change: the fix goes in by hand entry) or rejected; edit, Pick and Undo are refused. Open reports do not count toward the expansion pause (`REVIEW_QUEUE_PAUSE_AT`).
+
+---
 
 ## Admin APIs (ADMIN role required)
 
