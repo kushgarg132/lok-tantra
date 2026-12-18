@@ -9,6 +9,7 @@ export function scanProposals(proposals: Proposal[], freeText: readonly string[]
   const out: string[] = [];
   const walk = (v: unknown, path: string, key: string) => {
     if (typeof v === "string" && /^#\d+\.after\.[^.[]+$/.test(path) && freeText.includes(key)) return;
+    if (typeof v === "string" && /^#\d+\.ai\[\d+\]\.text$/.test(path)) return; // AI input: redacted by the runner like free text (Story 5.7)
     if (PII_KEY.test(key)) out.push(`${path}: key name`);
     if (typeof v === "string") {
       // URLs: only email-like text, after dropping the query string (Wikidata ids and Commons file names carry digit runs).

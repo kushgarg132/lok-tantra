@@ -34,7 +34,20 @@ export interface Proposal {
   sourceUrl: string;
   /** What a bulk approval may cover together, e.g. a State or an election (Story 8.10). */
   group?: string;
+  /** Fields the runner fills with AI (Story 5.7); the proposal then always goes to review. */
+  ai?: AiRequest[];
 }
+
+export type SummaryKind = "bill" | "act" | "case";
+
+/**
+ * An AI field of a proposal (Story 5.7). `text` is what the model reads (the official text). A summary request writes a
+ * plain-language string to `after[field]`; a `judgment` request fills `after.benchSize` / `after.dateDecided` where null
+ * or absent. `done` is set by the runner (stored in `ChangeProposal.aiInput`); adapters leave it out.
+ */
+export type AiRequest =
+  | { kind: SummaryKind; field: string; text: string; done?: boolean }
+  | { kind: "judgment"; text: string; done?: boolean };
 
 /** Other spellings an adapter may send for a person (Story 8.4; `after.aliases` on person proposals, wired into the adapter contract by 8.7). */
 export interface ProposalAlias { name: string; lang: string; script: string }

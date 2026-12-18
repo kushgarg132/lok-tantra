@@ -83,7 +83,7 @@ services:
       IMPORT_DIR: /data/imports
     volumes:
       - imports:/data/imports
-    networks: [default, shared-db]
+    networks: [default, shared-db, ai-gateway]    # ai-gateway: OmniRoute at http://omniroute:20128/v1 (Story 5.7)
 
 volumes:
   imports:
@@ -92,4 +92,6 @@ volumes:
 
 networks:
   shared-db:
+    external: true
+  ai-gateway:
     external: true
