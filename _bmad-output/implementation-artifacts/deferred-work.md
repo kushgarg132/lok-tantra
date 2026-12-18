@@ -249,3 +249,14 @@
 - Catalogue Positions have no `powerStatements`, `appointedBy` or `removableBy`. The Office page (9.11) reads them from the Institution.
 - `getInstitutionBySlug` lists at most 10 Positions and gives no total (36 under `state-election-commission`). This is API-only and was already the case.
 - Not catalogued (D-6): Attorney General, Advocates-General, NCSC/NCST chairs (Art. 338/338A), State PSC chairs, Legislative Council chairs, Lokayuktas.
+
+## Deferred from: code review of 9-2-top-constitutional-offices (2026-12-18)
+
+- Undo of a close leaves `sourceId`/`sourceUrl` of the undone write: `load()` returns neither, so undo cannot restore them (pre-existing for `sourceId`, now also the document link).
+- A closed historical term proposed twice (hand entry + a later Wikidata statement, or a re-upload under a new key) passes the rules and FAILS at apply on `@@unique([personId, positionId, startDate])`; the feed re-proposes it every run. An open one goes to review as `overlap` and approving it makes a second holder. Needs a rule that finds the stored term.
+- Re-uploading an entry whose proposal was rejected or undone is accepted and then dropped as turned down (`duplicates: n`, nothing applied); the upload check counts proposals before that filter. Same for a person create turned down earlier: its tenure waits as `person_pending` with no later run to recheck it.
+- An approval days later can close a Tenure Wikidata closed meanwhile: the close applier does not refuse an already-set `endDate`.
+- No check between Tenures and Vacancies: `addVacancy` with an open holder, or `addTenure` over an open vacancy, apply and contradict each other.
+- A QID in a hand entry is not checked against its `name`: a wrong QID attaches the term to whoever holds it.
+- Rows written before 9.2 have no `sourceUrl` until their next write; no backfill.
+- `seed-jurisdictions` and `seed-offices` integration tests share one DB and can race on a fresh one (vitest runs files in parallel); a rerun passes.

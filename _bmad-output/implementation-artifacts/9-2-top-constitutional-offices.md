@@ -1,6 +1,6 @@
 # Story 9.2: Top Constitutional Offices
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -46,13 +46,13 @@ The sansad.in presiding-officer pages are stale (the RS Deputy Chairman page rea
 
 ## Tasks / Subtasks
 
-- [ ] T1 Migration `tenure_vacancy_source_url` (sourceUrl on Tenure and Vacancy) + data-only Source row `hand-entry` (publisher "LokTantra hand entry", attribution "Entered by hand from the linked official document", permission `open`) (AC 3)
-- [ ] T2 `importOnly` on `SourceAdapter`; `registerSourceSchedules` skips (and removes) such adapters (D-1)
-- [ ] T3 Adapter `hand-entry`: strict schema, `parse` resolves Offices by `catalogueKey` and persons by QID/personId, `closeTenure` finds the person's open Tenure on that Office; `recordCounts`; register in `ADAPTERS`; privacy allow-list (AC 2, 3)
-- [ ] T4 Appliers write `sourceUrl`; `buildProvenance` prefers it (D-2)
-- [ ] T5 `OFFICE_QIDS` + LoO QIDs (D-4); fixture test: a change of holder (LoO RS: Azad closes, Kharge opens) applies in one run (AC 1, 2)
-- [ ] T6 Regression fixture: a hand-entry import gives the RS Deputy Chairman a sourced holder (Source, lastCheckedAt, sourceUrl) (AC 3)
-- [ ] T7 Docs (`docs/etl-pipelines.md`: hand entry and the format; deployment) and deploy:
+- [x] T1 Migration `tenure_vacancy_source_url` (sourceUrl on Tenure and Vacancy) + data-only Source row `hand-entry` (publisher "LokTantra hand entry", attribution "Entered by hand from the linked official document", permission `open`) (AC 3)
+- [x] T2 `importOnly` on `SourceAdapter`; `registerSourceSchedules` skips (and removes) such adapters (D-1)
+- [x] T3 Adapter `hand-entry`: strict schema, `parse` resolves Offices by `catalogueKey` and persons by QID/personId, `closeTenure` finds the person's open Tenure on that Office; `recordCounts`; register in `ADAPTERS`; privacy allow-list (AC 2, 3)
+- [x] T4 Appliers write `sourceUrl`; `buildProvenance` prefers it (D-2)
+- [x] T5 `OFFICE_QIDS` + LoO QIDs (D-4); fixture test: a change of holder (LoO RS: Azad closes, Kharge opens) applies in one run (AC 1, 2)
+- [x] T6 Regression fixture: a hand-entry import gives the RS Deputy Chairman a sourced holder (Source, lastCheckedAt, sourceUrl) (AC 3)
+- [x] T7 Docs (`docs/etl-pipelines.md`: hand entry and the format; deployment) and deploy:
   - run `seed-external-ids`
   - run `wikidata-offices`
   - upload three hand-entry files: Harivansh (PIB), Kharge + Azad close (Rajya Sabha Secretariat / news), LS Deputy Speaker vacancy (news)
@@ -70,4 +70,46 @@ The sansad.in presiding-officer pages are stale (the RS Deputy Chairman page rea
 
 ### Completion Notes List
 
+- Ops are named `addTenure`, `endTenure`, `addVacancy`, `endVacancy` (D-3 sketched open/close).
+- The Source row's `permissionStatus` is `unknown`, not `open`: a hand entry makes no licence claim. Its `url` points at the hand-entry docs, and each row links its own document.
+- `sourceUrl` is written by every adapter on each Tenure/Vacancy write. Wikidata rows now link the holder's item page.
+- A check by one Source does not take over a row another Source wrote last (`markChecked`). Without this, Wikidata's 6-hourly check would re-label Azad's hand-closed term as Wikidata's.
+- `scripts/source-job.ts`: queue a run now, or an import without a signed-in admin (same checks, job and audit row).
+- Tests: `hand-entry.test.ts` (15), including real Wikidata data for the RS LoO (16 terms, Azad open). The flow is: feed run, then hand correction, then a feed re-run that proposes nothing. Also scheduler skip, provenance link, credentials refused in import urls.
+- Backend tests 1259+ pass; migration drift-free on a scratch DB; updater and seed integration tests pass.
+
+### Review Findings (2026-12-18)
+
+Three layers (Blind Hunter, Edge Case Hunter, Acceptance Auditor).
+
+Patched:
+- 80% hold on a shorter file of the same key: `countItems: () => 0`, since a file is a change list.
+- Wikidata's check took over hand-closed rows, showing Wikidata as publisher with a PIB link: `markChecked` now confirms only rows with no Source or its own.
+- Calendar dates such as 2019-02-30 were accepted: refused at upload.
+- Two vacancy entries for one Office in one file failed at apply: refused at upload.
+- Close matchKeys had no row id: they now carry it.
+- Tenure close had no label in the Review Queue: label added.
+- Import urls with credentials were published: refused.
+- The stale-data alert fired for the import-only Source: excluded.
+- A Wikidata-side test for the LoO history was missing: added.
+- The deployment runbook was missing: added.
+
+Deferred: see deferred-work.md (undo provenance, duplicate historical terms, re-upload after reject, stale close approval, tenure/vacancy conflict, QID/name check, no sourceUrl backfill, seed test race).
+
+Dismissed:
+- URL scheme: already http(s)-only.
+- Person-create ordering: same as wikidata-offices; `person_pending` covers it.
+- `entityId` "stale at parse": the worker re-parses.
+- `ScraperSource` enum: it is a string, and tsc is clean.
+- Migration NOT NULL columns: deployed clean on a scratch DB.
+- More than 3 ends held by the guard: kept on purpose, documented.
+
 ### File List
+
+- backend/prisma/schema.prisma, backend/prisma/migrations/20261218150000_hand_entry/migration.sql
+- backend/src/lib/updater/adapters/hand-entry.ts (new), adapters/index.ts, adapters/wikidata-offices.ts
+- backend/src/lib/updater/{types,contract,import,run}.ts, apply/{apply,tenure,vacancy,types}.ts
+- backend/src/lib/data/{provenance,person,jurisdiction}.ts, backend/src/lib/observability/alert-engine.ts
+- backend/src/worker/source-sync.ts, backend/scripts/source-job.ts (new), shared/src/types/observability.ts
+- tests: adapters/__tests__/hand-entry.test.ts (new), __fixtures__/wikidata-offices/Q63098740.json (new), privacy-allowlist, import, admin-imports, source-sync, provenance
+- docs/etl-pipelines.md, docs/database-schema.md, docs/deployment.md, deferred-work.md
