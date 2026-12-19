@@ -1,5 +1,5 @@
 # generated: 2026-12-07
-# last_updated: 2026-12-18
+# last_updated: 2026-12-19
 # project: lok-tantra
 # project_key: NOKEY
 # tracking_system: file-system
@@ -46,7 +46,7 @@
 #   Epics 2–4 are then built in the Gazette design through the Power hub plan.
 
 generated: 2026-12-07
-last_updated: 2026-12-18
+last_updated: 2026-12-19
 project: lok-tantra
 project_key: NOKEY
 tracking_system: file-system
@@ -141,7 +141,7 @@ development_status:
   9-2-top-constitutional-offices: done
   9-3-cms-and-governors: done
   9-4-union-council-of-ministers: done
-  9-5-state-roster-engine-and-pilot-states: ready-for-dev
+  9-5-state-roster-engine-and-pilot-states: review
   9-6-state-rosters-for-remaining-states: backlog
   9-7-constitutional-bodies-and-union-secretaries: backlog
   9-8-supreme-court-judges: backlog
