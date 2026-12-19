@@ -1,6 +1,6 @@
 # Story 5.8: Bills Feed
 
-Status: review
+Status: done
 
 ## Story
 
@@ -78,9 +78,52 @@ claude-opus-5-5
 - Owner decisions: (1) D-1, sansad.in not read (AC 1 deviation); (2) D-8, the model reads PRS's description, not the Bill Text PDF, until `httpGet` returns bytes; (3) D-2 scope from 2024.
 - Deploy: pull the deploy clone, build backend + worker, `prisma migrate deploy` (adds the `prs-bills` Source row), `up -d backend worker`. The worker registers the daily 05:15 schedule at start. First run reads ~60 bill pages (~10 min), the rest the next day; every new bill waits in `/admin/updates` with "AI summary pending" (AI off) until approved (or "Approve without AI field").
 
+### Review Findings (2026-12-18)
+
+Decisions (owner defaults; the owner may revisit):
+- D-1: sansad.in is not read (its bill list is browser-only, from an undocumented API). PRS only.
+- D-2: scope is bills titled 2024 or later.
+- D-8: the AI reads the title plus PRS's description, not the Bill Text PDF.
+
+- [x] [Review][Patch] No duplicate creates. A slug with an open (PENDING / NEEDS_REVIEW) proposal is not fetched. The reduced doc carries the stored status, so a decision makes the next read count as changed.
+  - Chosen option: emit nothing while a create waits, rather than supersede. After approval, the next run reads the page and proposes the current status, so no stale state stays.
+  - A rejected create comes back only when the page changes: the snapshot hash and `turnedDown`.
+  - Tests: page changed while waiting, then approval, then update; rejected create, unchanged, changed.
+- [x] [Review][Patch] Page cap fairness: pages never read come first, then a daily rotation over the rest (`pickPages`).
+  - Deviation: rotation, not "oldest `SourceSnapshot.fetchedAt`". `saveSnapshots` only moves `fetchedAt` when a page changes, so oldest-first would read the same unchanged pages every day.
+  - Test: the bills past 60 are read on the next run, and all are read within two days.
+- [x] [Review][Patch] Run guard: `maxUpdateRatio: 1`. The test padding of extra ids is dropped.
+- [x] [Review][Patch] `status_backward` override: the applier skips the order check when the approved proposal carries `status_backward`. Tests: the flagged correction applies; an unflagged backward update is refused.
+- [x] [Review][Patch] A page without a description still goes to review, with a title-only `ai` request.
+- [x] [Review][Patch] The update op carries `title`, `ministry` and `fullTextUrl` as well as `status`, and `title_empty` still guards it. The applier also refuses a blank title on update. Stored slugs missing from the listing are counted in a log warning (UpdateRun has no note field).
+- [x] [Review][Patch] Status codes during page reads:
+  - 429 / 503 mid-run stops the page reads and returns the pages read so far; it throws only when none were read.
+  - Robots and 401/403/451 are rethrown to the worker's fetch-refused path.
+- [x] [Review][Patch] The applier's create checks `status` ∈ `BILL_STATUSES` and `type` ∈ `BILL_TYPES`.
+- [x] [Review][Patch] A dangling ExternalId (its Bill deleted) is re-pointed on create or attach, not refused.
+- [x] [Review][Patch] `getBillsView` reads the latest provenance row per bill (`distinct: ["entityId"]`, `orderBy` entityId, fetchedAt desc).
+- [x] [Review][Patch] Frontend:
+  - A `null` fallback when the backend is down shows "Live list unavailable. Showing example bills."; an empty list shows "No bills from the source yet. Showing example bills."
+  - `status`, `introducedIn` and `type` are `string | null`; null parts are left out.
+  - The AI label shows only when `summaryAi` is set: an approved, `aiGenerated` bill proposal wrote the summary.
+  - The page comment now says 360 s.
+- [x] [Review][Patch] A Bill stored before the feed with the same title (`billKey`: case, punctuation and leading "The" ignored, year kept) gets an attach `update` with `possible_duplicate` for review. Approving it saves the PRS id on that Bill. Two same-title Bills make a `create` with `possible_duplicate`.
+  - shortcut: an undo of an attach leaves the PRS id on the Bill.
+- Dismissed:
+  - Crawl-delay: `httpGet` honours the robots `Crawl-delay`.
+  - Undo after a later applied change: `undo.ts` refuses "changed since".
+  - Missing Bill columns: the schema already has them.
+  - Hidden Bills still updated: suppression only hides, by design.
+
+Patch checks:
+- Backend: 1430 passed, 27 skipped; `prs-bills.test.ts` has 25 tests, `bills.test.ts` 2. Typecheck clean.
+- Frontend: 293 passed; typecheck clean; `check:boundaries` ok; `next build --webpack` ok.
+- Merged `integ` (5.9, 5.11 and the 5.9 review patches) before patching; the merge had no conflicts.
+
 ### Change Log
 
 - 2026-12-18: story created, implemented, to review.
+- 2026-12-19: integ merged; review patches (one create per bill, page rotation, guard ratio, backward override, attach of stored Bills, frontend states); done.
 
 ### File List
 
