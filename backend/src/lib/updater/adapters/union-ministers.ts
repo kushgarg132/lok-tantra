@@ -178,8 +178,6 @@ export const unionMinisters: SourceAdapter = {
   id: "union-ministers",
   scraperSource: "CABSEC",
   cadence: "45 4 * * *",
-  // Until the owner settles the held Lok Sabha and Rajya Sabha rosters (Story 9.4 T5): most ministers would find no MP to match.
-  manualOnly: true,
   schema: z.union([
     proposalSchema("person", "update", z.object({}).strict(), true),
     proposalSchema("tenure", "create", z.object({

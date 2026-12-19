@@ -203,9 +203,9 @@ Runs daily (05:15). Source: PRS Legislative Research's Bill Track (`prsindia.org
 3. Queue one run by hand (above) and review the proposals.
 4. Remove `manualOnly: true` from `adapters/india-code.ts`. The worker registers the weekly schedule (`15 5 * * 1`) at its next start.
 
-### `union-ministers`: Union Council of Ministers with portfolios (Story 9.4), MANUAL ONLY {#union-ministers}
+### `union-ministers`: Union Council of Ministers with portfolios (Story 9.4) {#union-ministers}
 
-Source: the Cabinet Secretariat's "List of Council of Ministers with portfolios" (`https://cabsec.gov.in/about-us/council-of-ministers`, Source row `union-ministers`, scraper source `CABSEC`). pmindia.gov.in answers 403 to the VM. Planned daily at 04:45; **manual-only until the owner has settled the held Lok Sabha and Rajya Sabha roster runs** (most ministers need their MP stored first). Then remove `manualOnly: true` from `adapters/union-ministers.ts`.
+Source: the Cabinet Secretariat's "List of Council of Ministers with portfolios" (`https://cabsec.gov.in/about-us/council-of-ministers`, Source row `union-ministers`, scraper source `CABSEC`). pmindia.gov.in answers 403 to the VM. Daily at 04:45 (since 2026-12-19, after the Lok Sabha and Rajya Sabha rosters were approved).
 
 - **Document.** One doc `council`: the page's `__NEXT_DATA__` table parsed to JSON (`asOn`, ministers by rank: `pm`, `cabinet`, `mos-ic`, `mos`, each with its portfolio lines), plus the ids of what is stored now (`stored`), so a review decision makes the next run parse again. The doc URL carries the list's date (`#as-on=YYYY-MM-DD`): the next run reads it from `SourceSnapshot` to tell a new list from an edit. A page without the table or its "As on" date, or with fewer than 10 Cabinet Ministers or Ministers of State, fails the run.
 - **Positions.** `union.cabinet-minister`, `union.minister-of-state-ic`, `union.minister-of-state` (Office catalogue, `multiHolder: true`, so `overlap` and `later_holder` do not apply). A minister has one Tenure on the Position of their rank; each portfolio line is a `Portfolio` row on it (`ministry` = the line as written, without its trailing `;`, `; and` or `.`). The PM's lines go on the PM's open Tenure, which `wikidata-offices` keeps; this feed writes no PM Tenure.
