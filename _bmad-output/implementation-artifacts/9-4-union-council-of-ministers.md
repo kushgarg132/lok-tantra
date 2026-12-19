@@ -32,14 +32,53 @@ As Ravi, I want every Union Minister and Minister of State with dated portfolios
 
 ## Tasks
 
-- [ ] T1 Migration `Position.multiHolder` + `Portfolio.sourceUrl`; `seed-offices` writes multiHolder; tenure rules skip multi-holder Positions (D-2)
-- [ ] T2 `portfolio` applier, rules, undo (D-6)
-- [ ] T3 Adapter `union-ministers` with fixture tests: first load, reshuffle (AC 2), rank change, unresolved minister, import (D-1, D-3..D-5)
-- [ ] T4 Rehearsal on a prod copy with the MP rosters approved: every minister resolved to an MP, counts match the list
+- [x] T1 Migration `Position.multiHolder` + `Portfolio.sourceUrl`; `seed-offices` writes multiHolder; tenure rules skip multi-holder Positions (D-2)
+- [x] T2 `portfolio` applier, rules, undo (D-6)
+- [x] T3 Adapter `union-ministers` with fixture tests: first load, reshuffle (AC 2), rank change, unresolved minister, import (D-1, D-3..D-5)
+- [x] T4 Rehearsal on a prod copy with the MP rosters approved: every minister resolved to an MP, counts match the list
 - [ ] T5 Deploy after the owner approves the MP rosters; docs
 
 ## Dev Agent Record
 
 ### Completion Notes List
 
+- **T1.** Migration `20261219090000_union_ministers` (renamed from `20261218160000`: it must sort after the Epic 5 migrations already applied in prod). `seed-offices` writes `multiHolder`; `overlap` and `later_holder` skip multi-holder Positions. Test: 66 open Tenures on three Positions apply with no `overlap`.
+- **T2.** `apply/portfolio.ts` (create via the person's open Tenure on the Position, or `tenureId`; close; update = undo of a close; delete = undo of a create), `rules/portfolio.ts` (`no_start`, `start_future`, close end checks, `tenure_pending`, re-checked like `person_pending`). Tests: undo of a close and of a create.
+- **T3.** `adapters/union-ministers.ts` + fixture `__fixtures__/union-ministers/council-2026-11-30.html` (the real table of the live page, 2026-12-19, in a minimal `__NEXT_DATA__` page). 12 tests: parser (67 rows: PM, 29, 5, 32; MoS No. 14 is skipped on the page), errors, fetch, import, first load, AC 2 reshuffle, rank change and minister leaving, same-date edit (approximate), namesakes, a late pick. `stored()` uses flat queries so the shared fake Prisma runs it (fake gains `institution`, `portfolio`).
+- **Shared fix (run.ts).** An `update` with no fields and a person id not saved yet is not a no-op: it saves the mapping (D-4). Updates with fields keep "unchanged beats mapping" (run.test).
+- **T4 rehearsal** on a copy of prod (`loktantra-20261219-084836-pre-9-4-rehearsal.dump` restored into a scratch DB; migrate, `seed-offices`, clean proposals of the held `sansad-ls` and `rajya-sabha` runs approved there only; Redis and Neo4j pointed at a dead port):
+  - First run held as designed (`update 49 > 25% of 0`), spot-check approved.
+  - 49 of 66 ministers matched a sitting MP by name. The first draft **created 11 duplicate persons** for the other MPs (roster spellings: "Krishan Pal Gurjar", "S. Jaishankar", "Ramdas Bandu Athawale", "Kinjarapu Ram Mohan Naidu"; or MPs whose roster row is still held). **Changed D-4:** no match is now an id-less person `update` that goes to review as `unmatched` with candidates (as myneta winners); never a create. Re-run: 0 persons created; the right person was the top candidate for 17 of 18, second for Nadda ("J.P. Nadda").
+  - Second draft bug: tenure and portfolio matchKeys switched from `cabsec:<key>` to the person id once resolved, so changes held before a pick were never superseded. Now always `cabsec:<key>`; a change still in review keeps the dates it was first proposed with (a minister picked after the first load gets the oath date, not "As on").
+  - D-5 gap: after a first load nothing stored carried the list's own date, so an edit under the same "As on" was dated by it. The doc URL now carries `#as-on=`; the next run reads it from `SourceSnapshot`.
+  - After picking the 18 in the copy and a third run: Tenures 29 / 5 / 32 and portfolios PM 5 / 45 / 15 / 47 equal the list; all 66 Tenures start 2024-06-09; only Education (Joshi) starts 2026-07-25; nothing left in review; 0 `FAILED` but superseded rows.
+- **Not done (T5, owner):** prod still holds the Lok Sabha (1081) and Rajya Sabha (489) roster runs. Until they are settled the adapter is `manualOnly` (no schedule even if `main` is deployed). Deploy: backup, `migrate deploy`, `seed-offices` (sets `multiHolder`), remove `manualOnly`, rebuild backend + worker, `source-job.ts run union-ministers`, approve the held first load, pick the unmatched ministers, then the next run loads them.
+- Tests: backend 1452 passed (27 skipped), frontend 294 passed, both typechecks clean.
+
 ### File List
+
+- backend/prisma/schema.prisma
+- backend/prisma/migrations/20261219090000_union_ministers/migration.sql (new)
+- backend/prisma/seed-offices.ts
+- backend/src/lib/updater/adapters/union-ministers.ts (new)
+- backend/src/lib/updater/adapters/index.ts
+- backend/src/lib/updater/adapters/__fixtures__/union-ministers/council-2026-11-30.html (new)
+- backend/src/lib/updater/adapters/__tests__/union-ministers.test.ts (new)
+- backend/src/lib/updater/adapters/__tests__/privacy-allowlist.test.ts
+- backend/src/lib/updater/apply/portfolio.ts (new)
+- backend/src/lib/updater/apply/index.ts
+- backend/src/lib/updater/rules/portfolio.ts (new)
+- backend/src/lib/updater/rules/index.ts
+- backend/src/lib/updater/rules/tenure.ts
+- backend/src/lib/updater/match.ts (`sushri` honorific)
+- backend/src/lib/updater/run.ts
+- backend/src/lib/updater/__tests__/fake-prisma.ts
+- backend/src/lib/updater/__tests__/import.test.ts
+- backend/src/lib/observability/scraper-run.ts, backend/src/routes/admin.ts, shared/src/types/observability.ts (`CABSEC`)
+- backend/src/routes/__tests__/admin-imports.test.ts
+- frontend/src/components/admin/UpdateReview.tsx
+- docs/etl-pipelines.md
+
+### Change Log
+
+- 2026-12-19: T1–T4 implemented and rehearsed on a prod copy. D-4 changed after the rehearsal (no person creates; unmatched ministers go to review with candidates). Stable matchKeys, dates kept for changes waiting in review, "As on" kept in the snapshot URL. Adapter manual-only until T5.
