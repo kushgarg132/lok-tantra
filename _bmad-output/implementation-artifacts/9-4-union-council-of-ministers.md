@@ -38,6 +38,27 @@ As Ravi, I want every Union Minister and Minister of State with dated portfolios
 - [x] T4 Rehearsal on a prod copy with the MP rosters approved: every minister resolved to an MP, counts match the list
 - [ ] T5 Deploy after the owner approves the MP rosters; docs
 
+### Review Findings
+
+Code review 2026-12-19 of commit 01b2d34 (Blind Hunter, Edge Case Hunter, Acceptance Auditor).
+
+- [x] [Review][Decision] Name-key-only match to a sitting MP — `resolve()` maps a minister to the one MP whose name key (initials and spaces dropped) matches, with no agreeing field (Decision 8 asks for one). A non-MP minister, or a minister whose roster name differs, can land on a namesake ("B. Kishan Reddy" vs "G. Kishan Reddy"); after the held first load such matches auto-apply. Resolved: option 2, initials must agree (`matchKey`: spaces dropped only); a name that agrees only once initials are dropped goes to review with the MP as candidate.
+- [x] [Review][Patch] Bulk approval turns `tenure_pending` refusals into `apply_failed`, never re-checked [backend/src/lib/updater/bulk.ts:48]
+- [x] [Review][Patch] Migration leaves `multiHolder` false on the three union minister Positions until `seed-offices` re-runs [backend/prisma/migrations/20261219090000_union_ministers/migration.sql:2]
+- [x] [Review][Patch] Two list rows with one name key, or resolving to one person, merge silently [backend/src/lib/updater/adapters/union-ministers.ts:214]
+- [x] [Review][Patch] A listed minister who does not resolve (name spelled differently) gets their own open Tenure and portfolios closed [backend/src/lib/updater/adapters/union-ministers.ts:233]
+- [x] [Review][Patch] A missing section heading files ministers under the previous rank (no check that all three headings were seen) [backend/src/lib/updater/adapters/union-ministers.ts:62]
+- [x] [Review][Patch] `cell()` splits lines only on `<br>` and decodes 4 entities: `<p>`/`<li>` lists merge, numeric entities churn [backend/src/lib/updater/adapters/union-ministers.ts:37]
+- [x] [Review][Patch] Undo of a portfolio close can re-open a second open row of the ministry, or a row on a closed Tenure [backend/src/lib/updater/apply/portfolio.ts:57]
+- [x] [Review][Patch] A portfolio starting before its Tenure fails in the applier instead of being held by a rule [backend/src/lib/updater/apply/portfolio.ts:44]
+- [x] [Review][Patch] Portfolios stay open on a Tenure another source closed (PM via wikidata-offices) [backend/src/lib/updater/adapters/union-ministers.ts:140]
+- [x] [Review][Patch] Undo of a minister Tenure create cascades its portfolios away with no event [backend/src/lib/updater/apply/tenure.ts:75]
+- [x] [Review][Patch] FIRST_LOAD dates apply to any first load, not only the 30.11.2026 list they were checked against [backend/src/lib/updater/adapters/union-ministers.ts:31]
+- [x] [Review][Patch] Re-parse of a held reshuffle re-dates its closes (only creates keep their first dates) [backend/src/lib/updater/adapters/union-ministers.ts:547]
+- [x] [Review][Patch] No overlap check for one person holding two open Tenures on a multi-holder Position [backend/src/lib/updater/rules/tenure.ts:44]
+- [x] [Review][Patch] Dev Record omits the "holder of a minister Tenure" step in the D-4 match order [_bmad-output/implementation-artifacts/9-4-union-council-of-ministers.md]
+- [x] [Review][Defer] Ends dated by the run date are not marked approximate (no `endDateApproximate` column on Tenure/Portfolio) [backend/prisma/schema.prisma] — deferred, schema gap
+
 ## Dev Agent Record
 
 ### Completion Notes List
@@ -53,7 +74,9 @@ As Ravi, I want every Union Minister and Minister of State with dated portfolios
   - D-5 gap: after a first load nothing stored carried the list's own date, so an edit under the same "As on" was dated by it. The doc URL now carries `#as-on=`; the next run reads it from `SourceSnapshot`.
   - After picking the 18 in the copy and a third run: Tenures 29 / 5 / 32 and portfolios PM 5 / 45 / 15 / 47 equal the list; all 66 Tenures start 2024-06-09; only Education (Joshi) starts 2026-07-25; nothing left in review; 0 `FAILED` but superseded rows.
 - **Not done (T5, owner):** prod still holds the Lok Sabha (1081) and Rajya Sabha (489) roster runs. Until they are settled the adapter is `manualOnly` (no schedule even if `main` is deployed). Deploy: backup, `migrate deploy`, `seed-offices` (sets `multiHolder`), remove `manualOnly`, rebuild backend + worker, `source-job.ts run union-ministers`, approve the held first load, pick the unmatched ministers, then the next run loads them.
-- Tests: backend 1452 passed (27 skipped), frontend 294 passed, both typechecks clean.
+- D-4 match order as built: `cabsec` id, then exactly one holder of an open minister Tenure, then exactly one sitting MP (review finding: the holders step was not recorded).
+- **Review patches (2026-12-19):** `bulk.ts` maps `tenure_pending` refusals back to re-check; the migration sets `multiHolder` on the three ranks; parse fails on a lost section heading, a missing MoS (IC) section or two ministers with one name key; two ministers resolving to one person both go to review; no closes outside the resolved ministers while one is unresolved; `<p>`/`<li>`/`<div>` line ends and numeric/named entities; portfolio re-open guarded (open Tenure, no newer open row); rule `start_before_tenure`; portfolios on a Tenure closed elsewhere end with it; Tenure undo refused while it has portfolios; first load only for the list of 30.11.2026; held closes keep their end date on re-parse; per-person `overlap` on multi-holder Positions; decision 2 (initials must agree).
+- Tests: backend 1462 passed (27 skipped), frontend 294 passed, both typechecks clean.
 
 ### File List
 
@@ -80,5 +103,7 @@ As Ravi, I want every Union Minister and Minister of State with dated portfolios
 - docs/etl-pipelines.md
 
 ### Change Log
+
+- 2026-12-19: Code review (3 layers): 1 decision (option 2: initials must agree), 14 patches applied, 1 deferred (no `endDateApproximate`), 6 dismissed (snapshot read is unique by key; the run.ts no-op change does not touch myneta, whose `reviewNewIds` always adds a check; no Portfolio rows in prod; import dating documented; schedule off until T5; ministry wording changes are real changes).
 
 - 2026-12-19: T1–T4 implemented and rehearsed on a prod copy. D-4 changed after the rehearsal (no person creates; unmatched ministers go to review with candidates). Stable matchKeys, dates kept for changes waiting in review, "As on" kept in the snapshot URL. Adapter manual-only until T5.

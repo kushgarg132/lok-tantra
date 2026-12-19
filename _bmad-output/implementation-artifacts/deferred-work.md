@@ -281,3 +281,7 @@
 - Launch prerequisite (13.10): on-demand revalidation. A suppression write must clear cached pages (secret-guarded revalidate route on the frontend, called by `suppression-admin.ts`); TTLs alone leave a page nobody opens with one stale render on its next visit.
 - Launch prerequisite (13.10): Story 12.7 (stored Ask answers refreshed on a hide); the takedown text says shared answers are updated separately until then.
 - Coverage pages' Cache-Control is chosen at build; a middleware `private, no-store` while `COVERAGE_PUBLIC` is off would make it follow the runtime flag.
+
+## Deferred from: code review of 9-4-union-council-of-ministers (2026-12-19)
+
+- Ends dated by the run date (a list edited without a new "As on") are stored as exact: Tenure and Portfolio have `startDateApproximate` but no `endDateApproximate`. Needs a schema change across the updater (tenure, vacancy, portfolio appliers and the provenance line).
