@@ -113,7 +113,7 @@ export function typeOf(title: string): (typeof BILL_TYPES)[number] {
   return "bill";
 }
 
-/** Stored bills of this feed: slug → { id, status }. */
+/** Stored bills of this feed: slug → { id, status }. A PRS id whose Bill is gone counts as not stored. */
 async function stored(slugs?: string[]) {
   const ext = await prisma.externalId.findMany({
     where: { entityType: "bill", system: SYSTEM, ...(slugs ? { value: { in: slugs } } : {}) }, select: { value: true, entityId: true },
@@ -121,6 +121,15 @@ async function stored(slugs?: string[]) {
   const bills = ext.length ? await prisma.bill.findMany({ where: { id: { in: ext.map((e) => e.entityId) } }, select: { id: true, status: true } }) : [];
   const status = new Map(bills.map((b) => [b.id, b.status]));
   return new Map(ext.filter((e) => status.has(e.entityId)).map((e) => [e.value, { id: e.entityId, status: status.get(e.entityId)! }]));
+}
+
+/** Slugs with a proposal still waiting (PENDING or NEEDS_REVIEW): their pages are not read until it is decided. */
+async function openSlugs(slugs: string[]): Promise<Set<string>> {
+  if (!slugs.length) return new Set();
+  const open = await prisma.changeProposal.findMany({
+    where: { source: ID, matchKey: { in: slugs.map((s) => `${SYSTEM}:${s}`) }, status: { in: ["PENDING", "NEEDS_REVIEW"] } }, select: { matchKey: true },
+  });
+  return new Set(open.map((o) => o.matchKey.slice(SYSTEM.length + 1)));
 }
 
 /** A bill page is read for a new bill, a status that can still move, or a settled one the listing now labels otherwise. */
@@ -131,8 +140,30 @@ export function needsPage(r: ListRow, storedStatus: string | undefined): boolean
   return label !== storedStatus && !(storedStatus === "enacted" && label === "passed");
 }
 
+/**
+ * The pages to read this run (review patch 2): never-read slugs first, then the rest in a daily rotation, so a listing
+ * longer than MAX_PAGES is read in full over a few days. A snapshot's fetchedAt only moves when the page changes, so
+ * "oldest snapshot first" would read the same unchanged pages every day.
+ */
+export function pickPages<T extends { slug: string }>(due: T[], read: Set<string>, now = new Date()): T[] {
+  const fresh = due.filter((r) => !read.has(r.slug)), rest = due.filter((r) => read.has(r.slug));
+  const left = Math.max(0, MAX_PAGES - fresh.length);
+  if (!rest.length || !left) return fresh.slice(0, MAX_PAGES);
+  const start = (Math.floor(now.getTime() / 86_400_000) * left) % rest.length;
+  return [...fresh, ...[...rest.slice(start), ...rest.slice(0, start)].slice(0, left)];
+}
+
+/** Title for duplicate checks: case, punctuation and a leading "The" ignored; the year is kept. */
+export const billKey = (title: string) => clean(title).toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+/** What a bill document is: the reduced page plus what we store for it, so a decision (approve, reject) re-reads the page. */
+interface BillDoc extends BillPage { stored: string | null }
+
+const REFUSED = new Set([401, 403, 451]); // the worker's fetch-refused path alerts once and stops retries
+
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const status = z.enum(BILL_STATUSES);
+const facts = { title: z.string(), status, ministry: z.string().nullable(), fullTextUrl: z.string().url().nullable() };
 
 export const prsBills: SourceAdapter = {
   id: ID,
@@ -140,31 +171,45 @@ export const prsBills: SourceAdapter = {
   cadence: "15 5 * * *", // daily 05:15
   schema: z.union([
     // `summary` is not in `after`: the runner writes it (Story 5.7).
-    proposalSchema("bill", "create", z.object({
-      title: z.string(), type: z.enum(BILL_TYPES), introducedIn: z.enum(HOUSES), introducedOn: ymd.nullable(), status,
-      ministry: z.string().nullable(), fullTextUrl: z.string().url().nullable(),
-    }).strict(), false, true),
-    proposalSchema("bill", "update", z.object({ status }).strict()),
+    proposalSchema("bill", "create", z.object({ ...facts, type: z.enum(BILL_TYPES), introducedIn: z.enum(HOUSES), introducedOn: ymd.nullable() }).strict(), false, true),
+    proposalSchema("bill", "update", z.object(facts).strict()),
   ]),
   expectsItems: true,
+  // Status changes come in bursts (the last day of a session) and are few while few bills are stored; the forward-only
+  // rule and the applier's order check stop regressions, so the guard allows one update per stored bill.
+  maxUpdateRatio: 1,
 
   async fetch(): Promise<RawDoc[]> {
-    const rows = listingOf((await httpGet(LISTING, "text/html")).body).filter(inScope);
+    const listed = listingOf((await httpGet(LISTING, "text/html")).body);
+    const rows = listed.filter(inScope);
     if (!rows.length) throw new Error(`prs-bills: no Parliament bill from ${FROM_YEAR} on the listing (the page layout changed?)`);
     const known = await stored();
-    const due = rows.filter((r) => needsPage(r, known.get(r.slug)?.status));
-    if (due.length > MAX_PAGES) log.info("more bill pages due than one run reads", { due: due.length, read: MAX_PAGES });
+    const onList = new Set(listed.map((r) => r.slug));
+    const missing = Array.from(known.keys()).filter((s) => !onList.has(s)).length;
+    if (missing) log.warn("stored bills missing from the PRS listing", { missing });
+    const open = await openSlugs(rows.map((r) => r.slug));
+    const due = rows.filter((r) => !open.has(r.slug) && needsPage(r, known.get(r.slug)?.status));
+    const snaps = due.length ? await prisma.sourceSnapshot.findMany({ where: { source: ID, key: { in: due.map((r) => `bill:${r.slug}`) } }, select: { key: true } }) : [];
+    const read = new Set(snaps.map((s) => s.key.slice("bill:".length)));
+    const pick = pickPages(due, read);
+    if (due.length > pick.length) log.info("more bill pages due than one run reads", { due: due.length, read: pick.length });
     const docs: RawDoc[] = [];
     let failed = 0;
-    for (const r of due.slice(0, MAX_PAGES)) {
+    for (const r of pick) {
       const url = billUrl(r.slug);
       try {
         const page = pageOf((await httpGet(url, "text/html")).body, r, url);
-        docs.push({ key: `bill:${r.slug}`, url, body: JSON.stringify(page), contentType: "application/json" });
+        const doc: BillDoc = { ...page, stored: known.get(r.slug)?.status ?? null };
+        docs.push({ key: `bill:${r.slug}`, url, body: JSON.stringify(doc), contentType: "application/json" });
       } catch (e) {
-        const status = (e as { httpStatus?: number }).httpStatus;
-        // Refused or slowed down: stop the run (the queue retries later) rather than keep asking.
-        if (e instanceof RobotsDisallowedError || status === 429 || status === 503) throw e;
+        const code = (e as { httpStatus?: number }).httpStatus;
+        if (e instanceof RobotsDisallowedError || REFUSED.has(code as number)) throw e;
+        // Slowed down: stop asking and use what was read; the rest wait for the next run.
+        if (code === 429 || code === 503) {
+          if (!docs.length) throw e;
+          log.warn("PRS asked us to slow down; stopping this run's page reads", { read: docs.length, status: code });
+          break;
+        }
         failed++;
         log.warn("bill page skipped", { key: r.slug, error: e instanceof Error ? e.message : String(e) });
       }
@@ -174,17 +219,25 @@ export const prsBills: SourceAdapter = {
   },
 
   async parse(doc: RawDoc): Promise<Proposal[]> {
-    const p = JSON.parse(doc.body) as BillPage;
-    const matchKey = `${SYSTEM}:${p.slug}`, sourceUrl = billUrl(p.slug), st = statusOf(p);
+    const p = JSON.parse(doc.body) as BillDoc;
+    const matchKey = `${SYSTEM}:${p.slug}`, sourceUrl = billUrl(p.slug);
+    const now = { title: p.title, status: statusOf(p), ministry: p.ministry, fullTextUrl: p.billTextUrl };
     const known = (await stored([p.slug])).get(p.slug);
-    if (known) return [{ entityType: "bill", op: "update", matchKey, entityId: known.id, after: { status: st }, sourceUrl }];
+    if (known) return [{ entityType: "bill", op: "update", matchKey, entityId: known.id, after: now, sourceUrl }];
+    // A Bill stored before this feed (seeded or hand-made) with the same title: propose attaching it (review, possible_duplicate).
+    const key = billKey(p.title);
+    const same = (await prisma.bill.findMany({ select: { id: true, title: true }, take: 5000 })).filter((b) => billKey(b.title) === key);
+    if (same.length === 1) {
+      const mapped = await prisma.externalId.findFirst({ where: { entityType: "bill", system: SYSTEM, entityId: same[0].id }, select: { value: true } });
+      if (!mapped) return [{ entityType: "bill", op: "update", matchKey, entityId: same[0].id, after: now, sourceUrl }];
+    }
     const intro = p.events.find((e) => /^introduced/i.test(e.action) && (HOUSES as readonly string[]).includes(e.house));
     if (!intro) { log.warn("bill without an Introduced step skipped", { key: p.slug }); return []; }
     return [{
       entityType: "bill", op: "create", matchKey, sourceUrl,
-      after: { title: p.title, type: typeOf(p.title), introducedIn: intro.house, introducedOn: intro.date, status: st, ministry: p.ministry, fullTextUrl: p.billTextUrl },
-      // The model reads PRS's description of the bill (D-8); no description, nothing to summarize.
-      ...(p.description ? { ai: [{ kind: "bill" as const, field: "summary" as const, text: `${p.title}\n\n${p.description}` }] } : {}),
+      after: { ...now, type: typeOf(p.title), introducedIn: intro.house, introducedOn: intro.date },
+      // The model reads PRS's description (D-8); without one, the title alone: a new bill is always reviewed (review patch 5).
+      ai: [{ kind: "bill" as const, field: "summary" as const, text: p.description ? `${p.title}\n\n${p.description}` : p.title }],
     }];
   },
 

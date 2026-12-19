@@ -52,7 +52,7 @@ function MetricCard({
   );
 }
 
-export function LiveDashboard({ bills = [] }: { bills?: BillsViewItem[] }) {
+export function LiveDashboard({ bills = [] }: { bills?: BillsViewItem[] | null }) {
   const [activeTab, setActiveTab] = useState<MainTab>("parliament");
   const tick = useLiveStore((s) => s.tick);
   const isLive = useLiveStore((s) => s.isLive);

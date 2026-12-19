@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 };
 
 export default async function DemocracyLivePage() {
-  // Stored bills from the prs-bills feed (Story 5.8); Facts: cached at most FACT_REVALIDATE (10 min).
-  const { bills } = await apiGetOr<BillsView>("/api/views/bills", { bills: [] }, { revalidate: FACT_REVALIDATE });
+  // Stored bills from the prs-bills feed (Story 5.8); Facts: cached at most FACT_REVALIDATE (360 s). null: backend unreachable.
+  const view = await apiGetOr<BillsView | null>("/api/views/bills", null, { revalidate: FACT_REVALIDATE });
 
   return (
     <div className="min-h-screen">
@@ -46,7 +46,7 @@ export default async function DemocracyLivePage() {
 
       {/* Dashboard */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
-        <LiveDashboard bills={bills} />
+        <LiveDashboard bills={view?.bills ?? null} />
       </div>
     </div>
   );

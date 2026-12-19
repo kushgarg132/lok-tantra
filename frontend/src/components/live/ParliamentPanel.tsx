@@ -44,23 +44,25 @@ function StoredBills({ bills }: { bills: BillsViewItem[] }) {
   return (
     <div className="space-y-2">
       {bills.map((bill) => {
-        const sm = STORED_STATUS[bill.status] ?? { label: bill.status, color: STORED_STATUS.introduced.color };
+        // A hidden field is null: its part is left out, never shown as "null".
+        const sm = bill.status ? STORED_STATUS[bill.status] ?? { label: bill.status, color: STORED_STATUS.introduced.color } : null;
         const href = bill.source ? safeHref(bill.source.url) : undefined;
         return (
           <div key={bill.id} className="card p-3">
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
-              <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-bold ${sm.color}`}>{sm.label}</span>
-              {TYPE_BADGE[bill.type] && (
+              {sm && <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-bold ${sm.color}`}>{sm.label}</span>}
+              {bill.type && TYPE_BADGE[bill.type] && (
                 <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-medium ${TYPE_BADGE[bill.type]}`}>{bill.type}</span>
               )}
             </div>
             <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">{bill.title}</p>
             <p className="text-[10px] text-slate-500 mt-0.5">
-              {[bill.ministry, `Introduced in ${bill.introducedIn}${bill.introducedOn ? ` on ${formatDate(bill.introducedOn)}` : ""}`].filter(Boolean).join(" · ")}
+              {[bill.ministry, `Introduced${bill.introducedIn ? ` in ${bill.introducedIn}` : ""}${bill.introducedOn ? ` on ${formatDate(bill.introducedOn)}` : ""}`].filter(Boolean).join(" · ")}
             </p>
             {bill.summary && (
               <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
-                {bill.summary} <span className="text-slate-500">(plain-language summary, AI-assisted and reviewed)</span>
+                {bill.summary}
+                {bill.summaryAi && <span className="text-slate-500"> (plain-language summary, AI-assisted and reviewed)</span>}
               </p>
             )}
             <p className="text-[10px] text-slate-500 mt-1">
@@ -85,7 +87,7 @@ function StatBox({ label, value, sub }: { label: string; value: string | number;
   );
 }
 
-export function ParliamentPanel({ bills = [] }: { bills?: BillsViewItem[] }) {
+export function ParliamentPanel({ bills = [] }: { bills?: BillsViewItem[] | null }) {
   const recent = PARLIAMENT_SESSIONS[0];
   const last = PARLIAMENT_SESSIONS[1];
   const sessionMeta = SESSION_STATUS_META[recent.status];
@@ -151,9 +153,11 @@ export function ParliamentPanel({ bills = [] }: { bills?: BillsViewItem[] }) {
         <h4 className="text-sm font-display font-bold text-slate-700 dark:text-slate-300 mb-3">
           Recent Bills — 18th Lok Sabha
         </h4>
-        {bills.length > 0 ? <StoredBills bills={bills} /> : (
+        {bills && bills.length > 0 ? <StoredBills bills={bills} /> : (
         <>
-        <p className="text-[10px] text-slate-500 mb-2">Sample list: no bills from the source are stored yet.</p>
+        <p className="text-[10px] text-slate-500 mb-2">
+          {bills === null ? "Live list unavailable. Showing example bills." : "No bills from the source yet. Showing example bills."}
+        </p>
         <div className="space-y-2">
           {BILLS.map((bill) => {
             const sm = BILL_STATUS_META[bill.status];
