@@ -1,0 +1,11 @@
+{
+  "state": "IN-MP",
+  "stateName": "Madhya Pradesh",
+  "url": "https://www.mp.gov.in",
+  "publisher": "Government of Madhya Pradesh",
+  "manual": true,
+  "expect": [
+    1,
+    35
+  ]
+}

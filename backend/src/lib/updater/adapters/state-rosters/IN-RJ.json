@@ -1,0 +1,11 @@
+{
+  "state": "IN-RJ",
+  "stateName": "Rajasthan",
+  "url": "https://rajasthan.gov.in",
+  "publisher": "Government of Rajasthan",
+  "manual": true,
+  "expect": [
+    1,
+    30
+  ]
+}

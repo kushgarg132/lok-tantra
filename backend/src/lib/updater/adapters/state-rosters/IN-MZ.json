@@ -1,0 +1,11 @@
+{
+  "state": "IN-MZ",
+  "stateName": "Mizoram",
+  "url": "https://mizoram.gov.in",
+  "publisher": "Government of Mizoram",
+  "manual": true,
+  "expect": [
+    1,
+    12
+  ]
+}

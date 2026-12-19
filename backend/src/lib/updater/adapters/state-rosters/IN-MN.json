@@ -1,0 +1,11 @@
+{
+  "state": "IN-MN",
+  "stateName": "Manipur",
+  "url": "https://manipur.gov.in",
+  "publisher": "Government of Manipur",
+  "manual": true,
+  "expect": [
+    1,
+    12
+  ]
+}

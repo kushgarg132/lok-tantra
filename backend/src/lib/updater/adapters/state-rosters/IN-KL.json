@@ -1,0 +1,11 @@
+{
+  "state": "IN-KL",
+  "stateName": "Kerala",
+  "url": "https://www.kerala.gov.in",
+  "publisher": "Government of Kerala",
+  "manual": true,
+  "expect": [
+    1,
+    21
+  ]
+}

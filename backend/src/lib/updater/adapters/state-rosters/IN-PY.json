@@ -1,0 +1,19 @@
+{
+  "state": "IN-PY",
+  "stateName": "Puducherry",
+  "url": "https://py.gov.in/ministers",
+  "publisher": "Government of Puducherry",
+  "row": "div.col-sm-12.table-bordered",
+  "name": "h3",
+  "role": "h2",
+  "portfolio": ".item-list li",
+  "portfolioSplit": "lines",
+  "expect": [
+    3,
+    8
+  ],
+  "firstLoad": {
+    "date": "2026-05-13",
+    "note": "N. Rangasamy took oath for a fifth term on 13 May 2026 (appointed by the President, Puducherry Gazette 9 May 2026)"
+  }
+}

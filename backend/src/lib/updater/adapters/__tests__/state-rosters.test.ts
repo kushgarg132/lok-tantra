@@ -10,7 +10,7 @@ vi.mock("@/lib/neo4j/sync-queue", () => ({ publishTenureSync: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 vi.mock("../../fetch", async (orig) => ({ ...(await orig<typeof import("../../fetch")>()), httpGet: get }));
 
-import { STATE_CONFIGS, configSchema, parseRoster, splitPortfolios, stateRosters, type Roster, type RosterConfig } from "../state-rosters";
+import { STATE_CONFIGS, configSchema, parseRoster, parseRosterJson, splitPortfolios, stateRosters, type Roster, type RosterConfig } from "../state-rosters";
 import { ADAPTERS } from "../index";
 import { runAdapter } from "../../run";
 import { approve, reject } from "../../review";
@@ -28,12 +28,12 @@ let seq = 0;
 /** The adapter with a fixed roster; `stored` changes each call so the run parses again. */
 const withRoster = (r: Roster) => ({ ...sikkim, fetch: async (): Promise<RawDoc[]> => [{ key: "roster", url: cfg("IN-SK").url, body: JSON.stringify({ ...r, stored: [String(++seq)] }), contentType: "application/json" }] });
 
-function seed(cmName = "Prem Singh Tamang") {
+function seed(cmName = "Prem Singh Tamang", state = "IN-SK") {
   fake.current = fakePrisma({
     institution: [{ id: "inst-sk", slug: "sk-council" }],
     position: [
-      { id: "pos-cm", catalogueKey: "state.IN-SK.chief-minister", multiHolder: false, institutionId: "inst-sk" },
-      { id: "pos-min", catalogueKey: "state.IN-SK.minister", multiHolder: true, institutionId: "inst-sk" },
+      { id: "pos-cm", catalogueKey: `state.${state}.chief-minister`, multiHolder: false, institutionId: "inst-sk" },
+      { id: "pos-min", catalogueKey: `state.${state}.minister`, multiHolder: true, institutionId: "inst-sk" },
     ],
     person: [{ id: "p-cm", name: cmName, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }],
     tenure: [{ id: "t-cm", personId: "p-cm", positionId: "pos-cm", startDate: d("2019-05-27"), endDate: null, startDateApproximate: false, mechanism: null }],
@@ -113,11 +113,49 @@ describe("parseRoster (pilot pages saved 2026-12-19)", () => {
     expect(r.rows.map((x) => x.name)).toEqual(expect.arrayContaining(["R. Kumar", "S. Kumar"]));
   });
 
-  it("every pilot is an expansion adapter with a weekly schedule and html imports (AC 1, 3)", () => {
-    const ids = ADAPTERS.filter((a) => a.id.startsWith("state-rosters-")).map((a) => a.id).sort();
-    expect(ids).toEqual(["state-rosters-in-ml", "state-rosters-in-sk", "state-rosters-in-tn"]);
-    for (const a of stateRosters) expect(a).toMatchObject({ expansion: true, reviewNewIds: true, importTypes: ["html"], scraperSource: "STATE_PORTAL" });
+  it("every State has one adapter: 7 scraped (html imports, weekly), 24 manual (json imports, no schedule) (9.5 AC 1, 3; 9.6 AC 1, 2)", () => {
+    const ids = ADAPTERS.filter((a) => a.id.startsWith("state-rosters-")).map((a) => a.id);
+    expect(new Set(ids).size).toBe(31);
+    const manual = stateRosters.filter((a) => a.manualOnly).map((a) => a.id.slice(-2)).sort();
+    expect(manual).toEqual(["ap", "as", "br", "cg", "dl", "ga", "gj", "hp", "hr", "jh", "jk", "ka", "kl", "mh", "mn", "mp", "mz", "od", "pb", "rj", "ts", "uk", "up", "wb"]);
+    for (const a of stateRosters) {
+      expect(a).toMatchObject({ expansion: true, reviewNewIds: true, scraperSource: "STATE_PORTAL", importTypes: a.manualOnly ? ["json"] : ["html"] });
+    }
     expect(() => configSchema.parse({ ...STATE_CONFIGS[0], extra: 1 })).toThrow(); // strict: a typo in a config fails the suite
+    expect(() => configSchema.parse({ ...cfg("IN-KA"), row: "tr" })).toThrow(/manual config has no row/);
+    expect(() => configSchema.parse({ ...cfg("IN-SK"), firstLoad: undefined })).toThrow(/needs row, name and firstLoad/);
+  });
+
+  it("reads batch 1 (9.6): Nagaland's title in the portfolio cell, Tripura's two-line name cell, Arunachal without portfolios, Puducherry's lists", () => {
+    for (const [state, n, cm, pf] of [["IN-NL", 12, "Neiphiu Rio", 22], ["IN-TR", 12, "Manik Saha", 35], ["IN-AR", 12, "Pema Khandu", 0], ["IN-PY", 6, "N. Rangasamy", 45]] as const) {
+      const r = roster(state);
+      expect(r.rows).toHaveLength(n);
+      expect(r.rows.filter((x) => x.cm).map((x) => x.name)).toEqual([cm]);
+      expect(r.rows.flatMap((x) => x.portfolios)).toHaveLength(pf);
+      expect(r.rows.some((x) => /^(shri|smti?|hon|prof|dr)\b/i.test(x.name))).toBe(false);
+    }
+    expect(roster("IN-NL").rows[1]).toMatchObject({ name: "T.R Zeliang", cm: false, portfolios: ["Planning and Transformation", "National Highway"] }); // a Deputy CM title is not a portfolio
+    expect(roster("IN-NL").rows[0].portfolios).toEqual(["Finance", "Personnel and Administrative Reforms"]); // "Chief Minister" and the catch-all dropped
+    expect(roster("IN-TR").rows.flatMap((x) => x.portfolios)).toContain("Science, Technology & Environment"); // one <li>, commas kept
+    expect(roster("IN-TR").rows.map((x) => x.name)).not.toContain("Cabinet Ministers"); // the section row
+    expect(roster("IN-PY").rows[0].portfolios).toContain("Science, Technology and Environment");
+  });
+
+  it("a manual roster JSON gets the page's cleaning and checks (9.6 D-3)", () => {
+    const json = readFileSync(join(__dirname, "../__fixtures__/state-rosters/roster-import.json"), "utf8");
+    const r = parseRosterJson(cfg("IN-KA"), json);
+    expect(r).toMatchObject({ state: "IN-KA", oathDate: "2023-05-20" });
+    expect(r.rows.map((x) => [x.name, x.alias, x.cm])).toEqual([["Example Chief", undefined, true], ["A. Example Minister", undefined, false], ["Second Example", "Babu", false]]);
+    expect(r.rows[0].portfolios).toEqual(["Finance", "Cabinet Affairs, Department of Personnel and Administrative Reforms"]);
+    expect(r.rows[2].portfolios).toEqual(["Health and Family Welfare", "Medical Education"]);
+    expect(() => parseRosterJson(cfg("IN-WB"), json)).toThrow(/a roster of IN-KA/);
+    expect(() => parseRosterJson(cfg("IN-KA"), "{")).toThrow(/not JSON/);
+    expect(() => parseRosterJson(cfg("IN-KA"), JSON.stringify({ state: "IN-KA", rows: [{ name: "X", portfolios: [], phone: "1" }] }))).toThrow(/rows\.0/);
+    expect(() => parseRosterJson(cfg("IN-KA"), json.replace('"portfolios": ["Home"', '"cm": true, "portfolios": ["Home"'))).toThrow(/2 Chief Minister rows/);
+    expect(() => parseRosterJson(cfg("IN-DL"), JSON.stringify({ state: "IN-DL", rows: Array.from({ length: 8 }, (_, i) => ({ name: `Person ${"abcdefgh"[i]}`, cm: i === 0, portfolios: ["Home"] })) }))).toThrow(/8 rows, expected 1-7/);
+    const ka = stateRosters.find((a) => a.id === "state-rosters-in-ka")!;
+    expect(JSON.parse(ka.importBody!(json)).rows).toHaveLength(3);
+    expect(() => ka.importBody!("<html></html>")).toThrow(ImportInvalid);
   });
 
   it("an import is the saved page with the same parse; another page is refused", () => {
@@ -130,6 +168,47 @@ describe("parseRoster (pilot pages saved 2026-12-19)", () => {
     const [doc] = await sikkim.fetch();
     expect(get).toHaveBeenCalledWith(cfg("IN-SK").url, "text/html");
     expect(JSON.parse(doc.body).rows).toHaveLength(12);
+  });
+});
+
+describe("runAdapter with batch-1 and manual States (9.6)", () => {
+  it("Arunachal loads Tenures only, from the oath date", async () => {
+    seed("Pema Khandu", "IN-AR");
+    const ar = stateRosters.find((a) => a.id === "state-rosters-in-ar")!;
+    const run = { ...ar, fetch: async (): Promise<RawDoc[]> => [{ key: "roster", url: cfg("IN-AR").url, body: JSON.stringify({ ...roster("IN-AR"), stored: [String(++seq)] }), contentType: "application/json" }] };
+    await runAdapter(run, { now: TODAY });
+    for (const p of rows("changeProposal").filter((x) => x.status === "NEEDS_REVIEW" && x.entityType === "person")) await approve(p.id, "admin-1");
+    await runAdapter(run, { now: TODAY });
+    expect(openMinisters()).toHaveLength(11);
+    expect(openMinisters().every((t) => +(t.startDate as Date) === +d("2024-06-13"))).toBe(true);
+    expect(rows("portfolio")).toEqual([]);
+  });
+
+  it("a manual import starts at its oathDate and cites the document it came from", async () => {
+    seed("Example Chief", "IN-KA");
+    const ka = stateRosters.find((a) => a.id === "state-rosters-in-ka")!;
+    const body = ka.importBody!(readFileSync(join(__dirname, "../__fixtures__/state-rosters/roster-import.json"), "utf8"));
+    const gazette = "https://example.gov.in/gazette-2023-05-20.pdf";
+    let n = 0;
+    const run = { ...ka, fetch: async (): Promise<RawDoc[]> => [{ key: "roster", url: gazette, body: JSON.stringify({ ...JSON.parse(body), stored: [String(++n)] }), contentType: "application/json" }] };
+    await runAdapter(run, { now: TODAY });
+    for (const p of rows("changeProposal").filter((x) => x.status === "NEEDS_REVIEW" && x.entityType === "person")) await approve(p.id, "admin-1");
+    await runAdapter(run, { now: TODAY });
+    expect(openMinisters()).toHaveLength(2);
+    expect(openMinisters().every((t) => +(t.startDate as Date) === +d("2023-05-20"))).toBe(true);
+    expect(rows("changeProposal").every((p) => p.sourceUrl === gazette)).toBe(true);
+    expect(rows("portfolio").filter((p) => p.tenureId === "t-cm").map((p) => p.ministry)).toEqual(["Finance", "Cabinet Affairs, Department of Personnel and Administrative Reforms"]);
+  });
+
+  it("the CM's portfolios never start before the CM's own Tenure", async () => {
+    seed("Example Chief", "IN-KA");
+    rows("tenure").find((t) => t.id === "t-cm")!.startDate = d("2026-06-03"); // a CM sworn in after the council's oath date
+    const ka = stateRosters.find((a) => a.id === "state-rosters-in-ka")!;
+    const body = ka.importBody!(readFileSync(join(__dirname, "../__fixtures__/state-rosters/roster-import.json"), "utf8"));
+    await runAdapter({ ...ka, fetch: async (): Promise<RawDoc[]> => [{ key: "roster", url: cfg("IN-KA").url, body, contentType: "application/json" }] }, { now: TODAY });
+    const cmPf = rows("portfolio").filter((p) => p.tenureId === "t-cm");
+    expect(cmPf).toHaveLength(2);
+    expect(cmPf.every((p) => +(p.startDate as Date) === +d("2026-06-03"))).toBe(true);
   });
 });
 

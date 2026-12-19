@@ -1,0 +1,11 @@
+{
+  "state": "IN-GJ",
+  "stateName": "Gujarat",
+  "url": "https://gujaratindia.gov.in",
+  "publisher": "Government of Gujarat",
+  "manual": true,
+  "expect": [
+    1,
+    27
+  ]
+}

@@ -12,6 +12,7 @@ import { hashDoc } from "../fetch";
 import { proposalSchema } from "../contract";
 import { testAdapter } from "./test-adapter";
 import type { Proposal, SourceAdapter } from "../types";
+import { STATE_CONFIGS } from "../adapters/state-rosters";
 
 const prop = (after: Record<string, unknown> = { name: "A" }): Proposal => ({ entityType: "person", op: "update", matchKey: "k", after, sourceUrl: "https://example.org" });
 const adapter = (o: Partial<SourceAdapter> = {}): SourceAdapter => ({
@@ -128,9 +129,7 @@ describe("importAdapters", () => {
       { id: "hand-entry", importTypes: ["json"], needsKey: false, keyHint: null },
       { id: "sci-judgments", importTypes: ["html"], needsKey: true, keyHint: expect.stringContaining("date range") },
       { id: "union-ministers", importTypes: ["html"], needsKey: false, keyHint: null },
-      { id: "state-rosters-in-tn", importTypes: ["html"], needsKey: false, keyHint: null },
-      { id: "state-rosters-in-sk", importTypes: ["html"], needsKey: false, keyHint: null },
-      { id: "state-rosters-in-ml", importTypes: ["html"], needsKey: false, keyHint: null },
+      ...STATE_CONFIGS.map((c) => ({ id: `state-rosters-${c.state.toLowerCase()}`, importTypes: "manual" in c ? ["json"] : ["html"], needsKey: false, keyHint: null })),
     ]);
   });
 });

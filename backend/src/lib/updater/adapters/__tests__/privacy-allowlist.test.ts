@@ -107,7 +107,10 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
     const c = sr.configSchema.parse(raw);
     return [`state-rosters-${c.state.toLowerCase()}`, {
       docs: [{ key: "roster", url: c.url, contentType: "application/json",
-        body: JSON.stringify(sr.parseRoster(c, readFileSync(join(__dirname, `../__fixtures__/state-rosters/${c.state}-2026-12-19.html`), "utf8"))) }],
+        body: JSON.stringify(c.manual
+          // Story 9.6: a manual State's roster JSON (the shared fixture, re-labelled for each State)
+          ? sr.parseRosterJson(c, readFileSync(join(__dirname, "../__fixtures__/state-rosters/roster-import.json"), "utf8").replace('"IN-KA"', `"${c.state}"`))
+          : sr.parseRoster(c, readFileSync(join(__dirname, `../__fixtures__/state-rosters/${c.state}-2026-12-19.html`), "utf8"))) }],
       seed: { position: [{ id: "pos-cm", catalogueKey: `state.${c.state}.chief-minister` }, { id: "pos-min", catalogueKey: `state.${c.state}.minister` }] },
     }];
   })),

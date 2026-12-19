@@ -1,0 +1,11 @@
+{
+  "state": "IN-PB",
+  "stateName": "Punjab",
+  "url": "https://punjab.gov.in",
+  "publisher": "Government of Punjab",
+  "manual": true,
+  "expect": [
+    1,
+    18
+  ]
+}

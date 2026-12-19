@@ -1,0 +1,11 @@
+{
+  "state": "IN-WB",
+  "stateName": "West Bengal",
+  "url": "https://wb.gov.in/pdf/List_of_ministers_who_took_oath_on_01_June_2026.pdf",
+  "publisher": "Government of West Bengal",
+  "manual": true,
+  "expect": [
+    1,
+    44
+  ]
+}

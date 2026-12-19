@@ -1,0 +1,11 @@
+{
+  "state": "IN-UK",
+  "stateName": "Uttarakhand",
+  "url": "https://uk.gov.in",
+  "publisher": "Government of Uttarakhand",
+  "manual": true,
+  "expect": [
+    1,
+    12
+  ]
+}

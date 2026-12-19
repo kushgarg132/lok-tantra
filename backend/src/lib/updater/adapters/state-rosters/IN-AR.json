@@ -1,0 +1,11 @@
+{
+  "state": "IN-AR",
+  "stateName": "Arunachal Pradesh",
+  "url": "https://arunachalpradesh.gov.in/cabinet-minister.php",
+  "publisher": "Government of Arunachal Pradesh",
+  "row": "table tbody tr",
+  "name": ".minister-name",
+  "role": ".portfolio-info",
+  "expect": [6, 15],
+  "firstLoad": { "date": "2024-06-13", "note": "the Pema Khandu ministry took oath on 13 June 2024 (Governor's Secretariat press release 240613); the page lists no portfolios" }
+}

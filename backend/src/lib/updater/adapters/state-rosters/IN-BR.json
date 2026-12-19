@@ -1,0 +1,11 @@
+{
+  "state": "IN-BR",
+  "stateName": "Bihar",
+  "url": "https://state.bihar.gov.in",
+  "publisher": "Government of Bihar",
+  "manual": true,
+  "expect": [
+    1,
+    36
+  ]
+}

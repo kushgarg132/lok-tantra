@@ -1,0 +1,11 @@
+{
+  "state": "IN-CG",
+  "stateName": "Chhattisgarh",
+  "url": "https://cgstate.gov.in",
+  "publisher": "Government of Chhattisgarh",
+  "manual": true,
+  "expect": [
+    1,
+    14
+  ]
+}

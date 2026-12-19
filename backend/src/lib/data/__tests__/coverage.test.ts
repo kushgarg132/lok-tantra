@@ -112,6 +112,19 @@ describe("getCoverage", () => {
     expect(r.states).toEqual([{ layer: "PARLIAMENT", tier: "A", state: { code: null, name: "Name IN-RJ" }, positions: 1, vacant: 0, covered: 1, coverage: 1 }]);
   });
 
+  it("Story 9.6 AC 3: State Minister Coverage per State, Tier B, scoped to the State councils of ministers", async () => {
+    m.institution.mockResolvedValue({ id: "scm" });
+    const council = { id: "scm", establishedOn: null, abolishedOn: null };
+    m.positions.mockResolvedValue([
+      pos({ layer: "STATE", tier: "B", institution: council, jurisdiction: RJ, tenures: [ten(), ten()] }),
+      pos({ layer: "STATE", tier: "B", institution: council, jurisdiction: BR }),
+    ]);
+    m.suppressions.mockResolvedValue([]);
+    const r = (await getCoverage({ institution: "state-council-of-ministers" }, NOW))!;
+    expect(m.positions.mock.calls[0][0].where).toEqual({ institutionId: "scm" });
+    expect(r.states.map((x) => [x.state?.code, x.tier, x.positions, x.covered])).toEqual([["IN-BR", "B", 1, 0], ["IN-RJ", "B", 1, 1]]);
+  });
+
   it("narrows to one Institution and its seats; null when it is unknown", async () => {
     m.positions.mockResolvedValue([]); m.suppressions.mockResolvedValue([]);
     m.institution.mockResolvedValue({ id: "ls" });

@@ -1,0 +1,11 @@
+{
+  "state": "IN-HP",
+  "stateName": "Himachal Pradesh",
+  "url": "https://himachal.nic.in",
+  "publisher": "Government of Himachal Pradesh",
+  "manual": true,
+  "expect": [
+    1,
+    12
+  ]
+}

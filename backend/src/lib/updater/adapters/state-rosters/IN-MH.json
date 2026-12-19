@@ -1,0 +1,11 @@
+{
+  "state": "IN-MH",
+  "stateName": "Maharashtra",
+  "url": "https://www.maharashtra.gov.in",
+  "publisher": "Government of Maharashtra",
+  "manual": true,
+  "expect": [
+    1,
+    43
+  ]
+}

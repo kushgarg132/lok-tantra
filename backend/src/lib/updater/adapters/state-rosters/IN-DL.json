@@ -1,0 +1,11 @@
+{
+  "state": "IN-DL",
+  "stateName": "Delhi",
+  "url": "https://delhi.gov.in/council-of-ministers-office",
+  "publisher": "Government of the National Capital Territory of Delhi",
+  "manual": true,
+  "expect": [
+    1,
+    7
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "state": "IN-KA",
+  "oathDate": "2023-05-20",
+  "rows": [
+    { "name": "Shri Example Chief", "cm": true, "portfolios": ["Finance", "Cabinet Affairs, Department of Personnel and Administrative Reforms", "All portfolios not allocated to any other Minister"] },
+    { "name": "Smt. A. Example Minister", "portfolios": ["Home", "Science, Technology and Environment"] },
+    { "name": "Dr. Second Example (Babu)", "portfolios": ["Health and Family Welfare\nMedical Education"] }
+  ]
+}

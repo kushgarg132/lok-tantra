@@ -1,0 +1,11 @@
+{
+  "state": "IN-AS",
+  "stateName": "Assam",
+  "url": "https://assam.gov.in",
+  "publisher": "Government of Assam",
+  "manual": true,
+  "expect": [
+    1,
+    19
+  ]
+}

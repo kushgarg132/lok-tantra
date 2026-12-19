@@ -1,0 +1,11 @@
+{
+  "state": "IN-JK",
+  "stateName": "Jammu and Kashmir",
+  "url": "https://jk.gov.in",
+  "publisher": "Government of Jammu and Kashmir",
+  "manual": true,
+  "expect": [
+    1,
+    9
+  ]
+}

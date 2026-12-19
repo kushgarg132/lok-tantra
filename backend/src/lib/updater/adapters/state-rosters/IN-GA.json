@@ -1,0 +1,11 @@
+{
+  "state": "IN-GA",
+  "stateName": "Goa",
+  "url": "https://www.goa.gov.in",
+  "publisher": "Government of Goa",
+  "manual": true,
+  "expect": [
+    1,
+    12
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "state": "IN-JH",
+  "stateName": "Jharkhand",
+  "url": "https://www.jharkhand.gov.in",
+  "publisher": "Government of Jharkhand",
+  "manual": true,
+  "expect": [
+    1,
+    12
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "state": "IN-TS",
+  "stateName": "Telangana",
+  "url": "https://www.telangana.gov.in",
+  "publisher": "Government of Telangana",
+  "manual": true,
+  "expect": [
+    1,
+    18
+  ]
+}

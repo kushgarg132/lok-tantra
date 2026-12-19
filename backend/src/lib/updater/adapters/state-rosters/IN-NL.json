@@ -1,0 +1,12 @@
+{
+  "state": "IN-NL",
+  "stateName": "Nagaland",
+  "url": "https://nagaland.gov.in/ministers",
+  "publisher": "Government of Nagaland",
+  "row": "table tbody tr",
+  "name": "td:nth-child(2)",
+  "role": "td:nth-child(3)",
+  "portfolio": "td:nth-child(3)",
+  "expect": [6, 15],
+  "firstLoad": { "date": "2023-03-07", "note": "the fifth Neiphiu Rio ministry took oath on 7 March 2023 (ipr.nagaland.gov.in)" }
+}

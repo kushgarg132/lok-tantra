@@ -1,0 +1,11 @@
+{
+  "state": "IN-KA",
+  "stateName": "Karnataka",
+  "url": "https://www.karnataka.gov.in",
+  "publisher": "Government of Karnataka",
+  "manual": true,
+  "expect": [
+    1,
+    34
+  ]
+}

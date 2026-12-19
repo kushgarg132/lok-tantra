@@ -1,0 +1,11 @@
+{
+  "state": "IN-OD",
+  "stateName": "Odisha",
+  "url": "https://odisha.gov.in",
+  "publisher": "Government of Odisha",
+  "manual": true,
+  "expect": [
+    1,
+    22
+  ]
+}

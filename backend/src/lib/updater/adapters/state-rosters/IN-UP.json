@@ -1,0 +1,11 @@
+{
+  "state": "IN-UP",
+  "stateName": "Uttar Pradesh",
+  "url": "https://up.gov.in",
+  "publisher": "Government of Uttar Pradesh",
+  "manual": true,
+  "expect": [
+    1,
+    60
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "state": "IN-HR",
+  "stateName": "Haryana",
+  "url": "http://haryanaassembly.gov.in/WriteReadData/ExtraLinksInformation/Council_Ministers.htm",
+  "publisher": "Government of Haryana",
+  "manual": true,
+  "expect": [
+    1,
+    14
+  ]
+}
