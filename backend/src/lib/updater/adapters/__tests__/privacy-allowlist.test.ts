@@ -11,7 +11,7 @@ import { assertProposals, redactFreeText } from "../../contract";
 import { scanProposals } from "./privacy-allowlist";
 import { candidateUrl, pageOf, winnersOf } from "../myneta";
 import { actPageOf, listingOf } from "../india-code";
-import { sciJudgments } from "../sci-judgments";
+import { sciJudgments, stripCounsel } from "../sci-judgments";
 import * as prs from "../prs-bills";
 import type { Proposal, RawDoc } from "../../types";
 
@@ -79,7 +79,12 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
   // Story 5.11: hand-written listing whose advocate cell carries a phone and an email; the reduced doc drops it.
   "sci-judgments": {
     docs: [{ key: "judgments", url: "https://www.sci.gov.in/judgements-judgement-date/", contentType: "application/json",
-      body: sciJudgments.importBody!(readFileSync(join(__dirname, "../__fixtures__/sci-judgments/listing.html"), "utf8")) }],
+      body: sciJudgments.importBody!(readFileSync(join(__dirname, "../__fixtures__/sci-judgments/listing.html"), "utf8")) },
+    // A fetched doc: rows carry PDF text, which stripCounsel() and redactPII() clean before it is stored (review patch 1).
+    { key: "judgments", url: "https://www.sci.gov.in/judgements-judgement-date/", contentType: "application/json", body: JSON.stringify({ total: 1, rows: [{
+      diaryNo: "1/2026", caseNo: null, parties: "A vs UNION OF INDIA", judges: 5, dateDecided: "2026-12-01", citation: null, pdfUrl: "https://api.sci.gov.in/j.pdf",
+      text: stripCounsel("IN THE SUPREME COURT OF INDIA\nFor the Petitioner(s) Mr. X, Sr. Adv., Ph 98765 43210\nJ U D G M E N T\nMail raj@example.com. The reference is answered."),
+    }] }) }],
     seed: {},
   },
   // Story 5.8: a saved PRS bill page, reduced as fetch() does; its description goes only into the AI request.

@@ -85,6 +85,21 @@ async function readCapped(res: Response, max: number): Promise<string> {
   return Buffer.concat(chunks).subarray(0, max).toString("utf8");
 }
 
+/** The whole body, or null (download stopped) once it passes `max` bytes. */
+async function readBytesCapped(res: Response, max: number): Promise<Uint8Array | null> {
+  const reader = res.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return new Uint8Array(Buffer.concat(chunks));
+    n += value.length;
+    if (n > max) { await reader.cancel().catch(() => {}); return null; }
+    chunks.push(value);
+  }
+}
+
 /** Longest-match Allow/Disallow for our token, else `*`; only the directives we honour. */
 export function parseRobots(text: string): Pick<Robots, "rules" | "delayMs"> {
   const groups: { agents: string[]; rules: Robots["rules"]; delay: number }[] = [];
@@ -184,9 +199,9 @@ export async function httpGet(url: string, accept = "*/*", binary = false): Prom
     throw Object.assign(new Error(`GET ${url} failed: HTTP ${res.status}${retryAfterSec !== undefined ? ` (retry-after ${retryAfterSec}s)` : ""}`), { httpStatus: res.status, retryAfterSec });
   }
   if (Number(res.headers.get("content-length") ?? 0) > MAX_BYTES) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);
-  if (binary) { // a PDF (Story 5.11): bytes, body ""
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (bytes.length > MAX_BYTES) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);
+  if (binary) { // a PDF (Story 5.11): bytes, body ""; the cap holds while streaming, also without Content-Length
+    const bytes = await readBytesCapped(res, MAX_BYTES);
+    if (!bytes) throw new Error(`GET ${url}: body over ${MAX_BYTES} bytes`);
     return { key: url, url, body: "", bytes, contentType: res.headers.get("content-type") ?? "", status: res.status };
   }
   const body = await res.text();

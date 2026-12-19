@@ -26,3 +26,20 @@ export async function getCourtByName(name: string) {
   }));
   return court && { ...court, cases: withSuppression(s, "LandmarkCase", court.cases) };
 }
+
+/**
+ * Story 5.11 (AC 6): source link and last-updated date of each given case, from its latest DataProvenance row (cases the
+ * updater wrote; seeded ones have none). Only http(s) links. The caller passes ids it already filtered for suppression.
+ */
+export async function getCaseSources(ids: string[]): Promise<Map<string, { url: string; updatedAt: string }>> {
+  const source = new Map<string, { url: string; updatedAt: string }>();
+  if (!ids.length) return source;
+  const prov = await prisma.dataProvenance.findMany({
+    where: { entityType: "case", entityId: { in: ids } }, select: { entityId: true, fetchedAt: true, rawData: true }, orderBy: { fetchedAt: "desc" },
+  });
+  for (const p of prov) {
+    const url = (p.rawData as { sourceUrl?: unknown } | null)?.sourceUrl;
+    if (!source.has(p.entityId) && typeof url === "string" && /^https?:\/\//i.test(url)) source.set(p.entityId, { url, updatedAt: p.fetchedAt.toISOString() });
+  }
+  return source;
+}

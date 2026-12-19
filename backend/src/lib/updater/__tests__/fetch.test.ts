@@ -84,6 +84,15 @@ describe("httpGet binary (Story 5.11)", () => {
     expect(r).toMatchObject({ body: "", contentType: "application/pdf", status: 200 });
     expect(Array.from(r.bytes!)).toEqual([0x25, 0x50, 0x44, 0x46]);
   });
+
+  it("stops a download past 20 MB while streaming, also without Content-Length", async () => {
+    let sent = 0;
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream<Uint8Array>({ pull(c) { if (sent++ < 25) c.enqueue(chunk); else c.close(); } });
+    vi.stubGlobal("fetch", async (url: string) => url.endsWith("/robots.txt") ? new Response("", { status: 404 }) : new Response(body, { status: 200 }));
+    await expect(httpGet("https://a.test/big.pdf", "application/pdf", true)).rejects.toThrow(/over/);
+    expect(sent).toBeLessThan(25); // cancelled before the end
+  });
 });
 
 describe("httpGet review fixes", () => {

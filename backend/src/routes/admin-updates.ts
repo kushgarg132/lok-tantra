@@ -73,7 +73,7 @@ export const adminUpdatesRoutes: FastifyPluginAsyncZod = async (app) => {
     schema: {
       params: z.object({ id: Id }),
       body: z.object({
-        after: z.record(z.string().max(100), z.union([z.string().max(2000), z.boolean(), z.null()])).optional(),
+        after: z.record(z.string().max(100), z.union([z.string().max(2000), z.boolean(), z.number().finite(), z.null()])).optional(),
         note:  Note,
         afterHash:    z.string().max(64).optional(), // what the reviewer saw (Story 5.7)
         allowPending: z.boolean().optional(),        // approve although the AI field is still pending

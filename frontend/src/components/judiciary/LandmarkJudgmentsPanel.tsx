@@ -4,6 +4,9 @@ import { useState, useMemo } from "react";
 import type { CaseDB } from "./JudiciaryDashboard";
 import { formatDate, safeHref } from "@/components/coverage/format";
 
+/** The link text: the host, or the address itself when it does not parse (never a crash). */
+const hostOf = (url: string) => { try { return new URL(url).hostname; } catch { return url; } };
+
 type YearRange = "all" | "pre1990" | "1990s" | "2000s" | "2010s";
 
 interface Props { cases: CaseDB[] }
@@ -112,7 +115,7 @@ export function LandmarkJudgmentsPanel({ cases }: Props) {
               {/* Outside the button: a link cannot sit inside one (Story 5.11, AC 6). */}
               {c.source && (
                 <p className="mt-1 px-1 text-xs text-slate-500 dark:text-slate-400">
-                  Source: <a href={safeHref(c.source.url)} className="underline" target="_blank" rel="noopener noreferrer">{new URL(c.source.url).hostname}</a>
+                  Source: <a href={safeHref(c.source.url)} className="underline" target="_blank" rel="noopener noreferrer">{hostOf(c.source.url)}</a>
                   {" · "}Last updated: {formatDate(c.source.updatedAt)}
                 </p>
               )}

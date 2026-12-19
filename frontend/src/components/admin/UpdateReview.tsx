@@ -25,12 +25,13 @@ const CHECK_LABELS: Record<string, string> = {
   assets_invalid: "Assets data invalid", cases_invalid: "Criminal cases data invalid", after_invalid: "Unreadable source record",
   op_not_allowed: "Operation not allowed", apply_failed: "Could not apply (reason in the note)",
   ai_review: "AI output: check it against the source",
+  bench_below_five: "Bench under 5 judges", date_future: "Decision date in the future", year_mismatch: "Year differs from the decision date",
 };
 /** A candidate pick of a person create: nothing was created, so there is nothing to undo. */
 const MATCHED_NOTE = "matched to existing person";
 
 type View = "review" | "applied";
-type Edits = Record<string, string | boolean | null>;
+type Edits = Record<string, string | boolean | number | null>;
 
 const show = (v: unknown) => (v === undefined ? "" : v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
 const errorText = (e: unknown) => {
@@ -72,8 +73,10 @@ export function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: Vie
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState<Edits>({});
-  // Same rule as the API: text, boolean or empty values only (numbers and objects are not editable here).
-  const editable = Object.entries(p.after).filter(([k, v]) => !LOCKED.has(k) && (v === null || typeof v === "string" || typeof v === "boolean"));
+  // Same rule as the API: text, number, boolean or empty values only (objects are not editable here).
+  const editable = Object.entries(p.after).filter(([k, v]) => !LOCKED.has(k) && (v === null || typeof v === "string" || typeof v === "number" || typeof v === "boolean"));
+  // Story 5.11: a bench size or decision date the model read from the judgment.
+  const aiJudgment = p.aiGenerated && !!p.aiInput?.some((r) => r.kind === "judgment" && r.done && !r.gaveUp);
   const matched = p.op === "create" && !!p.reviewNote?.startsWith(MATCHED_NOTE);
 
   async function run(fn: () => Promise<unknown>) {
@@ -99,6 +102,7 @@ export function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: Vie
         <span className="text-slate-500">{p.source}</span>
         <span className="font-mono text-slate-600 truncate max-w-[16rem]" title={p.matchKey}>{p.matchKey}</span>
         {p.aiGenerated && <span className="px-1.5 py-0.5 rounded-sm border border-violet-700 bg-violet-950/40 text-violet-300">AI-generated</span>}
+        {aiJudgment && <span className="px-1.5 py-0.5 rounded-sm border border-amber-700 bg-amber-950/40 text-amber-300">Bench or date read by AI: check the PDF</span>}
         {p.aiPending && <span className="px-1.5 py-0.5 rounded-sm border border-violet-800 bg-slate-900 text-violet-300">AI summary pending</span>}
         <span className="ml-auto text-slate-500">
           {view === "applied" && p.appliedAt ? `applied ${new Date(p.appliedAt).toLocaleString()}` : new Date(p.createdAt).toLocaleString()}
@@ -156,7 +160,9 @@ export function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: Vie
             ) : (
               <label key={k} className="text-xs text-slate-400 space-y-1">
                 <span className="font-mono">{k}</span>
-                <input value={cur === null ? "" : String(cur)} onChange={(e) => setEdits({ ...edits, [k]: e.target.value === "" ? null : e.target.value })}
+                <input value={cur === null ? "" : String(cur)} inputMode={typeof v === "number" ? "numeric" : undefined}
+                  // A number field sends a number when the text is one (the API refuses anything else for it).
+                  onChange={(e) => { const t = e.target.value; setEdits({ ...edits, [k]: t === "" ? null : typeof v === "number" && t.trim() !== "" && Number.isFinite(Number(t)) ? Number(t) : t }); }}
                   className="w-full bg-slate-800 border border-slate-700 text-slate-200 rounded-sm px-2 py-1" />
               </label>
             );
