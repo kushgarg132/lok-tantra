@@ -317,4 +317,9 @@ describe("openReviewCount", () => {
     seed({ changeProposal: [proposal("c1"), proposal("c2", { failedChecks: [] }), proposal("c3", { status: "REJECTED" })] });
     expect(await openReviewCount()).toBe(2);
   });
+
+  it("leaves out rows waiting for a person or a Tenure: they clear on the next run (Story 9.5 review)", async () => {
+    seed({ changeProposal: [proposal("c1"), proposal("c2", { failedChecks: ["person_pending"] }), proposal("c3", { failedChecks: ["tenure_pending"] })] });
+    expect(await openReviewCount()).toBe(1);
+  });
 });

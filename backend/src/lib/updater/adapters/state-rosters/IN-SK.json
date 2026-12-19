@@ -3,7 +3,7 @@
   "stateName": "Sikkim",
   "url": "https://www.sikkim.gov.in/mygovernment/whos-who/council-of-ministers",
   "publisher": "Government of Sikkim",
-  "row": "table tr",
+  "row": "table:has(th:contains(\"Departments\")) tr",
   "name": "td:nth-child(1)",
   "role": "td:nth-child(2)",
   "portfolio": "td:nth-child(4)",

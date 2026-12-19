@@ -330,7 +330,10 @@ export async function rejectRun(runId: string, reviewer: string, note?: string) 
 
 /** Items waiting in the Review Queue, for the expansion pause (CV-NFR-14, Story 8.8). */
 // Error reports are left out: a burst of public reports must not pause the feeds (Story 13.4).
-export const openReviewCount = () => prisma.changeProposal.count({ where: { ...OPEN, NOT: { kind: "error_report" } } });
+// Rows waiting for a person or a Tenure to be approved are not human work: they clear on the next run (Story 9.5 review).
+export const openReviewCount = () => prisma.changeProposal.count({
+  where: { ...OPEN, NOT: { OR: [{ kind: "error_report" }, { failedChecks: { hasSome: ["person_pending", "tenure_pending"] } }] } },
+});
 
 /** One open `updater.review-stale` alert while any review item is older than 7 days; resolved once none is. */
 export async function raiseReviewAlerts(now = new Date()) {

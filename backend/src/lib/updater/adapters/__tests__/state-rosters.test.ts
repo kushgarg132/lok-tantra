@@ -13,7 +13,7 @@ vi.mock("../../fetch", async (orig) => ({ ...(await orig<typeof import("../../fe
 import { STATE_CONFIGS, configSchema, parseRoster, splitPortfolios, stateRosters, type Roster, type RosterConfig } from "../state-rosters";
 import { ADAPTERS } from "../index";
 import { runAdapter } from "../../run";
-import { approve } from "../../review";
+import { approve, reject } from "../../review";
 import { ImportInvalid } from "../../contract";
 import type { RawDoc } from "../../types";
 
@@ -79,6 +79,38 @@ describe("parseRoster (pilot pages saved 2026-12-19)", () => {
 
   it("splits portfolios on commas, semicolons and line ends outside parentheses", () => {
     expect(splitPortfolios("Home (Police), Finance; Power\nRoads.")).toEqual(["Home (Police)", "Finance", "Power", "Roads"]);
+    expect(splitPortfolios("Home (Police, Finance, Power")).toEqual(["Home Police", "Finance", "Power"]); // an unclosed "(" does not swallow the rest
+    expect(splitPortfolios("Finance, Finance")).toEqual(["Finance"]);
+  });
+
+  it("keeps a soft-wrapped TN portfolio whole and drops catch-all lines (review 2026-12-19)", () => {
+    const all = roster("IN-TN").rows.flatMap((r) => r.portfolios);
+    expect(all).toContain("Prisons and Prevention of Corruption");
+    expect(all.filter((p) => /^(Corruption|Development|Small)$|\b(of|and)$/i.test(p))).toEqual([]);
+    expect(roster("IN-ML").rows.flatMap((r) => r.portfolios).some((p) => /not allotted/i.test(p))).toBe(false);
+  });
+
+  it("strips titles only, never the start of a name; a bare title, a contact line or a page with no portfolios is caught", () => {
+    const one = (name: string) => {
+      const html = page("IN-SK").replace(/SHRI TSHERING THENDUP BHUTIA/i, name);
+      return parseRoster(cfg("IN-SK"), html).rows[2];
+    };
+    expect(one("Shrikant Rai").name).toBe("Shrikant Rai");
+    expect(one("Shrimati Mrinal Rai").name).toBe("Mrinal Rai");
+    expect(one("Mrs Agatha Rai").name).toBe("Agatha Rai");
+    expect(one("Hon\u2019ble Shri Dronacharya Rai").name).toBe("Dronacharya Rai");
+    expect(one("Thirumathi Geetha Rai (Retd.)")).toEqual(expect.objectContaining({ name: "Geetha Rai" }));
+    expect(one("Thirumathi Geetha Rai (Retd.)").alias).toBeUndefined();
+    const contact = parseRoster(cfg("IN-SK"), page("IN-SK").replace("Finance Department", "Finance Department<br>Phone: 03592-202 345<br>cm@sikkim.gov.in"));
+    expect(contact.rows[0].portfolios.filter((p) => /phone|@/i.test(p))).toEqual([]); // D-7: contact data is never stored
+    expect(parseRoster(cfg("IN-SK"), page("IN-SK").replace(/SHRI TSHERING THENDUP BHUTIA/i, "Shri")).rows).toHaveLength(11); // a bare title is no person
+    const noPf = page("IN-SK").replace(/(<tr[^>]*>(?:(?!<\/tr>)[\s\S])*?<td[^>]*>(?:(?!<\/td>)[\s\S])*<\/td>\s*<td[^>]*>(?:(?!<\/td>)[\s\S])*<\/td>\s*<td[^>]*>(?:(?!<\/td>)[\s\S])*<\/td>\s*<td[^>]*>)(?:(?!<\/td>)[\s\S])*/g, "$1");
+    expect(() => parseRoster(cfg("IN-SK"), noPf)).toThrow(/no row has a portfolio/);
+  });
+
+  it("two ministers who differ only by initials are two people", () => {
+    const r = parseRoster(cfg("IN-SK"), page("IN-SK").replace(/SHRI TSHERING THENDUP BHUTIA/i, "R. Kumar").replace(/SHRI BHIM HANG LIMBOO/i, "S. Kumar"));
+    expect(r.rows.map((x) => x.name)).toEqual(expect.arrayContaining(["R. Kumar", "S. Kumar"]));
   });
 
   it("every pilot is an expansion adapter with a weekly schedule and html imports (AC 1, 3)", () => {
@@ -109,6 +141,10 @@ describe("runAdapter with state-rosters-in-sk", () => {
     expect(people).toHaveLength(11);
     expect(people.every((p) => p.status === "NEEDS_REVIEW" && (p.failedChecks as string[]).includes("new_mapping"))).toBe(true);
     expect(openMinisters()).toEqual([]);
+    // Their Tenures wait for the person (RuleContext.newIdsWait), not FAILED as unresolved.
+    const tenures = rows("changeProposal").filter((p) => p.entityType === "tenure");
+    expect(tenures).toHaveLength(11);
+    expect(tenures.every((p) => p.status === "NEEDS_REVIEW" && (p.failedChecks as string[]).includes("person_pending"))).toBe(true);
     // The CM's portfolios go straight onto the stored CM Tenure.
     expect(rows("portfolio").filter((p) => p.tenureId === "t-cm").map((p) => p.ministry)).toEqual(roster("IN-SK").rows[0].portfolios);
 
@@ -116,6 +152,8 @@ describe("runAdapter with state-rosters-in-sk", () => {
     expect(openMinisters()).toHaveLength(11);
     expect(openMinisters().every((t) => +(t.startDate as Date) === +d("2024-06-10") && t.startDateApproximate === true)).toBe(true);
     expect(rows("portfolio").filter((p) => p.endDate === null)).toHaveLength(39);
+    // Minister portfolios start on the oath date too, though the CM's landed in run 1.
+    expect(rows("portfolio").filter((p) => p.tenureId !== "t-cm").every((p) => +(p.startDate as Date) === +d("2024-06-10"))).toBe(true);
     expect(rows("person").map((p) => p.name)).toContain("Puran Kumar Gurung");
     expect(rows("changeProposal").filter((p) => p.status === "FAILED" && !String(p.reviewNote).startsWith("superseded"))).toEqual([]);
   });
@@ -147,6 +185,26 @@ describe("runAdapter with state-rosters-in-sk", () => {
     await runAdapter(withRoster(r), { now: TODAY });
     expect(rows("changeProposal").filter((p) => p.op === "close" && p.status !== "FAILED")).toEqual([]);
     expect(openMinisters()).toHaveLength(11);
+  });
+
+  it("a rejected new person stops blocking closes: departed ministers close (review decision 2026-12-19)", async () => {
+    await load();
+    const r = roster("IN-SK");
+    r.rows[1].name = `${r.rows[1].name}a`; // a typo on the page
+    const gone = r.rows.splice(2, 1)[0];
+    await runAdapter(withRoster(r), { now: TODAY });
+    const typo = rows("changeProposal").find((p) => p.status === "NEEDS_REVIEW" && p.entityType === "person")!;
+    await reject(typo.id, "admin-1");
+    await runAdapter(withRoster(r), { now: TODAY });
+    const by = (name: string) => rows("person").find((p) => p.name === name)!.id;
+    // The close is proposed again (held here by the close ratio, as any batch of closes would be).
+    const goneTenure = rows("tenure").find((t) => t.personId === by(gone.name))!;
+    expect(rows("changeProposal").filter((p) => p.matchKey === `state-rosters-in-sk:end:${goneTenure.id}` && p.status !== "FAILED")).toHaveLength(1);
+  });
+
+  it("another CM with the same surname fails the run", async () => {
+    seed("Pawan Tamang");
+    await expect(runAdapter(withRoster(roster("IN-SK")), { now: TODAY })).rejects.toThrow(/update the CM first/);
   });
 
   it("a CM row naming someone other than the stored CM fails the run instead of filing portfolios under the wrong person", async () => {

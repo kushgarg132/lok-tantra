@@ -3,8 +3,9 @@ import * as cheerio from "cheerio";
 import { z } from "zod";
 import { ImportInvalid, aliasSchema, proposalSchema } from "../contract";
 import { httpGet } from "../fetch";
+import { normalizeName } from "../match";
 import type { PersonHint, Proposal, RawDoc, SourceAdapter } from "../types";
-import { matchKey, nameKey, portfolioLine } from "./union-ministers";
+import { matchKey, portfolioLine } from "./union-ministers";
 import IN_ML from "./state-rosters/IN-ML.json";
 import IN_SK from "./state-rosters/IN-SK.json";
 import IN_TN from "./state-rosters/IN-TN.json";
@@ -13,7 +14,8 @@ import IN_TN from "./state-rosters/IN-TN.json";
 // minister has one Tenure on `state.<IN-xx>.minister` (multi-holder) and each portfolio is a Portfolio row on it, as the Union
 // ministers (9.4). The CM's Tenure is wikidata-offices'; the CM row only adds Portfolio rows to it. The pages carry no dates.
 
-export const SYSTEM = "state-roster";
+/** One id system per State (review 2026-12-19): a person may be a minister in two States, one id each. */
+export const systemOf = (state: string) => `state-roster-${state.toLowerCase()}`;
 
 export const configSchema = z.object({
   state: z.string().regex(/^IN-[A-Z]{2}$/),
@@ -38,10 +40,14 @@ export interface RosterRow { cm: boolean; name: string; alias?: string; portfoli
 export interface Roster { state: string; rows: RosterRow[]; stored?: string[] }
 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
-const HONORIFIC = /^((Shri|Smt|Shrimati|Sushri|Kumari|Thiru|Thirumathi|Tmt|Selvi|Dr|Prof|Mr|Mrs|Ms|Hon'?ble)\.?\s*|\((Dr|Prof)\.?\)\s*)+/i;
-const CM = /^(hon'?ble\s+|honourable\s+)?chief minister\b/i;
+// A title needs a dot or a space after it, longest first: "Shrikant" and "Shrimati X" keep their letters (review 2026-12-19).
+const HONORIFIC = /^((Shrimati|Shri|Smt|Sushri|Kumari|Thirumathi|Thiru|Tmt|Selvi|Dr|Prof|Mrs|Mr|Ms|Hon['\u2019]?ble|Honourable)(\.\s*|\s+)|\((Dr|Prof)\.?\)\s*)+/i;
+const CM = /^(hon['\u2019]?ble\s+|honourable\s+)?chief minister\b/i;
+/** Lines that are not portfolios: a title, a catch-all, or anything shaped like contact data (never stored, D-7). */
+const NOT_PORTFOLIO = /^(hon['\u2019]?ble\s+)?(deputy\s+)?chief minister$|^minister$|not (allotted|allocated)|any other (portfolio|department|minister)/i;
+const CONTACT = /@|\d[\d\s()/+-]{5,}\d|\b(phone|tel|fax|e-?mail|mobile|address)\b/i;
 
-/** Portfolios split on commas and line ends outside parentheses ("Public Works (Buildings, Highways and Minor Ports), Sports"). */
+/** Portfolios split on commas, semicolons and line ends outside parentheses ("Public Works (Buildings, Highways and Minor Ports), Sports"). */
 export function splitPortfolios(text: string): string[] {
   const out: string[] = [];
   let depth = 0, cur = "";
@@ -52,38 +58,54 @@ export function splitPortfolios(text: string): string[] {
     cur += ch;
   }
   out.push(cur);
-  return out.map(portfolioLine).filter(Boolean);
+  if (depth > 0) return splitPortfolios(text.replace(/[()]/g, " ")); // an unclosed "(": split as if it were not there
+  return Array.from(new Set(out.map(portfolioLine).filter(Boolean)));
 }
 
-/** "SHRI PREM SINGH TAMANG (GOLAY)" -> name "Prem Singh Tamang", alias "Golay". */
+/** "SHRI PREM SINGH TAMANG (GOLAY)" -> name "Prem Singh Tamang", alias "Golay". Only a one-word nickname is an alias. */
 function cleanName(raw: string): { name: string; alias?: string } {
   let s = flat(raw).replace(HONORIFIC, "");
   const nick = /\s*\(([^)]+)\)\s*$/.exec(s);
   if (nick) s = s.slice(0, nick.index);
+  if (HONORIFIC.test(`${s} `)) s = ""; // the cell held a title only
   const title = (w: string) => (s === s.toUpperCase() ? w.toLowerCase().replace(/(^|[\s.-])[a-z]/g, (m) => m.toUpperCase()) : w);
-  return { name: title(flat(s)), ...(nick ? { alias: title(flat(nick[1])) } : {}) };
+  const alias = nick && /^[A-Za-z]+$/.test(nick[1].trim()) && !/^(retd|mla|mp|ex)$/i.test(nick[1].trim()) ? title(nick[1].trim()) : undefined;
+  return { name: title(flat(s)), ...(alias ? { alias } : {}) };
 }
 
-/** The roster from a page's HTML. Throws on a page without rows, a count outside `expect`, no CM row or two rows with one key. */
+/** The State's id key for a name: spaces dropped, initials kept ("P. Ramesh" is not "K. Ramesh"; review 2026-12-19). */
+export const rosterKey = matchKey;
+
+/** The roster from a page's HTML. Throws on a page without rows or portfolios, a count outside `expect`, no CM row or two rows with one key. */
 export function parseRoster(c: RosterConfig, html: string): Roster {
   const $ = cheerio.load(html);
-  const text = (el: cheerio.Cheerio<never>) => el.toArray().map((e) => $(e).text()).join("\n");
+  /**
+   * Text of the outermost matches, one line per element or <br>; whitespace inside a line is collapsed, so a soft wrap in the
+   * source ("Prevention of\nCorruption") stays one line (review 2026-12-19).
+   */
+  const lines = (els: ReturnType<typeof $>) => {
+    const all = els.toArray();
+    const set = new Set(all);
+    return all.filter((e) => !$(e).parents().toArray().some((a) => set.has(a))).map((e) => {
+      $(e).find("br").replaceWith("\u0001");
+      return $(e).text().split("\u0001").map(flat).filter(Boolean).join("\n");
+    }).join("\n");
+  };
   const rows: RosterRow[] = [];
   for (const el of $(c.row).toArray()) {
-    const r = $(el) as cheerio.Cheerio<never>;
-    const rawName = flat(text(r.find(c.name).first() as cheerio.Cheerio<never>));
-    if (!rawName) continue; // a header row
-    const role = flat(text(r.find(c.role).first() as cheerio.Cheerio<never>));
-    // A title line such as "Deputy Chief Minister" or "Minister for ..." is not a portfolio.
-    const portfolios = splitPortfolios(text(r.find(c.portfolio) as cheerio.Cheerio<never>))
-      .filter((p) => !/^(hon'?ble\s+)?(deputy\s+)?chief minister$|^minister$/i.test(p));
-    const { name, alias } = cleanName(rawName);
-    rows.push({ cm: CM.test(role) || CM.test(portfolioLine(rawName)), name, ...(alias ? { alias } : {}), portfolios });
+    const r = $(el);
+    const { name, alias } = cleanName(lines(r.find(c.name).first()));
+    if (!name) continue; // a header row, or a title without a name
+    const role = flat(lines(r.find(c.role).first()));
+    const portfolios = splitPortfolios(lines(r.find(c.portfolio))).filter((p) => !NOT_PORTFOLIO.test(p) && !CONTACT.test(p));
+    rows.push({ cm: CM.test(role) || CM.test(name), name, ...(alias ? { alias } : {}), portfolios });
   }
   const tag = `state-rosters ${c.state}`;
   if (rows.length < c.expect[0] || rows.length > c.expect[1]) throw new Error(`${tag}: ${rows.length} rows, expected ${c.expect[0]}-${c.expect[1]}`);
   if (rows.filter((r) => r.cm).length !== 1) throw new Error(`${tag}: ${rows.filter((r) => r.cm).length} Chief Minister rows`);
-  const keys = rows.map((r) => nameKey(r.name));
+  // A portfolio selector that stopped matching would close every portfolio of the State.
+  if (!rows.some((r) => r.portfolios.length)) throw new Error(`${tag}: no row has a portfolio`);
+  const keys = rows.map((r) => rosterKey(r.name));
   const twice = keys.find((k, i) => keys.indexOf(k) !== i);
   if (twice) throw new Error(`${tag}: two rows share the name key ${twice}`); // the key is the person's id
   return { state: c.state, rows };
@@ -93,20 +115,22 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 /** The stored side for one State, read only (flat queries). */
 async function stored(c: RosterConfig, id: string) {
+  const system = systemOf(c.state);
   const keys = { minister: `state.${c.state}.minister`, cm: `state.${c.state}.chief-minister` };
   const positions = await prisma.position.findMany({ where: { catalogueKey: { in: Object.values(keys) } }, select: { id: true, catalogueKey: true } });
   const pos = { minister: positions.find((p) => p.catalogueKey === keys.minister)?.id, cm: positions.find((p) => p.catalogueKey === keys.cm)?.id };
   if (!pos.minister || !pos.cm) throw new Error(`${id}: Office ${keys.minister} or ${keys.cm} missing: run prisma/seed-offices.ts first`);
-  const [source, waiting, mapped, open] = await Promise.all([
+  const [source, waiting, rejected, mapped, open] = await Promise.all([
     prisma.source.findUnique({ where: { name: id }, select: { id: true } }),
     prisma.changeProposal.findMany({ where: { source: id, status: "NEEDS_REVIEW", op: { in: ["create", "close"] } }, select: { matchKey: true, op: true, after: true } }),
-    prisma.externalId.findMany({ where: { system: SYSTEM, entityType: "person" }, select: { value: true, entityId: true } }),
+    prisma.changeProposal.findMany({ where: { source: id, status: "REJECTED", entityType: "person" }, select: { matchKey: true } }),
+    prisma.externalId.findMany({ where: { system, entityType: "person" }, select: { value: true, entityId: true } }),
     prisma.tenure.findMany({ where: { positionId: { in: [pos.minister, pos.cm] }, endDate: null }, select: { id: true, personId: true, positionId: true } }),
   ]);
   const [mine, ownTenures] = source
     ? await Promise.all([
       prisma.portfolio.findMany({ where: { sourceId: source.id }, select: { id: true, tenureId: true, ministry: true, endDate: true } }),
-      prisma.tenure.findMany({ where: { sourceId: source.id }, select: { id: true } }),
+      prisma.tenure.findMany({ where: { sourceId: source.id, positionId: pos.minister }, select: { id: true } }),
     ])
     : [[], []];
   const pfTenures = mine.length ? await prisma.tenure.findMany({ where: { id: { in: Array.from(new Set(mine.map((p) => p.tenureId))) } }, select: { id: true, personId: true, positionId: true, endDate: true } }) : [];
@@ -129,20 +153,23 @@ async function stored(c: RosterConfig, id: string) {
   const cmTenure = open.find((t) => t.positionId === pos.cm);
   return {
     pos: pos as { minister: string; cm: string },
-    mapped: new Map(mapped.filter((m) => m.value.startsWith(`${c.state}:`)).map((m) => [m.value.slice(c.state.length + 1), m.entityId])),
+    mapped: new Map(mapped.map((m) => [m.value, m.entityId])),
+    /** Rows whose person a reviewer rejected: not loaded, and they no longer stop closes (review decision 2026-12-19). */
+    rejected: new Set(rejected.map((r) => r.matchKey)),
     open: open.filter((t) => t.positionId === pos.minister).map((t) => ({ ...t, name: nameOf(t.personId) })),
-    cm: cmTenure ? { personId: cmTenure.personId, name: nameOf(cmTenure.personId) } : null,
+    cm: cmTenure ? { tenureId: cmTenure.id, personId: cmTenure.personId, name: nameOf(cmTenure.personId) } : null,
     holders,
     portfolios: mine.filter((p) => !p.endDate).flatMap((p) => { const t = tenureOf.get(p.tenureId); return t && !t.endDate ? [{ ...p, personId: t.personId, positionId: t.positionId }] : []; }),
     /** Open rows on a Tenure that has ended (the CM's, closed by wikidata-offices): they end with it. */
     orphans: mine.filter((p) => !p.endDate).flatMap((p) => { const t = tenureOf.get(p.tenureId); return t?.endDate ? [{ ...p, tenureEnd: ymd(t.endDate) }] : []; }),
-    first: ownTenures.length === 0 && mine.length === 0,
+    // Minister Tenures only: the CM's portfolios land in run 1, before any minister is approved.
+    first: ownTenures.length === 0,
     waiting: new Map(waiting.filter((w) => w.op === "create").map((w) => [w.matchKey, String((w.after as { startDate?: unknown }).startDate)] as const)),
     waitingEnd: new Map(waiting.filter((w) => w.op === "close").map((w) => [w.matchKey, String((w.after as { endDate?: unknown }).endDate)] as const)),
   };
 }
 
-const ref = z.object({ system: z.literal(SYSTEM), value: z.string() }).strict();
+const ref = z.object({ system: z.string().regex(/^state-roster-in-[a-z]{2}$/), value: z.string() }).strict();
 const who = { personId: z.string().optional(), personRef: ref.optional() };
 const schema = z.union([
   proposalSchema("person", "create", z.object({ name: z.string(), aliases: z.array(aliasSchema).optional() }).strict(), true),
@@ -172,31 +199,34 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
 
     // The CM's portfolios go on the stored CM Tenure; a different name on the page means one of the two sources is behind.
     const cmRow = roster.rows.find((r) => r.cm)!;
-    const surname = (n: string) => matchKey(n.split(/\s+/).at(-1) ?? "");
-    if (db.cm && surname(db.cm.name) !== surname(cmRow.name) && (!cmRow.alias || surname(db.cm.name) !== surname(cmRow.alias))) {
+    // First and last full words agree ("Conrad Kongkal Sangma" = "Conrad Sangma"; not "Mukul Sangma"; review 2026-12-19).
+    const ends = (n: string) => { const w = normalizeName(n).split(" ").filter((x) => x.length > 1); return `${w[0] ?? ""}|${w.at(-1) ?? ""}`; };
+    if (db.cm && ends(db.cm.name) !== ends(cmRow.name)) {
       throw new Error(`${id}: the page's Chief Minister is ${cmRow.name}, the stored one ${db.cm.name}: update the CM first`);
     }
 
     const resolve = (r: RosterRow): string | null => {
-      const byId = db.mapped.get(nameKey(r.name));
+      const byId = db.mapped.get(rosterKey(r.name));
       if (byId) return byId;
       const hits = new Set([r.name, r.alias].filter((x): x is string => !!x).map(matchKey).flatMap((k) => Array.from(db.holders.get(k) ?? [])));
       return hits.size === 1 ? Array.from(hits)[0] : null;
     };
     type Want = { r: RosterRow; key: string; personId: string | null };
-    const wants: Want[] = roster.rows.filter((r) => !r.cm).map((r) => ({ r, key: nameKey(r.name), personId: resolve(r) }));
-    const shared = new Set(wants.filter((w) => w.personId && wants.some((x) => x !== w && x.personId === w.personId)).map((w) => w.personId));
-    for (const w of wants) if (w.personId && shared.has(w.personId)) w.personId = null;
+    const mk = (what: string, w: Want) => `${id}:${what}:${w.key}`; // keyed by the page's name: stable before and after a pick
+    const wants: Want[] = roster.rows.filter((r) => !r.cm).map((r) => ({ r, key: rosterKey(r.name), personId: resolve(r) }))
+      .filter((w) => w.personId || !db.rejected.has(mk("person", w))); // a rejected row loads again once it resolves (an alias added)
+    // Two rows on one person (mapped ids included): a page or a pick is wrong; fail loudly rather than load either.
+    const twice = wants.find((w) => w.personId && wants.some((x) => x !== w && x.personId === w.personId));
+    if (twice) throw new Error(`${id}: two rows (${wants.filter((w) => w.personId === twice.personId).map((w) => w.r.name).join(", ")}) resolve to one person: fix the mapping first`);
     const unresolved = wants.some((w) => !w.personId);
-    const resolvedPeople = new Set(wants.flatMap((w) => (w.personId ? [w.personId] : [])));
+    const resolvedPeople = new Set([...wants.flatMap((w) => (w.personId ? [w.personId] : [])), ...(db.cm ? [db.cm.personId] : [])]);
     // While a listed minister is not resolved, they may hold an open row under another spelling: nobody else is closed.
     const keep = (personId: string) => unresolved && !resolvedPeople.has(personId);
-    const whoOf = (w: Want) => (w.personId ? { personId: w.personId } : { personRef: { system: SYSTEM, value: `${c.state}:${w.key}` } });
-    const mk = (what: string, w: Want) => `${id}:${what}:${w.key}`; // keyed by the page's name: stable before and after a pick
+    const whoOf = (w: Want) => (w.personId ? { personId: w.personId } : { personRef: { system: systemOf(c.state), value: w.key } });
 
     for (const w of wants) {
       if (db.mapped.has(w.key)) continue;
-      const hint: PersonHint = { system: SYSTEM, value: `${c.state}:${w.key}`, name: w.r.name };
+      const hint: PersonHint = { system: systemOf(c.state), value: w.key, name: w.r.name };
       // A holder found by name saves the id; anyone else is a new person (most State ministers are MLAs, not stored yet: D-4).
       // reviewNewIds sends both to review, so a human sees every new id once.
       out.persons.push(w.personId
@@ -224,7 +254,7 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
     // Portfolios: per person and Position, closed when not listed any more, opened when new; the CM's on the CM Tenure.
     const rowsOf = [
       ...wants.map((w) => ({ w, positionId: db.pos.minister })),
-      ...(db.cm ? [{ w: { r: cmRow, key: nameKey(cmRow.name), personId: db.cm.personId } as Want, positionId: db.pos.cm }] : []),
+      ...(db.cm ? [{ w: { r: cmRow, key: `cm-${db.cm.personId}`, personId: db.cm.personId } as Want, positionId: db.pos.cm }] : []),
     ];
     const listed = new Set(rowsOf.flatMap(({ w, positionId }) => (w.personId ? w.r.portfolios.map((p) => `${w.personId}|${positionId}|${p}`) : [])));
     for (const p of db.portfolios) {
@@ -238,7 +268,7 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
     const held = new Set(db.portfolios.map((p) => `${p.personId}|${p.positionId}|${p.ministry}`));
     for (const { w, positionId } of rowsOf) for (const ministry of w.r.portfolios) {
       if (w.personId && held.has(`${w.personId}|${positionId}|${ministry}`)) continue;
-      const matchKey = `${id}:pf:${positionId === db.pos.cm ? "cm" : w.key}:${ministry}`;
+      const matchKey = `${id}:pf:${w.key}:${ministry}`; // the CM's key names the CM's person: a held create is not handed to the next CM
       out.pfCreates.push({ entityType: "portfolio", op: "create", matchKey, sourceUrl: c.url, group,
         after: { label: `${w.r.name}: ${ministry}`, ...whoOf(w), positionId, ministry, startDate: db.waiting.get(matchKey) ?? start, startDateApproximate: approx } });
     }
@@ -262,7 +292,9 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
       const res = await httpGet(c.url, "text/html");
       const roster = parseRoster(c, res.body);
       const db = await stored(c, id);
-      roster.stored = [...Array.from(db.mapped, ([v, p]) => `map:${v}:${p}`), ...db.open.map((t) => `tenure:${t.id}`), ...db.portfolios.map((p) => `portfolio:${p.id}`)].sort();
+      // A new CM Tenure (wikidata-offices) or a rejection changes the document, so the page is parsed again.
+      roster.stored = [...Array.from(db.mapped, ([v, p]) => `map:${v}:${p}`), ...db.open.map((t) => `tenure:${t.id}`), ...db.portfolios.map((p) => `portfolio:${p.id}`),
+        ...(db.cm ? [`cm:${db.cm.tenureId}`] : []), ...Array.from(db.rejected, (k) => `rejected:${k}`)].sort();
       return [{ key: "roster", url: c.url, body: JSON.stringify(roster), contentType: "application/json" }];
     },
     parse,

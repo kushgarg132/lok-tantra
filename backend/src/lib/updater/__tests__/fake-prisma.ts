@@ -1,5 +1,5 @@
 // In-memory stand-in for the Prisma calls the updater makes, with transaction rollback.
-// Test-only: it supports equality, `in`, `not`, `endsWith`, `lt`, `lte`, `isEmpty`, JSON `equals` (whole value) and `path`/`equals`, `OR` and `NOT` (same-row only, no relations) filters and
+// Test-only: it supports equality, `in`, `not`, `endsWith`, `hasSome`, `lt`, `lte`, `isEmpty`, JSON `equals` (whole value) and `path`/`equals`, `OR` and `NOT` (same-row only, no relations) filters and
 // `select: { field: true }` and `groupBy({ by })`, nothing else (orderBy, take and skip are ignored).
 
 import { Prisma } from "@prisma/client";
@@ -28,6 +28,7 @@ const matches = (r: Row, where: Where = {}): boolean => Object.entries(where).ev
       const { path, equals } = v as { path: string[]; equals: unknown };
       return path.reduce<unknown>((o, key) => (o && typeof o === "object" ? (o as Record<string, unknown>)[key] : undefined), r[k]) === equals;
     }
+    if ("hasSome" in v) return Array.isArray(r[k]) && (v as { hasSome: unknown[] }).hasSome.some((x) => (r[k] as unknown[]).includes(x));
     if ("in" in v) return (v as { in: unknown[] }).in.includes(r[k]);
     if ("endsWith" in v) return typeof r[k] === "string" && (r[k] as string).endsWith((v as { endsWith: string }).endsWith); // Story 5.9
     if ("not" in v) return r[k] !== (v as { not: unknown }).not && !(r[k] == null && (v as { not: unknown }).not == null);
