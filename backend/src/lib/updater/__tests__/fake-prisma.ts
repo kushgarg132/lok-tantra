@@ -46,6 +46,7 @@ const DEFAULTS: Record<string, () => Record<string, unknown>> = {
   person: () => ({ dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null, fieldProvenance: null, lokSabhaTerms: [] }),
   source: () => ({ lastFetchedAt: null, fetchCount: 0, status: "active", permissionStatus: "unknown" }),
   vacancy: () => ({ endsOn: null, sourceId: null, lastCheckedAt: null }),
+  portfolio: () => ({ endDate: null, startDateApproximate: false, sourceId: null, sourceUpdatedAt: null, lastCheckedAt: null, sourceUrl: null }),
   tenure: () => ({ partyName: null, termNo: null, sourceId: null, sourceUpdatedAt: null, lastCheckedAt: null }),
 };
 
@@ -94,7 +95,8 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
   });
 
   const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch", "vacancy", "position", "stateUT", "activityRecord", "suppression",
-    "act", "bill"]; // Story 5.9
+    "act", "bill", // Story 5.9
+    "institution", "portfolio"]; // Story 9.4
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.$executeRaw = async () => 0; // raw SQL (advisory locks) is a no-op here
   client.$transaction = async (arg: unknown) => {

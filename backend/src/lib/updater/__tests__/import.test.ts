@@ -127,6 +127,7 @@ describe("importAdapters", () => {
       { id: "activity", importTypes: ["csv"], needsKey: false, keyHint: null },
       { id: "hand-entry", importTypes: ["json"], needsKey: false, keyHint: null },
       { id: "sci-judgments", importTypes: ["html"], needsKey: true, keyHint: expect.stringContaining("date range") },
+      { id: "union-ministers", importTypes: ["html"], needsKey: false, keyHint: null },
     ]);
   });
 });

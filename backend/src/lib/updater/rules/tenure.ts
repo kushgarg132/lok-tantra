@@ -16,6 +16,8 @@ export interface TenureRuleData {
   openCreates: Map<string, number>;
   /** Latest start (YYYY-MM-DD) per position of any stored term or create in this run (Story 9.3, `later_holder`). */
   latestStart: Map<string, string>;
+  /** Positions with many holders at once (Story 9.4): `overlap` and `later_holder` do not apply. */
+  multi: Set<string>;
   /** extKey() of the people the applier can resolve: already mapped, or a create in this run that will apply. */
   resolvable: Set<string>;
 }
@@ -36,14 +38,14 @@ export const tenureRules: Rule[] = [
   // Story 9.3 (AC 2): an open-ended statement is not current when a later term of the Position is known (stored or in this run).
   (p, ctx) => {
     const d = data(ctx);
-    if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate)) return null;
+    if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate) || d.multi.has(pos(p))) return null;
     return String(p.after.startDate) < (d.latestStart.get(pos(p)) ?? "") ? "later_holder" : null;
   },
-  // shortcut: every Position is one seat today; add a seat count to Position when a multi-holder office is seeded.
+  // A multi-holder Position (a Council of Ministers rank) has no seat to overlap on.
   // Open creates that start before the latest are `later_holder` above, so only ties at the latest start count here.
   (p, ctx) => {
     const d = data(ctx);
-    if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate)) return null; // no start: already no_start
+    if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate) || d.multi.has(pos(p))) return null; // no start: already no_start
     if (String(p.after.startDate) < (d.latestStart.get(pos(p)) ?? "")) return null;
     return (d.openByPosition.get(pos(p))?.length ?? 0) > 0 || String(p.after.startDate) < (d.closeEnds.get(pos(p)) ?? "") || (d.openCreates.get(pos(p)) ?? 0) > 1 ? "overlap" : null;
   },
@@ -74,6 +76,9 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   const positions = Array.from(new Set([...tenures.map(pos), ...targets.map((t) => t.positionId)].filter(Boolean)));
   const closing = new Set(closes.filter((p) => !endCheck(p, ctx.now, { closeStarts } as TenureRuleData)).map((p) => p.entityId!));
   const closeEnds = new Map(closes.filter((p) => closing.has(p.entityId!)).flatMap((p) => { const t = targets.find((x) => x.id === p.entityId); return t ? [[t.positionId, String(p.after.endDate)] as const] : []; }));
+  const multi = new Set(positions.length
+    ? (await prisma.position.findMany({ where: { id: { in: positions }, multiHolder: true }, select: { id: true } })).map((x) => x.id)
+    : []);
   const open = positions.length
     ? await prisma.tenure.findMany({ where: { positionId: { in: positions }, endDate: null }, select: { id: true, positionId: true } })
     : [];
@@ -112,5 +117,5 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   // An update that run.ts matches by name saves the id when it applies, before the tenures of the run.
   const ids = new Map(mapped.map((m) => [extKey(m.system, m.value), m.entityId]));
   for (const u of updates) if ("personId" in matchPerson(u.person!, people, ids) && personRules.every((r) => r(u, ctx) === null)) resolvable.add(extKey(u.person!.system, u.person!.value));
-  return { openByPosition, closeStarts, closeEnds, openCreates, latestStart, resolvable };
+  return { openByPosition, closeStarts, closeEnds, openCreates, latestStart, multi, resolvable };
 }

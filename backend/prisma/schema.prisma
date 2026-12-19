@@ -350,6 +350,9 @@ model Position {
   seatNo              Int?
   // Office catalogue key (Story 9.1, prisma/data/office-catalogue.json); null for seats.
   catalogueKey        String?       @unique
+  // Many holders at once, e.g. Union Cabinet Minister (Story 9.4; set from the catalogue by seed-offices.ts). The tenure
+  // rules overlap and later_holder apply only to single-holder Positions.
+  multiHolder         Boolean       @default(false)
   vacancies           Vacancy[]
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
@@ -426,6 +429,7 @@ model Portfolio {
   sourceId             String?
   sourceUpdatedAt      DateTime?
   lastCheckedAt        DateTime?
+  sourceUrl            String? // the Source's document for this row (Story 9.4)
   createdAt            DateTime  @default(now())
 
   tenure Tenure  @relation(fields: [tenureId], references: [id], onDelete: Cascade)

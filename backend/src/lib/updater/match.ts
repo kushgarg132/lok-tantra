@@ -2,7 +2,7 @@ import type { MatchCandidate, PersonHint } from "./types";
 
 // Person matching, no AI (Decision 8): ExternalId → exact normalized name + one agreeing field → review with candidates.
 
-const HONORIFICS = new Set(["shri", "sri", "smt", "shrimati", "kumari", "km", "dr", "prof", "adv", "mr", "mrs", "ms", "late"]);
+const HONORIFICS = new Set(["shri", "sri", "smt", "shrimati", "sushri", "kumari", "km", "dr", "prof", "adv", "mr", "mrs", "ms", "late"]);
 // Latin combining accents only (U+0300–U+036F): Indic vowel signs are marks too and must stay.
 const LATIN_ACCENTS = new RegExp(`[${String.fromCharCode(0x300)}-${String.fromCharCode(0x36f)}]`, "g");
 

@@ -13,6 +13,7 @@ import { candidateUrl, pageOf, winnersOf } from "../myneta";
 import { actPageOf, listingOf } from "../india-code";
 import { sciJudgments, stripCounsel } from "../sci-judgments";
 import * as prs from "../prs-bills";
+import * as um from "../union-ministers";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -93,6 +94,12 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       readFileSync(join(__dirname, "../__fixtures__/prs-bills/the-tribunals-reforms-bill-2026.html"), "utf8"),
       { slug: "the-tribunals-reforms-bill-2026", title: "", label: "Passed" }, prs.billUrl("the-tribunals-reforms-bill-2026"))) }],
     seed: {},
+  },
+  // Names and portfolios only: the Cabinet Secretariat list carries nothing personal beyond the name.
+  "union-ministers": {
+    docs: [{ key: "council", url: um.PAGE, contentType: "application/json",
+      body: JSON.stringify(um.parseList(readFileSync(join(__dirname, "../__fixtures__/union-ministers/council-2026-11-30.html"), "utf8"))) }],
+    seed: { position: Object.entries(um.RANKS).map(([rank, catalogueKey]) => ({ id: `pos-${rank}`, catalogueKey })) },
   },
 };
 

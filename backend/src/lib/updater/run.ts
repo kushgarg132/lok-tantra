@@ -98,7 +98,7 @@ async function fillPending(source: string, breaker: AiBreaker, now: Date): Promi
 }
 
 /** Checks that can clear without a human (a seat freed later, a person approved later): such held proposals are re-checked. */
-const RECHECK = new Set(["overlap", "person_pending", "later_holder"]); // later_holder clears when the Source adds the end (9.3)
+const RECHECK = new Set(["overlap", "person_pending", "later_holder", "tenure_pending"]); // later_holder clears when the Source adds the end (9.3)
 
 /**
  * Keys of proposals a human turned down: the last decision on that matchKey and op was a rejection or an undo. The Source
@@ -288,7 +288,9 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
       if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, taken, hintsSeen, namesSeen, claimed);
       // Story 5.6: a person this Source has no id for yet waits for a human, even when the name match is exact.
       if (adapter.reviewNewIds && p.person && !extMap.has(extKey(p.person.system, p.person.value)) && !s.failedChecks.length) s.failedChecks.push("new_mapping");
-      if (await isNoOp(s)) { unchanged++; continue; }
+      // An update with no fields only saves the person's id (Story 9.4, D-4): not a no-op while that id is new.
+      const maps = !Object.keys(p.after ?? {}).length && !!p.person && !extMap.has(extKey(p.person.system, p.person.value));
+      if (!maps && await isNoOp(s)) { unchanged++; continue; }
       staged.push(s);
     }
 

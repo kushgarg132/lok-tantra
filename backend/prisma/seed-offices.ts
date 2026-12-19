@@ -34,7 +34,7 @@ async function main() {
       if (!institutionId) throw new Error(`Office ${o.key}: Institution ${o.institution} missing`);
       const jurisdictionId = juris.get(o.jurisdiction);
       if (!jurisdictionId) throw new Error(`Office ${o.key}: Jurisdiction ${o.jurisdiction} missing: run db:seed:jurisdictions first`);
-      const fields = { title: o.title, institutionId, jurisdictionId, layer: o.layer, tier: o.tier, catalogueKey: o.key };
+      const fields = { title: o.title, institutionId, jurisdictionId, layer: o.layer, tier: o.tier, catalogueKey: o.key, multiHolder: o.multiHolder };
 
       const own = await tx.position.findUnique({ where: { catalogueKey: o.key }, select });
       // A live Office made before the catalogue (seed-external-ids.ts, Story 5.4), or one whose key was renamed in the
