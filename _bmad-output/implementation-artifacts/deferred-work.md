@@ -285,3 +285,10 @@
 ## Deferred from: code review of 9-4-union-council-of-ministers (2026-12-19)
 
 - Ends dated by the run date (a list edited without a new "As on") are stored as exact: Tenure and Portfolio have `startDateApproximate` but no `endDateApproximate`. Needs a schema change across the updater (tenure, vacancy, portfolio appliers and the provenance line).
+
+## Deferred from: code review of 9-5-state-roster-engine-and-pilot-states (2026-12-19)
+
+- state-rosters (and union-ministers) date changes by the wall clock (`new Date()`), not the run's `now`; a replay or an import with another `now` dates them wrongly.
+- A Tenure or Portfolio close held in review is not withdrawn when the row is listed again; approving it later closes a current row (same in union-ministers).
+- State roster configs have no per-State CM pattern, portfolio split rule or line-index mode (the D-2 draft); Tripura (portfolios without separators) and Nagaland (title in the portfolio cell) need them in 9.6.
+- A department whose own name has a comma outside parentheses is split in two ("Food, Civil Supplies and Consumer Affairs"); stable across runs, needs a per-State split rule.

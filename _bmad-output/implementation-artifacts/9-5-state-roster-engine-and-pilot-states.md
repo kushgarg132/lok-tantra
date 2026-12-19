@@ -60,6 +60,33 @@ Pilot rule: a State qualifies when its roster page is server-rendered HTML (name
 - [x] T5 Rehearsal on a prod copy (as 9.4 T4): counts per pilot equal the page; persons created are not duplicates of stored MPs/CMs.
 - [ ] T6 Deploy and docs: `docs/etl-pipelines.md` section, host `CLAUDE.md` row, first runs held for the owner's spot-check.
 
+### Review Findings
+
+Code review 2026-12-19 of commit 7843c84 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). All patches applied the same day; tests 15/15 for state-rosters, backend 1481 passed. TN now parses 110 portfolios (124 before, the extra were wrap fragments), ML 53 (the catch-all line dropped).
+
+- [x] [Review][Decision] A row that cannot be linked blocks every close in its State, indefinitely — **Resolved (owner, 2026-12-19): one id system per State (`state-roster-<in-xx>`), and a row whose new person was rejected is not loaded and stops blocking closes until it resolves (an alias added).** `keep()` suppresses closes while any listed row is unresolved. A rejected new-person create, a minister renamed on the page, or a person already holding a `state-roster` id from another State (one id per system per person: `pickCandidate` refuses) stays unresolved forever, so departed ministers are never closed.
+- [x] [Review][Decision] Expansion pause vs. first load — **Resolved (owner, 2026-12-19): rows waiting for a person or Tenure (`person_pending`, `tenure_pending`) no longer count toward the pause (`openReviewCount`).** the pause stops runs at 50 open review items (`REVIEW_QUEUE_PAUSE_AT`, unset in prod); the queue holds 88 today (70 bills, 18 offices), so no pilot runs until it is cleared. A first load also adds its own items (TN: 34 people, 34 waiting Tenures, ~120 waiting portfolios), and the waiting rows clear only on a re-parse, which the pause blocks.
+- [x] [Review][Patch] Tamil Nadu soft line wraps split one portfolio into fragments ("Prisons and Prevention of", "Corruption") [backend/src/lib/updater/adapters/state-rosters.ts:51]
+- [x] [Review][Patch] Honorific regex strips the start of names ("Shrikant" -> "kant", "Shrimati X" -> "mati X", "Mrs" -> "s"); curly "Hon’ble" not handled [backend/src/lib/updater/adapters/state-rosters.ts:41]
+- [x] [Review][Patch] CM identity check compares the last word only (one Sangma for another; "Kumar. R" style names) [backend/src/lib/updater/adapters/state-rosters.ts:175]
+- [x] [Review][Patch] Keys drop initials: "P. Ramesh" maps to "K. Ramesh"'s stored id without review, and "R. Kumar" + "S. Kumar" fail the parse; use `matchKey` (initials kept) for ids and the duplicate check [backend/src/lib/updater/adapters/state-rosters.ts:181]
+- [x] [Review][Patch] Two rows on one person bypass review when one side is a mapped id (its Tenure applies through the mapped `personRef`) [backend/src/lib/updater/adapters/state-rosters.ts:188]
+- [x] [Review][Patch] Catch-all lines ("Any Portfolios not allotted to any other Ministers", "Department(s) which are not allocated") stored as portfolios [backend/src/lib/updater/adapters/state-rosters.ts:78]
+- [x] [Review][Patch] Contact lines could become portfolios (broad TN `p, div`), and nested matches duplicate text: drop email- or phone-shaped lines, dedupe, read top-level matches only [backend/src/lib/updater/adapters/state-rosters.ts:77]
+- [x] [Review][Patch] A page where no row has portfolios still parses (a broken portfolio selector would propose closing every portfolio) [backend/src/lib/updater/adapters/state-rosters.ts:84]
+- [x] [Review][Patch] A name that is only an honorific cleans to "" (person with an empty name, id `IN-xx:`) [backend/src/lib/updater/adapters/state-rosters.ts:80]
+- [x] [Review][Patch] Any trailing parenthetical becomes an alias ("(Retd.)", a constituency) [backend/src/lib/updater/adapters/state-rosters.ts:61]
+- [x] [Review][Patch] CM portfolio matchKey ignores who the CM is (a held create passes its date to the next CM), and the CM Tenure is not in the `stored` fingerprint (a new CM Tenure never triggers a re-parse) [backend/src/lib/updater/adapters/state-rosters.ts:241]
+- [x] [Review][Patch] `first` turns false once the CM's portfolios land in run 1; base it on this source's minister Tenures, and test minister portfolio start dates [backend/src/lib/updater/adapters/state-rosters.ts:116]
+- [x] [Review][Patch] The CM is never in `resolvedPeople`, so the CM's dropped portfolios wait whenever a minister is unresolved [backend/src/lib/updater/adapters/state-rosters.ts:193]
+- [x] [Review][Patch] Sikkim `row: "table tr"` matches every table on the page [backend/src/lib/updater/adapters/state-rosters/IN-SK.json:7]
+- [x] [Review][Patch] An unbalanced "(" merges the rest of a cell into one portfolio [backend/src/lib/updater/adapters/state-rosters.ts:46]
+- [x] [Review][Patch] `RuleContext.newIdsWait` has no direct test [backend/src/lib/updater/rules/tenure.ts:117]
+- [x] [Review][Defer] Changes are dated by the wall clock, not the run's `now` [backend/src/lib/updater/adapters/state-rosters.ts:168] — deferred, pre-existing (same in union-ministers)
+- [x] [Review][Defer] A close held in review is not withdrawn when the row is listed again [backend/src/lib/updater/adapters/state-rosters.ts:213] — deferred, pre-existing (same in union-ministers)
+- [x] [Review][Defer] Config has no per-State CM pattern, split rule or line-index mode (D-2 draft); needed for Tripura and Nagaland [backend/src/lib/updater/adapters/state-rosters.ts:21] — deferred to 9.6
+- [x] [Review][Defer] A department whose own name has a comma outside parentheses is split ("Food, Civil Supplies and Consumer Affairs") [backend/src/lib/updater/adapters/state-rosters.ts:51] — deferred, needs a per-State split rule (9.6)
+
 ## Dev Notes
 
 - **Reuse first.** 9.4 (`adapters/union-ministers.ts`, `apply/portfolio.ts`, `rules/portfolio.ts`, `rules/tenure.ts` multi-holder logic, `bulk.ts` `tenure_pending`) is the template. Read the 9.4 story's Decisions and Review Findings: every patch there (duplicate keys, unresolved rows suppress closes, re-parse dates, orphans, first-load gate) applies here too.
