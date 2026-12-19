@@ -53,5 +53,12 @@ describe("AI proposals (Story 5.7)", () => {
     expect(html).toContain("AI-generated");
     expect(html).not.toContain("AI summary pending");
     expect(html).toContain(">Approve<");
+    expect(html).not.toContain("read by AI");
+  });
+
+  it("Story 5.11: a bench or date the model read says so", () => {
+    const html = card({ entityType: "case", aiGenerated: true, failedChecks: ["ai_review"], after: { name: "A vs B", benchSize: 5 },
+      aiInput: [{ kind: "case", text: "t", truncated: false, done: true, gaveUp: false }, { kind: "judgment", text: "t", truncated: false, done: true, gaveUp: false }] });
+    expect(html).toContain("Bench or date read by AI: check the PDF");
   });
 });

@@ -30,7 +30,9 @@ const shownAiInput = (v: Prisma.JsonValue) => ((v as AiRequest[] | null) ?? []).
   kind: r.kind, text: r.text.slice(0, AI_INPUT_SHOWN), truncated: r.text.length > AI_INPUT_SHOWN, done: !!r.done, gaveUp: !!r.gaveUp,
 }));
 
-export type Edits = Record<string, string | boolean | null>;
+export type Edits = Record<string, string | boolean | number | null>;
+/** A number field takes a number, or a whole-number string ("7"), stored as a number (Story 5.11: a bench size). */
+const asNumber = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(v) ? Number(v) : undefined);
 
 export async function listProposals(q: { view: "review" | "applied"; source?: string; entityType?: string; limit: number; offset: number }) {
   // A held run's clean proposals wait on its card, until a failed spot-check leaves them to be reviewed one by one.
@@ -177,11 +179,20 @@ export async function approve(id: string, reviewer: string, edits: Edits = {}, n
   let original: Record<string, unknown> | undefined;
   let restore: Restore | undefined;
   if (keys.length) {
-    // Only text, boolean or empty values already in `after`, keeping their type (an empty one may take text or a boolean).
+    // Only text, boolean, number or empty values already in `after`, keeping their type (an empty one may take any of them).
+    edits = { ...edits };
     const bad = keys.filter((k) => {
       if (LOCKED.has(k) || !own(after, k)) return true;
       const old = after[k], v = edits[k];
+      if (typeof old === "number") {
+        if (v === null) return false;
+        const n = asNumber(v);
+        if (n === undefined) return true;
+        edits[k] = n;
+        return false;
+      }
       if (old !== null && typeof old !== "string" && typeof old !== "boolean") return true;
+      if (old === null && typeof v === "number" && !Number.isFinite(v)) return true;
       return old !== null && v !== null && typeof v !== typeof old;
     });
     if (bad.length) throw new ReviewInvalid(`not editable: ${bad.join(", ")}`);

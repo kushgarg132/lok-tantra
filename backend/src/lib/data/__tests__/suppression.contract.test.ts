@@ -256,6 +256,7 @@ const NOT_FACT: Record<string, string> = {
   "person.personSlug": "pure: a URL from an id and a name",
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
   "jurisdiction.closeJurisdiction": "a write, not a reader",
+  "judiciary.getCaseSources": "source link and date of case ids the caller already filtered (Story 5.11); returns no Fact",
   "suppression.*": "the suppression layer itself",
   "suppression-admin.*": "writer / admin API (Story 8.6): returns Suppression rows and an entityFound flag, no Fact",
 };

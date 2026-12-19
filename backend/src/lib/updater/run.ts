@@ -29,7 +29,7 @@ export class ZeroItemsError extends Error {
 
 const isValid = (p: Proposal) => !!p && typeof p.after === "object" && p.after !== null;
 
-interface Staged { p: Proposal; entityId: string | null; failedChecks: string[]; candidates: MatchCandidate[] | null; ai?: { requests: AiRequest[]; generated: boolean } }
+interface Staged { p: Proposal; entityId: string | null; failedChecks: string[]; candidates: MatchCandidate[] | null; ai?: { requests: AiRequest[]; generated: boolean }; closed?: string }
 
 /** `after` without the date the Source was read (`fetchedAt` of nested records, Story 5.6): a new read date alone is not new data. */
 const identity = (after: Record<string, unknown>) => Object.fromEntries(Object.entries(after ?? {}).map(([k, v]) =>
@@ -43,17 +43,30 @@ const withoutAi = (after: unknown, omit: string[]): Record<string, unknown> =>
 const proposalKey = (p: Pick<Proposal, "matchKey" | "op" | "after"> & { aiKeys?: string[]; ai?: AiRequest[] }) =>
   `${p.matchKey}|${p.op}|${stableJson(identity(withoutAi(p.after, keysOfAi(p))))}`;
 
+/** Failed checks that close a proposal when an AI fill makes it fail them: it could never be applied (Story 5.11 review). */
+const CLOSE_ON_AI: Record<string, string> = { bench_below_five: "bench < 5" };
+
+/**
+ * The rules again on an AI-filled `after` (they first ran on the adapter's values): new failed checks are added, and one
+ * in CLOSE_ON_AI closes the proposal with its note.
+ */
+async function recheckAfterAi(p: Proposal, failed: string[], now: Date, extra?: Record<string, unknown>): Promise<{ failedChecks: string[]; close: string | null }> {
+  const codes = validate(p, { now, extra: extra ?? await prepareRules([p], { now }) }).filter((c) => !failed.includes(c));
+  return { failedChecks: [...failed, ...codes], close: codes.map((c) => CLOSE_ON_AI[c]).find(Boolean) ?? null };
+}
+
 /**
  * Fills AI fields of this source's open proposals left pending by an earlier run (Story 5.7, AC 4). Changed tries and
  * given-up requests are always saved, so a bad row leaves the queue after AI_MAX_TRIES; an outage opens the breaker and
  * stops the loop. The write only lands while `after` is what was read: a reviewer's edit is never overwritten. Never fails the run.
  */
-async function fillPending(source: string, breaker: AiBreaker): Promise<number> {
+async function fillPending(source: string, breaker: AiBreaker, now: Date): Promise<number> {
   let filled = 0;
-  let rows: { id: string; after: Prisma.JsonValue; aiInput: Prisma.JsonValue }[];
+  let rows: { id: string; after: Prisma.JsonValue; aiInput: Prisma.JsonValue; entityType: string; op: string; matchKey: string; sourceUrl: string; failedChecks: string[] }[];
   try {
     rows = await prisma.changeProposal.findMany({
-      where: { source, aiPending: true, status: "NEEDS_REVIEW" }, select: { id: true, after: true, aiInput: true }, orderBy: { createdAt: "asc" },
+      where: { source, aiPending: true, status: "NEEDS_REVIEW" },
+      select: { id: true, after: true, aiInput: true, entityType: true, op: true, matchKey: true, sourceUrl: true, failedChecks: true }, orderBy: { createdAt: "asc" },
     });
   } catch (e) {
     log.error("AI pending fill failed", { source, error: e instanceof Error ? e.message : String(e) });
@@ -67,11 +80,13 @@ async function fillPending(source: string, breaker: AiBreaker): Promise<number> 
       const after = { ...(r.after as Record<string, unknown>) };
       const { requests, generated } = await fillAi(after, reqs, breaker);
       if (stableJson(requests) === stableJson(reqs)) continue; // breaker opened before any call
+      const checked = generated ? await recheckAfterAi({ entityType: r.entityType, op: r.op as Proposal["op"], matchKey: r.matchKey, after, sourceUrl: r.sourceUrl }, r.failedChecks, now) : null;
       const n = await prisma.changeProposal.updateMany({
         where: { id: r.id, status: "NEEDS_REVIEW", after: { equals: r.after as Prisma.InputJsonValue } },
         data: {
           after: after as Prisma.InputJsonValue, aiInput: requests as unknown as Prisma.InputJsonValue,
           aiPending: requests.some((q) => !q.done), ...(generated ? { aiGenerated: true } : {}),
+          ...(checked ? { failedChecks: checked.failedChecks, ...(checked.close ? { status: "FAILED", reviewNote: checked.close } : {}) } : {}),
         },
       });
       if (n.count && generated) filled++;
@@ -280,13 +295,18 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     // AI fields (Story 5.7): pending ones of earlier runs first, then the new proposals; any AI request means review.
     // ai_review: never bulk-approved (HELD_ROW needs no failed check) and never superseded (not in RECHECK).
     const breaker: AiBreaker = { open: false };
-    const aiFilled = await fillPending(adapter.id, breaker);
+    const aiFilled = await fillPending(adapter.id, breaker, now);
     for (const s of staged) {
       if (!s.p.ai?.length || s.failedChecks.includes("after_invalid")) continue;
       s.failedChecks.push("ai_review");
       // Stored as the model is given it (shortcut: the limit is per request kind, not per prompt).
       const reqs = s.p.ai.map((r) => ({ ...r, text: r.text.slice(0, AI_TEXT_LIMIT[r.kind === "judgment" ? "judgment" : "summary"]) }));
       s.ai = await fillAi(s.p.after, reqs, breaker);
+      if (s.ai.generated) {
+        const c = await recheckAfterAi(s.p, s.failedChecks, now, extra);
+        s.failedChecks = c.failedChecks;
+        if (c.close) s.closed = c.close;
+      }
       // An empty summary field the reviewer can write in by hand.
       if (s.ai.requests.some((q) => q.kind !== "judgment" && !q.done)) s.p.after.summary ??= null;
     }
@@ -298,7 +318,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
       runId: run.id, source: adapter.id, entityType: String(s.p.entityType), op: String(s.p.op), matchKey: String(s.p.matchKey), entityId: s.entityId,
       after: (s.failedChecks.includes("after_invalid") ? { invalid: stableJson(s.p.after) ?? null } : s.p.after) as Prisma.InputJsonValue,
       person: (s.p.person ?? undefined) as Prisma.InputJsonValue | undefined,
-      status: s.failedChecks.length ? "NEEDS_REVIEW" : "PENDING", failedChecks: s.failedChecks,
+      status: s.closed ? "FAILED" : s.failedChecks.length ? "NEEDS_REVIEW" : "PENDING", failedChecks: s.failedChecks, ...(s.closed ? { reviewNote: s.closed } : {}),
       ...(s.ai ? {
         aiInput: s.ai.requests as unknown as Prisma.InputJsonValue, aiKeys: keysOfAi(s.p),
         aiGenerated: s.ai.generated, aiPending: s.ai.requests.some((q) => !q.done),
@@ -325,7 +345,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     await prisma.updateRun.update({ where: { id: run.id }, data: { status, heldReason, finishedAt: new Date(), ...(shrunk.length ? { shrunk: shrunk as unknown as Prisma.InputJsonValue } : {}) } });
     const counts = {
       docs: docs.length, skipped: docs.length - changed.length, proposals: parsed.length, duplicates: parsed.length - fresh.length, unchanged,
-      applied: applied.length, review: rows.length - clean.length + (heldReason ? clean.length : 0), failed: failed.length, checked, aiFilled,
+      applied: applied.length, review: rows.filter((r) => r.status === "NEEDS_REVIEW").length + (heldReason ? clean.length : 0), failed: failed.length, checked, aiFilled,
     };
     log.info("run finished", { source: adapter.id, runId: run.id, status, ...counts });
     return { runId: run.id, status, heldReason, counts };
