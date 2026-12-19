@@ -14,6 +14,7 @@ import { actPageOf, listingOf } from "../india-code";
 import { sciJudgments, stripCounsel } from "../sci-judgments";
 import * as prs from "../prs-bills";
 import * as um from "../union-ministers";
+import * as sr from "../state-rosters";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -101,6 +102,15 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       body: JSON.stringify(um.parseList(readFileSync(join(__dirname, "../__fixtures__/union-ministers/council-2026-11-30.html"), "utf8"))) }],
     seed: { position: Object.entries(um.RANKS).map(([rank, catalogueKey]) => ({ id: `pos-${rank}`, catalogueKey })) },
   },
+  // Story 9.5: names and portfolios only; the pages put phones, addresses and emails next to them (not selected).
+  ...Object.fromEntries(sr.STATE_CONFIGS.map((raw) => {
+    const c = sr.configSchema.parse(raw);
+    return [`state-rosters-${c.state.toLowerCase()}`, {
+      docs: [{ key: "roster", url: c.url, contentType: "application/json",
+        body: JSON.stringify(sr.parseRoster(c, readFileSync(join(__dirname, `../__fixtures__/state-rosters/${c.state}-2026-12-19.html`), "utf8"))) }],
+      seed: { position: [{ id: "pos-cm", catalogueKey: `state.${c.state}.chief-minister` }, { id: "pos-min", catalogueKey: `state.${c.state}.minister` }] },
+    }];
+  })),
 };
 
 describe("privacy allow-list", () => {

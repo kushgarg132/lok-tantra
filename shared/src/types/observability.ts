@@ -11,6 +11,7 @@ export type ScraperSource =
   | "WIKIDATA"
   | "SANSAD"
   | "CABSEC" // Story 9.4: Cabinet Secretariat, Union Council of Ministers
+  | "STATE_PORTAL" // Story 9.5: State government portals (state-rosters-*)
   | "HAND_ENTRY"; // Story 9.2: manual imports only, so not in the scraper health list
 
 export interface ScraperHealth {

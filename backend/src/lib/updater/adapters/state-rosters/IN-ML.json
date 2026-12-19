@@ -1,0 +1,12 @@
+{
+  "state": "IN-ML",
+  "stateName": "Meghalaya",
+  "url": "https://meghalaya.gov.in/key-contacts/council-of-ministers",
+  "publisher": "Government of Meghalaya",
+  "row": "table tbody tr",
+  "name": "td[headers=view-field-image-table-column] a > div:nth-of-type(1)",
+  "role": "td[headers=view-field-image-table-column] a > div:nth-of-type(2)",
+  "portfolio": "td[headers=view-field-portfolio-dept-table-column]",
+  "expect": [6, 15],
+  "firstLoad": { "date": "2023-03-07", "note": "the second Conrad Sangma ministry took oath on 7 March 2023" }
+}

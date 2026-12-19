@@ -114,7 +114,7 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   ]);
   const resolvable = new Set(mapped.map((m) => extKey(m.system, m.value)));
   const names = new Set<string>();
-  for (const c of creates) {
+  for (const c of ctx.newIdsWait ? [] : creates) { // reviewNewIds: a new person waits for review, so their tenures wait too
     const h = c.person!, key = extKey(h.system, h.value), n = normalizeName(h.name);
     const valid = personRules.every((r) => r(c, ctx) === null); // a person create held for its own checks will not apply this run
     const taken = new Set(mapped.filter((m) => m.system === h.system).map((m) => m.entityId));
@@ -123,6 +123,6 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   }
   // An update that run.ts matches by name saves the id when it applies, before the tenures of the run.
   const ids = new Map(mapped.map((m) => [extKey(m.system, m.value), m.entityId]));
-  for (const u of updates) if ("personId" in matchPerson(u.person!, people, ids) && personRules.every((r) => r(u, ctx) === null)) resolvable.add(extKey(u.person!.system, u.person!.value));
+  for (const u of ctx.newIdsWait ? [] : updates) if ("personId" in matchPerson(u.person!, people, ids) && personRules.every((r) => r(u, ctx) === null)) resolvable.add(extKey(u.person!.system, u.person!.value));
   return { openByPosition, closeStarts, closeEnds, openCreates, latestStart, multi, multiHolders, resolvable };
 }

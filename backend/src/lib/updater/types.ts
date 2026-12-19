@@ -58,7 +58,8 @@ export interface ProposalAlias { name: string; lang: string; script: string }
 export interface MatchCandidate { personId: string; name: string; score: number }
 
 /** `extra[entityType]`: data a rule set loaded once for the run (rules/index.ts `prepareRules`). */
-export interface RuleContext { now: Date; extra?: Record<string, unknown> }
+/** `newIdsWait`: the adapter has reviewNewIds, so a person with a new id waits for review and cannot resolve this run (Story 9.5). */
+export interface RuleContext { now: Date; extra?: Record<string, unknown>; newIdsWait?: boolean }
 
 /** A pure check: the failed-check code, or null when the proposal passes. */
 export type Rule = (proposal: Proposal, ctx: RuleContext) => string | null;

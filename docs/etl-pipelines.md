@@ -217,6 +217,19 @@ Source: the Cabinet Secretariat's "List of Council of Ministers with portfolios"
 - **Applier `portfolio`.** Create finds the person's open Tenure on the Position (or takes `tenureId`); it refuses a start before the Tenure (the rule `start_before_tenure` holds such a create first), or a second open row of the same ministry on it. Close sets `endDate`; undo of a close re-opens it only on an open Tenure without a newer open row of that ministry; undo of a create deletes the row. Undo of a minister Tenure with portfolio rows is refused: undo the rows first. A bulk approval that meets `tenure_pending` puts the change back for re-check, not `apply_failed`.
 - **Multi-holder Positions** (`Position.multiHolder`, set by the migration for the three ranks and by `seed-offices.ts` from the catalogue): no `later_holder`, and `overlap` only when one person would hold two open Tenures on the Position.
 
+### `state-rosters-<in-xx>`: State councils of ministers with portfolios (Story 9.5) {#state-rosters}
+
+One engine (`adapters/state-rosters.ts`), one adapter per config in `adapters/state-rosters/<IN-xx>.json` (Source row `state-rosters-in-xx`, scraper source `STATE_PORTAL`). Pilots: Tamil Nadu (`tn.gov.in/minister_list.php`), Sikkim, Meghalaya. Weekly, Tuesday 05:30. Each is an `expansion` adapter: it pauses while the Review Queue holds `REVIEW_QUEUE_PAUSE_AT` open items. Spike S5 (which State sites answer the VM) is recorded in the 9.5 story file.
+
+- **Config.** Strict JSON: `state`, `stateName`, `url`, `publisher`, CSS selectors `row` (one minister) and, inside it, `name`, `role`, `portfolio`; `expect` (row count range, CM included) and `firstLoad` (`date` the current council took oath, with a `note`). A typo fails the test suite. Parsed with `cheerio`.
+- **Parse.** Honorifics dropped (`Shri`, `Thiru`, `Tmt.`, `(Dr.)` ...); an all-caps name is title-cased; a trailing nickname in parentheses becomes an alias ("Prem Singh Tamang (Golay)"). Portfolios split on commas, semicolons and line ends outside parentheses; a "Deputy Chief Minister" title is not a portfolio. Fails on 0 rows, a count outside `expect`, not exactly one CM row (role or name matching "Chief Minister"), or two rows with one name key.
+- **Model.** A minister has one Tenure on `state.<IN-xx>.minister` (multi-holder) and one `Portfolio` row per portfolio, as in `union-ministers`. The CM row writes no Tenure: its portfolios go on the stored CM Tenure (`wikidata-offices`). A page naming another CM than the stored one fails the run: update the CM first.
+- **Persons.** By the `state-roster` id (`<IN-xx>:<name key>`), else exactly one holder of an open minister Tenure in that State (spaces dropped, initials kept), else a new person (most State ministers are MLAs, not stored before Epic 10). `reviewNewIds`: every new id waits for review (`new_mapping`), so the first load is seen once; their Tenures wait as `person_pending` (rule preparation is told so through `RuleContext.newIdsWait`) and apply on the next run after approval.
+- **Dates.** The pages have none. First load: `firstLoad.date`, approximate. After it: the run date, approximate. A change still in review keeps its first dates.
+- **Changes.** As `union-ministers`: closes never delete; no closes while a listed row is unresolved; portfolios on a CM Tenure closed elsewhere end with it.
+- **Import** (`/admin/imports`, type `html`): the saved page, same parse.
+- **Add a State.** Save the page, write the config, add the trimmed page (roster markup only, contacts removed) under `adapters/__fixtures__/state-rosters/`, list it in `STATE_CONFIGS`, add a `DataSource` row (migration), and the test lists in `import.test.ts` and `admin-imports.test.ts`.
+
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 
 | Queue | Jobs |

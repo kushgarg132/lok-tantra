@@ -279,7 +279,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     const taken = new Map<string, Set<string>>(); // system -> people who already have an id in it
     for (const e of ext) taken.set(e.system, (taken.get(e.system) ?? new Set()).add(e.entityId));
 
-    const extra = await prepareRules(fresh.filter(isValid), { now });
+    const extra = await prepareRules(fresh.filter(isValid), { now, newIdsWait: !!adapter.reviewNewIds });
     const hintsSeen = new Set<string>(), namesSeen = new Set<string>(), claimed = new Map<string, Staged>(); // claimed: person -> the first proposal matched to it
     const staged: Staged[] = [];
     let unchanged = 0;

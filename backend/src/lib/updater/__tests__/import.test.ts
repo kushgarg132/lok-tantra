@@ -128,6 +128,9 @@ describe("importAdapters", () => {
       { id: "hand-entry", importTypes: ["json"], needsKey: false, keyHint: null },
       { id: "sci-judgments", importTypes: ["html"], needsKey: true, keyHint: expect.stringContaining("date range") },
       { id: "union-ministers", importTypes: ["html"], needsKey: false, keyHint: null },
+      { id: "state-rosters-in-tn", importTypes: ["html"], needsKey: false, keyHint: null },
+      { id: "state-rosters-in-sk", importTypes: ["html"], needsKey: false, keyHint: null },
+      { id: "state-rosters-in-ml", importTypes: ["html"], needsKey: false, keyHint: null },
     ]);
   });
 });

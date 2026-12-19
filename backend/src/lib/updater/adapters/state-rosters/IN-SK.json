@@ -1,0 +1,12 @@
+{
+  "state": "IN-SK",
+  "stateName": "Sikkim",
+  "url": "https://www.sikkim.gov.in/mygovernment/whos-who/council-of-ministers",
+  "publisher": "Government of Sikkim",
+  "row": "table tr",
+  "name": "td:nth-child(1)",
+  "role": "td:nth-child(2)",
+  "portfolio": "td:nth-child(4)",
+  "expect": [6, 15],
+  "firstLoad": { "date": "2024-06-10", "note": "the second Prem Singh Tamang ministry took oath on 10 June 2024" }
+}

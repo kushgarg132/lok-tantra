@@ -1,0 +1,158 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { readFileSync } from "fs";
+import { join } from "path";
+import { fakePrisma } from "../../__tests__/fake-prisma";
+
+const fake = vi.hoisted(() => ({ current: null as unknown as ReturnType<typeof import("../../__tests__/fake-prisma").fakePrisma> }));
+const { get } = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock("@/lib/db", () => ({ get prisma() { return fake.current.prisma; } }));
+vi.mock("@/lib/neo4j/sync-queue", () => ({ publishTenureSync: vi.fn() }));
+vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
+vi.mock("../../fetch", async (orig) => ({ ...(await orig<typeof import("../../fetch")>()), httpGet: get }));
+
+import { STATE_CONFIGS, configSchema, parseRoster, splitPortfolios, stateRosters, type Roster, type RosterConfig } from "../state-rosters";
+import { ADAPTERS } from "../index";
+import { runAdapter } from "../../run";
+import { approve } from "../../review";
+import { ImportInvalid } from "../../contract";
+import type { RawDoc } from "../../types";
+
+const TODAY = new Date("2026-12-19T06:00:00Z");
+const d = (s: string) => new Date(`${s}T00:00:00Z`);
+const cfg = (state: string) => configSchema.parse(STATE_CONFIGS.find((c) => c.state === state));
+const page = (state: string) => readFileSync(join(__dirname, `../__fixtures__/state-rosters/${state}-2026-12-19.html`), "utf8");
+const roster = (state: string) => parseRoster(cfg(state), page(state));
+const sikkim = stateRosters.find((a) => a.id === "state-rosters-in-sk")!;
+
+let seq = 0;
+/** The adapter with a fixed roster; `stored` changes each call so the run parses again. */
+const withRoster = (r: Roster) => ({ ...sikkim, fetch: async (): Promise<RawDoc[]> => [{ key: "roster", url: cfg("IN-SK").url, body: JSON.stringify({ ...r, stored: [String(++seq)] }), contentType: "application/json" }] });
+
+function seed(cmName = "Prem Singh Tamang") {
+  fake.current = fakePrisma({
+    institution: [{ id: "inst-sk", slug: "sk-council" }],
+    position: [
+      { id: "pos-cm", catalogueKey: "state.IN-SK.chief-minister", multiHolder: false, institutionId: "inst-sk" },
+      { id: "pos-min", catalogueKey: "state.IN-SK.minister", multiHolder: true, institutionId: "inst-sk" },
+    ],
+    person: [{ id: "p-cm", name: cmName, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }],
+    tenure: [{ id: "t-cm", personId: "p-cm", positionId: "pos-cm", startDate: d("2019-05-27"), endDate: null, startDateApproximate: false, mechanism: null }],
+  } as never);
+}
+const rows = (t: string) => fake.current.rows(t);
+const openMinisters = () => rows("tenure").filter((t) => t.positionId === "pos-min" && t.endDate === null);
+
+/** First load: new people wait for review (reviewNewIds); the owner approves them, then the next run adds their Tenures and portfolios. */
+async function load(r = roster("IN-SK")) {
+  const first = await runAdapter(withRoster(r), { now: TODAY });
+  for (const p of rows("changeProposal").filter((x) => x.status === "NEEDS_REVIEW" && x.entityType === "person")) await approve(p.id, "admin-1");
+  const second = await runAdapter(withRoster(r), { now: TODAY });
+  return { first, second };
+}
+
+beforeEach(() => { vi.clearAllMocks(); vi.useFakeTimers({ now: TODAY, toFake: ["Date"] }); seed(); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe("parseRoster (pilot pages saved 2026-12-19)", () => {
+  it("reads every pilot: one CM, names without honorifics, every minister with portfolios", () => {
+    for (const [state, n, cm] of [["IN-TN", 35, "C. Joseph Vijay"], ["IN-SK", 12, "Prem Singh Tamang"], ["IN-ML", 12, "Conrad Kongkal Sangma"]] as const) {
+      const r = roster(state);
+      expect(r.rows).toHaveLength(n);
+      expect(r.rows.filter((x) => x.cm).map((x) => x.name)).toEqual([cm]);
+      expect(r.rows.every((x) => x.portfolios.length > 0)).toBe(true);
+      expect(r.rows.some((x) => /^(shri|thiru|smt|dr)\b/i.test(x.name))).toBe(false);
+    }
+    expect(roster("IN-SK").rows[0]).toMatchObject({ name: "Prem Singh Tamang", alias: "Golay" }); // "SHRI PREM SINGH TAMANG (GOLAY)"
+    expect(roster("IN-SK").rows[0].portfolios).toContain("Finance Department");
+    // Commas inside parentheses stay in one portfolio; a Deputy CM title is not a portfolio.
+    expect(roster("IN-TN").rows.find((x) => x.name === "Aadhav Arjuna")!.portfolios).toEqual(["Public Works (Buildings, Highways and Minor Ports)", "Sports Development"]);
+    expect(roster("IN-ML").rows.flatMap((x) => x.portfolios).some((p) => /chief minister/i.test(p))).toBe(false);
+  });
+
+  it("fails on a page without a CM row, a row count outside the config, or two rows with one name key", () => {
+    expect(() => parseRoster(cfg("IN-SK"), page("IN-SK").replace("Hon'ble Chief Minister", "Hon'ble Minister"))).toThrow(/0 Chief Minister rows/);
+    expect(() => parseRoster({ ...cfg("IN-SK"), expect: [20, 40] } as RosterConfig, page("IN-SK"))).toThrow(/12 rows, expected 20-40/);
+    const first = roster("IN-SK").rows[1].name.toUpperCase();
+    expect(() => parseRoster(cfg("IN-SK"), page("IN-SK").replace(/SHRI TSHERING THENDUP BHUTIA/i, `SHRI ${first}`))).toThrow(/share the name key/);
+    expect(() => parseRoster(cfg("IN-SK"), "<html><body>moved</body></html>")).toThrow(/0 rows/);
+  });
+
+  it("splits portfolios on commas, semicolons and line ends outside parentheses", () => {
+    expect(splitPortfolios("Home (Police), Finance; Power\nRoads.")).toEqual(["Home (Police)", "Finance", "Power", "Roads"]);
+  });
+
+  it("every pilot is an expansion adapter with a weekly schedule and html imports (AC 1, 3)", () => {
+    const ids = ADAPTERS.filter((a) => a.id.startsWith("state-rosters-")).map((a) => a.id).sort();
+    expect(ids).toEqual(["state-rosters-in-ml", "state-rosters-in-sk", "state-rosters-in-tn"]);
+    for (const a of stateRosters) expect(a).toMatchObject({ expansion: true, reviewNewIds: true, importTypes: ["html"], scraperSource: "STATE_PORTAL" });
+    expect(() => configSchema.parse({ ...STATE_CONFIGS[0], extra: 1 })).toThrow(); // strict: a typo in a config fails the suite
+  });
+
+  it("an import is the saved page with the same parse; another page is refused", () => {
+    expect(JSON.parse(sikkim.importBody!(page("IN-SK")))).toEqual(roster("IN-SK"));
+    expect(() => sikkim.importBody!("<html></html>")).toThrow(ImportInvalid);
+  });
+
+  it("fetch reads the configured page", async () => {
+    get.mockResolvedValue({ body: page("IN-SK") });
+    const [doc] = await sikkim.fetch();
+    expect(get).toHaveBeenCalledWith(cfg("IN-SK").url, "text/html");
+    expect(JSON.parse(doc.body).rows).toHaveLength(12);
+  });
+});
+
+describe("runAdapter with state-rosters-in-sk", () => {
+  it("first load: new people wait for review; once approved, every minister and portfolio loads from the oath date (AC 2)", async () => {
+    const first = await runAdapter(withRoster(roster("IN-SK")), { now: TODAY });
+    expect(first.status).not.toBe("failed");
+    const people = rows("changeProposal").filter((p) => p.entityType === "person");
+    expect(people).toHaveLength(11);
+    expect(people.every((p) => p.status === "NEEDS_REVIEW" && (p.failedChecks as string[]).includes("new_mapping"))).toBe(true);
+    expect(openMinisters()).toEqual([]);
+    // The CM's portfolios go straight onto the stored CM Tenure.
+    expect(rows("portfolio").filter((p) => p.tenureId === "t-cm").map((p) => p.ministry)).toEqual(roster("IN-SK").rows[0].portfolios);
+
+    await load();
+    expect(openMinisters()).toHaveLength(11);
+    expect(openMinisters().every((t) => +(t.startDate as Date) === +d("2024-06-10") && t.startDateApproximate === true)).toBe(true);
+    expect(rows("portfolio").filter((p) => p.endDate === null)).toHaveLength(39);
+    expect(rows("person").map((p) => p.name)).toContain("Puran Kumar Gurung");
+    expect(rows("changeProposal").filter((p) => p.status === "FAILED" && !String(p.reviewNote).startsWith("superseded"))).toEqual([]);
+  });
+
+  it("reshuffle: a portfolio moves, a minister leaves, one joins; closed rows end today and nothing is rewritten", async () => {
+    await load();
+    const r = roster("IN-SK");
+    const [a, b] = [r.rows[1], r.rows[2]];
+    const moved = a.portfolios.pop()!;
+    b.portfolios.push(moved);
+    const gone = r.rows.splice(3, 1)[0];
+    r.rows.push({ cm: false, name: "Pema Lhamu Bhutia", portfolios: ["Tourism Department"] });
+    await runAdapter(withRoster(r), { now: TODAY });
+    for (const p of rows("changeProposal").filter((x) => x.status === "NEEDS_REVIEW" && x.entityType === "person")) await approve(p.id, "admin-1");
+    await runAdapter(withRoster(r), { now: TODAY });
+
+    const by = (name: string) => rows("person").find((p) => p.name === name)!.id;
+    const pf = (name: string, ministry: string) => rows("portfolio").filter((p) => p.ministry === ministry && rows("tenure").find((t) => t.id === p.tenureId)?.personId === by(name));
+    expect(pf(a.name, moved)).toMatchObject([{ endDate: d("2026-12-19") }]);
+    expect(pf(b.name, moved)).toMatchObject([{ endDate: null, startDate: d("2026-12-19"), startDateApproximate: true }]);
+    expect(rows("tenure").find((t) => t.personId === by(gone.name))).toMatchObject({ endDate: d("2026-12-19") });
+    expect(openMinisters().map((t) => t.personId)).toContain(by("Pema Lhamu Bhutia"));
+  });
+
+  it("a listed minister spelled differently is a new person in review, and nobody is closed meanwhile", async () => {
+    await load();
+    const r = roster("IN-SK");
+    r.rows[1].name = `${r.rows[1].name}a`; // a typo on the page
+    await runAdapter(withRoster(r), { now: TODAY });
+    expect(rows("changeProposal").filter((p) => p.op === "close" && p.status !== "FAILED")).toEqual([]);
+    expect(openMinisters()).toHaveLength(11);
+  });
+
+  it("a CM row naming someone other than the stored CM fails the run instead of filing portfolios under the wrong person", async () => {
+    seed("Pawan Chamling");
+    await expect(runAdapter(withRoster(roster("IN-SK")), { now: TODAY })).rejects.toThrow(/Chief Minister is Prem Singh Tamang, the stored one Pawan Chamling/);
+    expect(rows("updateRun").map((r) => r.status)).toEqual(["failed"]);
+    expect(rows("portfolio")).toEqual([]);
+  });
+});

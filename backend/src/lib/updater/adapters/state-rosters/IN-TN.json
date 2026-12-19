@@ -1,0 +1,12 @@
+{
+  "state": "IN-TN",
+  "stateName": "Tamil Nadu",
+  "url": "https://www.tn.gov.in/minister_list.php",
+  "publisher": "Government of Tamil Nadu",
+  "row": ".minister_col_description",
+  "name": "h4:nth-of-type(1)",
+  "role": "h4:nth-of-type(2)",
+  "portfolio": "p, div",
+  "expect": [20, 40],
+  "firstLoad": { "date": "2026-05-10", "note": "the C. Joseph Vijay ministry took oath on 10 May 2026 (stored CM Tenure start)" }
+}
