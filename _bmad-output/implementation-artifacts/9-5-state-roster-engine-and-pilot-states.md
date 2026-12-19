@@ -1,6 +1,6 @@
 # Story 9.5: State Roster Engine and Pilot States
 
-Status: review
+Status: done
 
 ## Story
 
@@ -58,7 +58,11 @@ Pilot rule: a State qualifies when its roster page is server-rendered HTML (name
 - [x] T3 Proposals (D-3..D-6): persons, Tenures, Portfolios, closes, dates; reuse 9.4 helpers (`nameKey`, `matchKey`, `decode`, `stored()` shape) by moving them to a shared module, not by copying.
 - [x] T4 Pilot configs with fixtures (AC 2): one saved real page per pilot under `adapters/__fixtures__/state-rosters/`, tests for parse, first load, reshuffle (a portfolio moves, a minister leaves, one joins), unresolved row, import, privacy.
 - [x] T5 Rehearsal on a prod copy (as 9.4 T4): counts per pilot equal the page; persons created are not duplicates of stored MPs/CMs.
-- [ ] T6 Deploy and docs: `docs/etl-pipelines.md` section, host `CLAUDE.md` row, first runs held for the owner's spot-check.
+- [x] T6 Deploy and docs: `docs/etl-pipelines.md` section, host `CLAUDE.md` row, first runs held for the owner's spot-check.
+
+### Deploy (2026-12-19)
+
+Deployed f7a67cd: backup `loktantra-20261219-224812-pre-9-5.dump`, migration `20261219160000_state_rosters_pilots` applied, schedules registered for the three pilots. First runs wait for the expansion pause: 86 open review items (70 bills, 16 offices) against 50; they run on the first Tuesday 05:30 after the queue drops below 50, or with `source-job.ts run state-rosters-in-xx` then.
 
 ### Review Findings
 
@@ -122,7 +126,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - **T5 rehearsal** on a copy of prod (`loktantra-20261219-151909-pre-offices-review.dump` in a scratch DB, Redis and Neo4j on a dead port, the live pages saved during the spike): run 1 per State sends every new person to review (`new_mapping`, no other check: no lookalikes) and applies the CM's portfolios; after approving them, run 2 applies the rest with 0 failures. Stored = page: TN 34 ministers / 124 portfolios, SK 11 / 39, ML 11 / 54; minister Tenures start at `firstLoad.date`; nothing left in review. Scratch DB dropped.
 - Known limit: a department whose own name has a comma outside parentheses is split in two (Meghalaya "Department of Labour, Employment & Skill Development"). Stable across runs, so it does not churn.
 - Tests: backend 1475 passed (27 skipped), frontend 294 passed, both typechecks clean.
-- **Not done (T6):** deploy (backup, `migrate deploy`, rebuild backend + worker, queue the three runs, owner approves the new people) and the host `CLAUDE.md` row, after code review.
+- **T6 done 2026-12-19:** deployed, host `CLAUDE.md` row added; the three first runs wait for the Review Queue to drop below 50 (see Deploy).
 
 ### File List
 
