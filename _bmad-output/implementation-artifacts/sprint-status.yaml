@@ -84,7 +84,7 @@ development_status:
   4-3-responsive-scale-up-hover-enhancement: done
   epic-4-retrospective: optional
 
-  epic-5: in-progress
+  epic-5: done
   5-1-updater-core-pipeline-data-model: done
   5-2-updater-worker-scheduler-legacy-ingestor-removal: done
   5-3-review-queue-alerts: done
@@ -92,10 +92,10 @@ development_status:
   5-5-deploy-loktantra-and-the-updater-on-the-vm: done  # live 2026-12-15; first updater run (wikidata-offices) 2026-12-16
   5-6-accountability-feed-myneta: done  # locked until ADR permission is recorded (DataSource.permissionStatus = granted)
   5-7-ai-wrapper-plain-language-summaries: done  # AI off until OMNIROUTE_* set in the deploy backend/.env
-  5-8-bills-feed: backlog
-  5-9-acts-feed: backlog
+  5-8-bills-feed: done  # PRS only (sansad.in not read); bills titled 2024+
+  5-9-acts-feed: done  # manual-only until the parser is checked against real India Code pages (robots.txt 500)
   5-10-elections-feed: done  # superseded 2026-12-18 by Story 10.7 (same eci-results adapter on the Epic 10 model; needs spike S2), not built
-  5-11-constitution-bench-judgments-feed: backlog
+  5-11-constitution-bench-judgments-feed: done  # import-only: sci.gov.in answers 403 to the VM
   epic-5-retrospective: optional
 
   epic-6: in-progress
