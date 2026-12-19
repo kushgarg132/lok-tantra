@@ -81,7 +81,7 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
   // Story 5.11: hand-written listing whose advocate cell carries a phone and an email; the reduced doc drops it.
   "sci-judgments": {
     docs: [{ key: "judgments", url: "https://www.sci.gov.in/judgements-judgement-date/", contentType: "application/json",
-      body: sciJudgments.importBody!(readFileSync(join(__dirname, "../__fixtures__/sci-judgments/listing.html"), "utf8")) },
+      body: sciJudgments.importBody!(readFileSync(join(__dirname, "../__fixtures__/sci-judgments/listing.html"), "utf8")) as string },
     // A fetched doc: rows carry PDF text, which stripCounsel() and redactPII() clean before it is stored (review patch 1).
     { key: "judgments", url: "https://www.sci.gov.in/judgements-judgement-date/", contentType: "application/json", body: JSON.stringify({ total: 1, rows: [{
       diaryNo: "1/2026", caseNo: null, parties: "A vs UNION OF INDIA", judges: 5, dateDecided: "2026-12-01", citation: null, pdfUrl: "https://api.sci.gov.in/j.pdf",

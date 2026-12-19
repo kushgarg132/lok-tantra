@@ -45,7 +45,10 @@ import IN_WB from "./state-rosters/IN-WB.json";
 /** One id system per State (review 2026-12-19): a person may be a minister in two States, one id each. */
 export const systemOf = (state: string) => `state-roster-${state.toLowerCase()}`;
 
-const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** A real calendar day, not in the future (an impossible or future date would leave every row held: review 2026-12-19). */
+const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((v) => !Number.isNaN(Date.parse(v)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, "is not a calendar date")
+  .refine((v) => v <= new Date().toISOString().slice(0, 10), "is in the future");
 export const configSchema = z.object({
   state: z.string().regex(/^IN-[A-Z]{2}$/),
   stateName: z.string(),
@@ -138,6 +141,8 @@ export function parseRoster(c: RosterConfig, html: string): Roster {
     const r = $(el);
     const cell = lines(r.find(c.name).first()).split("\n");
     const at = c.nameLine === undefined ? -1 : c.nameLine < 0 ? cell.length + c.nameLine : c.nameLine;
+    // A name cell without that line is a changed layout, not a missing minister (whose Tenure would close).
+    if (c.nameLine !== undefined && (at < 0 || at >= cell.length) && cell.join("")) throw new Error(`state-rosters ${c.state}: a name cell has ${cell.length} line(s), nameLine ${c.nameLine} is outside it`);
     const { name, alias } = cleanName(c.nameLine === undefined ? cell.join(" ") : cell[at] ?? "");
     if (!name) continue; // a header row, or a title without a name
     const role = c.role ? flat(lines(r.find(c.role).first())) : cell.filter((_, i) => i !== at).join(" ");
@@ -155,8 +160,10 @@ function checkRoster(c: RosterConfig, roster: Roster): Roster {
   const tag = `state-rosters ${c.state}`;
   if (rows.length < c.expect[0] || rows.length > c.expect[1]) throw new Error(`${tag}: ${rows.length} rows, expected ${c.expect[0]}-${c.expect[1]}`);
   if (rows.filter((r) => r.cm).length !== 1) throw new Error(`${tag}: ${rows.filter((r) => r.cm).length} Chief Minister rows`);
-  // A portfolio selector that stopped matching would close every portfolio of the State.
-  if ((c.portfolio || c.manual) && !rows.some((r) => r.portfolios.length)) throw new Error(`${tag}: no row has a portfolio`);
+  // A portfolio selector that stopped matching would close every portfolio of the State (a typed roster has no selector: names only is fine).
+  if (c.portfolio && !rows.some((r) => r.portfolios.length)) throw new Error(`${tag}: no row has a portfolio`);
+  // D-7: a name or alias shaped like a phone number, an email or an address line is never stored.
+  if (rows.some((r) => CONTACT.test(r.name) || (r.alias && CONTACT.test(r.alias)))) throw new Error(`${tag}: a name or alias looks like contact data`);
   const keys = rows.map((r) => rosterKey(r.name));
   const twice = keys.find((k, i) => keys.indexOf(k) !== i);
   if (twice) throw new Error(`${tag}: two rows share the name key ${twice}`); // the key is the person's id
@@ -165,7 +172,7 @@ function checkRoster(c: RosterConfig, roster: Roster): Roster {
 
 /** A manual roster (Story 9.6 D-3): the owner's JSON from the official list, same cleaning and checks as a page. */
 const importSchema = z.object({
-  state: z.string(),
+  state: z.string().regex(/^IN-[A-Z]{2}$/),
   oathDate: DAY.optional(),
   rows: z.array(z.object({ name: z.string().min(1), cm: z.boolean().optional(), alias: z.string().optional(), portfolios: z.array(z.string()) }).strict()).min(1),
 }).strict();
@@ -177,7 +184,7 @@ export function parseRosterJson(c: RosterConfig, body: string): Roster {
   if (r.data.state !== c.state) throw new Error(`state-rosters ${c.state}: a roster of ${r.data.state}`);
   const rows = r.data.rows.map((x) => {
     const { name, alias } = cleanName(x.name);
-    const a = x.alias ? flat(x.alias) : alias;
+    const a = x.alias ? cleanName(x.alias).name : alias; // an alias is cleaned like a name
     return { cm: !!x.cm, name, ...(a ? { alias: a } : {}), portfolios: cleanPortfolios(x.portfolios.flatMap((p) => splitPortfolios(p, true))) };
   });
   if (rows.some((x) => !x.name)) throw new Error(`state-rosters ${c.state}: a row without a name`);
@@ -192,7 +199,7 @@ async function stored(c: RosterConfig, id: string) {
   const keys = { minister: `state.${c.state}.minister`, cm: `state.${c.state}.chief-minister` };
   const positions = await prisma.position.findMany({ where: { catalogueKey: { in: Object.values(keys) } }, select: { id: true, catalogueKey: true } });
   const pos = { minister: positions.find((p) => p.catalogueKey === keys.minister)?.id, cm: positions.find((p) => p.catalogueKey === keys.cm)?.id };
-  if (!pos.minister || !pos.cm) throw new Error(`${id}: Office ${keys.minister} or ${keys.cm} missing: run prisma/seed-offices.ts first`);
+  if (!pos.minister || !pos.cm) throw new ImportInvalid(`${id}: Office ${keys.minister} or ${keys.cm} missing: run prisma/seed-offices.ts first`);
   const [source, waiting, rejected, mapped, open] = await Promise.all([
     prisma.source.findUnique({ where: { name: id }, select: { id: true } }),
     prisma.changeProposal.findMany({ where: { source: id, status: "NEEDS_REVIEW", op: { in: ["create", "close"] } }, select: { matchKey: true, op: true, after: true } }),
@@ -261,10 +268,20 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
   const id = `state-rosters-${c.state.toLowerCase()}`;
   const group = `${c.stateName} Council of Ministers`;
 
+  /** A new CM Tenure (wikidata-offices), an approval or a rejection changes the document, so it is parsed again. */
+  async function withStored(roster: Roster): Promise<Roster> {
+    const db = await stored(c, id);
+    roster.stored = [...Array.from(db.mapped, ([v, p]) => `map:${v}:${p}`), ...db.open.map((t) => `tenure:${t.id}`), ...db.portfolios.map((p) => `portfolio:${p.id}`),
+      ...(db.cm ? [`cm:${db.cm.tenureId}`] : []), ...Array.from(db.rejected, (k) => `rejected:${k}`)].sort();
+    return roster;
+  }
+
   async function parse(doc: RawDoc): Promise<Proposal[]> {
     const roster = JSON.parse(doc.body) as Roster;
-    if (roster.state !== c.state) throw new Error(`${id}: a roster of ${roster.state}`);
+    if (roster.state !== c.state) throw new ImportInvalid(`${id}: a roster of another State`);
     const db = await stored(c, id);
+    // A typed roster's first load needs its oath date: today would date a council sworn in years ago, and held rows keep it.
+    if (c.manual && db.first && !roster.oathDate) throw new ImportInvalid(`${id}: oathDate is required for the first ${c.stateName} roster`);
     const src = c.manual && doc.url ? doc.url : c.url; // a manual roster cites the official document it was typed from
     const today = ymd(new Date());
     const start = db.first ? roster.oathDate ?? c.firstLoad?.date ?? today : today;
@@ -276,7 +293,7 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
     // First and last full words agree ("Conrad Kongkal Sangma" = "Conrad Sangma"; not "Mukul Sangma"; review 2026-12-19).
     const ends = (n: string) => { const w = normalizeName(n).split(" ").filter((x) => x.length > 1); return `${w[0] ?? ""}|${w.at(-1) ?? ""}`; };
     if (db.cm && ends(db.cm.name) !== ends(cmRow.name)) {
-      throw new Error(`${id}: the page's Chief Minister is ${cmRow.name}, the stored one ${db.cm.name}: update the CM first`);
+      throw new ImportInvalid(`${id}: the roster's Chief Minister is ${cmRow.name}, the stored one ${db.cm.name}: update the CM first`); // ImportInvalid: shown to the importer as is
     }
 
     const resolve = (r: RosterRow): string | null => {
@@ -291,7 +308,7 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
       .filter((w) => w.personId || !db.rejected.has(mk("person", w))); // a rejected row loads again once it resolves (an alias added)
     // Two rows on one person (mapped ids included): a page or a pick is wrong; fail loudly rather than load either.
     const twice = wants.find((w) => w.personId && wants.some((x) => x !== w && x.personId === w.personId));
-    if (twice) throw new Error(`${id}: two rows (${wants.filter((w) => w.personId === twice.personId).map((w) => w.r.name).join(", ")}) resolve to one person: fix the mapping first`);
+    if (twice) throw new ImportInvalid(`${id}: two rows (${wants.filter((w) => w.personId === twice.personId).map((w) => w.r.name).join(", ")}) resolve to one person: fix the mapping first`);
     const unresolved = wants.some((w) => !w.personId);
     const resolvedPeople = new Set([...wants.flatMap((w) => (w.personId ? [w.personId] : [])), ...(db.cm ? [db.cm.personId] : [])]);
     // While a listed minister is not resolved, they may hold an open row under another spelling: nobody else is closed.
@@ -340,12 +357,13 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
     for (const p of db.orphans) out.pfCloses.push({ entityType: "portfolio", op: "close", matchKey: `${id}:pf-end:${p.id}`, entityId: p.id, sourceUrl: src, group,
       after: { label: `${p.ministry}: the minister's term has ended`, endDate: p.tenureEnd } });
     const held = new Set(db.portfolios.map((p) => `${p.personId}|${p.positionId}|${p.ministry}`));
+    // A Portfolio never starts before its open Tenure: the CM's (wikidata-offices), or a minister's from another source (review 2026-12-19).
+    const tenureStart = (w: Want, positionId: string) => (positionId === db.pos.cm ? db.cm?.start : db.open.find((t) => t.personId === w.personId) && ymd(db.open.find((t) => t.personId === w.personId)!.startDate));
     for (const { w, positionId } of rowsOf) for (const ministry of w.r.portfolios) {
       if (w.personId && held.has(`${w.personId}|${positionId}|${ministry}`)) continue;
       const matchKey = `${id}:pf:${w.key}:${ministry}`; // the CM's key names the CM's person: a held create is not handed to the next CM
       out.pfCreates.push({ entityType: "portfolio", op: "create", matchKey, sourceUrl: src, group,
-        // Never before the CM's own Tenure (a CM sworn in after the council's oath date, Story 9.6 rehearsal).
-        after: { label: `${w.r.name}: ${ministry}`, ...whoOf(w), positionId, ministry, startDate: db.waiting.get(matchKey) ?? (positionId === db.pos.cm && db.cm && db.cm.start > start ? db.cm.start : start), startDateApproximate: approx } });
+        after: { label: `${w.r.name}: ${ministry}`, ...whoOf(w), positionId, ministry, startDate: db.waiting.get(matchKey) ?? [start, tenureStart(w, positionId) ?? ""].sort().at(-1)!, startDateApproximate: approx } });
     }
     // A Portfolio closes before its Tenure, and a Tenure exists before its Portfolios.
     return [...out.persons, ...out.pfCloses, ...out.tenureCloses, ...out.tenureCreates, ...out.pfCreates];
@@ -360,19 +378,18 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
     schema,
     expectsItems: true,
     importTypes: c.manual ? ["json"] : ["html"],
-    ...(c.manual ? { manualOnly: true } : {}), // no page: imports only (D-3)
-    importBody(body: string) {
-      try { return JSON.stringify(c.manual ? parseRosterJson(c, body) : parseRoster(c, body)); } catch (e) { throw new ImportInvalid(e instanceof Error ? e.message : `${id}: not the ${c.stateName} roster`); }
+    ...(c.manual ? { importOnly: true } : {}), // no page: imports only, no schedule (D-3)
+    async importBody(body: string) {
+      let roster: Roster;
+      try { roster = c.manual ? parseRosterJson(c, body) : parseRoster(c, body); } catch (e) { throw new ImportInvalid(e instanceof Error ? e.message : `${id}: not the ${c.stateName} roster`); }
+      // The stored state is part of the document: the same file uploaded again after the owner approves its new people is a new
+      // document and applies the rows that waited for them (review decision 2026-12-19); before that it is refused as unchanged.
+      return JSON.stringify(await withStored(roster));
     },
     async fetch(): Promise<RawDoc[]> {
       if (c.manual) throw new Error(`${id}: manual State, load it by import (/admin/imports)`);
       const res = await httpGet(c.url, "text/html");
-      const roster = parseRoster(c, res.body);
-      const db = await stored(c, id);
-      // A new CM Tenure (wikidata-offices) or a rejection changes the document, so the page is parsed again.
-      roster.stored = [...Array.from(db.mapped, ([v, p]) => `map:${v}:${p}`), ...db.open.map((t) => `tenure:${t.id}`), ...db.portfolios.map((p) => `portfolio:${p.id}`),
-        ...(db.cm ? [`cm:${db.cm.tenureId}`] : []), ...Array.from(db.rejected, (k) => `rejected:${k}`)].sort();
-      return [{ key: "roster", url: c.url, body: JSON.stringify(roster), contentType: "application/json" }];
+      return [{ key: "roster", url: c.url, body: JSON.stringify(await withStored(parseRoster(c, res.body))), contentType: "application/json" }];
     },
     parse,
     countItems: (doc) => (JSON.parse(doc.body) as Roster).rows.length,

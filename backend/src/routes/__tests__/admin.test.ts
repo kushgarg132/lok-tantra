@@ -392,6 +392,16 @@ describe("GET /api/admin/coverage (Story 8.9)", () => {
     expect(m.getCoverage.mock.calls).toEqual([[{ institution: undefined, seatsOnly: false }], [{ institution: "lok-sabha", seatsOnly: true }]]);
   });
 
+  it("Story 9.6 AC 3: State Minister Coverage per State, scoped to the State councils of ministers", async () => {
+    const report = { generatedAt: "2026-12-19T00:00:00.000Z", layers: [], tiers: [], states: [
+      { layer: "STATE", tier: "B", state: { code: "IN-TN", name: "Tamil Nadu" }, positions: 1, vacant: 0, covered: 1, coverage: 1, oldestLastChecked: null },
+    ] };
+    m.getCoverage.mockResolvedValue(report);
+    const res = await get("?institution=state-council-of-ministers", admin);
+    expect(m.getCoverage).toHaveBeenCalledWith({ institution: "state-council-of-ministers", seatsOnly: false });
+    expect(res.json().states).toEqual(report.states);
+  });
+
   it("is 404 for an unknown institution and 400 for a bad query", async () => {
     m.getCoverage.mockResolvedValue(null);
     expect((await get("?institution=nope", admin)).statusCode).toBe(404);

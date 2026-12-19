@@ -90,7 +90,7 @@ export interface SourceAdapter {
   /** File types a manual import of this source may have; without it the adapter takes no imports (Story 8.8). */
   importTypes?: readonly ImportType[];
   /** An import's text before it is parsed or stored: keeps only what parse() may read. Throws when the file is not this Source's. */
-  importBody?(body: string): string;
+  importBody?(body: string): string | Promise<string>;
   /**
    * The newest proposal about an item replaces its open ones (figures to date, Story 8.16): a held run is superseded by the
    * next, so approving last week's file cannot follow this week's. Off: only re-checkable holds are replaced.

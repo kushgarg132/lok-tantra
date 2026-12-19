@@ -80,7 +80,7 @@ describe("rowsOf", () => {
   });
 
   it("an import is trimmed before it is parsed or stored", () => {
-    const body = activity.importBody!(CSV);
+    const body = activity.importBody!(CSV) as string;
     expect(body).not.toMatch(/gender|Graduate|Female/);
     expect(rowsOf(doc(body))).toHaveLength(5);
   });

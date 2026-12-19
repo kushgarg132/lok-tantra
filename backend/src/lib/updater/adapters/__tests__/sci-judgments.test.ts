@@ -29,7 +29,7 @@ const PDF3 = "https://www.sci.gov.in/supremecourt/2020/777/777_2020_2_1501_60002
 const PDF7 = "https://api.sci.gov.in/supremecourt/2023/888/888_2023_3_1501_60020_Judgement_02-Dec-2026.pdf";
 const K1 = "sci:12345/2021:2026-12-04", K3 = "sci:777/2020:777_2020_2_1501_60002_Judgement", K7 = "sci:888/2023:2026-12-02";
 const COURT = { id: "sc", name: "Supreme Court of India" };
-const importDoc = (key = "2026-12-01..2026-12-15"): RawDoc => ({ key, url: LISTING_URL, contentType: "application/json", body: sciJudgments.importBody!(listing) });
+const importDoc = (key = "2026-12-01..2026-12-15"): RawDoc => ({ key, url: LISTING_URL, contentType: "application/json", body: sciJudgments.importBody!(listing) as string });
 const seed = (o: Record<string, unknown[]> = {}) => {
   fake.current = fakePrisma({ court: [COURT], externalId: [{ id: "x1", entityType: "case", entityId: "old", system: "sci", value: "4444/2019:2026-11-20" }], ...o } as never);
 };

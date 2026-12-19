@@ -123,7 +123,7 @@ describe("fetch and import", () => {
   });
 
   it("an import of the saved page parses the same list; any other file is ImportInvalid", () => {
-    expect(JSON.parse(unionMinisters.importBody!(PAGE_HTML))).toEqual(list0());
+    expect(JSON.parse(unionMinisters.importBody!(PAGE_HTML) as string)).toEqual(list0());
     expect(() => unionMinisters.importBody!("<html>a login page</html>")).toThrow(ImportInvalid);
   });
 });

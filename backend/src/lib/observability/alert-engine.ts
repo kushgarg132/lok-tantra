@@ -81,11 +81,13 @@ export const ALERT_RULES: AlertRule[] = [
     check: async () => {
       try {
         const { prisma } = await import("@/lib/db");
+        const { ADAPTERS } = await import("@/lib/updater/adapters");
+        const importOnly = ADAPTERS.filter((a) => a.importOnly).map((a) => a.id); // nothing to refresh (hand-entry, manual State rosters)
         const cutoff = new Date(Date.now() - 7 * 24 * 3600000);
         const stale = await prisma.source.findMany({
           where: {
             OR: [{ lastFetchedAt: null }, { lastFetchedAt: { lt: cutoff } }],
-            name: { not: "hand-entry" }, // Story 9.2: import-only, nothing to refresh
+            NOT: { name: { in: importOnly } }, // import-only adapters (Story 9.2 hand-entry, 9.6 manual States)
             permissionStatus: { not: "pending" }, // Story 5.6: locked until permission (myneta), so never fetched
           },
         });

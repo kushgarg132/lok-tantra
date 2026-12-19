@@ -17,4 +17,10 @@ describe("locked Sources", () => {
     expect(r).toMatchObject({ fired: true, context: { sources: ["rajya-sabha"] } });
     expect((await getDataFreshness()).map((f) => f.source)).toEqual(["rajya-sabha"]);
   });
+
+  it("the stale-data alert skips import-only Sources: hand entry and the manual State rosters (Story 9.6)", async () => {
+    fake.current = fakePrisma({ source: [src("hand-entry", "unknown"), src("state-rosters-in-ka", "unknown"), src("state-rosters-in-tn", "unknown")] } as never);
+    const r = await ALERT_RULES.find((x) => x.id === "stale-data")!.check();
+    expect(r).toMatchObject({ fired: true, context: { sources: ["state-rosters-in-tn"] } });
+  });
 });

@@ -74,7 +74,7 @@ export async function checkUpload(u: Upload, adapters: readonly SourceAdapter[] 
 
   let proposals: Proposal[];
   try {
-    if (adapter.importBody && !doc.bytes) doc = { ...doc, body: adapter.importBody(doc.body) };
+    if (adapter.importBody && !doc.bytes) doc = { ...doc, body: await adapter.importBody(doc.body) };
     proposals = await adapter.parse(doc);
     assertProposals(adapter, key, proposals);
   } catch (e) {

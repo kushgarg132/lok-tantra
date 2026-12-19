@@ -116,10 +116,10 @@ describe("parseRoster (pilot pages saved 2026-12-19)", () => {
   it("every State has one adapter: 7 scraped (html imports, weekly), 24 manual (json imports, no schedule) (9.5 AC 1, 3; 9.6 AC 1, 2)", () => {
     const ids = ADAPTERS.filter((a) => a.id.startsWith("state-rosters-")).map((a) => a.id);
     expect(new Set(ids).size).toBe(31);
-    const manual = stateRosters.filter((a) => a.manualOnly).map((a) => a.id.slice(-2)).sort();
+    const manual = stateRosters.filter((a) => a.importOnly).map((a) => a.id.slice(-2)).sort();
     expect(manual).toEqual(["ap", "as", "br", "cg", "dl", "ga", "gj", "hp", "hr", "jh", "jk", "ka", "kl", "mh", "mn", "mp", "mz", "od", "pb", "rj", "ts", "uk", "up", "wb"]);
     for (const a of stateRosters) {
-      expect(a).toMatchObject({ expansion: true, reviewNewIds: true, scraperSource: "STATE_PORTAL", importTypes: a.manualOnly ? ["json"] : ["html"] });
+      expect(a).toMatchObject({ expansion: true, reviewNewIds: true, scraperSource: "STATE_PORTAL", importTypes: a.importOnly ? ["json"] : ["html"] });
     }
     expect(() => configSchema.parse({ ...STATE_CONFIGS[0], extra: 1 })).toThrow(); // strict: a typo in a config fails the suite
     expect(() => configSchema.parse({ ...cfg("IN-KA"), row: "tr" })).toThrow(/manual config has no row/);
@@ -141,7 +141,8 @@ describe("parseRoster (pilot pages saved 2026-12-19)", () => {
     expect(roster("IN-PY").rows[0].portfolios).toContain("Science, Technology and Environment");
   });
 
-  it("a manual roster JSON gets the page's cleaning and checks (9.6 D-3)", () => {
+  it("a manual roster JSON gets the page's cleaning and checks (9.6 D-3)", async () => {
+    seed("Example Chief", "IN-KA");
     const json = readFileSync(join(__dirname, "../__fixtures__/state-rosters/roster-import.json"), "utf8");
     const r = parseRosterJson(cfg("IN-KA"), json);
     expect(r).toMatchObject({ state: "IN-KA", oathDate: "2023-05-20" });
@@ -154,13 +155,13 @@ describe("parseRoster (pilot pages saved 2026-12-19)", () => {
     expect(() => parseRosterJson(cfg("IN-KA"), json.replace('"portfolios": ["Home"', '"cm": true, "portfolios": ["Home"'))).toThrow(/2 Chief Minister rows/);
     expect(() => parseRosterJson(cfg("IN-DL"), JSON.stringify({ state: "IN-DL", rows: Array.from({ length: 8 }, (_, i) => ({ name: `Person ${"abcdefgh"[i]}`, cm: i === 0, portfolios: ["Home"] })) }))).toThrow(/8 rows, expected 1-7/);
     const ka = stateRosters.find((a) => a.id === "state-rosters-in-ka")!;
-    expect(JSON.parse(ka.importBody!(json)).rows).toHaveLength(3);
-    expect(() => ka.importBody!("<html></html>")).toThrow(ImportInvalid);
+    expect(JSON.parse(await ka.importBody!(json)).rows).toHaveLength(3);
+    await expect(async () => ka.importBody!("<html></html>")).rejects.toThrow(ImportInvalid);
   });
 
-  it("an import is the saved page with the same parse; another page is refused", () => {
-    expect(JSON.parse(sikkim.importBody!(page("IN-SK")))).toEqual(roster("IN-SK"));
-    expect(() => sikkim.importBody!("<html></html>")).toThrow(ImportInvalid);
+  it("an import is the saved page with the same parse and the stored state; another page is refused", async () => {
+    expect(JSON.parse(await sikkim.importBody!(page("IN-SK")))).toEqual({ ...roster("IN-SK"), stored: ["cm:t-cm"] });
+    await expect(async () => sikkim.importBody!("<html></html>")).rejects.toThrow(ImportInvalid);
   });
 
   it("fetch reads the configured page", async () => {
@@ -187,7 +188,7 @@ describe("runAdapter with batch-1 and manual States (9.6)", () => {
   it("a manual import starts at its oathDate and cites the document it came from", async () => {
     seed("Example Chief", "IN-KA");
     const ka = stateRosters.find((a) => a.id === "state-rosters-in-ka")!;
-    const body = ka.importBody!(readFileSync(join(__dirname, "../__fixtures__/state-rosters/roster-import.json"), "utf8"));
+    const body = await ka.importBody!(readFileSync(join(__dirname, "../__fixtures__/state-rosters/roster-import.json"), "utf8"));
     const gazette = "https://example.gov.in/gazette-2023-05-20.pdf";
     let n = 0;
     const run = { ...ka, fetch: async (): Promise<RawDoc[]> => [{ key: "roster", url: gazette, body: JSON.stringify({ ...JSON.parse(body), stored: [String(++n)] }), contentType: "application/json" }] };
@@ -204,11 +205,63 @@ describe("runAdapter with batch-1 and manual States (9.6)", () => {
     seed("Example Chief", "IN-KA");
     rows("tenure").find((t) => t.id === "t-cm")!.startDate = d("2026-06-03"); // a CM sworn in after the council's oath date
     const ka = stateRosters.find((a) => a.id === "state-rosters-in-ka")!;
-    const body = ka.importBody!(readFileSync(join(__dirname, "../__fixtures__/state-rosters/roster-import.json"), "utf8"));
+    const body = await ka.importBody!(readFileSync(join(__dirname, "../__fixtures__/state-rosters/roster-import.json"), "utf8"));
     await runAdapter({ ...ka, fetch: async (): Promise<RawDoc[]> => [{ key: "roster", url: cfg("IN-KA").url, body, contentType: "application/json" }] }, { now: TODAY });
     const cmPf = rows("portfolio").filter((p) => p.tenureId === "t-cm");
     expect(cmPf).toHaveLength(2);
     expect(cmPf.every((p) => +(p.startDate as Date) === +d("2026-06-03"))).toBe(true);
+  });
+});
+
+describe("9.6 review fixes", () => {
+  const ka = () => stateRosters.find((a) => a.id === "state-rosters-in-ka")!;
+  const json = () => readFileSync(join(__dirname, "../__fixtures__/state-rosters/roster-import.json"), "utf8");
+  const runDoc = (a: ReturnType<typeof ka>, body: string, url = "https://example.gov.in/list.pdf") =>
+    runAdapter({ ...a, fetch: async (): Promise<RawDoc[]> => [{ key: "roster", url, body, contentType: "application/json" }] }, { now: TODAY });
+
+  it("the same roster uploaded again after the owner approves its new people is a new document, and loads the waiting rows", async () => {
+    seed("Example Chief", "IN-KA");
+    const first = await ka().importBody!(json());
+    expect(await ka().importBody!(json())).toBe(first); // before any review: unchanged, refused as already processed
+    await runDoc(ka(), first);
+    for (const p of rows("changeProposal").filter((x) => x.status === "NEEDS_REVIEW" && x.entityType === "person")) await approve(p.id, "admin-1");
+    const again = await ka().importBody!(json());
+    expect(again).not.toBe(first);
+    await runDoc(ka(), again);
+    expect(openMinisters()).toHaveLength(2);
+  });
+
+  it("a manual first load needs its oathDate; impossible and future dates are refused", async () => {
+    seed("Example Chief", "IN-KA");
+    const noDate = JSON.stringify({ ...JSON.parse(json()), oathDate: undefined });
+    await expect(runDoc(ka(), await ka().importBody!(noDate))).rejects.toThrow(/oathDate is required/);
+    expect(() => parseRosterJson(cfg("IN-KA"), json().replace("2023-05-20", "2023-02-30"))).toThrow(/not a calendar date/);
+    expect(() => parseRosterJson(cfg("IN-KA"), json().replace("2023-05-20", "2027-01-01"))).toThrow(/in the future/);
+    expect(() => parseRosterJson(cfg("IN-KA"), json().replace('"state": "IN-KA"', '"state": "Karnataka"'))).toThrow(/state/);
+  });
+
+  it("contact-shaped names or aliases are refused; a names-only typed roster is fine", () => {
+    expect(() => parseRosterJson(cfg("IN-KA"), json().replace("Shri Example Chief", "Example Chief 98450 12345"))).toThrow(/contact data/);
+    expect(() => parseRosterJson(cfg("IN-KA"), json().replace('"name": "Dr. Second Example (Babu)"', '"name": "Dr. Second Example", "alias": "second@ka.gov.in"'))).toThrow(/contact data/);
+    expect(parseRosterJson(cfg("IN-KA"), json().replace('"Dr. Second Example (Babu)"', '"Dr. Second Example", "alias": "Shri Babu"')).rows[2].alias).toBe("Babu");
+    const names = JSON.stringify({ state: "IN-DL", oathDate: "2025-02-20", rows: [{ name: "A Chief", cm: true, portfolios: [] }, { name: "B Minister", portfolios: [] }] });
+    expect(parseRosterJson(cfg("IN-DL"), names).rows).toHaveLength(2);
+  });
+
+  it("a minister's portfolios never start before their open Tenure from another source", async () => {
+    seed();
+    const r = roster("IN-SK");
+    fake.current.rows("person").push({ id: "p-x", name: r.rows[1].name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+    fake.current.rows("tenure").push({ id: "t-x", personId: "p-x", positionId: "pos-min", startDate: d("2025-01-01"), endDate: null, startDateApproximate: false, mechanism: null });
+    await load(r);
+    const mine = rows("portfolio").filter((p) => p.tenureId === "t-x");
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((p) => +(p.startDate as Date) === +d("2025-01-01"))).toBe(true);
+  });
+
+  it("a name cell without the configured line fails the parse instead of dropping the minister", () => {
+    const tr = cfg("IN-TR");
+    expect(() => parseRoster({ ...tr, nameLine: 3 } as RosterConfig, page("IN-TR"))).toThrow(/nameLine 3 is outside it/);
   });
 });
 
