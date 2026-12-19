@@ -27,15 +27,20 @@ const SECTIONS: [RegExp, Rank][] = [[/INDEPENDENT CHARGE/i, "mos-ic"], [/MINISTE
  * allotted on 10 June 2024; nobody on the list of 30.11.2026 joined later (Wikipedia "Third Modi ministry", checked
  * 2026-12-18). Portfolios moved since then, by the line as the list writes it.
  */
-export const FIRST_LOAD = { tenure: "2024-06-09", portfolio: "2024-06-10" };
+export const FIRST_LOAD = { asOn: "2026-11-30", tenure: "2024-06-09", portfolio: "2024-06-10" };
 export const FIRST_LOAD_PORTFOLIO_STARTS: Record<string, string> = { "Minister of Education": "2026-07-25" }; // Pralhad Joshi
 
 export interface Minister { rank: Rank; name: string; alias?: string; portfolios: string[] }
 /** `stored`: the mapped names and open rows here. In the document they make it parse again after a review changes them. */
 export interface CouncilList { asOn: string; ministers: Minister[]; stored?: string[] }
 
-const decode = (s: string) => s.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"');
-const cell = (s: string) => decode(s.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""));
+const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", rsquo: "'", lsquo: "'", ndash: "-", mdash: "-" };
+const decode = (s: string) => s
+  .replace(/&#(x?)([0-9a-f]+);/gi, (_, x: string, n: string) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
+  .replace(/&([a-z]+);/gi, (m, n: string) => ENTITIES[n.toLowerCase()] ?? m)
+  .replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, "-").replace(/\u00a0/g, " ");
+// Lines end at <br>, or at a closing paragraph, list item or div (a page that lists portfolios as <p> or <li>).
+const cell = (s: string) => decode(s.replace(/<br\s*\/?>|<\/(p|li|div)>/gi, "\n").replace(/<[^>]+>/g, ""));
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 const HONORIFIC = /^(Shri|Smt\.?|Shrimati|Sushri|Kumari|Dr\.?|Prof\.?)\s+/i;
 
@@ -56,12 +61,13 @@ export function parseList(page: string): CouncilList {
   if (isNaN(new Date(`${asOn}T00:00:00Z`).getTime()) || !new Date(`${asOn}T00:00:00Z`).toISOString().startsWith(asOn)) throw new Error("union-ministers: the 'As on' date is not a date");
 
   const ministers: Minister[] = [];
+  const seen = new Set<Rank>();
   let rank: Rank | null = null;
   for (const row of html.match(/<tr[\s\S]*?<\/tr>/gi) ?? []) {
     const cells = (row.match(/<td[\s\S]*?<\/td>/gi) ?? []).map((c) => cell(c.replace(/^<td[^>]*>|<\/td>$/gi, "")));
     if (cells.length === 1) {
       const s = SECTIONS.find(([re]) => re.test(cells[0]));
-      if (s) rank = s[1];
+      if (s) { rank = s[1]; seen.add(rank); }
       continue;
     }
     const [nameCell, duties] = cells.length === 2 ? cells : cells.slice(-2);
@@ -75,12 +81,25 @@ export function parseList(page: string): CouncilList {
     ministers.push({ rank: r, name, ...(alias ? { alias } : {}), portfolios: lines });
   }
   const count = (r: Rank) => ministers.filter((m) => m.rank === r).length;
-  if (count("pm") !== 1 || count("cabinet") < 10 || count("mos") < 10) throw new Error(`union-ministers: unexpected list (PM ${count("pm")}, Cabinet ${count("cabinet")}, MoS ${count("mos")})`);
+  // A lost heading would file its ministers under the rank before it: every one of them would change rank.
+  const missing = (["cabinet", "mos-ic", "mos"] as Rank[]).filter((r) => !seen.has(r));
+  if (missing.length) throw new Error(`union-ministers: section heading missing (${missing.join(", ")})`);
+  if (count("pm") !== 1 || count("cabinet") < 10 || count("mos-ic") < 1 || count("mos") < 10) {
+    throw new Error(`union-ministers: unexpected list (PM ${count("pm")}, Cabinet ${count("cabinet")}, MoS (IC) ${count("mos-ic")}, MoS ${count("mos")})`);
+  }
+  const keys = ministers.map((m) => nameKey(m.name));
+  const twice = keys.find((k, i) => keys.indexOf(k) !== i);
+  if (twice) throw new Error(`union-ministers: two ministers share the name key ${twice}`); // the key is the cabsec id
   return { asOn, ministers };
 }
 
 /** Name key: normalized, one-letter initials and spaces dropped ("Raj Nath Singh" = "Rajnath Singh", "Jyotiraditya M. Scindia" = "Jyotiraditya Scindia"). */
 export const nameKey = (name: string) => normalizeName(name).split(" ").filter((w) => w.length > 1).join("");
+/**
+ * Match key against stored names: spaces dropped, initials kept ("Raj Nath Singh" = "Rajnath Singh"). A name that agrees only
+ * once initials are dropped ("Jyotiraditya M. Scindia", "B." vs "G. Kishan Reddy") goes to review instead (review 2026-12-19).
+ */
+export const matchKey = (name: string) => normalizeName(name).replace(/ /g, "");
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -100,7 +119,7 @@ async function stored() {
     prisma.source.findUnique({ where: { name: "union-ministers" }, select: { id: true } }),
     prisma.institution.findMany({ where: { slug: { in: ["lok-sabha", "rajya-sabha"] } }, select: { id: true } }),
     prisma.sourceSnapshot.findFirst({ where: { source: "union-ministers", key: "council" }, select: { url: true } }),
-    prisma.changeProposal.findMany({ where: { source: "union-ministers", status: "NEEDS_REVIEW", op: "create" }, select: { matchKey: true, after: true } }),
+    prisma.changeProposal.findMany({ where: { source: "union-ministers", status: "NEEDS_REVIEW", op: { in: ["create", "close"] } }, select: { matchKey: true, op: true, after: true } }),
   ]);
   const seats = houses.length ? await prisma.position.findMany({ where: { institutionId: { in: houses.map((h) => h.id) } }, select: { id: true } }) : [];
   const [mapped, open, mine, ownTenures, mps] = await Promise.all([
@@ -110,7 +129,7 @@ async function stored() {
     source ? prisma.tenure.findMany({ where: { sourceId: source.id, positionId: { in: ids } }, select: { startDate: true, endDate: true } }) : [],
     seats.length ? prisma.tenure.findMany({ where: { positionId: { in: seats.map((x) => x.id) }, endDate: null }, select: { personId: true } }) : [],
   ]);
-  const pfTenures = mine.length ? await prisma.tenure.findMany({ where: { id: { in: Array.from(new Set(mine.map((p) => p.tenureId))) } }, select: { id: true, personId: true, positionId: true } }) : [];
+  const pfTenures = mine.length ? await prisma.tenure.findMany({ where: { id: { in: Array.from(new Set(mine.map((p) => p.tenureId))) } }, select: { id: true, personId: true, positionId: true, endDate: true } }) : [];
   const people = Array.from(new Set([...open, ...mps].map((t) => t.personId)));
   const [persons, aliases] = people.length
     ? await Promise.all([
@@ -125,7 +144,7 @@ async function stored() {
     const m = new Map<string, Set<string>>();
     for (const { personId } of rows) {
       const n = named(personId);
-      for (const k of [n.name, ...n.aliases].map(nameKey).filter(Boolean)) m.set(k, (m.get(k) ?? new Set()).add(personId));
+      for (const k of [n.name, ...n.aliases].map(matchKey).filter(Boolean)) m.set(k, (m.get(k) ?? new Set()).add(personId));
     }
     return m;
   };
@@ -137,15 +156,18 @@ async function stored() {
     open: open.map((t) => ({ ...t, name: named(t.personId).name })),
     holders: index(open),
     mps: index(mps),
-    portfolios: mine.filter((p) => !p.endDate).flatMap((p) => { const t = tenureOf.get(p.tenureId); return t ? [{ ...p, personId: t.personId, positionId: t.positionId }] : []; }),
+    portfolios: mine.filter((p) => !p.endDate).flatMap((p) => { const t = tenureOf.get(p.tenureId); return t && !t.endDate ? [{ ...p, personId: t.personId, positionId: t.positionId }] : []; }),
+    /** Open rows on a Tenure another source closed (the PM's, by wikidata-offices): they end with it. */
+    orphans: mine.filter((p) => !p.endDate).flatMap((p) => { const t = tenureOf.get(p.tenureId); return t?.endDate ? [{ ...p, tenureEnd: ymd(t.endDate) }] : []; }),
     first: ownTenures.length === 0 && mine.length === 0,
     // The latest date written, or of the list loaded last (a fetched one; an import's URL has no date).
     lastSeen: [...dates, /#as-on=(\d{4}-\d{2}-\d{2})$/.exec(snap?.url ?? "")?.[1] ?? ""].sort().at(-1) ?? "",
-    /** Dates of creates still in review, by matchKey: a change keeps the date it was first seen (a minister picked late). */
-    waiting: new Map(waiting.map((w) => {
+    /** Dates of changes still in review, by matchKey: a change keeps the date it was first seen (a minister picked late, a held reshuffle). */
+    waiting: new Map(waiting.filter((w) => w.op === "create").map((w) => {
       const a = w.after as { startDate?: unknown; startDateApproximate?: unknown };
       return [w.matchKey, { startDate: String(a.startDate), startDateApproximate: a.startDateApproximate === true }] as const;
     })),
+    waitingEnd: new Map(waiting.filter((w) => w.op === "close").map((w) => [w.matchKey, String((w.after as { endDate?: unknown }).endDate)] as const)),
   };
 }
 
@@ -191,6 +213,8 @@ export const unionMinisters: SourceAdapter = {
   async parse(doc: RawDoc): Promise<Proposal[]> {
     const list = JSON.parse(doc.body) as CouncilList;
     const db = await stored();
+    // The first-load dates were checked against one list only: a later first list needs them checked again (review 2026-12-19).
+    if (db.first && list.asOn !== FIRST_LOAD.asOn) throw new Error(`union-ministers: first load of the list of ${list.asOn}; FIRST_LOAD was checked for ${FIRST_LOAD.asOn}: check the dates first`);
     const today = ymd(new Date());
     // A change is dated by the list's date when that is new, else by today (approximate): the list was edited without a new date.
     const dated = list.asOn > db.lastSeen && list.asOn <= today;
@@ -199,9 +223,9 @@ export const unionMinisters: SourceAdapter = {
 
     /** The person of a listed minister: mapped id, then the holder of a minister Tenure, then a sitting MP; one only. */
     const resolve = (m: Minister): string | null => {
-      const keys = [m.name, m.alias].filter((x): x is string => !!x).map(nameKey);
-      const byId = db.mapped.get(keys[0]);
+      const byId = db.mapped.get(nameKey(m.name));
       if (byId) return byId;
+      const keys = [m.name, m.alias].filter((x): x is string => !!x).map(matchKey);
       for (const index of [db.holders, db.mps]) {
         const hits = new Set(keys.flatMap((k) => Array.from(index.get(k) ?? [])));
         if (hits.size === 1) return Array.from(hits)[0];
@@ -212,6 +236,13 @@ export const unionMinisters: SourceAdapter = {
 
     type Want = { m: Minister; key: string; personId: string | null; positionId: string };
     const wants: Want[] = list.ministers.map((m) => ({ m, key: nameKey(m.name), personId: resolve(m), positionId: db.pos[m.rank] }));
+    // Two listed ministers on one person: neither is trusted, a human picks for both.
+    const shared = new Set(wants.filter((w) => w.personId && wants.some((x) => x !== w && x.personId === w.personId)).map((w) => w.personId));
+    for (const w of wants) if (w.personId && shared.has(w.personId)) w.personId = null;
+    // While a listed minister is not resolved, they may be the holder of an open row: nobody outside the resolved list is closed.
+    const unresolved = wants.some((w) => !w.personId);
+    const resolvedPeople = new Set(wants.flatMap((w) => (w.personId ? [w.personId] : [])));
+    const keep = (personId: string) => unresolved && !resolvedPeople.has(personId);
     const label = (w: Want, what?: string) => `${w.m.name}, ${w.m.rank === "pm" ? "Prime Minister" : w.m.rank === "cabinet" ? "Cabinet Minister" : w.m.rank === "mos-ic" ? "Minister of State (IC)" : "Minister of State"}${what ? `: ${what}` : ""}`;
     const whoOf = (w: Want) => (w.personId ? { personId: w.personId } : { personRef: { system: SYSTEM, value: w.key } });
     // Keyed by the minister's cabsec key, not the person: a change held before the person is known is superseded once it is.
@@ -231,9 +262,10 @@ export const unionMinisters: SourceAdapter = {
     const ministerPositions = new Set([db.pos.cabinet, db.pos["mos-ic"], db.pos.mos]);
     const wanted = new Set(wants.filter((w) => w.personId && w.m.rank !== "pm").map((w) => `${w.personId}|${w.positionId}`));
     for (const t of db.open) {
-      if (!ministerPositions.has(t.positionId) || wanted.has(`${t.personId}|${t.positionId}`)) continue;
-      tenureCloses.push({ entityType: "tenure", op: "close", matchKey: `union-ministers:end:${t.id}`, entityId: t.id, sourceUrl: PAGE, group: GROUP,
-        after: { label: `${t.name}: no longer listed`, endDate: when } });
+      if (!ministerPositions.has(t.positionId) || wanted.has(`${t.personId}|${t.positionId}`) || keep(t.personId)) continue;
+      const matchKey = `union-ministers:end:${t.id}`;
+      tenureCloses.push({ entityType: "tenure", op: "close", matchKey, entityId: t.id, sourceUrl: PAGE, group: GROUP,
+        after: { label: `${t.name}: no longer listed`, endDate: db.waitingEnd.get(matchKey) ?? when } });
     }
     const openKeys = new Set(db.open.map((t) => `${t.personId}|${t.positionId}`));
     for (const w of wants) {
@@ -247,10 +279,13 @@ export const unionMinisters: SourceAdapter = {
     // Portfolios: closed when not listed any more for that person and rank, opened when new. Never rewritten.
     const listed = new Set(wants.flatMap((w) => (w.personId ? w.m.portfolios.map((p) => `${w.personId}|${w.positionId}|${p}`) : [])));
     for (const p of db.portfolios) {
-      if (listed.has(`${p.personId}|${p.positionId}|${p.ministry}`)) continue;
-      pfCloses.push({ entityType: "portfolio", op: "close", matchKey: `union-ministers:pf-end:${p.id}`, entityId: p.id, sourceUrl: PAGE, group: GROUP,
-        after: { label: `${p.ministry}: no longer listed for this minister`, endDate: when } });
+      if (listed.has(`${p.personId}|${p.positionId}|${p.ministry}`) || keep(p.personId)) continue;
+      const matchKey = `union-ministers:pf-end:${p.id}`;
+      pfCloses.push({ entityType: "portfolio", op: "close", matchKey, entityId: p.id, sourceUrl: PAGE, group: GROUP,
+        after: { label: `${p.ministry}: no longer listed for this minister`, endDate: db.waitingEnd.get(matchKey) ?? when } });
     }
+    for (const p of db.orphans) pfCloses.push({ entityType: "portfolio", op: "close", matchKey: `union-ministers:pf-end:${p.id}`, entityId: p.id, sourceUrl: PAGE, group: GROUP,
+      after: { label: `${p.ministry}: the minister's term has ended`, endDate: p.tenureEnd } });
     const held = new Set(db.portfolios.map((p) => `${p.personId}|${p.positionId}|${p.ministry}`));
     for (const w of wants) for (const ministry of w.m.portfolios) {
       if (w.personId && held.has(`${w.personId}|${w.positionId}|${ministry}`)) continue;

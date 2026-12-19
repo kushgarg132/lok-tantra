@@ -43,10 +43,13 @@ export async function approveBatch(id: string, reviewer: string) {
       applied += r.applied.length; failed += r.failed.length;
     } finally {
       // Also after a throw partway: proposals already marked FAILED return to review instead of leaving the queue.
-      // A tenure whose person still waits is checked again by the next run; any other refusal needs a human.
+      // A tenure whose person still waits, or a portfolio whose Tenure does (Story 9.4), is checked again by the next run;
+      // any other refusal needs a human.
       const refused = await prisma.changeProposal.findMany({ where: { id: chunk, status: "FAILED", appliedAt: null }, select: { id: true, reviewNote: true } });
       const pending = refused.filter((r) => r.reviewNote?.startsWith("person_unresolved")).map((r) => r.id);
-      for (const [ids, check] of [[pending, "person_pending"], [refused.map((r) => r.id).filter((i) => !pending.includes(i)), "apply_failed"]] as const) {
+      const tenurePending = refused.filter((r) => r.reviewNote?.startsWith("tenure_pending")).map((r) => r.id);
+      const other = refused.map((r) => r.id).filter((i) => !pending.includes(i) && !tenurePending.includes(i));
+      for (const [ids, check] of [[pending, "person_pending"], [tenurePending, "tenure_pending"], [other, "apply_failed"]] as const) {
         if (ids.length) await prisma.changeProposal.updateMany({ where: { id: { in: [...ids] }, status: "FAILED", appliedAt: null }, data: { status: "NEEDS_REVIEW", failedChecks: [check] } });
       }
       await prisma.changeProposal.updateMany({ where: { id: chunk, batchId: id, appliedAt: null }, data: { batchId: null } });

@@ -14,6 +14,7 @@ import { FIRST_LOAD, PAGE, nameKey, parseList, portfolioLine, unionMinisters, ty
 import { runAdapter } from "../../run";
 import { undo } from "../../apply/undo";
 import { approve, pickCandidate } from "../../review";
+import { prepareTenureRules, tenureRules } from "../../rules/tenure";
 import { ImportInvalid } from "../../contract";
 import type { RawDoc } from "../../types";
 
@@ -63,7 +64,7 @@ const ministry = (personId: string) => fake.current.rows("portfolio").filter((p)
  */
 async function load(list = list0()) {
   const first = await runAdapter(withList(list), { now: TODAY });
-  expect(first).toMatchObject({ status: "held", heldReason: expect.stringMatching(/^update \d+ > 25% of 0/) });
+  expect(first).toMatchObject({ status: "held", heldReason: expect.stringMatching(/^update \d+ > 25% of \d+$/) });
   for (const p of fake.current.rows("changeProposal").filter((x) => x.runId === first.runId && x.status === "NEEDS_REVIEW" && !(x.failedChecks as string[]).length)) await approve(p.id, "admin-1");
   const second = await runAdapter(withList(list), { now: TODAY });
   return { first, second };
@@ -85,6 +86,13 @@ describe("parseList (the Cabinet Secretariat page of 30.11.2026)", () => {
     expect(find(l, "Rao Inderjit Singh").rank).toBe("mos-ic"); // Rao is part of the name, not an honorific
     expect(find(l, "Shobha Karandlaje").rank).toBe("mos"); // "Sushri" dropped
     expect(find(l, "Pralhad Joshi").portfolios).toContain("Minister of Education");
+  });
+
+  it("review: a lost section heading or a repeated name key fails the parse; <p> lines and numeric entities read the same", () => {
+    expect(() => parseList(PAGE_HTML.replace("MINISTERS OF STATE (INDEPENDENT CHARGE)", "MINISTERS"))).toThrow(/heading missing \(mos-ic\)/);
+    expect(() => parseList(PAGE_HTML.replace("Shri Jitin Prasada", "Shri Amit Shah"))).toThrow(/share the name key amitshah/);
+    const reworded = PAGE_HTML.replace(/<br\s*\/?>/gi, "</p><p>").replace("Minister of Defence", "Minister of Defen&#99;e");
+    expect(parseList(reworded)).toEqual(list0());
   });
 
   it("portfolio lines lose their trailing '; and', ';' or '.'; name keys drop initials and spaces", () => {
@@ -227,6 +235,92 @@ describe("runAdapter with union-ministers", () => {
     expect(ministry("p-krishan").map((p) => p.ministry)).toEqual(["Minister of State in the Ministry of Cooperation"]);
     expect(fake.current.rows("changeProposal").filter((p) => p.source === "union-ministers" && p.status === "NEEDS_REVIEW")).toEqual([]);
     expect(fake.current.rows("person")).toHaveLength(67);
+  });
+
+  it("review: a listed minister the run cannot resolve (spelled differently) keeps their Tenure and portfolios open", async () => {
+    await load();
+    const pab = open("p-pabitra", "pos-mos")[0].id;
+    const l = list0();
+    find(l, "Pabitra Margherita").name = "Pabitra Margherrita"; // a typo on the page
+    const r = await runAdapter(withList(l), { now: TODAY });
+    expect(r.counts).toMatchObject({ failed: 0 });
+    expect(fake.current.rows("tenure").find((t) => t.id === pab)).toMatchObject({ endDate: null });
+    expect(portfolios(pab).every((p) => p.endDate === null)).toBe(true);
+    expect(fake.current.rows("changeProposal").filter((p) => p.op === "close")).toEqual([]);
+    expect(fake.current.rows("changeProposal").find((p) => p.matchKey === "cabsec:pabitramargherrita")).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["unmatched"] });
+  });
+
+  it("review (decision 2): a name that agrees only once initials are dropped goes to review, not auto-matched", async () => {
+    seed({ names: { "Jyotiraditya M. Scindia": "Jyotiraditya Scindia" } });
+    await load();
+    const who = fake.current.rows("changeProposal").find((p) => p.matchKey === "cabsec:jyotiradityascindia" && p.status === "NEEDS_REVIEW")!;
+    expect(who).toMatchObject({ op: "update", failedChecks: ["unmatched"] });
+    expect((who.candidates as { personId: string }[])[0].personId).toBe("p-jyotiradityascindia");
+    expect(open("p-rajnath", "pos-cab")).toHaveLength(1); // "Raj Nath" = "Rajnath": spaces only, still automatic
+  });
+
+  it("review: two listed ministers resolving to one person both go to review", async () => {
+    const l = list0();
+    find(l, "Jitin Prasada").alias = "Amit Shah"; // a bad alias that names another minister's MP
+    seed({ names: { "Jitin Prasada": "J. Prasada" } }); // his own roster name does not match: the alias is the only hit
+    await load(l);
+    const rows = fake.current.rows("changeProposal").filter((p) => p.status === "NEEDS_REVIEW" && p.entityType === "person");
+    expect(rows.map((p) => p.matchKey).sort()).toEqual(["cabsec:amitshah", "cabsec:jitinprasada"]);
+    expect(open("p-amitshah", "pos-cab")).toHaveLength(0);
+  });
+
+  it("review: a portfolio that would start before the stored Tenure is held (start_before_tenure), not FAILED", async () => {
+    seed({ tenure: [tenure("t-joshi-cab", "p-joshi", "pos-cab", "2025-01-01")] });
+    await load();
+    const held = fake.current.rows("changeProposal").filter((p) => p.entityType === "portfolio" && p.status === "NEEDS_REVIEW");
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.every((p) => (p.failedChecks as string[]).includes("start_before_tenure"))).toBe(true);
+    expect(fake.current.rows("changeProposal").filter((p) => p.status === "FAILED" && !String(p.reviewNote).startsWith("superseded"))).toEqual([]);
+  });
+
+  it("review: portfolios on a Tenure another source closed (the PM's) end with it", async () => {
+    await load();
+    Object.assign(fake.current.rows("tenure").find((t) => t.id === "t-pm")!, { endDate: d("2026-12-10") });
+    await runAdapter(withList(list0()), { now: TODAY });
+    expect(portfolios("t-pm").every((p) => +(p.endDate as Date) === +d("2026-12-10"))).toBe(true);
+  });
+
+  it("review: a first load of a list other than the checked one fails; a held close keeps its first end date on re-parse", async () => {
+    const l = list0();
+    l.asOn = "2026-12-15";
+    await expect(unionMinisters.parse(withList(l).fetch ? (await withList(l).fetch())[0] : (null as never))).rejects.toThrow(/FIRST_LOAD was checked for 2026-11-30/);
+
+    await load();
+    const coal = ministry("p-kishan").find((p) => p.ministry === "Minister of Coal")!;
+    fake.current.rows("changeProposal").push({ id: "held-close", source: "union-ministers", status: "NEEDS_REVIEW", op: "close", entityType: "portfolio",
+      matchKey: `union-ministers:pf-end:${coal.id}`, after: { label: "x", endDate: "2026-12-05" } } as never);
+    find(l, "G. Kishan Reddy").portfolios = ["Minister of Mines"];
+    const ps = await unionMinisters.parse((await withList(l).fetch())[0]);
+    expect(ps.find((p) => p.entityId === coal.id)).toMatchObject({ op: "close", after: { endDate: "2026-12-05" } });
+  });
+
+  it("review: one person cannot hold two open Tenures on a multi-holder Position (overlap); undo of a Tenure with portfolios is refused", async () => {
+    await load();
+    const p = { entityType: "tenure", op: "create", matchKey: "x", after: { label: "x", personId: "p-rajnath", positionId: "pos-cab", startDate: "2026-12-01", startDateApproximate: false, endDate: null } } as never;
+    const ctx = { now: TODAY, extra: { tenure: await prepareTenureRules([p], { now: TODAY } as never) } } as never;
+    expect(tenureRules.map((r) => r(p, ctx)).filter(Boolean)).toContain("overlap");
+    const other = { ...(p as object), after: { ...(p as { after: object }).after, personId: "p-somebody-new" } } as never;
+    expect(tenureRules.map((r) => r(other, ctx)).filter(Boolean)).not.toContain("overlap");
+
+    const create = fake.current.rows("changeProposal").find((x) => x.entityType === "tenure" && x.op === "create" && x.entityId === open("p-rajnath", "pos-cab")[0].id)!;
+    await expect(undo(create.id, "admin-1")).rejects.toThrow(/portfolio row/);
+  });
+
+  it("review: undo of a portfolio close does not re-open a ministry held again on the Tenure", async () => {
+    await load();
+    const l = list0();
+    l.asOn = "2026-12-15";
+    find(l, "G. Kishan Reddy").portfolios = ["Minister of Mines"];
+    await runAdapter(withList(l), { now: TODAY });
+    const close = fake.current.rows("changeProposal").find((p) => p.entityType === "portfolio" && p.op === "close")!;
+    const coal = fake.current.rows("portfolio").find((p) => p.id === close.entityId)!;
+    fake.current.rows("portfolio").push({ ...coal, id: "pf-again", startDate: d("2026-12-16"), endDate: null } as never);
+    await expect(undo(close.id, "admin-1")).rejects.toThrow(/held \(open\) again/);
   });
 
   it("undo of a portfolio close re-opens it; undo of a portfolio create deletes it", async () => {

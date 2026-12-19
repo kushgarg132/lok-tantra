@@ -16,8 +16,10 @@ export interface TenureRuleData {
   openCreates: Map<string, number>;
   /** Latest start (YYYY-MM-DD) per position of any stored term or create in this run (Story 9.3, `later_holder`). */
   latestStart: Map<string, string>;
-  /** Positions with many holders at once (Story 9.4): `overlap` and `later_holder` do not apply. */
+  /** Positions with many holders at once (Story 9.4): `overlap` and `later_holder` do not apply per seat. */
   multi: Set<string>;
+  /** `${personId}|${positionId}` of open tenures (not closed in this run) and open creates by person id on multi-holder Positions. */
+  multiHolders: Map<string, number>;
   /** extKey() of the people the applier can resolve: already mapped, or a create in this run that will apply. */
   resolvable: Set<string>;
 }
@@ -41,11 +43,12 @@ export const tenureRules: Rule[] = [
     if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate) || d.multi.has(pos(p))) return null;
     return String(p.after.startDate) < (d.latestStart.get(pos(p)) ?? "") ? "later_holder" : null;
   },
-  // A multi-holder Position (a Council of Ministers rank) has no seat to overlap on.
+  // A multi-holder Position (a Council of Ministers rank) has no seat to overlap on, but one person holds it once at a time.
   // Open creates that start before the latest are `later_holder` above, so only ties at the latest start count here.
   (p, ctx) => {
     const d = data(ctx);
-    if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate) || d.multi.has(pos(p))) return null; // no start: already no_start
+    if (!d || p.op !== "create" || p.after.endDate != null || !day(p.after.startDate)) return null; // no start: already no_start
+    if (d.multi.has(pos(p))) return typeof p.after.personId === "string" && (d.multiHolders.get(`${p.after.personId}|${pos(p)}`) ?? 0) > 1 ? "overlap" : null;
     if (String(p.after.startDate) < (d.latestStart.get(pos(p)) ?? "")) return null;
     return (d.openByPosition.get(pos(p))?.length ?? 0) > 0 || String(p.after.startDate) < (d.closeEnds.get(pos(p)) ?? "") || (d.openCreates.get(pos(p)) ?? 0) > 1 ? "overlap" : null;
   },
@@ -80,8 +83,12 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
     ? (await prisma.position.findMany({ where: { id: { in: positions }, multiHolder: true }, select: { id: true } })).map((x) => x.id)
     : []);
   const open = positions.length
-    ? await prisma.tenure.findMany({ where: { positionId: { in: positions }, endDate: null }, select: { id: true, positionId: true } })
+    ? await prisma.tenure.findMany({ where: { positionId: { in: positions }, endDate: null }, select: { id: true, positionId: true, personId: true } })
     : [];
+  const multiHolders = new Map<string, number>();
+  const hold = (k: string) => multiHolders.set(k, (multiHolders.get(k) ?? 0) + 1);
+  for (const t of open) if (multi.has(t.positionId) && !closing.has(t.id)) hold(`${t.personId}|${t.positionId}`);
+  for (const p of tenures) if (p.op === "create" && p.after.endDate == null && multi.has(pos(p)) && typeof p.after.personId === "string") hold(`${p.after.personId}|${pos(p)}`);
   const openByPosition = new Map<string, string[]>();
   for (const t of open) if (!closing.has(t.id)) openByPosition.set(t.positionId, [...(openByPosition.get(t.positionId) ?? []), t.id]);
   const latestStart = new Map<string, string>();
@@ -117,5 +124,5 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   // An update that run.ts matches by name saves the id when it applies, before the tenures of the run.
   const ids = new Map(mapped.map((m) => [extKey(m.system, m.value), m.entityId]));
   for (const u of updates) if ("personId" in matchPerson(u.person!, people, ids) && personRules.every((r) => r(u, ctx) === null)) resolvable.add(extKey(u.person!.system, u.person!.value));
-  return { openByPosition, closeStarts, closeEnds, openCreates, latestStart, multi, resolvable };
+  return { openByPosition, closeStarts, closeEnds, openCreates, latestStart, multi, multiHolders, resolvable };
 }

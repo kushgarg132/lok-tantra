@@ -1,6 +1,9 @@
 -- Story 9.4: Positions with many holders at once, and the document a Portfolio row came from.
 ALTER TABLE "Position" ADD COLUMN "multiHolder" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "Portfolio" ADD COLUMN "sourceUrl" TEXT;
+-- The Council ranks are multi-holder now, before seed-offices.ts re-runs (it sets the rest from the catalogue).
+UPDATE "Position" SET "multiHolder" = true
+WHERE "catalogueKey" IN ('union.cabinet-minister', 'union.minister-of-state-ic', 'union.minister-of-state');
 
 -- Story 9.4: register the Cabinet Secretariat list (idempotent; keeps lastFetchedAt and fetchCount).
 INSERT INTO "DataSource" ("id", "name", "url", "publisher", "urlPattern", "attributionText", "permissionStatus", "fallback")

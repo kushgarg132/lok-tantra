@@ -180,6 +180,16 @@ describe("a person stored by another import meanwhile (Story 8.13 review)", () =
     expect(await approveBatch(batchId, "kush")).toMatchObject({ failed: 1 });
     expect(rows("changeProposal").find((p) => !sample.includes(p.id))).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["person_pending"] });
   });
+
+  it("Story 9.4: a portfolio whose Tenure is not there yet is checked again later (tenure_pending), not apply_failed", async () => {
+    const pf = (i: number) => create(`f${i}`, { entityType: "portfolio", person: null, after: { label: "x", personRef: { system: "it", value: `none${i}` }, positionId: "pos", ministry: "Minister of Coal", startDate: "2020-01-01", startDateApproximate: false } });
+    seed(0, Array.from({ length: 11 }, (_, i) => pf(i)));
+    const { batchId } = await drawSpotCheck({ ...G, entityType: "portfolio" }, "kush");
+    const sample = rows("reviewBatch")[0].sampleIds as string[];
+    for (const id of sample) Object.assign(prop(id), { status: "APPROVED", appliedAt: NOW });
+    expect(await approveBatch(batchId, "kush")).toMatchObject({ failed: 1 });
+    expect(rows("changeProposal").find((p) => !sample.includes(p.id))).toMatchObject({ status: "NEEDS_REVIEW", failedChecks: ["tenure_pending"] });
+  });
 });
 
 describe("undoBatch", () => {

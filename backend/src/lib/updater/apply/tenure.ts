@@ -72,6 +72,9 @@ export const tenureApplier: EntityApplier = {
     }
     if (!p.entityId) throw new Error(`tenure: ${p.op} needs an entityId`);
     if (p.op === "delete") {
+      // Portfolio rows cascade with their Tenure: undo them first, so each removal is recorded (Story 9.4).
+      const held = await tx.portfolio.count({ where: { tenureId: p.entityId } });
+      if (held) throw new Error(`tenure: not deleted, it has ${held} portfolio row(s): undo those first`);
       await tx.tenure.delete({ where: { id: p.entityId } });
       return { entityId: p.entityId, afterCommit: publish("delete", { id: p.entityId }) };
     }

@@ -61,6 +61,11 @@ export const portfolioApplier: EntityApplier = {
     if (p.op === "close" && !endDate) throw new Error("portfolio: close needs endDate");
     const current = await tx.portfolio.findUniqueOrThrow({ where: { id: p.entityId }, select: SELECT });
     if (endDate && endDate < current.startDate) throw new Error("portfolio: endDate is before startDate");
+    if (!endDate) { // re-open (undo of a close): only on an open Tenure, and only while the ministry has no newer open row there
+      const tenure = await tx.tenure.findUniqueOrThrow({ where: { id: current.tenureId }, select: { endDate: true } });
+      if (tenure.endDate) throw new Error("portfolio: not re-opened, its Tenure has ended");
+      if (await tx.portfolio.count({ where: { tenureId: current.tenureId, ministry: current.ministry, endDate: null, NOT: { id: p.entityId } } })) throw new Error("portfolio: not re-opened, the ministry is held (open) again on this Tenure");
+    }
     await tx.portfolio.update({ where: { id: p.entityId }, data: { endDate, ...prov } });
     return { entityId: p.entityId };
   },
