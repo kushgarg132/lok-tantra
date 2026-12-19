@@ -1,6 +1,6 @@
 # Story 9.6: State Rosters for Remaining States
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -56,22 +56,24 @@ Result: 4 more scrapable States (NL, TR, AR, PY), 24 manual. With the 3 pilots, 
 
 ## Tasks / Subtasks
 
-- [ ] T1 Engine (AC 1, 2)
-  - [ ] `nameLine`, optional `portfolio` (D-2), `manual` configs with roster-JSON import (D-3); `configSchema` stays strict.
-  - [ ] Tests: Tripura two-line name cell, a names-only State, roster-JSON import (valid, wrong state, bad shape, count outside `expect`, two CMs).
-- [ ] T2 Batch 1 (scrape): one config + fixture each
-  - [ ] IN-NL
-  - [ ] IN-TR
-  - [ ] IN-AR (Tenures only)
-  - [ ] IN-PY
-- [ ] T3 Batch 2 (manual import): one config each
-  - [ ] IN-DL, IN-WB, IN-HR, IN-KA, IN-PB, IN-MP, IN-AS, IN-UK
-- [ ] T4 Batch 3 (manual import): one config each
-  - [ ] IN-UP, IN-KL, IN-GJ, IN-OD, IN-GA, IN-RJ, IN-HP, IN-MH
-- [ ] T5 Batch 4 (manual import): one config each
-  - [ ] IN-TS, IN-JH, IN-MN, IN-BR, IN-CG, IN-JK, IN-AP, IN-MZ
-- [ ] T6 Migration (D-5); test lists (`import.test.ts`, `admin-imports.test.ts`, `privacy-allowlist.test.ts`); coverage route test (D-6, AC 3).
+- [x] T1 Engine (AC 1, 2)
+  - [x] `nameLine`, optional `portfolio` (D-2), `manual` configs with roster-JSON import (D-3); `configSchema` stays strict.
+  - [x] Tests: Tripura two-line name cell, a names-only State, roster-JSON import (valid, wrong state, bad shape, count outside `expect`, two CMs).
+- [x] T2 Batch 1 (scrape): one config + fixture each
+  - [x] IN-NL
+  - [x] IN-TR
+  - [x] IN-AR (Tenures only)
+  - [x] IN-PY
+- [x] T3 Batch 2 (manual import): one config each
+  - [x] IN-DL, IN-WB, IN-HR, IN-KA, IN-PB, IN-MP, IN-AS, IN-UK
+- [x] T4 Batch 3 (manual import): one config each
+  - [x] IN-UP, IN-KL, IN-GJ, IN-OD, IN-GA, IN-RJ, IN-HP, IN-MH
+- [x] T5 Batch 4 (manual import): one config each
+  - [x] IN-TS, IN-JH, IN-MN, IN-BR, IN-CG, IN-JK, IN-AP, IN-MZ
+- [x] T6 Migration (D-5); test lists (`import.test.ts`, `admin-imports.test.ts`, `privacy-allowlist.test.ts`); coverage route test (D-6, AC 3).
 - [ ] T7 Rehearsal on a prod copy (as 9.5 T5) for batch 1 and one manual State from the fixture; `docs/etl-pipelines.md` (engine options, roster-JSON format, the manual list); host `CLAUDE.md` row after deploy.
+  - [x] Rehearsal and docs
+  - [ ] Host `CLAUDE.md` row (after deploy)
 
 ## Dev Notes
 
@@ -93,8 +95,30 @@ Result: 4 more scrapable States (NL, TR, AR, PY), 24 manual. With the 3 pilots, 
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- Batch-1 parse on the live pages saved 2026-12-19: NL 12 rows / 22 portfolios, TR 12 / 35, AR 12 / 0, PY 6 / 45.
+- Rehearsal on a copy of prod (`loktantra-20261219-224812-pre-9-5.dump` in scratch DB `loktantra_rh`, both roster migrations applied, Redis and Neo4j on a dead port): per State, run 1 sends new people to review and applies the CM's portfolios; after approving the clean ones, run 2 applies the rest with 0 failures. Stored = page: AR 11 ministers / 0, TR 11 / 35, PY 5 / 45, Karnataka (manual JSON: the stored CM plus two made-up ministers) 2 / 4. Nagaland: "T.R Zeliang" held as `possible_duplicate` of the stored "T. R. Zeliang" (his Tenure and 2 portfolios wait), as designed; the other 10 / 20 applied. Scratch DB dropped.
+- The first rehearsal held Karnataka's CM portfolios as `start_before_tenure`: the roster's oath date preceded the stored CM Tenure (2026-06-03). Fixed: a CM portfolio starts no earlier than the CM's Tenure (test added).
 
 ### Completion Notes List
 
+- Engine (D-2): optional `role`, `portfolio`, `nameLine`; `portfolioSplit: "lines"` added for `<li>` lists (Tripura, Puducherry: "Science, Technology and Environment" is one item). Changed in dev: D-2 said not to add split options unless a batch-1 State needs one; two do. `Smti` added to the honorifics (Nagaland, Arunachal).
+- Manual States (D-3): `"manual": true` configs, `manualOnly` adapters with `importTypes: ["json"]`; `parseRosterJson` (strict Zod) shares `checkRoster` and the cleaning with `parseRoster`; `oathDate` dates the first load; proposals cite the import's document URL. `expect` for manual States is `[1, max council size]` (Art. 164(1A): 15% of the Assembly, at least 12; Delhi 10%, Art. 239AA; J&K 10%, J&K Reorganisation Act s.16).
+- Oath dates (D-4), checked 2026-12-19: NL 2023-03-07 (ipr.nagaland.gov.in), TR 2023-03-08 (press reports of the ceremony), AR 2024-06-13 (Governor's Secretariat press release 240613), PY 2026-05-13 (Akashvani news; President's appointment in the Puducherry Gazette, 9 May 2026).
+- Coverage (D-6, AC 3): no code change; test asserts per-State Tier B rows for `institution: "state-council-of-ministers"`.
+- Migration `20261220090000_state_rosters_remaining`: 28 `DataSource` rows (upsert).
+- Tests: state-rosters 20/20; backend 1515 passed (27 skipped), typecheck clean.
+
 ### File List
+
+- backend/src/lib/updater/adapters/state-rosters.ts
+- backend/src/lib/updater/adapters/state-rosters/IN-NL.json, IN-TR.json, IN-AR.json, IN-PY.json (new, scraped)
+- backend/src/lib/updater/adapters/state-rosters/IN-AP, AS, BR, CG, DL, GA, GJ, HP, HR, JH, JK, KA, KL, MH, MN, MP, MZ, OD, PB, RJ, TS, UK, UP, WB .json (new, manual)
+- backend/src/lib/updater/adapters/__fixtures__/state-rosters/IN-NL-2026-12-19.html, IN-TR-2026-12-19.html, IN-AR-2026-12-19.html, IN-PY-2026-12-19.html, roster-import.json (new)
+- backend/src/lib/updater/adapters/__tests__/state-rosters.test.ts, privacy-allowlist.test.ts
+- backend/src/lib/updater/__tests__/import.test.ts, backend/src/routes/__tests__/admin-imports.test.ts, backend/src/lib/data/__tests__/coverage.test.ts
+- backend/prisma/migrations/20261220090000_state_rosters_remaining/migration.sql (new)
+- docs/etl-pipelines.md
