@@ -1,6 +1,6 @@
 # Story 9.4: Union Council of Ministers
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -36,7 +36,7 @@ As Ravi, I want every Union Minister and Minister of State with dated portfolios
 - [x] T2 `portfolio` applier, rules, undo (D-6)
 - [x] T3 Adapter `union-ministers` with fixture tests: first load, reshuffle (AC 2), rank change, unresolved minister, import (D-1, D-3..D-5)
 - [x] T4 Rehearsal on a prod copy with the MP rosters approved: every minister resolved to an MP, counts match the list
-- [ ] T5 Deploy after the owner approves the MP rosters; docs
+- [x] T5 Deploy after the owner approves the MP rosters; docs
 
 ### Review Findings
 
@@ -103,6 +103,8 @@ Code review 2026-12-19 of commit 01b2d34 (Blind Hunter, Edge Case Hunter, Accept
 - docs/etl-pipelines.md
 
 ### Change Log
+
+- 2026-12-19: T5 deployed. Owner-authorised approval of the clean held roster changes (1514 applied; 56 left in review). Backup `loktantra-20261219-132955-pre-9-4.dump`, `migrate deploy` (`20261219090000_union_ministers`), `seed-offices`, `manualOnly` removed (daily 04:45), backend + worker rebuilt at `b8e9d0b`. First run held as planned (`update 48 > 25% of 0`): 245 changes in review, 19 ministers unmatched (`unmatched`, with candidates), 0 failed.
 
 - 2026-12-19: Code review (3 layers): 1 decision (option 2: initials must agree), 14 patches applied, 1 deferred (no `endDateApproximate`), 6 dismissed (snapshot read is unique by key; the run.ts no-op change does not touch myneta, whose `reviewNewIds` always adds a check; no Portfolio rows in prod; import dating documented; schedule off until T5; ministry wording changes are real changes).
 
