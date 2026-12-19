@@ -75,6 +75,30 @@ Result: 4 more scrapable States (NL, TR, AR, PY), 24 manual. With the 3 pilots, 
   - [x] Rehearsal and docs
   - [ ] Host `CLAUDE.md` row (after deploy)
 
+### Review Findings
+
+Code review 2026-12-19 of commit c240970 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). All patches applied the same day.
+
+- [x] [Review][Decision] A manual State's first load cannot finish — **Resolved (owner, 2026-12-19): the import includes the stored-state fingerprint (`importBody` is now async), so the same file uploaded again after approval goes through.** after the owner approves the new people, their Tenures (`person_pending`) and Portfolios (`tenure_pending`) clear only on a re-parse; a manual State has no run, and the same file uploaded again is refused as already processed (the import body has no `stored` fingerprint). Options: the import adds the stored-state fingerprint, so uploading the same file again after approval goes through; or keep each manual roster and replay it on a weekly run (new storage); or document re-uploading under a new key.
+- [x] [Review][Patch] A first manual import without `oathDate` dates every row today, and the waiting date then survives a corrected file: require `oathDate` while nothing of the State is loaded [backend/src/lib/updater/adapters/state-rosters.ts:270]
+- [x] [Review][Patch] `oathDate` is a regex only: impossible ("2023-02-30") or future dates get through and the rows stay held (`no_start`, `start_future`) [backend/src/lib/updater/adapters/state-rosters.ts:96]
+- [x] [Review][Patch] Contact data can be stored through a manual `name` or `alias`, or a scraped name line (D-7): reject contact-shaped names and aliases; clean JSON aliases like names [backend/src/lib/updater/adapters/state-rosters.ts:190]
+- [x] [Review][Patch] A names-only manual roster is refused ("no row has a portfolio"): Delhi's source has names only, and lists right after a swearing-in often do [backend/src/lib/updater/adapters/state-rosters.ts:159]
+- [x] [Review][Patch] Parse errors on a manual import (CM mismatch, two rows on one person, Office missing) reach the owner as "could not parse this file": raise them as `ImportInvalid` [backend/src/lib/updater/adapters/state-rosters.ts:279]
+- [x] [Review][Patch] Manual sources raise the stale-data alert forever (`lastFetchedAt` stays empty): leave import-only sources out [backend/src/lib/observability/alert-engine.ts:85]
+- [x] [Review][Patch] `manualOnly` means "queued by hand", and such a run fails in `fetch()`: use `importOnly` [backend/src/lib/updater/adapters/state-rosters.ts:363]
+- [x] [Review][Patch] A minister's Portfolio can start before their open Tenure from another source and stay held (`start_before_tenure`): start no earlier than the Tenure, for ministers as for the CM [backend/src/lib/updater/adapters/state-rosters.ts:348]
+- [x] [Review][Patch] An out-of-range `nameLine` drops the row silently (its Tenure would close): fail the parse instead [backend/src/lib/updater/adapters/state-rosters.ts:140]
+- [x] [Review][Patch] Import `state` has no format check and is echoed in the error [backend/src/lib/updater/adapters/state-rosters.ts:186]
+- [x] [Review][Patch] DataSource ids `src_state_rosters_ap` etc. differ from D-5 and 9.5 (`src_state_rosters_in_xx`); fix before deploy [backend/prisma/migrations/20261220090000_state_rosters_remaining/migration.sql:4]
+- [x] [Review][Patch] Manual `expect` maxima round inconsistently: use floor(15% of the Assembly), at least 12 (Delhi and J&K 10%) [backend/src/lib/updater/adapters/state-rosters/IN-AS.json:7]
+- [x] [Review][Patch] AC 3 test is a lib test; D-6 asked for a route test of `?institution=state-council-of-ministers` [backend/src/routes/__tests__/admin.test.ts:1]
+- [x] [Review][Patch] Docs: "no row with a portfolio" exception, `oathDate` under Dates, "Add a State" for manual configs, re-import after approval; story: Tripura source note, "Changed in dev" for the CM start rule [docs/etl-pipelines.md:225]
+- [x] [Review][Defer] `CONTACT` drops a real portfolio with a year range ("Vision 2020-2047 Cell") [backend/src/lib/updater/adapters/state-rosters.ts:60] — deferred, pre-existing (9.5)
+- [x] [Review][Defer] "Dr. (Smt.) X" keeps "(Smt.)"; "Kumari" is stripped when it is a given name [backend/src/lib/updater/adapters/state-rosters.ts:57] — deferred, pre-existing (9.5)
+
+Dismissed: manual `expect` minimum of 1 (a short roster's closes are held by the close ratio, and a CM-only council right after a swearing-in is real); `portfolioLine` now applied in `cleanPortfolios` (`splitPortfolios` already applied it, no pilot change); pre-fix waiting CM rows in the pilots (they have not run in prod); `sourceUrl` validation (`import.ts` requires http(s)); self-built import lists in tests (the registry test hard-codes all 24); migration `ON CONFLICT` resets (rows are new, as 9.5); semicolons inside one JSON entry (documented as one portfolio per entry).
+
 ## Dev Notes
 
 - **Engine:** `backend/src/lib/updater/adapters/state-rosters.ts` (`configSchema`, `parseRoster`, `rosterAdapter`, `STATE_CONFIGS`). Configs in `adapters/state-rosters/<IN-xx>.json`, imported as JSON modules and listed in `STATE_CONFIGS`. Fixtures `adapters/__fixtures__/state-rosters/<IN-xx>-<date>.html`. Tests `adapters/__tests__/state-rosters.test.ts` (fake Prisma; it supports `hasSome` since the 9.5 review).
@@ -107,10 +131,12 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 - Engine (D-2): optional `role`, `portfolio`, `nameLine`; `portfolioSplit: "lines"` added for `<li>` lists (Tripura, Puducherry: "Science, Technology and Environment" is one item). Changed in dev: D-2 said not to add split options unless a batch-1 State needs one; two do. `Smti` added to the honorifics (Nagaland, Arunachal).
 - Manual States (D-3): `"manual": true` configs, `manualOnly` adapters with `importTypes: ["json"]`; `parseRosterJson` (strict Zod) shares `checkRoster` and the cleaning with `parseRoster`; `oathDate` dates the first load; proposals cite the import's document URL. `expect` for manual States is `[1, max council size]` (Art. 164(1A): 15% of the Assembly, at least 12; Delhi 10%, Art. 239AA; J&K 10%, J&K Reorganisation Act s.16).
-- Oath dates (D-4), checked 2026-12-19: NL 2023-03-07 (ipr.nagaland.gov.in), TR 2023-03-08 (press reports of the ceremony), AR 2024-06-13 (Governor's Secretariat press release 240613), PY 2026-05-13 (Akashvani news; President's appointment in the Puducherry Gazette, 9 May 2026).
-- Coverage (D-6, AC 3): no code change; test asserts per-State Tier B rows for `institution: "state-council-of-ministers"`.
+- Oath dates (D-4), checked 2026-12-19: NL 2023-03-07 (ipr.nagaland.gov.in), TR 2023-03-08 (press reports of the ceremony; no official notice found, noted in the config), AR 2024-06-13 (Governor's Secretariat press release 240613), PY 2026-05-13 (Akashvani news; President's appointment in the Puducherry Gazette, 9 May 2026).
+- Coverage (D-6, AC 3): no code change; a lib test and a route test assert per-State Tier B rows for `institution: "state-council-of-ministers"`.
+- Changed in dev (rehearsal, then review): a Portfolio starts no earlier than its open Tenure, the CM's (wikidata-offices) or a minister's from another source; this also applies to the 9.5 pilots.
+- Changed in review: manual adapters are `importOnly` (no schedule, no stale-data alert), not `manualOnly`; `importBody` may be async (types.ts, import.ts) so a manual roster carries the stored-state fingerprint; a typed roster may have no portfolios (D-3 lists no such check); a first typed roster requires `oathDate`; names and aliases shaped like contact data fail the parse.
 - Migration `20261220090000_state_rosters_remaining`: 28 `DataSource` rows (upsert).
-- Tests: state-rosters 20/20; backend 1515 passed (27 skipped), typecheck clean.
+- Tests: state-rosters 25/25; backend 1522 passed (27 skipped) after the review patches, typecheck clean.
 
 ### File List
 

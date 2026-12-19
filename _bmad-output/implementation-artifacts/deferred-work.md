@@ -292,3 +292,8 @@
 - A Tenure or Portfolio close held in review is not withdrawn when the row is listed again; approving it later closes a current row (same in union-ministers).
 - State roster configs have no per-State CM pattern, portfolio split rule or line-index mode (the D-2 draft); Tripura (portfolios without separators) and Nagaland (title in the portfolio cell) need them in 9.6.
 - A department whose own name has a comma outside parentheses is split in two ("Food, Civil Supplies and Consumer Affairs"); stable across runs, needs a per-State split rule.
+
+## Deferred from: code review of 9-6-state-rosters-for-remaining-states (2026-12-19)
+
+- The state-rosters `CONTACT` filter drops a real portfolio containing a year range ("Vision 2020-2047 Cell").
+- Honorifics: "Dr. (Smt.) X" keeps "(Smt.)" (only `(Dr|Prof)` is stripped in parentheses); "Kumari" is stripped even as a given name.
