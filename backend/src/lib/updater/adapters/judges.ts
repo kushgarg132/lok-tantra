@@ -43,6 +43,9 @@ const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export const configSchema = z.object({
   court: z.string().regex(/^[a-z-]+$/), courtName: z.string(), url: z.string().url(), publisher: z.string(),
   manual: z.literal(true).optional(),
+  /** Scraped markup, but no scheduled run: the site cannot be fetched (Telangana: robots.txt answers 400, read as "disallow
+   *  all"); a list page saved in a browser is imported instead. */
+  importOnly: z.literal(true).optional(),
   /** More list pages after `url` (a pager). */
   pages: z.array(z.string().url()).optional(),
   /** One element per judge (a comma list of selectors is fine). */
@@ -313,7 +316,7 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
     schema,
     expectsItems: true,
     importTypes: c.manual ? ["json"] : ["html"],
-    ...(c.manual ? { importOnly: true } : {}),
+    ...(c.manual || c.importOnly ? { importOnly: true } : {}),
     async importBody(body: string) {
       let bench: Bench;
       try {

@@ -211,6 +211,7 @@ describe("manual courts (typed bench)", () => {
     expect(() => parseBenchJson(madras(), JSON.stringify({ court: "madras", judges: [{ name: "X Y", appointedOn: "2024-02-30" }] }))).toThrow(/not a calendar date/);
   });
   it("is import-only with a json upload; scraped courts take a saved html page", () => {
-    expect([adapter("madras").importOnly, adapter("madras").importTypes, adapter("delhi").importOnly, adapter("delhi").importTypes]).toEqual([true, ["json"], undefined, ["html"]]);
+    expect([adapter("madras").importOnly, adapter("madras").importTypes, adapter("delhi").importOnly, adapter("delhi").importTypes, adapter("telangana").importOnly, adapter("telangana").importTypes])
+      .toEqual([true, ["json"], undefined, ["html"], true, ["html"]]); // Telangana: robots.txt answers 400
   });
 });

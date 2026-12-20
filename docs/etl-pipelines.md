@@ -271,7 +271,7 @@ One engine (`adapters/judges.ts`), one JSON config per court in `adapters/judges
 |---|---|
 | Meghalaya | scraped: `meghalayahighcourt.nic.in/chief-justice-judges`, one label/value table per judge (`table` in the config: Name, Date of Birth, Joining at Meghalaya) |
 | Delhi | scraped: `delhihighcourt.nic.in/web/CJ_Sitting_Judges` (4 pages) plus one profile per judge (~50 requests a run): born on, and the earliest "Judge of Delhi High Court ... on <date>" |
-| Telangana | scraped: `tshc.gov.in/processMenuTypes?id=6` plus profiles. Its robots.txt answers 400, which `httpGet` reads as "disallow all": the run is refused until that is decided |
+| Telangana | import-only (`"importOnly": true`, 2026-12-20): its robots.txt answers 400, which `httpGet` reads as "disallow all", so there is no scheduled run. Save `tshc.gov.in/processMenuTypes?id=6` in a browser and upload it (html) at `/admin/imports`; profiles are not followed, so starts are approximate |
 | Andhra Pradesh | scraped: `aphc.gov.in/profiles.php`, a table per judge (Date of Birth) and the profile text in the same block ("Transferred to the High Court of Andhra Pradesh and sworn in as such on ..."); the "Date of Appointment" cell is the first appointment anywhere, so it is not read. The Chief Justice is told by the section heading (`cj: "h4"`) |
 | Jammu & Kashmir and Ladakh | scraped: `jkhighcourt.nic.in/cjjk.php`; profiles are modals on the same page (`data-target="#..."`) |
 | Manipur | scraped: `hcmimphal.nic.in/judges.html`, one table row per judge with "Date of Birth:" and the oath sentence |
