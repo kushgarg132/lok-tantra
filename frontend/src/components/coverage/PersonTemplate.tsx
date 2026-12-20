@@ -8,6 +8,8 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { BetaBadge, StaleFlag } from "./badges";
 import { formatDate, ordinal, safeHref } from "./format";
 import { ProvenanceLine } from "./ProvenanceLine";
+import { ReportError } from "./ReportError";
+import { factRef, type ReportField } from "./report-model";
 
 type Section = "offices" | "lokSabhas" | "parties" | "candidates" | "affidavits" | "activity";
 
@@ -29,6 +31,13 @@ const NOTE: Record<string, MessageKey> = {
   LEADER_OF_OPPOSITION: "person.activity.note.LEADER_OF_OPPOSITION", NOT_REPORTED: "person.activity.note.NOT_REPORTED",
 };
 
+// Report an error (Story 13.5): the fields of each Fact block, as P5 references.
+const f = (entity: string, field: string, id: string, label: MessageKey): ReportField => ({ ref: factRef(entity, field, id), label: t(label) });
+const tenureFields = (id: string) => [
+  f("Tenure", "personId", id, "report.field.holder"), f("Tenure", "startDate", id, "report.field.startDate"),
+  f("Tenure", "endDate", id, "report.field.endDate"), f("Tenure", "partyName", id, "report.field.party"), f("Tenure", "*", id, "report.field.other"),
+];
+
 const item = "border-t border-line-soft py-3 first:border-t-0 first:pt-0";
 const list = "m-0 list-none p-0";
 
@@ -40,6 +49,7 @@ function content(section: Section, p: PersonView): ReactNode {
         <p className="m-0">{period(x.startDate, x.startDateApproximate, x.endDate)}{x.party ? ` · ${x.party}` : ""}{x.termNo ? ` · ${t("person.term", { n: ordinal(x.termNo) })}` : ""}</p>
         {x.retiresOn && <p className="m-0 text-sm text-ink-muted">{t("person.retiresOn", { date: formatDate(x.retiresOn), age: x.retirementAge ?? 65 })}</p>}
         <ProvenanceLine provenance={x.provenance} />
+        <ReportError fact={x.title} fields={tenureFields(x.id)} />
       </li>
     ))}</ul>
   );
@@ -47,6 +57,7 @@ function content(section: Section, p: PersonView): ReactNode {
     <>
       <p className="m-0">{p.lokSabhaTerms.value.map(ordinal).join(", ")}</p>
       <ProvenanceLine provenance={p.lokSabhaTerms.provenance} />
+      <ReportError fact={t("person.lokSabhas")} fields={[f("Person", "lokSabhaTerms", p.id, "report.field.lokSabhas")]} />
     </>
   );
   if (section === "parties" && p.partyHistory.length) return (
@@ -55,6 +66,9 @@ function content(section: Section, p: PersonView): ReactNode {
         <p className="m-0 font-semibold">{x.party}</p>
         <p className="m-0">{period(x.from, x.fromApproximate, x.to)}</p>
         {x.sources.length ? x.sources.map((s) => <ProvenanceLine key={s.source.id} provenance={s} />) : <ProvenanceLine provenance={null} />}
+        {/* A spell joined from Tenures carries its first Tenure's id; one from the party table (no Fact entity) is reported on the Person. */}
+        <ReportError fact={x.party} fields={p.tenures.some((y) => y.id === x.id)
+          ? [f("Tenure", "partyName", x.id, "report.field.party")] : [f("Person", "*", p.id, "report.field.party")]} />
       </li>
     ))}</ul>
   );
@@ -83,6 +97,7 @@ function content(section: Section, p: PersonView): ReactNode {
             ))}
           </dl>
           <ProvenanceLine provenance={a.provenance} />
+          <ReportError fact={t("person.activity")} fields={a.figures.map((x) => f("ActivityRecord", "value", x.id, `person.activity.${x.kind}`))} />
         </li>
       ))}</ul>
     );
@@ -114,6 +129,10 @@ export function PersonTemplate({ person: p }: { person: PersonView }) {
           <ProvenanceLine provenance={p.name.provenance} className="mt-1" />
           <p className="m-0 mt-3">{t("person.born")}: {p.dateOfBirth ? formatDate(p.dateOfBirth.value) : copy.notAvailable}</p>
           {p.dateOfBirth && <ProvenanceLine provenance={p.dateOfBirth.provenance} />}
+          <ReportError fact={p.name.value} fields={[
+            f("Person", "name", p.id, "report.field.name"), f("Person", "dateOfBirth", p.id, "report.field.dateOfBirth"),
+            f("Person", "photoUrl", p.id, "report.field.photo"), f("Person", "*", p.id, "report.field.other"),
+          ]} />
         </div>
       </header>
       {sections.map((s) => (

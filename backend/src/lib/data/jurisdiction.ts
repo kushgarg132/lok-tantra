@@ -85,6 +85,7 @@ export async function getJurisdictionView(code: string, now = new Date()): Promi
     // A hidden holder (no Tenure) or an expired District check is not a Vacancy: only an open Vacancy row is.
     const seat: Seat = t && typeof t === "object" && age !== "hidden"
       ? { ...base, state: "held", holder: {
+          tenureId: t.id,
           person: { id: t.person.id, name: t.person.name, slug: personSlug(t.person.id, t.person.name) },
           party: t.partyName, since: ymd(t.startDate), stale: age === "flagged",
           provenance: buildProvenance(t.sourceId ? sources.get(t.sourceId) ?? null : null, t.sourceUpdatedAt, t.lastCheckedAt, t.sourceUrl),

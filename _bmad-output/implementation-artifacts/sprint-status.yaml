@@ -193,7 +193,7 @@ development_status:
   13-2-monthly-accuracy-audit: backlog
   13-3-feed-health-alerts: backlog
   13-4-error-report-intake: done
-  13-5-report-an-error-ui: backlog
+  13-5-report-an-error-ui: review
   13-6-hand-entry-and-report-counts: backlog
   13-7-legal-pages-and-notices: done  # legal text draft until owner sign-off (13.10); NEXT_PUBLIC_GRIEVANCE_EMAIL to set
   13-8-map-boundary-check: backlog

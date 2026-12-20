@@ -31,7 +31,7 @@ export type PersonActivity = {
   session: string; // "term": the House to date
   periodFrom: string | null;
   periodTo: string | null;
-  figures: { kind: ActivityKind; value: number | null; note: string | null }[];
+  figures: { id: string; kind: ActivityKind; value: number | null; note: string | null }[];
   provenance: Provenance | null;
 };
 

@@ -2,6 +2,7 @@ import type { Provenance } from "../provenance";
 
 /** The sitting member of a seat, with the Source of their Tenure. */
 export type SeatHolder = {
+  tenureId: string; // the Fact reference of an error report (Story 13.5): Tenure.personId#<tenureId>
   person: { id: string; name: string; slug: string }; // slug: /p/<slug>
   party: string | null;
   since: string; // YYYY-MM-DD
