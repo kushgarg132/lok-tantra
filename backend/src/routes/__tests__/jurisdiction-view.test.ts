@@ -50,6 +50,7 @@ describe("getJurisdictionView", () => {
     expect(v.lokSabha[0]).toMatchObject({ constituency: { code: "PC-IN-KL-pc10", reservation: "SC" }, since: "2026-11-22", stale: false, provenance: { source: { publisher: "Lok Sabha Secretariat" } } });
     expect(v.rajyaSabha[2]).toMatchObject({ state: "vacant", stale: true, provenance: null }); // never checked
     expect(v.lokSabha[2]).toMatchObject({ state: "held", holder: {
+      tenureId: "t-ls-w", // Story 13.5: the reported Fact
       person: { id: "pw", name: "Asha Verma", slug: "pw-asha-verma" }, party: "Party A", since: "2024-06-04", stale: false,
       provenance: { source: { publisher: "Lok Sabha Secretariat" }, lastChecked: "2026-12-16T00:00:00.000Z" },
     } });

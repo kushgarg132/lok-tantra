@@ -55,6 +55,10 @@ describe("Fact page Cache-Control", () => {
     for (const path of ["/", "/pa", "/terms", "/takedown", "/places"]) expect(cacheControl(all, path), path).toBeUndefined();
   });
 
+  it("an error report's status page (Story 13.5): never shared, whatever the flag", async () => {
+    for (const flag of ["true", "false"]) expect(cacheControl(await rules(flag), "/report/abc"), flag).toBe("private, no-store");
+  });
+
   it("covers every coverage page (COVERAGE_PAGES)", async () => {
     const all = await rules("false");
     for (const page of COVERAGE_PAGES) expect(cacheControl(all, `/${page}/x`), page).toBe("private, no-store");

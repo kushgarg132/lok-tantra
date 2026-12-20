@@ -95,6 +95,11 @@ nextConfig.headers = async () => [
     source,
     headers: [{ key: "Cache-Control", value: process.env.COVERAGE_PUBLIC === "true" ? FACT_CACHE : "private, no-store" }],
   })),
+  // An error report's status page (Story 13.5): the private token is in the path, so no shared cache and no Referer.
+  {
+    source: "/report/:path*",
+    headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "Referrer-Policy", value: "no-referrer" }],
+  },
   // Read-only Fact APIs: the same 10-minute bound as the pages (the backend drops a hidden Fact at once).
   {
     source: "/api/(parties|timeline|institutions|judiciary|coverage)/:path*",

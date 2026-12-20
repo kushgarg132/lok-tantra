@@ -42,7 +42,7 @@ function partySpells(tenures: PersonTenure[]): PersonPartySpell[] {
 }
 
 type ActivityRow = {
-  legislature: string; session: string; periodFrom: Date | null; periodTo: Date | null; kind: ActivityKind; value: { toString(): string } | null; note: string | null;
+  id: string; legislature: string; session: string; periodFrom: Date | null; periodTo: Date | null; kind: ActivityKind; value: { toString(): string } | null; note: string | null;
   sourceUpdatedAt: Date | null; lastCheckedAt: Date | null; source: Parameters<typeof buildProvenance>[0];
 };
 /** Rows grouped by legislature and session (Story 8.16). The rows of one import share their Source, so the first one speaks for the group. */
@@ -57,7 +57,7 @@ function activityOf(rows: ActivityRow[]): PersonActivity[] {
       figures: [], provenance: buildProvenance(r.source, r.sourceUpdatedAt, r.lastCheckedAt),
     });
     // The applier stores a note with every null; a null without one was hidden by an admin: "not available", never the Source's "not reported".
-    out.get(key)!.figures.push({ kind: r.kind, value: r.value == null ? null : Number(r.value), note: r.value == null ? r.note : null });
+    out.get(key)!.figures.push({ id: r.id, kind: r.kind, value: r.value == null ? null : Number(r.value), note: r.value == null ? r.note : null });
   }
   return Array.from(out.values());
 }

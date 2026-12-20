@@ -9,7 +9,7 @@ import { PlaceTemplate } from "../PlaceTemplate";
 
 const provenance = { source: { id: "s", publisher: "Lok Sabha Secretariat", url: "https://sansad.in", licence: "licence not stated" }, sourceUpdated: null, lastChecked: "2026-12-16T00:00:00.000Z" };
 const pc = (no: number, name: string, reservation = "GEN") => ({ code: `PC-IN-KL-${no}`, name, reservation });
-const held: Seat = { id: "a", constituency: pc(4, "Wayanad"), state: "held", holder: { person: { id: "p1", name: "Asha Verma", slug: "p1-asha-verma" }, party: "Party A", since: "2024-06-04", stale: true, provenance } };
+const held: Seat = { id: "a", constituency: pc(4, "Wayanad"), state: "held", holder: { tenureId: "t1", person: { id: "p1", name: "Asha Verma", slug: "p1-asha-verma" }, party: "Party A", since: "2024-06-04", stale: true, provenance } };
 const vacant: Seat = { id: "b", constituency: pc(9, "Alathur", "SC"), state: "vacant", since: "2026-11-22", stale: false, provenance };
 const unknown: Seat = { id: "c", constituency: pc(2, "Kannur"), state: "unknown" };
 const rs: Seat = { id: "r", constituency: null, state: "held", holder: { ...(held as Extract<Seat, { state: "held" }>).holder, person: { id: "p2", name: "Bina Rao", slug: "p2-bina-rao" }, stale: false } };
@@ -29,7 +29,7 @@ describe("PlaceTemplate", () => {
     expect(html.match(/we checked: 16 Dec 2026/g)).toHaveLength(3); // two members and the Vacancy
     expect(html).toContain("may be outdated");
     expect(html).toContain('href="/place/IN"');
-    expect(html).not.toMatch(/seat \d|<button|<details/);
+    expect(html.replace(/<button[^>]*aria-label="Report an error: [^"]*"[^>]*>Report an error<\/button>/g, "")).not.toMatch(/seat \d|<button|<details/); // Story 13.5: report triggers only
   });
 
   it("a PC: its seat only, without linking to itself; India: its States and the nominated members", () => {

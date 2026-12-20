@@ -31,7 +31,8 @@ describe("PersonTemplate", () => {
     });
     expect(html.match(/we checked: 16 Dec 2026/g)).toHaveLength(4); // name, birth date, Office, Lok Sabhas
     expect(html).toContain("Source: not available"); // the party has none
-    expect(html).not.toMatch(/<button|<details/);
+    // The only control is "Report an error" (Story 13.5): provenance itself is never behind a tap.
+    expect(html.replace(/<button[^>]*aria-label="Report an error: [^"]*"[^>]*>Report an error<\/button>/g, "")).not.toMatch(/<button|<details/);
     expect(html).toContain("4 Jun 2024 (approximate) – present · Party A · 18th Lok Sabha");
     expect(html).toContain("18th, 2nd");
     expect(html).toContain('href="/o/pos1"'); // Story 9.11: each Office links to its page
@@ -70,8 +71,8 @@ it("formats dates and ordinals", () => {
 describe("activity (Story 8.16)", () => {
   const section = (html: string) => html.slice(html.indexOf("Activity in the House"));
   const activity: PersonView["activity"] = [{ legislature: "LS-18", session: "term", periodFrom: "2024-06-24", periodTo: "2026-12-03", provenance, figures: [
-    { kind: "ATTENDANCE_PCT", value: 75.4, note: null }, { kind: "QUESTIONS", value: 0, note: null },
-    { kind: "DEBATES", value: null, note: "MINISTER" }, { kind: "PRIVATE_MEMBER_BILLS", value: null, note: "NOT_REPORTED" },
+    { id: "ATTENDANCE_PCT", kind: "ATTENDANCE_PCT", value: 75.4, note: null }, { id: "QUESTIONS", kind: "QUESTIONS", value: 0, note: null },
+    { id: "DEBATES", kind: "DEBATES", value: null, note: "MINISTER" }, { id: "PRIVATE_MEMBER_BILLS", kind: "PRIVATE_MEMBER_BILLS", value: null, note: "NOT_REPORTED" },
   ] }];
 
   it("shows each figure with its Source; a zero is a zero, a figure not reported says why", () => {
@@ -85,7 +86,7 @@ describe("activity (Story 8.16)", () => {
   });
 
   it("a figure hidden by an admin reads not available, not as the Source's not reported", () => {
-    const hidden: PersonView["activity"] = [{ ...activity[0], figures: [{ kind: "QUESTIONS", value: null, note: null }] }];
+    const hidden: PersonView["activity"] = [{ ...activity[0], figures: [{ id: "q", kind: "QUESTIONS", value: null, note: null }] }];
     expect(section(render({ rank: "PARLIAMENT", tenures: [tenure], activity: hidden }))).toMatch(/Questions asked<\/dt><dd[^>]*>not available</);
   });
 
