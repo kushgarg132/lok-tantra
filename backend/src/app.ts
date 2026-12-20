@@ -22,6 +22,7 @@ import { simulatorRoutes } from "@/routes/simulator";
 import { citizenActionRoutes } from "@/routes/citizen-action";
 import { sourcesRoutes } from "@/routes/sources";
 import { searchRoutes } from "@/routes/search";
+import { placesRoutes } from "@/routes/places";
 import { assistantRoutes } from "@/routes/assistant";
 import { askRoutes } from "@/routes/ask";
 import { mediaRoutes } from "@/routes/media";
@@ -143,6 +144,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   await app.register(citizenActionRoutes, { prefix: "/api" });
   await app.register(sourcesRoutes, { prefix: "/api" });
   await app.register(searchRoutes, { prefix: "/api" });
+  await app.register(placesRoutes, { prefix: "/api" });
   await app.register(assistantRoutes, { prefix: "/api" });
   await app.register(askRoutes, { prefix: "/api" });
   await app.register(mediaRoutes, { prefix: "/api" });

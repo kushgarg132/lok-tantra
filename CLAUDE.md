@@ -132,6 +132,7 @@ Run from the repo root.
 - A new coverage view uses `onRequest: requireCoveragePublic` (`lib/auth/guard.ts`); its page reads through `coverageGet` (`frontend/src/lib/api/coverage.ts`) and calls `notFound()` on null. A new top-level page path goes into `COVERAGE_PAGES`.
 - Fact blocks use `components/coverage/` (`ProvenanceLine`, `BetaBadge`, `StaleFlag`). Build person links from the view's `slug` (`personSlug` in `lib/data/person.ts`).
 - Places (Story 8.15): `/place/[code]` (P7 codes) reads `GET /api/views/jurisdiction/:code` (`getJurisdictionView`: children, Lok Sabha and Rajya Sabha seats as held, vacant or unknown); `/me` is the State → PC picker. The nav's Me hub and `/representatives` switch to `/me` with the flag (`hubs(coveragePublic)`, passed from the root layout). Static pages bake the nav at build, so changing `COVERAGE_PUBLIC` in Vercel needs a redeploy (as any Vercel env change does).
+- Search (Story 12.1): `GET /api/search?type=people&q=` and `GET /api/places/lookup?q=` (q 2–100, limit ≤ 100, `search` rate class, `requireCoveragePublic`) rank names and aliases in Postgres (`lib/data/name-search.ts`: one fold in JS and SQL, no `pg_trgm`, no Elasticsearch); UI `components/search/PeoplePlaceSearch.tsx` on `/me`. Ranking tests run with `SEARCH_TEST_DATABASE_URL` (a `*_test` DB).
 - Activity (Story 8.16): the Person page's Activity section reads `ActivityRecord` (adapter `activity`, PRS MP Track, 18th Lok Sabha only). A figure not reported shows its note, never 0; a House without a feed shows `copy.notPublished`.
 
 ## Auth (Story 6.3)
