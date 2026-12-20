@@ -254,6 +254,7 @@ const NOT_FACT: Record<string, string> = {
   "tenure-rules.resolveOfficeState": "pure date rule", "tenure.resolvePersonActiveTenure": "pure (re-export of tenure-rules)",
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
   "person.personSlug": "pure: a URL from an id and a name",
+  "derived.retirementDate": "pure: date arithmetic (Story 9.8)", "derived.RETIREMENT_AGE": "constant (Story 9.8)",
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
   "jurisdiction.closeJurisdiction": "a write, not a reader",
   "judiciary.getCaseSources": "source link and date of case ids the caller already filtered (Story 5.11); returns no Fact",

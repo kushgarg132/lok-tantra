@@ -21,7 +21,7 @@ Implements: CV-FR-4 (SC, CJI); D34 `judges`; V7.
 - `union.chief-justice` (single holder): open Tenure Surya Kant from 2025-11-24, sourced by `wikidata-offices` (Q3243690); 52 Tenures in all. AC 3 already holds in prod; the regression fixture still has to pin it.
 - `union.supreme-court-judge` (multi-holder): no Tenures. No Wikidata mapping.
 - `backend/src/lib/data/derived.ts` does not exist yet (AC 2 names it).
-- `Person.dateOfBirth` has no provenance field of its own.
+- `Person.dateOfBirth` provenance already exists: `Person.fieldProvenance.dateOfBirth` (Source id, dates), and the Person view shows a DOB only when that Source resolves (`lib/data/person.ts`). D-3 uses it.
 
 ## Spike S8 (2026-12-20)
 
@@ -46,7 +46,7 @@ Reading sci.gov.in from another network to learn its layout was not done: the si
 - [ ] T0 Owner: save the sci.gov.in judges page (and one judge profile, if the list has none of the dates) and put the files on the VM (blocking).
 - [ ] T1 `judges` adapter (import-only), parser from the saved page, fixtures, tests; registry; `DataSource` migration.
 - [ ] T2 DOB person updates with provenance (D-3).
-- [ ] T3 `lib/data/derived.ts` + view field and note (D-4).
+- [x] T3 `lib/data/derived.ts` + view field and note (D-4).
 - [ ] T4 CJI regression test (D-5); docs (`docs/etl-pipelines.md`).
 - [ ] T5 Rehearsal on a prod copy; deploy; first import.
 
@@ -63,4 +63,11 @@ Reading sci.gov.in from another network to learn its layout was not done: the si
 
 ### Completion Notes List
 
+- T3 (done 2026-12-20, before the sample page): `lib/data/derived.ts` (`RETIREMENT_AGE`, `retirementDate` = day before the Nth birthday; 29 February rolls to 1 March); `PersonTenure.retiresOn` set for open `union.chief-justice` / `union.supreme-court-judge` terms only when the date of birth is shown (its Source resolves); the Person page prints "Retires on {date} (computed from date of birth, 65-year rule)" (`person.retiresOn`). Tests: `derived.test.ts`, `person-view.test.ts`; contract test classifies the two exports. Backend 1540 passed; both typechecks clean; frontend coverage tests 13 passed.
+
 ### File List
+
+- backend/src/lib/data/derived.ts (new), backend/src/lib/data/__tests__/derived.test.ts (new)
+- backend/src/lib/data/person.ts, backend/src/routes/__tests__/person-view.test.ts, backend/src/lib/data/__tests__/suppression.contract.test.ts
+- shared/src/types/views/person.ts
+- frontend/src/components/coverage/PersonTemplate.tsx, frontend/messages/en.json, frontend/src/components/coverage/__tests__/person-template.test.tsx

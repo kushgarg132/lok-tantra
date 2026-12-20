@@ -42,6 +42,15 @@ describe("getPersonView", () => {
     expect((await view({ fieldProvenance: { dateOfBirth: { ...f, sourceId: "gone" } } })).dateOfBirth).toBeNull();
   });
 
+  it("Story 9.8: a sitting judge's retirement is computed from a sourced date of birth only", async () => {
+    const f = { sourceId: "s1", sourceUpdated: null, lastChecked: "2026-12-16T00:00:00.000Z" };
+    const bench = { ...seat, title: "Judge of the Supreme Court of India", layer: "UNION", catalogueKey: "union.supreme-court-judge" };
+    const tenures = [ten("t1", "2023-01-01", null, { position: bench }), ten("t0", "2010-01-01", "2012-01-01", { position: { ...bench, catalogueKey: "union.chief-justice" } }), ten("t2", "2020-01-01", null)];
+    const p = await view({ tenures, fieldProvenance: { dateOfBirth: f } });
+    expect(p.tenures.map((t) => [t.id, t.retiresOn])).toEqual([["t1", "2025-02-02"], ["t0", null], ["t2", null]]);
+    expect((await view({ tenures })).tenures.map((t) => t.retiresOn)).toEqual([null, null, null]); // the DOB has no Source
+  });
+
   it("an unreadable date in fieldProvenance means no provenance, not a 500", async () => {
     const p = await view({ fieldProvenance: { name: { sourceId: "s1", sourceUpdated: "soon", lastChecked: "garbage" } } });
     expect(p.name).toEqual({ value: "Asha Verma", provenance: null });

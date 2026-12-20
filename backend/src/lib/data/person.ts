@@ -1,3 +1,4 @@
+import { RETIREMENT_AGE, retirementDate } from "./derived";
 import { prisma } from "@/lib/db";
 import { buildProvenance } from "@/lib/data/provenance";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
@@ -77,7 +78,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
         select: {
           id: true, startDate: true, endDate: true, startDateApproximate: true, partyName: true, termNo: true,
           sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true, source: { select: SOURCE },
-          position: { select: { id: true, title: true, layer: true, tier: true, institution: { select: { id: true, name: true } } } },
+          position: { select: { id: true, title: true, layer: true, tier: true, catalogueKey: true, institution: { select: { id: true, name: true } } } },
         },
       },
       activity: {
@@ -90,6 +91,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
   const person = withSuppression(s, "Person", found);
   if (!person) return null;
 
+  const ageOf = new Map<string, number>(); // Tenure id -> retirement age of its Office (Story 9.8)
   const tenures = withSuppression(s, "Tenure", person.tenures ?? []).flatMap((t): PersonTenure[] => {
     // A hidden Position or Institution, or a hidden field the row needs, leaves the Office out.
     const p = withSuppression(s, "Position", t.position);
@@ -97,11 +99,13 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
     if (!p || !inst || p.title == null || p.layer == null || inst.name == null) return [];
     const age = freshness(p.layer, p.tier, t.lastCheckedAt, now);
     if (t.endDate === null && age === "hidden") return [];
+    if (t.endDate === null && p.catalogueKey && RETIREMENT_AGE[p.catalogueKey]) ageOf.set(t.id, RETIREMENT_AGE[p.catalogueKey]);
     return [{
       id: t.id, institution: inst.name, layer: p.layer,
       title: p.title.replace(/ \(seat \d+\)$/, ""), // a Rajya Sabha seat number is a slot of ours, not a fact (Story 8.3)
       party: t.partyName, termNo: t.termNo, startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate,
       endDate: t.endDate ? ymd(t.endDate) : null,
+      retiresOn: null, // set below, once the date of birth's Source is known
       stale: t.endDate === null && age === "flagged", // an ended term does not go out of date
       provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt, t.sourceUrl),
     }];
@@ -116,6 +120,11 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
     f ? buildProvenance(sources.get(f.sourceId) ?? null, date(f.sourceUpdated), date(f.lastChecked)) : null;
   const sourced = <T>(value: T, f: FieldProvenance["name"]): SourcedField<T> => ({ value, provenance: provenanceOf(f) });
 
+  // A date of birth only with its Source: the seeded ones have none (as with the seeded assets and cases).
+  const dateOfBirth = person.dateOfBirth && provenanceOf(fp.dateOfBirth) ? sourced(ymd(person.dateOfBirth), fp.dateOfBirth) : null;
+  // A judge's last day in an open term, computed from that sourced date of birth only (Story 9.8 D-4).
+  for (const t of tenures) { const a = ageOf.get(t.id); if (a && dateOfBirth) t.retiresOn = retirementDate(dateOfBirth.value, a); }
+
   const spells = partySpells(tenures);
   const stored = (person.partyHistory ?? []).flatMap((h): PersonPartySpell[] => {
     const party = withSuppression(s, "PoliticalParty", h.party);
@@ -125,8 +134,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
     id: person.id, slug: personSlug(person.id, person.name),
     name: sourced(person.name, fp.name),
     aliases: (person.aliases ?? []).filter((a) => a.name !== person.name),
-    // A date of birth only with its Source: the seeded ones have none (as with the seeded assets and cases).
-    dateOfBirth: person.dateOfBirth && provenanceOf(fp.dateOfBirth) ? sourced(ymd(person.dateOfBirth), fp.dateOfBirth) : null,
+    dateOfBirth,
     lokSabhaTerms: person.lokSabhaTerms?.length ? sourced([...person.lokSabhaTerms].sort((a, b) => b - a), fp.lokSabhaTerms) : null,
     photo: https(person.photoUrl) && https(fp.photo?.url) && fp.photo?.licence && fp.photo.licence !== "unknown"
       ? { url: person.photoUrl, licence: fp.photo.licence, author: fp.photo.author, page: fp.photo.url } : null,

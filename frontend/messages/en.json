@@ -117,6 +117,7 @@
   "person.activity": "Activity in the House",
   "person.term": "{n} Lok Sabha",
   "person.present": "present",
+  "person.retiresOn": "Retires on {date} (computed from date of birth, 65-year rule)",
   "person.born": "Born",
   "person.photo": "Photo",
   "person.photoOf": "Photo of {name}",

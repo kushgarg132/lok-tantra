@@ -12,6 +12,8 @@ export type PersonTenure = {
   termNo: number | null;
   startDate: string; // YYYY-MM-DD
   startDateApproximate: boolean;
+  /** Computed from a sourced date of birth and the Office's retirement age (Story 9.8); null when not a judge, ended, or no DOB. */
+  retiresOn: string | null;
   endDate: string | null; // null = in office
   stale: boolean; // in office, but not confirmed within the limits of shared/freshness.ts
   provenance: Provenance | null;
