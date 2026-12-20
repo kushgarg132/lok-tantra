@@ -58,6 +58,14 @@ describe("processSourceSync", () => {
     expect(alertFind.mock.calls[0][0].where).toMatchObject({ rule: "updater.zero-items", resolvedAt: null, context: { path: ["adapterId"], equals: "alpha" } });
   });
 
+  it("Story 9.7 review: a 429 on any other adapter is retried after Retry-After, with no alert", async () => {
+    const e = Object.assign(new Error("GET x failed: HTTP 429 (retry-after 120s)"), { httpStatus: 429, retryAfterSec: 120 });
+    const err = await processSourceSync({ id: "j8", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: vi.fn().mockRejectedValue(e) as never }).catch((x) => x);
+    expect(err).not.toBeInstanceOf(UnrecoverableError);
+    expect(retryDelay(1, undefined, err)).toBe(120_000);
+    expect(alertCreate).not.toHaveBeenCalled();
+  });
+
   it("does not repeat an open zero-items alert", async () => {
     alertFind.mockResolvedValue({ id: "al-1" });
     const run = vi.fn().mockRejectedValue(zero());
@@ -65,10 +73,10 @@ describe("processSourceSync", () => {
     expect(alertCreate).not.toHaveBeenCalled();
   });
 
-  it("Story 5.9: a robots refusal, a 403 or a 429 (Story 9.7) fails without retry, with one open fetch-refused alert per adapter", async () => {
+  it("Story 5.9: a robots refusal, a 403, or a 429 on a finalOn429 adapter (Story 9.7) fails without retry, with one open fetch-refused alert per adapter", async () => {
     const refusals = [new RobotsDisallowedError("https://indiacode.gov.in/x"), Object.assign(new Error("GET x failed: HTTP 403"), { httpStatus: 403 }), Object.assign(new Error("GET x failed: HTTP 429 (retry-after 120s)"), { httpStatus: 429, retryAfterSec: 120 })];
     for (const e of refusals) {
-      const err = await processSourceSync({ id: "j6", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: vi.fn().mockRejectedValue(e) as never }).catch((x) => x);
+      const err = await processSourceSync({ id: "j6", data: { adapterId: "alpha" } }, { adapters: [{ ...a, finalOn429: true }], runAdapter: vi.fn().mockRejectedValue(e) as never }).catch((x) => x);
       expect(err).toBeInstanceOf(UnrecoverableError);
       expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, err)).toBe(false); // alerted here, not by the dlq path
     }

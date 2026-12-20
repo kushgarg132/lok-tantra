@@ -20,14 +20,14 @@ export const SOURCE_SYNC_QUEUE = "source-sync";
 export const SCHEDULER_PREFIX = "source-sync:";
 /** Message prefix of a zero-items failure: already alerted, so it skips the dlq alert. */
 export const ZERO_ITEMS = "zero-items:";
-/** Message prefix of a fetch the Source refuses (robots.txt, 401/403/429/451): already alerted, so it skips the dlq alert (Story 5.9). */
+/** Message prefix of a fetch the Source refuses (robots.txt, 401/403/451, a 429 for `finalOn429` adapters): already alerted, so it skips the dlq alert (Story 5.9). */
 export const FETCH_REFUSED = "fetch-refused:";
-/**
- * Refusals a retry within the hour will not change: no BullMQ retries, one open alert per adapter. 429 too (Story 9.7 D-5):
- * WDQS answered Too Many Requests to every retry, so retries only kept the limit on; the next scheduled run tries again.
- */
-const REFUSED_STATUS = new Set([401, 403, 429, 451]);
-export const fetchRefused = (e: unknown) => e instanceof RobotsDisallowedError || REFUSED_STATUS.has((e as { httpStatus?: number })?.httpStatus as number);
+/** Refusals a retry within the hour will not change: no BullMQ retries, one open alert per adapter. */
+const REFUSED_STATUS = new Set([401, 403, 451]);
+const statusOf = (e: unknown) => (e as { httpStatus?: number })?.httpStatus;
+/** A 429 counts only for adapters marked `finalOn429` (Story 9.7 review): the others retry after Retry-After, as before. */
+export const fetchRefused = (e: unknown, adapter?: Pick<SourceAdapter, "finalOn429">) =>
+  e instanceof RobotsDisallowedError || REFUSED_STATUS.has(statusOf(e) as number) || (statusOf(e) === 429 && !!adapter?.finalOn429);
 
 const log = createLogger("QUEUE:source-sync");
 
@@ -115,10 +115,10 @@ async function processRun(job: SyncJob, adapter: SourceAdapter, run: () => Retur
     );
   } catch (e) {
     if (e instanceof AdapterSchemaError) throw new UnrecoverableError(e.message); // deterministic: a retry parses the same output; dlq alerts
-    if (fetchRefused(e)) {
+    if (fetchRefused(e, adapter)) {
       // Story 5.9: robots.txt (or the server) refuses us; retries and a new dlq alert every run would only add noise.
       const msg = (e as Error).message;
-      if (!(await alertOnce("updater.fetch-refused", "warning", adapter.id, `${adapter.id}: the Source refuses our requests (${msg}). No data was changed.`,
+      if (!(await alertOnce("updater.fetch-refused", "warning", adapter.id, `${adapter.id}: the Source ${statusOf(e) === 429 ? "rate-limits" : "refuses"} our requests (${msg}). No data was changed.`,
         { url: (e as { url?: string }).url ?? null, httpStatus: (e as { httpStatus?: number }).httpStatus ?? null, jobId: job.id ?? null }))) throw new UnrecoverableError(msg);
       throw new UnrecoverableError(`${FETCH_REFUSED} ${msg}`);
     }

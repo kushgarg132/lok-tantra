@@ -83,6 +83,8 @@ export interface SourceAdapter {
   requiresPermission?: boolean;
   /** Every proposal whose person hint has no ExternalId yet goes to review (`new_mapping`), never auto-applied (Story 5.6). */
   reviewNewIds?: boolean;
+  /** A 429 fails the run once with a fetch-refused alert and no retries (Story 9.7: WDQS kept answering 429 to every retry). Others retry after Retry-After. */
+  finalOn429?: boolean;
   /** New State or District configs: paused while the Review Queue is full (CV-NFR-14, Story 8.8). */
   expansion?: boolean;
   /** Updates allowed in one run, as a share of `recordCounts().total` (default MAX_UPDATE_RATIO in guard.ts). */

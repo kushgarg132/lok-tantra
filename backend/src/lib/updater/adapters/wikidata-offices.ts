@@ -191,6 +191,7 @@ export const wikidataOffices: SourceAdapter = {
   id: "wikidata-offices",
   scraperSource: "WIKIDATA",
   cadence: "15 */6 * * *",
+  finalOn429: true, // Story 9.7: WDQS answered 429 to every retry; the next 6-hourly run tries again
   schema: z.union([
     proposalSchema("person", "create", z.object({ name: z.string(), dateOfBirth: z.string().optional(), photoUrl: z.string().optional(), aliases: z.array(aliasSchema).optional() }).strict(), true),
     proposalSchema("tenure", "create", z.object({
