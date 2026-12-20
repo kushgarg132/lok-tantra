@@ -10,7 +10,8 @@ import { matchKey } from "./union-ministers";
 // Heads of bodies from their own sites (Story 9.7): one doc per body, one holder per Office. Bodies whose sites refuse the
 // VM (UPSC, Finance Commission, NHRC, CVC, RBI, ECI) come from wikidata-offices and hand entries instead (story file, D-4/D-6).
 
-export const SYSTEM = "union-body";
+/** One id system per body (review 2026-12-20): a namesake on another body is not this person, and one person may head two. */
+export const systemOf = (b: Pick<Body, "key">) => `union-body-${b.key}`;
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
 export interface Body {
@@ -49,7 +50,8 @@ export function parseHolder(b: Body, html: string): Holder {
   const m = b.since?.exec(flat(el.text()));
   let startDate: string | undefined;
   if (m) {
-    const month = MONTHS.indexOf(m[2].toLowerCase());
+    const w = m[2].toLowerCase(); // "Nov", "Sept" and "November" alike
+    const month = w.length >= 3 ? MONTHS.findIndex((x) => x.startsWith(w)) : -1;
     const d = new Date(Date.UTC(Number(m[3]), month, Number(m[1])));
     if (month < 0 || d.getUTCDate() !== Number(m[1])) throw new Error(`union-bodies: "${m[0]}" is not a date`);
     startDate = ymd(d);
@@ -61,9 +63,10 @@ export function parseHolder(b: Body, html: string): Holder {
 async function stored(b: Body, id: string) {
   const pos = await prisma.position.findFirst({ where: { catalogueKey: b.catalogueKey }, select: { id: true } });
   if (!pos) throw new Error(`${id}: Office ${b.catalogueKey} missing: run prisma/seed-offices.ts first`);
-  const [mapped, open, waiting] = await Promise.all([
-    prisma.externalId.findMany({ where: { system: SYSTEM, entityType: "person" }, select: { value: true, entityId: true } }),
+  const [mapped, open, closed, waiting] = await Promise.all([
+    prisma.externalId.findMany({ where: { system: systemOf(b), entityType: "person" }, select: { value: true, entityId: true } }),
     prisma.tenure.findMany({ where: { positionId: pos.id, endDate: null }, select: { id: true, personId: true } }),
+    prisma.tenure.findMany({ where: { positionId: pos.id, NOT: { endDate: null } }, select: { personId: true, endDate: true } }),
     prisma.changeProposal.findMany({ where: { source: id, status: "NEEDS_REVIEW", entityType: "tenure", op: "create" }, select: { matchKey: true, after: true } }),
   ]);
   const people = open.map((t) => t.personId);
@@ -78,11 +81,13 @@ async function stored(b: Body, id: string) {
     mapped: new Map(mapped.map((m) => [m.value, m.entityId])),
     open: open.map((t) => ({ ...t, name: persons.find((p) => p.id === t.personId)?.name ?? "",
       keys: [persons.find((p) => p.id === t.personId)?.name ?? "", ...aliases.filter((a) => a.personId === t.personId).map((a) => a.name)].map(matchKey) })),
-    waiting: new Map(waiting.map((w) => [w.matchKey, String((w.after as { startDate?: unknown }).startDate)] as const)),
+    /** Latest end of each person's closed terms here: a page that lags must not reopen them (review 2026-12-20). */
+    ended: new Map(closed.map((t) => [t.personId, ymd(t.endDate!)] as const).sort(([, a], [, b]) => a.localeCompare(b))),
+    waiting: new Map(waiting.flatMap((w) => { const d = (w.after as { startDate?: unknown }).startDate; return typeof d === "string" ? [[w.matchKey, d] as const] : []; })),
   };
 }
 
-const ref = z.object({ system: z.literal(SYSTEM), value: z.string() }).strict();
+const ref = z.object({ system: z.string().regex(/^union-body-[a-z-]+$/), value: z.string() }).strict();
 const who = { personId: z.string().optional(), personRef: ref.optional() };
 
 export const unionBodies: SourceAdapter = {
@@ -108,7 +113,8 @@ export const unionBodies: SourceAdapter = {
       const h = parseHolder(b, res.body);
       // The stored side is part of the document: an approval changes it, so the same page is parsed again (as state-rosters).
       const db = await stored(b, "union-bodies");
-      h.stored = [...Array.from(db.mapped, ([v, p]) => `map:${v}:${p}`).filter((x) => x.startsWith(`map:${matchKey(h.name)}:`)), ...db.open.map((t) => `tenure:${t.id}`)].sort();
+      h.stored = [...Array.from(db.mapped, ([v, p]) => `map:${v}:${p}`).filter((x) => x.startsWith(`map:${matchKey(h.name)}:`)), ...db.open.map((t) => `tenure:${t.id}`),
+        ...Array.from(db.ended, ([p, e]) => `ended:${p}:${e}`)].sort();
       docs.push({ key: b.key, url: b.url, body: JSON.stringify(h), contentType: "application/json" });
     }
     return docs;
@@ -126,22 +132,27 @@ export const unionBodies: SourceAdapter = {
     const group = b.title;
     const out: Proposal[] = [];
     if (!db.mapped.has(key)) {
-      const hint: PersonHint = { system: SYSTEM, value: key, name: h.name };
+      const hint: PersonHint = { system: systemOf(b), value: key, name: h.name };
       out.push(personId
-        ? { entityType: "person", op: "update", matchKey: `${id}:person:${key}`, entityId: personId, sourceUrl: b.url, person: hint, group, after: {} }
-        : { entityType: "person", op: "create", matchKey: `${id}:person:${key}`, sourceUrl: b.url, person: hint, group, after: { name: h.name } });
-    }
-    if (personId && db.open.some((t) => t.personId === personId)) return out; // the same holder
-    // Close the others only once the new holder is a known person: an unknown name may be the holder under another spelling.
-    const today = ymd(new Date());
-    if (personId) {
-      for (const t of db.open) out.push({ entityType: "tenure", op: "close", matchKey: `${id}:end:${t.id}`, entityId: t.id, sourceUrl: b.url, group,
-        after: { label: `${t.name}: ${b.title} until ${h.name}`, endDate: h.startDate ?? today } });
+        ? { entityType: "person", op: "update", matchKey: `${id}:person:${b.key}:${key}`, entityId: personId, sourceUrl: b.url, person: hint, group, after: {} }
+        : { entityType: "person", op: "create", matchKey: `${id}:person:${b.key}:${key}`, sourceUrl: b.url, person: hint, group, after: { name: h.name } });
     }
     const matchKeyT = `${id}:tenure:${b.key}:${key}`;
+    // One date for the new term and the end of the old: the page's, else the first run that saw the name (review 2026-12-20).
+    const since = h.startDate ?? db.waiting.get(matchKeyT) ?? ymd(new Date());
+    // Close the others only once the new holder is a known person: an unknown name may be the holder under another spelling.
+    // A single-holder Office: any other open term ends when the page's holder took over, also when the holder is already stored.
+    if (personId) {
+      for (const t of db.open.filter((t) => t.personId !== personId)) out.push({ entityType: "tenure", op: "close", matchKey: `${id}:end:${t.id}`, entityId: t.id, sourceUrl: b.url, group,
+        after: { label: `${t.name}: ${b.title} until ${h.name}`, endDate: since } });
+    }
+    if (personId && db.open.some((t) => t.personId === personId)) return out; // the same holder
+    // Their term here was closed by another source (a hand entry): a page that lags must not reopen it.
+    const ended = personId ? db.ended.get(personId) : undefined;
+    if (ended && (!h.startDate || h.startDate <= ended)) return out;
     out.push({ entityType: "tenure", op: "create", matchKey: matchKeyT, sourceUrl: b.url, group,
-      after: { label: `${h.name}, ${b.title}`, ...(personId ? { personId } : { personRef: { system: SYSTEM, value: key } }), positionId: db.positionId,
-        mechanism: "appointed", startDate: h.startDate ?? db.waiting.get(matchKeyT) ?? today, startDateApproximate: !h.startDate, endDate: null } });
+      after: { label: `${h.name}, ${b.title}`, ...(personId ? { personId } : { personRef: { system: systemOf(b), value: key } }), positionId: db.positionId,
+        mechanism: "appointed", startDate: since, startDateApproximate: !h.startDate, endDate: null } });
     return out;
   },
 

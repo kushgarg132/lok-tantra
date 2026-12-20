@@ -84,7 +84,7 @@ export interface Roster { state: string; rows: RosterRow[]; oathDate?: string; s
 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 // A title needs a dot or a space after it, longest first: "Shrikant" and "Shrimati X" keep their letters (review 2026-12-19).
-const HONORIFIC = /^((Shrimati|Shri|Smti|Smt|Sushri|Kumari|Thirumathi|Thiru|Tmt|Selvi|Dr|Prof|Mrs|Mr|Ms|Hon['\u2019]?ble|Honourable)(\.\s*|\s+)|\((Dr|Prof)\.?\)\s*)+/i;
+const HONORIFIC = /^((Shrimati|Shri|Smti|Smt|Sushri|Sh|Kumari|Thirumathi|Thiru|Tmt|Selvi|Dr|Prof|Mrs|Mr|Ms|Hon['\u2019]?ble|Honourable)(\.\s*|\s+)|\((Dr|Prof)\.?\)\s*)+/i;
 const CM = /^(hon['\u2019]?ble\s+|honourable\s+)?chief minister\b/i;
 /** Lines that are not portfolios: a title, a catch-all, or anything shaped like contact data (never stored, D-7). */
 const NOT_PORTFOLIO = /^(hon['\u2019]?ble\s+)?(deputy\s+)?chief minister$|^minister$|not (allotted|allocated)|any other (portfolio|department|minister)/i;
@@ -108,7 +108,8 @@ export function splitPortfolios(text: string, linesOnly = false): string[] {
 
 /** "SHRI PREM SINGH TAMANG (GOLAY)" -> name "Prem Singh Tamang", alias "Golay". Only a one-word nickname is an alias. */
 export function cleanName(raw: string): { name: string; alias?: string } {
-  let s = flat(raw).replace(HONORIFIC, "");
+  // A service after the name ("K. Sanjay Murthy, IAS", "(IAS)") is no part of it, nor a nickname (review 2026-12-20).
+  let s = flat(raw).replace(HONORIFIC, "").replace(/\s*(,\s*|\()(IAS|IPS|IFS|IRS|IA&AS)\)?\.?\s*$/i, "");
   const nick = /\s*\(([^)]+)\)\s*$/.exec(s);
   if (nick) s = s.slice(0, nick.index);
   if (HONORIFIC.test(`${s} `)) s = ""; // the cell held a title only

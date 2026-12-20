@@ -24,7 +24,8 @@ const serve = () => get.mockImplementation(async (url: string) => ({ body: PAGES
 function seed(extra: Record<string, unknown[]> = {}) {
   fake.current = fakePrisma({
     institution: [{ id: "inst", slug: "bodies" }],
-    position: BODIES.map((b) => ({ id: `pos-${b.key}`, catalogueKey: b.catalogueKey, multiHolder: false, institutionId: "inst" })),
+    position: [...BODIES.map((b) => ({ id: `pos-${b.key}`, catalogueKey: b.catalogueKey, multiHolder: false, institutionId: "inst" })),
+      { id: "pos-cec", catalogueKey: "union.chief-election-commissioner", multiHolder: false, institutionId: "inst" }],
     ...extra,
   } as never);
 }
@@ -59,9 +60,12 @@ describe("parseHolder (pages saved 2026-12-20)", () => {
 
 describe("union-bodies runs", () => {
   it("AC 2: the first load gives CAG and Cabinet Secretary sourced holders from the page's date, after review of the new people", async () => {
+    // The CEC is wikidata-offices': this feed never touches it.
+    rows("person").push({ id: "p-cec", name: "Gyanesh Kumar", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+    rows("tenure").push({ id: "t-cec", personId: "p-cec", positionId: "pos-cec", startDate: d("2025-02-19"), endDate: null, startDateApproximate: false, mechanism: "appointed" });
     const first = await runAdapter(unionBodies, { now: TODAY });
     expect(first.status).toBe("applied");
-    expect(rows("tenure")).toHaveLength(0); // new people wait (reviewNewIds), their Tenures with them
+    expect(rows("tenure").map((t) => t.id)).toEqual(["t-cec"]); // new people wait (reviewNewIds), their Tenures with them
     await approvePeople();
     await runAdapter(unionBodies, { now: TODAY });
     const holder = (key: string) => { const [t] = open(key); return t && { name: rows("person").find((p) => p.id === t.personId)!.name, start: t.startDate, approx: t.startDateApproximate }; };
@@ -69,6 +73,7 @@ describe("union-bodies runs", () => {
     expect(holder("cabinet-secretary")).toEqual({ name: "T. V. Somanathan", start: d("2024-08-30"), approx: false });
     expect(holder("cic")).toEqual({ name: "Raj Kumar Goyal", start: d("2026-12-20"), approx: true }); // no date on the page
     expect(open("cag")[0].sourceId).toBeTruthy();
+    expect(open("cec")).toEqual([expect.objectContaining({ id: "t-cec", personId: "p-cec", startDate: d("2025-02-19") })]); // AC 2: CEC unchanged
 
     const again = await runAdapter(unionBodies, { now: TODAY }); // same pages, same people: nothing to do
     expect(rows("changeProposal").filter((p) => p.runId === again.runId)).toHaveLength(0);
@@ -96,5 +101,53 @@ describe("union-bodies runs", () => {
     const mine = rows("changeProposal").filter((p) => p.runId === run.runId && JSON.stringify(p.after).includes("Somanathan") || (p.runId === run.runId && p.entityId === "p-tv"));
     expect(mine.map((p) => `${p.entityType}:${p.op}`)).toEqual(["person:update"]);
     expect(open("cabinet-secretary").map((t) => t.id)).toEqual(["t-tv"]);
+  });
+});
+
+describe("union-bodies review fixes (2026-12-20)", () => {
+  const person = (id: string, name: string) => ({ id, name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+  const tenure = (id: string, personId: string, key: string, start: string, end: string | null = null) =>
+    ({ id, personId, positionId: `pos-${key}`, startDate: d(start), endDate: end ? d(end) : null, startDateApproximate: false, mechanism: "appointed" });
+
+  it("reads short month names and strips a service after the name", () => {
+    expect(parseHolder(body("cag"), page("cag").replace("21st November 2024", "21st Nov 2024")).startDate).toBe("2024-11-21");
+    expect(parseHolder(body("cabinet-secretary"), page("cabinet-secretary").replace("30 August 2024", "30 Aug, 2024")).startDate).toBe("2024-08-30");
+    expect(parseHolder(body("cag"), page("cag").replace("Shri K Sanjay Murthy", "Sh. K. Sanjay Murthy, IAS")).name).toBe("K. Sanjay Murthy");
+  });
+
+  it("one id per body: a namesake mapped on another body is not taken for this one", async () => {
+    seed({ person: [person("p-a", "Raj Kumar Goyal")], externalId: [{ id: "x1", entityType: "person", entityId: "p-a", system: "union-body-cag", value: "rajkumargoyal" }] });
+    const run = await runAdapter(unionBodies, { now: TODAY });
+    const cic = rows("changeProposal").filter((p) => p.runId === run.runId && String(p.matchKey).includes(":cic:"));
+    expect(cic.map((p) => `${p.entityType}:${p.op}`).sort()).toEqual(["person:create", "tenure:create"]);
+    expect(rows("tenure")).toHaveLength(0);
+  });
+
+  it("an undated page: the new term starts on the day the old one ends (the first run that saw the name)", async () => {
+    seed({ person: [person("p-old", "Heeralal Samariya")], tenure: [tenure("t-old", "p-old", "cic", "2023-11-06")] });
+    await runAdapter(unionBodies, { now: TODAY });
+    vi.setSystemTime(new Date("2026-12-27T06:00:00Z")); // approved a week later
+    await approvePeople();
+    await runAdapter(unionBodies, { now: new Date() });
+    expect(rows("tenure").find((t) => t.id === "t-old")!.endDate).toEqual(d("2026-12-20"));
+    expect(open("cic")).toEqual([expect.objectContaining({ startDate: d("2026-12-20"), startDateApproximate: true })]);
+  });
+
+  it("a second open term on the Office is closed when the page's holder is already stored", async () => {
+    seed({ person: [person("p-tv", "T. V. Somanathan"), person("p-x", "Rajiv Gauba")],
+      externalId: [{ id: "x1", entityType: "person", entityId: "p-tv", system: "union-body-cabinet-secretary", value: "tvsomanathan" }],
+      tenure: [tenure("t-tv", "p-tv", "cabinet-secretary", "2024-08-30"), tenure("t-x", "p-x", "cabinet-secretary", "2019-08-30")] });
+    await runAdapter(unionBodies, { now: TODAY });
+    expect(rows("tenure").find((t) => t.id === "t-x")!.endDate).toEqual(d("2024-08-30"));
+    expect(open("cabinet-secretary").map((t) => t.id)).toEqual(["t-tv"]);
+  });
+
+  it("a page that lags does not reopen a term another source closed", async () => {
+    seed({ person: [person("p-tv", "T. V. Somanathan")],
+      externalId: [{ id: "x1", entityType: "person", entityId: "p-tv", system: "union-body-cabinet-secretary", value: "tvsomanathan" }],
+      tenure: [tenure("t-tv", "p-tv", "cabinet-secretary", "2024-08-30", "2026-12-15")] });
+    const run = await runAdapter(unionBodies, { now: TODAY });
+    expect(rows("changeProposal").filter((p) => p.runId === run.runId && String(p.matchKey).includes(":cabinet-secretary:") && p.entityType === "tenure")).toEqual([]);
+    expect(open("cabinet-secretary")).toEqual([]);
   });
 });

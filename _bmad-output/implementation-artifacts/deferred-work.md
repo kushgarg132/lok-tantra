@@ -300,5 +300,13 @@
 
 ## Story 9.7 (2026-12-20)
 
-- `hand-entry` names a person only by Wikidata QID or stored `personId`: a Union Secretary with neither cannot be entered. Add a name-only person (new person through review) to the hand-entry format.
+- `hand-entry` names a person only by Wikidata QID or stored `personId`: a Union Secretary or hand-entered body head (EC, UPSC, Finance Commission, NHRC, CVC, RBI) with neither cannot be entered. Add a name-only person (new person through review) to the hand-entry format.
 - Wikidata is stale for RBI Governor and Election Commissioners (2026-12-20); revisit mapping them if it is corrected.
+
+## Deferred from: code review of 9-7-constitutional-bodies-and-union-secretaries (2026-12-20)
+
+- union-bodies: the stored fingerprint misses an alias added or a rename by the reviewer, so a waiting Tenure is not re-parsed until another change (same as state-rosters).
+- union-bodies: a rejected undated (CIC) Tenure comes back with a new date when the page is re-parsed.
+- union-bodies: a waiting Tenure create stays in the queue when the reviewer picks the existing holder for the person; reject it by hand.
+- union-bodies: one failing page fails all three bodies (by design); the error does not say which body.
+- union-bodies: a wikidata-offices person proposal for a holder union-bodies created relies on the possible_duplicate name check; untested.

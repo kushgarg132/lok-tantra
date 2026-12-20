@@ -1,6 +1,6 @@
 # Story 9.7: Constitutional Bodies and Union Secretaries
 
-Status: review
+Status: done
 
 ## Story
 
@@ -32,12 +32,12 @@ Probe from the VM with `USER_AGENT` from `fetch.ts`: robots.txt, then one or two
 | CAG | **Scrapable.** `https://cag.gov.in/en/page-cag-of-india`: 200, robots.txt 200. Name "Shri K Sanjay Murthy", title "Comptroller and Auditor General of India", and a sentence "was sworn in as the Comptroller and Auditor General of India on 21st November 2024 ... assumed office on the same day". | `union-bodies` |
 | Cabinet Secretary | **Scrapable.** `https://cabsec.gov.in/about-us/cabinet-secretary`: 200 (robots.txt 404, allow all; `union-ministers` already reads this host). "Dr. T. V. Somanathan", "serving as the Cabinet Secretary of India since 30 August 2024". | `union-bodies` |
 | CIC | **Scrapable, no date.** `https://cic.gov.in/cic-profile`: 200, robots.txt 200. "Shri Raj Kumar Goyal", "Chief Information Commissioner", then the Information Commissioners (not in the catalogue). | `union-bodies` (start from Wikidata or a hand entry) |
-| CEC, ECs | `eci.gov.in` serves a 1.3 KB JavaScript shell. The CEC is on `wikidata-offices`. | `wikidata-offices` (CEC); ECs: add the EC position QID, hand entry when Wikidata lags |
-| UPSC | `upsc.gov.in` answers 403 to the VM. | `wikidata-offices` (add QID) + hand entry |
-| Finance Commission | `fincomindia.nic.in` robots.txt 403 (disallow all). | `wikidata-offices` (add QID) + hand entry |
-| NHRC | `nhrc.nic.in` robots.txt 403. | `wikidata-offices` (add QID) + hand entry |
-| CVC | `cvc.gov.in` times out from the VM. | `wikidata-offices` (add QID) + hand entry |
-| RBI Governor | `rbi.org.in` answers 418 (bot block) to robots.txt and pages. | `wikidata-offices` (add QID) + hand entry |
+| CEC, ECs | `eci.gov.in` serves a 1.3 KB JavaScript shell. The CEC is on `wikidata-offices`. | `wikidata-offices` (CEC); ECs: hand entry (Wikidata stale, D-4) |
+| UPSC | `upsc.gov.in` answers 403 to the VM. | hand entry (Wikidata missing or stale: see Completion Notes, D-4) |
+| Finance Commission | `fincomindia.nic.in` robots.txt 403 (disallow all). | hand entry (Wikidata missing or stale: see Completion Notes, D-4) |
+| NHRC | `nhrc.nic.in` robots.txt 403. | hand entry (Wikidata missing or stale: see Completion Notes, D-4) |
+| CVC | `cvc.gov.in` times out from the VM. | hand entry (Wikidata missing or stale: see Completion Notes, D-4) |
+| RBI Governor | `rbi.org.in` answers 418 (bot block) to robots.txt and pages. | hand entry (Wikidata missing or stale: see Completion Notes, D-4) |
 | Union Secretaries | No server-rendered list found: `cabsec.gov.in` has no Secretaries page (404 on the obvious paths), `india.gov.in/my-government/whos-who/secretaries` is a JavaScript page (no names in the HTML), `dopt.gov.in` is a 4 KB shell, `igod.gov.in` does not answer. | hand entry (Story 9.2 format), Tier B, no target |
 
 ## Decisions (for the dev agent; change only with a note in the Dev Agent Record)
@@ -58,6 +58,26 @@ Probe from the VM with `USER_AGENT` from `fetch.ts`: robots.txt, then one or two
 - [x] T4 Hand-entry how-to for ECs, bodies Wikidata lags on, and Union Secretaries (D-6); list every body with its path in this file (AC 1).
 - [x] T5 Rehearsal on a prod copy: CAG and Cabinet Secretary get sourced holders (AC 2 regression); CEC unchanged.
 - [ ] T6 Deploy, first runs, owner settles the undated Wikidata proposals; host `CLAUDE.md` row.
+
+### Review Findings
+
+- [x] [Review][Decision] 429 scope (resolved: final for Wikidata only, adapter flag `finalOn429`; other feeds retry after Retry-After): the change makes a 429 final (no retry, sticky `updater.fetch-refused` alert) for every adapter, not only WDQS; myneta, india-code and prs-bills relied on a queue retry honouring Retry-After, and the alert text calls a rate limit a refusal [backend/src/worker/source-sync.ts:29]
+- [x] [Review][Decision] Union Secretary label (resolved: optional `department` on hand-entry `addTenure`, in the label and stored as a Portfolio on the open Tenure): D-6 says the Tenure label names the department, but `hand-entry` builds `"<name>, Secretary, from <date>"` with no department field; the docs say "name the department in the file name" [backend/src/lib/updater/adapters/hand-entry.ts]
+- [x] [Review][Patch] One `union-body` id system for all bodies, keyed by name: a namesake on another body resolves to the mapped person and its Tenure and the close auto-apply; one person spelled two ways cannot be mapped twice (apply refuses a second id). Use one system per body [backend/src/lib/updater/adapters/union-bodies.ts:125]
+- [x] [Review][Patch] Undated page (CIC): the close ends on the approval run's date, the create starts on the first run's date, so the create is held as `overlap` for a week and the terms overlap; use one date for both [union-bodies.ts:139,144]
+- [x] [Review][Patch] Same holder returns early: a second open Tenure on the single-holder Office (wikidata-offices, an approved overlap) is never closed [union-bodies.ts:134]
+- [x] [Review][Patch] A page that lags after the holder was closed elsewhere (hand entry, Wikidata) reopens the departed holder's term [union-bodies.ts:134-144]
+- [x] [Review][Patch] Abbreviated months ("Nov", "Sept") throw "not a date" and fail all three bodies [union-bodies.ts:52]
+- [x] [Review][Patch] `cleanName` keeps "Sh." and a trailing ", IAS" / ", IPS" / ", IFS" [state-rosters.ts:87]
+- [x] [Review][Patch] `waiting` turns a missing startDate into the string "undefined" [union-bodies.ts:81]
+- [x] [Review][Patch] AC 2: no CEC regression check in the tests [union-bodies.test.ts]
+- [x] [Review][Patch] D-7: the Cabinet Secretary fixture keeps a biography sentence; trim to name, title and the "since" phrase [__fixtures__/union-bodies/cabinet-secretary-2026-12-20.html]
+- [x] [Review][Patch] Story file: Spike S7 table still says "wikidata-offices (add QID)"; record the CIC D-2 choice (no Wikidata proposal existed: the CIC Position was not mapped); note a close cannot be marked approximate (no `endDateApproximate`); the QID-or-personId limit applies to every hand-entered body head, not only Secretaries
+- [x] [Review][Defer] The stored fingerprint misses an alias added or a rename by the reviewer, so a waiting Tenure is not re-parsed until another change [union-bodies.ts:111] — deferred, same design as state-rosters
+- [x] [Review][Defer] A rejected undated (CIC) Tenure comes back with a new date when the page is re-parsed [union-bodies.ts:144] — deferred, same as state-rosters
+- [x] [Review][Defer] A waiting Tenure create stays in the queue when the reviewer picks the existing holder for the person [union-bodies.ts:134] — deferred, rare; reject it by hand
+- [x] [Review][Defer] One failing page fails all three bodies (by design: a loud failure, never a silent skip); no alert names the body [union-bodies.ts:106] — deferred
+- [x] [Review][Defer] A wikidata-offices person proposal for a holder union-bodies created relies on the `possible_duplicate` name check; no test — deferred
 
 ## Dev Notes
 
@@ -96,7 +116,13 @@ Claude Opus 5.5 (claude-opus-5-5)
 - **New ScraperSource `UNION_BODIES`** (shared type, scraper health list, admin route enum).
 - `cleanName` exported from `state-rosters.ts` and reused (D-7 note on honorifics: not forked).
 - **AC 1 paths:** CAG, Cabinet Secretary, CIC: `union-bodies`; CEC: `wikidata-offices`; ECs, UPSC, Finance Commission, NHRC, CVC, RBI Governor, Union Secretaries: hand entry. Table in `docs/etl-pipelines.md#union-bodies`.
-- Limit: `hand-entry` needs a Wikidata QID or a stored `personId`, so a Secretary with neither cannot be entered until that person exists (added to `deferred-work.md`).
+- Limit: `hand-entry` needs a Wikidata QID or a stored `personId`, so any hand-entered body head or Secretary with neither cannot be entered until that person exists (added to `deferred-work.md`).
+- **CIC first load (D-2):** no Wikidata proposal existed for the CIC (its Position was never mapped to Wikidata), so the first load starts on the run date, approximate; the owner corrects it with a hand entry once the order is found.
+- A close cannot be marked approximate: Tenure has no `endDateApproximate`, so an undated change ends the old term on the run date as written.
+- **Changed in review (2026-12-20):**
+  - 429 final only for adapters with `finalOn429` (set on `wikidata-offices`); other feeds retry after Retry-After as before; the alert says "rate-limits" for a 429.
+  - `hand-entry` `addTenure` takes `department` (open terms only): in the label and as a Portfolio row on the new Tenure.
+  - `union-bodies`: one id system per body (`union-body-<key>`); one date for the new start and the old end; other open terms on the Office closed also when the holder is stored; a term closed by another source is not reopened by a lagging page; short month names; `cleanName` drops "Sh." and a trailing ", IAS"/"(IAS)" and similar; CEC regression check in the tests; Cabinet Secretary fixture trimmed to name, title and date.
 
 ### File List
 
@@ -107,6 +133,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - backend/src/lib/updater/adapters/index.ts
 - backend/src/lib/updater/adapters/state-rosters.ts (export `cleanName`)
 - backend/src/lib/updater/adapters/__tests__/privacy-allowlist.test.ts
-- backend/src/worker/source-sync.ts, backend/src/worker/__tests__/source-sync.test.ts
+- backend/src/worker/source-sync.ts, backend/src/worker/__tests__/source-sync.test.ts, backend/src/lib/updater/types.ts (`finalOn429`), backend/src/lib/updater/adapters/wikidata-offices.ts
+- backend/src/lib/updater/adapters/hand-entry.ts, backend/src/lib/updater/adapters/__tests__/hand-entry.test.ts (`department`)
 - backend/src/lib/observability/scraper-run.ts, backend/src/routes/admin.ts, shared/src/types/observability.ts
 - docs/etl-pipelines.md
