@@ -1,4 +1,4 @@
-import { RETIREMENT_AGE, retirementDate } from "./derived";
+import { retirementAgeOf, retirementDate } from "./derived";
 import { prisma } from "@/lib/db";
 import { buildProvenance } from "@/lib/data/provenance";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
@@ -99,13 +99,14 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
     if (!p || !inst || p.title == null || p.layer == null || inst.name == null) return [];
     const age = freshness(p.layer, p.tier, t.lastCheckedAt, now);
     if (t.endDate === null && age === "hidden") return [];
-    if (t.endDate === null && p.catalogueKey && RETIREMENT_AGE[p.catalogueKey]) ageOf.set(t.id, RETIREMENT_AGE[p.catalogueKey]);
+    const retireAt = t.endDate === null && p.catalogueKey ? retirementAgeOf(p.catalogueKey) : undefined;
+    if (retireAt) ageOf.set(t.id, retireAt);
     return [{
       id: t.id, institution: inst.name, layer: p.layer,
       title: p.title.replace(/ \(seat \d+\)$/, ""), // a Rajya Sabha seat number is a slot of ours, not a fact (Story 8.3)
       party: t.partyName, termNo: t.termNo, startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate,
       endDate: t.endDate ? ymd(t.endDate) : null,
-      retiresOn: null, // set below, once the date of birth's Source is known
+      retiresOn: null, retirementAge: null, // set below, once the date of birth's Source is known
       stale: t.endDate === null && age === "flagged", // an ended term does not go out of date
       provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt, t.sourceUrl),
     }];
@@ -123,7 +124,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
   // A date of birth only with its Source: the seeded ones have none (as with the seeded assets and cases).
   const dateOfBirth = person.dateOfBirth && provenanceOf(fp.dateOfBirth) ? sourced(ymd(person.dateOfBirth), fp.dateOfBirth) : null;
   // A judge's last day in an open term, computed from that sourced date of birth only (Story 9.8 D-4).
-  for (const t of tenures) { const a = ageOf.get(t.id); if (a && dateOfBirth) t.retiresOn = retirementDate(dateOfBirth.value, a); }
+  for (const t of tenures) { const a = ageOf.get(t.id); if (a && dateOfBirth) { t.retiresOn = retirementDate(dateOfBirth.value, a); t.retirementAge = a; } }
 
   const spells = partySpells(tenures);
   const stored = (person.partyHistory ?? []).flatMap((h): PersonPartySpell[] => {

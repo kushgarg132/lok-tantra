@@ -38,7 +38,7 @@ function content(section: Section, p: PersonView): ReactNode {
       <li key={x.id} className={item}>
         <p className="m-0 flex flex-wrap items-center gap-2 font-semibold">{x.title} <BetaBadge layer={x.layer} /><StaleFlag stale={x.stale} /></p>
         <p className="m-0">{period(x.startDate, x.startDateApproximate, x.endDate)}{x.party ? ` · ${x.party}` : ""}{x.termNo ? ` · ${t("person.term", { n: ordinal(x.termNo) })}` : ""}</p>
-        {x.retiresOn && <p className="m-0 text-sm text-ink-muted">{t("person.retiresOn", { date: formatDate(x.retiresOn) })}</p>}
+        {x.retiresOn && <p className="m-0 text-sm text-ink-muted">{t("person.retiresOn", { date: formatDate(x.retiresOn), age: x.retirementAge ?? 65 })}</p>}
         <ProvenanceLine provenance={x.provenance} />
       </li>
     ))}</ul>

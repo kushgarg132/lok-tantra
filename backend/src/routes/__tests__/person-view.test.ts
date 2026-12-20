@@ -47,7 +47,9 @@ describe("getPersonView", () => {
     const bench = { ...seat, title: "Judge of the Supreme Court of India", layer: "UNION", catalogueKey: "union.supreme-court-judge" };
     const tenures = [ten("t1", "2023-01-01", null, { position: bench }), ten("t0", "2010-01-01", "2012-01-01", { position: { ...bench, catalogueKey: "union.chief-justice" } }), ten("t2", "2020-01-01", null)];
     const p = await view({ tenures, fieldProvenance: { dateOfBirth: f } });
-    expect(p.tenures.map((t) => [t.id, t.retiresOn])).toEqual([["t1", "2025-02-02"], ["t0", null], ["t2", null]]);
+    expect(p.tenures.map((t) => [t.id, t.retiresOn, t.retirementAge])).toEqual([["t1", "2025-02-02", 65], ["t0", null, null], ["t2", null, null]]);
+    const hc = await view({ tenures: [ten("t3", "2023-01-01", null, { position: { ...bench, catalogueKey: "hc.delhi.judges" } })], fieldProvenance: { dateOfBirth: f } });
+    expect(hc.tenures.map((t) => [t.retiresOn, t.retirementAge])).toEqual([["2022-02-02", 62]]); // Story 9.9: the 62-year rule
     expect((await view({ tenures })).tenures.map((t) => t.retiresOn)).toEqual([null, null, null]); // the DOB has no Source
   });
 

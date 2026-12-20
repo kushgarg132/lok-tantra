@@ -10,7 +10,7 @@ const base: PersonView = {
   dateOfBirth: null, lokSabhaTerms: null, photo: null, rank: null, tenures: [], partyHistory: [], activity: [],
 };
 const tenure: PersonView["tenures"][number] = { id: "t", title: "Member of Lok Sabha, Wayanad (Kerala)", institution: "Lok Sabha", layer: "PARLIAMENT", party: "Party A", termNo: 18,
-  startDate: "2024-06-04", startDateApproximate: true, retiresOn: null, endDate: null, stale: true, provenance };
+  startDate: "2024-06-04", startDateApproximate: true, retiresOn: null, retirementAge: null, endDate: null, stale: true, provenance };
 const render = (o: Partial<PersonView> = {}) => renderToStaticMarkup(<PersonTemplate person={{ ...base, ...o }} />);
 const headings = (html: string) => Array.from(html.matchAll(/<h2[^>]*>([^<]+)/g)).map((m) => m[1]);
 const ALL = ["Offices held", "Lok Sabhas sat in", "Party history", "Election results", "Affidavits", "Activity in the House"];
