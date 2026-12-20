@@ -146,6 +146,60 @@ The `imports` volume (`/data/imports`, `IMPORT_DIR`) is shared by `backend` and 
 
 Run `migrate deploy` and `up -d` back to back: between them the old backend runs against the new schema. The migration is a separate step, not part of the container start, so a failed migration never leaves a half-started backend. Check the state any time with `... run --rm --no-deps backend npx prisma migrate status`.
 
+### Off-VM backup and restore drill (Story 13.9, D38)
+
+`backend/scripts/backup-offsite.sh` runs nightly from the deploy clone. It takes the `backup-db.sh` pg_dump of `loktantra` and a Neo4j `neo4j-admin database dump`. For the Neo4j dump it stops the `neo4j` service only (about a minute; graph calls fail, everything else serves) and starts it again, also on failure. It encrypts both files with `gpg --symmetric --cipher-algo AES256` and deletes the plaintext. Then it uploads them to OCI Object Storage at `<remote>:<bucket>/loktantra/<UTC stamp>/` with `rclone` and deletes remote files older than 14 days (only after that night's upload succeeded). It never runs `docker compose up`.
+
+Env (all required, none printed): `OFFSITE_RCLONE_REMOTE` (rclone remote name), `OFFSITE_BUCKET`, `OFFSITE_PASSPHRASE_FILE` (path of the gpg passphrase file). Optional: `OFFSITE_KEEP_DAYS` (14), `NEO4J_DATABASE` (`neo4j`), `OFFSITE_WORK_DIR` (`~/backups/loktantra`, temp files only). `--dry-run` checks env and tools and prints the plan without touching Docker or the cloud.
+
+One-time setup (owner, on the VM):
+
+1. OCI console: create a private bucket (Standard tier, free 20 GB), for example `loktantra-backups`. Create a Customer Secret Key for a user that may write only to that bucket (policy `Allow group <g> to manage objects in compartment <c> where target.bucket.name='loktantra-backups'`). Note the namespace and region.
+2. rclone remote using the S3-compatible endpoint (`chmod 600 ~/.config/rclone/rclone.conf`):
+   ```bash
+   rclone config create oci-backup s3 provider Other \
+     access_key_id <key id> secret_access_key <secret> \
+     endpoint https://<namespace>.compat.objectstorage.<region>.oraclecloud.com \
+     region <region> acl private no_check_bucket true
+   rclone lsd oci-backup:loktantra-backups   # must answer without error
+   ```
+3. Passphrase, kept OFF the VM as well (password manager): without it the backups cannot be read.
+   ```bash
+   mkdir -p ~/.config/loktantra && chmod 700 ~/.config/loktantra
+   openssl rand -base64 48 > ~/.config/loktantra/offsite.pass && chmod 600 ~/.config/loktantra/offsite.pass
+   cat > ~/.config/loktantra/offsite.env <<'EOF'
+   OFFSITE_RCLONE_REMOTE=oci-backup
+   OFFSITE_BUCKET=loktantra-backups
+   OFFSITE_PASSPHRASE_FILE=/home/ubuntu/.config/loktantra/offsite.pass
+   EOF
+   chmod 600 ~/.config/loktantra/offsite.env
+   ```
+4. First run by hand, then the nightly line. The host's `~/scripts/host-nightly.sh` is outside this repo; keep the off-site run separate so its failure shows on its own. Add with `crontab -e` (01:30 UTC, before the 04:15+ feed runs):
+   ```cron
+   30 1 * * * set -a; . /home/ubuntu/.config/loktantra/offsite.env; set +a; /home/ubuntu/deploys/lok-tantra/backend/scripts/backup-offsite.sh >> /home/ubuntu/backups/loktantra/offsite.log 2>&1
+   ```
+   Test it first: `set -a; . ~/.config/loktantra/offsite.env; set +a; backend/scripts/backup-offsite.sh --dry-run && backend/scripts/backup-offsite.sh`.
+
+**Restore drill (quarterly: January, April, July, October; and once after setup).** `backend/scripts/restore-offsite.sh` downloads one night, decrypts both files, and `pg_restore`s the Postgres dump into a NEW scratch database on `shared-postgres`. It refuses `loktantra`, `postgres`, a template, or a name that exists. It checks that the Neo4j dump decrypts to a non-empty file but does not load it.
+
+```bash
+cd /home/ubuntu/deploys/lok-tantra
+set -a; . ~/.config/loktantra/offsite.env; set +a
+backend/scripts/restore-offsite.sh --list                              # pick the newest stamp
+backend/scripts/restore-offsite.sh <stamp> loktantra_drill_$(date -u +%Y%m%d)
+# Compare the printed counts with the live DB:
+docker exec shared-postgres psql -X -U <LOKTANTRA_USER> -d loktantra -c 'SELECT count(*) FROM "Person"'
+docker exec shared-postgres dropdb -U <POSTGRES_ROOT_USER> loktantra_drill_<date>
+```
+
+Record each drill below (date, stamp restored, counts restored vs live, time taken, problems):
+
+| Date | Stamp | Person / Tenure / migrations (restored vs live) | Notes |
+|---|---|---|---|
+| _not yet: waiting for OCI credentials_ | | | |
+
+A real disaster restore follows the same steps into a new database, then points `DATABASE_URL` at it, or renames it to `loktantra` once the old one is dropped. Load the Neo4j dump with `neo4j-admin database load --from-path=<dir> neo4j --overwrite-destination` while `neo4j` is stopped, or re-run `scripts/seed-neo4j.ts` (Neo4j is a projection of Postgres, D16).
+
 ### Legal notices and takedown (Story 13.7)
 
 `/terms`, `/privacy` and `/takedown` are static frontend pages linked from every page footer. The grievance contact is `NEXT_PUBLIC_GRIEVANCE_EMAIL` in the Vercel project (empty = the pages say the contact is being set up); the pages bake it at build, so redeploy after changing it. The text is a draft until the owner's written legal sign-off (Story 13.10 gate).
