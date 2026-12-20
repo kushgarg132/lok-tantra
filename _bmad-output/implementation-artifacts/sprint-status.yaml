@@ -180,7 +180,7 @@ development_status:
   12-2-ask-router-and-the-office-holder-intent: backlog
   12-3-more-intents-my-representatives-person-place: backlog
   12-4-output-checker: backlog
-  12-5-llm-daily-cap: backlog
+  12-5-llm-daily-cap: review
   12-6-disambiguation-gaps-and-declines: backlog
   12-7-fresh-answer-cards: backlog
   12-8-group-pages-and-table-cards: backlog
