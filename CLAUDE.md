@@ -9,7 +9,7 @@ LokTantra is an interactive civic intelligence platform for understanding Indian
 - **API**: Fastify 5 + `fastify-type-provider-zod` 4 (zod 3), `@fastify/rate-limit` on Redis (`backend/src/app.ts`)
 - **Styling**: Tailwind CSS with custom design system (saffron/navy/chakra theme) + Framer Motion
 - **State**: Zustand
-- **Visualization**: D3.js, Cytoscape.js, MapLibre GL (constituency maps — planned), Recharts (planned)
+- **Visualization**: D3.js, Cytoscape.js, Recharts (planned); no geographic maps (Story 13.8, D32: no official outline in the repo; `maplibre-gl` and `react-map-gl` removed)
 - **Database**: PostgreSQL + Prisma ORM (schema in `backend/prisma/schema.prisma`)
 - **Graph DB**: Neo4j (driver in `backend/src/lib/neo4j/`, service in `backend/src/lib/services/graph.service.ts`)
 - **Search**: Fuse.js (client-side knowledge retrieval), Elasticsearch 9 (full-text + hybrid BM25+KNN)
@@ -53,7 +53,7 @@ frontend/
   components/       # React components by feature
     admin/          # Observability dashboard, moderation queue, log stream, audit log
     assistant/      # GovernanceAssistant chatbot UI
-    elections/      # Election dashboard, LokSabhaMap, CoalitionPanel
+    elections/      # Election dashboard, ParliamentSeats (seat diagram + table, no map), CoalitionPanel
     graph/          # PoliticalRelationshipMap (Cytoscape.js)
     home/           # Landing page components
     layout/         # Header, Footer, MobileSidebar
@@ -168,5 +168,5 @@ Run from the repo root.
 
 ## Known Gaps (see AUDIT.md for full checklist and roadmap)
 - Next middleware rate limiter is in-memory (the Fastify backend's is on Redis); it covers pages only
-- `recharts`, `maplibre-gl`, `d3` have zero active imports — remove when features confirmed dropped
+- `recharts` has zero active imports — remove when the feature is confirmed dropped (`d3` is used by the atlas and graph pages; `maplibre-gl` removed in Story 13.8)
 - AI assistant response is not streamed — full buffer before returning (~3–8s latency for long answers)

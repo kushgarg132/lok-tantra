@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LokSabhaMap } from "./LokSabhaMap";
+import { ParliamentSeats } from "./ParliamentSeats";
 import { CoalitionPanel } from "./CoalitionPanel";
 import { PartyTracker } from "./PartyTracker";
 import { TurnoutPanel } from "./TurnoutPanel";
@@ -84,7 +84,7 @@ export function ElectionDashboard({ currentResults, electionHistory, partyHistor
       </div>
 
       {/* Panels — each receives its data from DB via props */}
-      {activeTab === "parliament"     && <LokSabhaMap parties={currentResults} stateResults={stateElectionResults} />}
+      {activeTab === "parliament"     && <ParliamentSeats parties={currentResults} stateResults={stateElectionResults} />}
       {activeTab === "states"         && <StateElectionPanel assemblyElections={assemblyElections} />}
       {activeTab === "coalitions"     && <CoalitionPanel />}
       {activeTab === "history"        && <PartyTracker partyHistory={partyHistory} electionHistory={electionHistory} />}

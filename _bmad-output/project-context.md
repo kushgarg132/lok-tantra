@@ -31,7 +31,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - **Tooling**: vitest 1.6, tsx 4.15 (scripts/worker), cheerio 1.0 (ETL scraping)
 
 **Version/compatibility gotchas:**
-- `recharts`, `maplibre-gl`, `d3`, `react-map-gl` are installed with **zero active imports** in `src/` (per `AUDIT.md`) — don't assume they're wired up; confirm before building on them
+- `recharts` is installed with **zero active imports** in `src/` (per `AUDIT.md`); `d3` is used by the atlas and graph pages; `maplibre-gl` and `react-map-gl` were removed in Story 13.8 (no official India outline, D32): no geographic maps
 - **vitest is configured per workspace** (`backend/vitest.config.ts`, `npm test -w backend` = `vitest run`; `npm test -w frontend` = `vitest run --passWithNoTests`); tests live in `__tests__/` next to the code (e.g. `backend/src/lib/data/__tests__/tenure.test.ts`, route tests in `backend/src/routes/__tests__/`). Neo4j integration tests are skipped unless `NEO4J_TEST_URI` is set
 - Path aliases — always use them for cross-feature imports, never deep relative paths:
 

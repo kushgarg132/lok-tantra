@@ -196,7 +196,7 @@ development_status:
   13-5-report-an-error-ui: backlog
   13-6-hand-entry-and-report-counts: backlog
   13-7-legal-pages-and-notices: done  # legal text draft until owner sign-off (13.10); NEXT_PUBLIC_GRIEVANCE_EMAIL to set
-  13-8-map-boundary-check: backlog
+  13-8-map-boundary-check: review
   13-9-off-vm-backup-and-restore-drill: backlog
   13-10-launch-gate-go-public: backlog
   epic-13-retrospective: optional
