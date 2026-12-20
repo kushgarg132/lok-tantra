@@ -20,10 +20,13 @@ export const SOURCE_SYNC_QUEUE = "source-sync";
 export const SCHEDULER_PREFIX = "source-sync:";
 /** Message prefix of a zero-items failure: already alerted, so it skips the dlq alert. */
 export const ZERO_ITEMS = "zero-items:";
-/** Message prefix of a fetch the Source refuses (robots.txt, 401/403/451): already alerted, so it skips the dlq alert (Story 5.9). */
+/** Message prefix of a fetch the Source refuses (robots.txt, 401/403/429/451): already alerted, so it skips the dlq alert (Story 5.9). */
 export const FETCH_REFUSED = "fetch-refused:";
-/** Refusals a retry within the hour will not change: no BullMQ retries, one open alert per adapter. */
-const REFUSED_STATUS = new Set([401, 403, 451]);
+/**
+ * Refusals a retry within the hour will not change: no BullMQ retries, one open alert per adapter. 429 too (Story 9.7 D-5):
+ * WDQS answered Too Many Requests to every retry, so retries only kept the limit on; the next scheduled run tries again.
+ */
+const REFUSED_STATUS = new Set([401, 403, 429, 451]);
 export const fetchRefused = (e: unknown) => e instanceof RobotsDisallowedError || REFUSED_STATUS.has((e as { httpStatus?: number })?.httpStatus as number);
 
 const log = createLogger("QUEUE:source-sync");

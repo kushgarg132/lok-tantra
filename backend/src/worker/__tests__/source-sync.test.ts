@@ -65,14 +65,14 @@ describe("processSourceSync", () => {
     expect(alertCreate).not.toHaveBeenCalled();
   });
 
-  it("Story 5.9: a robots refusal or 403 fails without retry, with one open fetch-refused alert per adapter", async () => {
-    const refusals = [new RobotsDisallowedError("https://indiacode.gov.in/x"), Object.assign(new Error("GET x failed: HTTP 403"), { httpStatus: 403 })];
+  it("Story 5.9: a robots refusal, a 403 or a 429 (Story 9.7) fails without retry, with one open fetch-refused alert per adapter", async () => {
+    const refusals = [new RobotsDisallowedError("https://indiacode.gov.in/x"), Object.assign(new Error("GET x failed: HTTP 403"), { httpStatus: 403 }), Object.assign(new Error("GET x failed: HTTP 429 (retry-after 120s)"), { httpStatus: 429, retryAfterSec: 120 })];
     for (const e of refusals) {
       const err = await processSourceSync({ id: "j6", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: vi.fn().mockRejectedValue(e) as never }).catch((x) => x);
       expect(err).toBeInstanceOf(UnrecoverableError);
       expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, err)).toBe(false); // alerted here, not by the dlq path
     }
-    expect(alertCreate).toHaveBeenCalledTimes(2); // alertFind answers "none open" in this test
+    expect(alertCreate).toHaveBeenCalledTimes(3); // alertFind answers "none open" in this test
     expect(alertCreate.mock.calls[0][0].data).toMatchObject({ rule: "updater.fetch-refused", severity: "warning", context: { adapterId: "alpha", url: "https://indiacode.gov.in/x" } });
     expect(alertFind.mock.calls[0][0].where).toMatchObject({ rule: "updater.fetch-refused", resolvedAt: null, context: { path: ["adapterId"], equals: "alpha" } });
 
