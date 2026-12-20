@@ -15,6 +15,7 @@ import { sciJudgments, stripCounsel } from "../sci-judgments";
 import * as prs from "../prs-bills";
 import * as um from "../union-ministers";
 import * as sr from "../state-rosters";
+import * as ub from "../union-bodies";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -101,6 +102,12 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
     docs: [{ key: "council", url: um.PAGE, contentType: "application/json",
       body: JSON.stringify(um.parseList(readFileSync(join(__dirname, "../__fixtures__/union-ministers/council-2026-11-30.html"), "utf8"))) }],
     seed: { position: Object.entries(um.RANKS).map(([rank, catalogueKey]) => ({ id: `pos-${rank}`, catalogueKey })) },
+  },
+  // Story 9.7: the holder's name only; the pages carry biographies and staff lists (not selected).
+  "union-bodies": {
+    docs: ub.BODIES.map((b) => ({ key: b.key, url: b.url, contentType: "application/json",
+      body: JSON.stringify(ub.parseHolder(b, readFileSync(join(__dirname, `../__fixtures__/union-bodies/${b.key}-2026-12-20.html`), "utf8"))) })),
+    seed: { position: ub.BODIES.map((b) => ({ id: `pos-${b.key}`, catalogueKey: b.catalogueKey })) },
   },
   // Story 9.5: names and portfolios only; the pages put phones, addresses and emails next to them (not selected).
   ...Object.fromEntries(sr.STATE_CONFIGS.map((raw) => {

@@ -106,7 +106,7 @@ What it does once unlocked:
 
 - **Winners lists** (`LISTS` in the adapter: Lok Sabha 2024, Rajya Sabha 2024). A winner without a `myneta` id becomes a **mapping-only** proposal: a person hint (Lok Sabha: Constituency, `(SC)`/`(ST)` dropped; Rajya Sabha: State code; a State that does not resolve gives a name-only hint, which stays unmatched) and an empty `after`. `run.ts` matches it by the exact rules. Every new mapping waits for review (`reviewNewIds`: `new_mapping` when matched, `unmatched` with candidates otherwise), never auto-applied. Approving saves the id (`<site>:<candidate_id>`, e.g. `LokSabha2024:101`) and writes nothing else: a list row never writes or erases a record.
 - **Candidate pages**, from the next run on, for every person with a `myneta` id: assets total, case count and one line per declared case built from structured columns only: IPC/BNS section numbers, "charges framed: Yes/No", "Convicted:" for the convicted table. The free-text "other details" column is never read (it can name complainants, victims or co-accused). `fetch()` reduces each page to these fields, so snapshots and `parse()` never see the page, a relative's name, age, address, education, PAN or ADR's "serious" tag.
-- A failing candidate page (404, 5xx, over the size limit) is skipped and logged by key; a 429/503 with `Retry-After` or a robots refusal stops the run (queue retry). Permission is checked again between lists and every 50 pages: if withdrawn, the run stops and uses nothing.
+- A failing candidate page (404, 5xx, over the size limit) is skipped and logged by key; a 429/503 with `Retry-After` or a robots refusal stops the run (queue retry for a 503; a 429 or a refusal takes the fetch-refused path, no retry: Story 9.7). Permission is checked again between lists and every 50 pages: if withdrawn, the run stops and uses nothing.
 - Stored as the Story 2.4 shapes (`Person.assets`, `Person.criminalCases`, with `affidavitYear`, `sourceUrl` and `fetchedAt`). A page equal to the stored record apart from `fetchedAt` is not proposed again, and proposal identity (duplicates, rejected changes) ignores `fetchedAt`.
 - Rules: `assets_invalid` / `cases_invalid` (a figure that is not a whole rupee amount or count, e.g. "Rs 12,3x,000"), `cases_mismatch` (case lines ≠ declared count), `affidavit_older` (a year below the stored one). The person applier also refuses, on any non-undo write, a malformed record or an older affidavit than the stored one, whoever matched the person.
 - While locked, the Source (`permissionStatus: "pending"`) is left out of the stale-data alert and the freshness view, and the admin manual-sync probe refuses `ADR_MYNETA`.
@@ -239,6 +239,26 @@ One engine (`adapters/state-rosters.ts`), one adapter per config in `adapters/st
   Every row is a minister; exactly one has `"cm": true` (its portfolios go on the stored CM Tenure, never earlier than that Tenure's start). Each `portfolios` entry is one portfolio (commas kept). Honorifics, catch-all and contact-shaped lines are cleaned as on a page; the same checks apply. `oathDate` dates the first load only. `oathDate` must be a real date, not in the future. The document includes what is stored for the State, so after approving the new people, upload the same file again: their waiting Tenures and Portfolios then apply (before any review, the same file is refused as already processed). Correcting a roster: upload the corrected file. Manual States are import-only: no schedule and no stale-data alert.
 - **Add a State.** Save the page, write the config, add the trimmed page (roster markup only, contacts removed) under `adapters/__fixtures__/state-rosters/`, list it in `STATE_CONFIGS`, add a `DataSource` row (migration), and the test lists in `import.test.ts` and `admin-imports.test.ts`. A manual State: a config with `"manual": true`, `url` (the official list), `publisher` and `expect` (`[1, max council size]`: 15% of the Assembly, at least 12; Delhi and J&K 10%), listed in `STATE_CONFIGS` and the migration; the shared `roster-import.json` fixture covers it.
 
+### `union-bodies`: heads of constitutional and statutory bodies (Story 9.7) {#union-bodies}
+
+Runs weekly (Monday 04:15). It reads one holder from each body's own page and keeps that Office's one open Tenure in step.
+
+| Office | Path |
+|---|---|
+| CAG (`union.cag`) | `union-bodies`, `cag.gov.in/en/page-cag-of-india`, start date from the page ("sworn in ... on 21st November 2024") |
+| Cabinet Secretary (`union.cabinet-secretary`) | `union-bodies`, `cabsec.gov.in/about-us/cabinet-secretary`, start date from the page ("since 30 August 2024") |
+| Chief Information Commissioner (`union.chief-information-commissioner`) | `union-bodies`, `cic.gov.in/cic-profile`; no date on the page, so the first load starts on the run date (approximate): correct it with a hand entry |
+| Chief Election Commissioner | `wikidata-offices` |
+| Election Commissioners, UPSC Chairman, Finance Commission Chairman, NHRC Chairperson, Central Vigilance Commissioner, RBI Governor | hand entry (below): their sites refuse the VM or render with JavaScript, and Wikidata is missing or stale for these offices (2026-12-20: it lists Urjit Patel as the sitting RBI Governor and has no position item for the Finance Commission, NHRC or CVC heads) |
+| Union Secretaries (`union.secretary`, multi-holder) | hand entry; no official list renders server-side |
+
+- A page that no longer has exactly one block with the expected title, or no name in it, fails the run: an Office is never emptied by a layout change.
+- A new name is a new person (`reviewNewIds`): it waits in the Review Queue, and so does its Tenure. The old holder is closed only on the next run after that person is approved, on the page's start date (else the run date). An unknown name might be the holder under another spelling, so it never closes anyone.
+- The stored holder under the page's name (or an alias) keeps their Tenure; the run only saves the `union-body` id on them, once, through review.
+- CAG and Cabinet Secretary are also on `wikidata-offices`, which has no start dates for them: its undated proposals in the Review Queue can be rejected once this feed's Tenure is in.
+
+**Hand entries for these Offices.** Use the `hand-entry` format above with the Office key from the catalogue and the appointment notice as the document (`url`): a PIB release, the ACC order on `dopt.gov.in`, the RBI press release, or the body's own page. Each Union Secretary is an `addTenure` on `union.secretary`; name the department in the file name and, where the document gives it, use the date of taking charge. A person needs a Wikidata QID or a stored `personId`: look the person up first (`/admin` search) and create no namesakes.
+
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 
 | Queue | Jobs |
@@ -263,7 +283,7 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 | The Review Queue has `REVIEW_QUEUE_PAUSE_AT` (default 50) or more open items (error reports and rows waiting for a person or Tenure not counted) and the adapter is marked `expansion: true` | the scheduled job finishes as `{ status: "paused", openReview }` without a run and logs it; other adapters and imports are never paused |
 | The adapter needs permission (`requiresPermission`, Story 5.6) and its Source row is missing or not `granted` | the job finishes as `{ status: "locked", reason }` without a run, logged as a warning; no request is sent; an import job's file is still deleted |
 | An import job whose file is gone (e.g. requeued by hand) | fails at once, `dlq` + alert: upload the file again |
-| The Source refuses the fetch: robots.txt disallows it (a robots.txt answering 5xx or 401/403 counts), or HTTP 401/403/451 (Story 5.9, `fetchRefused` in `worker/source-sync.ts`) | fails at once, no retry, no `dlq` alert; one open warning `AlertEvent` `updater.fetch-refused` per adapter (resolve it once the Source answers) |
+| The Source refuses the fetch: robots.txt disallows it (a robots.txt answering 5xx or 401/403 counts), or HTTP 401/403/451, or 429 Too Many Requests (Story 5.9; 429 since Story 9.7: retries within minutes only kept WDQS limiting us; `fetchRefused` in `worker/source-sync.ts`) | fails at once, no retry, no `dlq` alert; one open warning `AlertEvent` `updater.fetch-refused` per adapter (resolve it once the Source answers) |
 | Worker killed mid-run | the next run of that adapter closes the stale run and its unapplied proposals (`run interrupted`) |
 | A schedule cannot be registered | the other adapters still register; `AlertEvent` `updater.schedule` |
 | A proposal does not match its adapter's strict `schema` (Story 8.7) | run failed, nothing stored, no retry (the same output fails the same way): straight to `dlq`, which raises the alert; the error names the field path, never the value |

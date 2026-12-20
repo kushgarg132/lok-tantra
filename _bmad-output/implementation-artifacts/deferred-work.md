@@ -297,3 +297,8 @@
 
 - The state-rosters `CONTACT` filter drops a real portfolio containing a year range ("Vision 2020-2047 Cell").
 - Honorifics: "Dr. (Smt.) X" keeps "(Smt.)" (only `(Dr|Prof)` is stripped in parentheses); "Kumari" is stripped even as a given name.
+
+## Story 9.7 (2026-12-20)
+
+- `hand-entry` names a person only by Wikidata QID or stored `personId`: a Union Secretary with neither cannot be entered. Add a name-only person (new person through review) to the hand-entry format.
+- Wikidata is stale for RBI Governor and Election Commissioners (2026-12-20); revisit mapping them if it is corrected.

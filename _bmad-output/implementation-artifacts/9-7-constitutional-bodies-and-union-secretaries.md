@@ -1,6 +1,6 @@
 # Story 9.7: Constitutional Bodies and Union Secretaries
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -52,11 +52,11 @@ Probe from the VM with `USER_AGENT` from `fetch.ts`: robots.txt, then one or two
 
 ## Tasks / Subtasks
 
-- [ ] T1 `union-bodies` adapter (AC 1, 2): configs for CAG, Cabinet Secretary, CIC; parser; proposals (D-2); registry; `DataSource` migration; fixtures and tests (parse, changed page throws, same holder no-op, new holder closes and opens, first load with page date).
-- [ ] T2 WDQS 429 handling (D-5) with a test.
-- [ ] T3 Wikidata QIDs for the remaining bodies (D-4): verify, add, map; rerun nothing in prod until deploy.
-- [ ] T4 Hand-entry how-to for ECs, bodies Wikidata lags on, and Union Secretaries (D-6); list every body with its path in this file (AC 1).
-- [ ] T5 Rehearsal on a prod copy: CAG and Cabinet Secretary get sourced holders (AC 2 regression); CEC unchanged.
+- [x] T1 `union-bodies` adapter (AC 1, 2): configs for CAG, Cabinet Secretary, CIC; parser; proposals (D-2); registry; `DataSource` migration; fixtures and tests (parse, changed page throws, same holder no-op, new holder closes and opens, first load with page date).
+- [x] T2 WDQS 429 handling (D-5) with a test.
+- [x] T3 Wikidata QIDs for the remaining bodies (D-4): verify, add, map; rerun nothing in prod until deploy.
+- [x] T4 Hand-entry how-to for ECs, bodies Wikidata lags on, and Union Secretaries (D-6); list every body with its path in this file (AC 1).
+- [x] T5 Rehearsal on a prod copy: CAG and Cabinet Secretary get sourced holders (AC 2 regression); CEC unchanged.
 - [ ] T6 Deploy, first runs, owner settles the undated Wikidata proposals; host `CLAUDE.md` row.
 
 ## Dev Notes
@@ -76,8 +76,37 @@ Probe from the VM with `USER_AGENT` from `fetch.ts`: robots.txt, then one or two
 
 ### Agent Model Used
 
+Claude Opus 5.5 (claude-opus-5-5)
+
 ### Debug Log References
+
+- Rehearsal (T5) on a copy of prod (`loktantra-20261220-084930-pre-9-6.dump` + all migrations, scratch DB dropped after), live pages: run 1 applied, 3 new people waiting (`new_mapping`, no namesakes), approved; run 2 applied 3 Tenures. After: CAG K Sanjay Murthy from 2024-11-21, Cabinet Secretary T. V. Somanathan from 2024-08-30 (both exact), CIC Raj Kumar Goyal from 2026-12-20 (approximate), CEC Gyanesh Kumar unchanged. Nothing left in review for `union-bodies`.
+- Backend: 1528 passed, 27 skipped; typecheck clean (backend and frontend).
 
 ### Completion Notes List
 
+- **D-1/D-2 as written**, with one rule made explicit: the old holder is closed only when the new name resolves to a known person (mapped `union-body` id, or the open holder's name or alias); an unknown name may be the holder spelled differently, so its first run only proposes the person and the waiting Tenure. The close follows on the next run after approval. A fetch of all three pages makes one run; one refused page fails the run (no partial runs).
+- **D-4 changed: no new Wikidata positions.** Checked on wikidata.org (API, not WDQS) on 2026-12-20:
+  - RBI Governor `Q14536141` (position, 25 holders): Urjit Patel still open from 2016-09-04, Shaktikanta Das without dates, Sanjay Malhotra absent. Mapping it would show Patel as the sitting Governor.
+  - Election Commissioner `Q5354516` (5 holders): Anup Chandra Pandey (retired 2024) and Gyanesh Kumar (CEC since 2025) both open.
+  - Chief Information Commissioner `Q48734440`: 1 holder (Heeralal Samariya), no dates; `union-bodies` covers the current one.
+  - UPSC Chairperson `Q134588981`: no holders. Finance Commission Chairman, NHRC Chairperson, Central Vigilance Commissioner: no position item found.
+  - So these Offices are hand entries (D-6 path, documented in `docs/etl-pipelines.md`, `union-bodies` section).
+- **D-5:** HTTP 429 joins 401/403/451 in `REFUSED_STATUS`: one fail, one `updater.fetch-refused` alert, no BullMQ retries.
+- **New ScraperSource `UNION_BODIES`** (shared type, scraper health list, admin route enum).
+- `cleanName` exported from `state-rosters.ts` and reused (D-7 note on honorifics: not forked).
+- **AC 1 paths:** CAG, Cabinet Secretary, CIC: `union-bodies`; CEC: `wikidata-offices`; ECs, UPSC, Finance Commission, NHRC, CVC, RBI Governor, Union Secretaries: hand entry. Table in `docs/etl-pipelines.md#union-bodies`.
+- Limit: `hand-entry` needs a Wikidata QID or a stored `personId`, so a Secretary with neither cannot be entered until that person exists (added to `deferred-work.md`).
+
 ### File List
+
+- backend/src/lib/updater/adapters/union-bodies.ts (new)
+- backend/src/lib/updater/adapters/__tests__/union-bodies.test.ts (new)
+- backend/src/lib/updater/adapters/__fixtures__/union-bodies/{cag,cabinet-secretary,cic}-2026-12-20.html (new)
+- backend/prisma/migrations/20261220150000_union_bodies/migration.sql (new)
+- backend/src/lib/updater/adapters/index.ts
+- backend/src/lib/updater/adapters/state-rosters.ts (export `cleanName`)
+- backend/src/lib/updater/adapters/__tests__/privacy-allowlist.test.ts
+- backend/src/worker/source-sync.ts, backend/src/worker/__tests__/source-sync.test.ts
+- backend/src/lib/observability/scraper-run.ts, backend/src/routes/admin.ts, shared/src/types/observability.ts
+- docs/etl-pipelines.md

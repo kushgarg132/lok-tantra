@@ -107,7 +107,7 @@ export function splitPortfolios(text: string, linesOnly = false): string[] {
 }
 
 /** "SHRI PREM SINGH TAMANG (GOLAY)" -> name "Prem Singh Tamang", alias "Golay". Only a one-word nickname is an alias. */
-function cleanName(raw: string): { name: string; alias?: string } {
+export function cleanName(raw: string): { name: string; alias?: string } {
   let s = flat(raw).replace(HONORIFIC, "");
   const nick = /\s*\(([^)]+)\)\s*$/.exec(s);
   if (nick) s = s.slice(0, nick.index);

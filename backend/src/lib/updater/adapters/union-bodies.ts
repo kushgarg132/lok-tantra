@@ -1,0 +1,155 @@
+import { prisma } from "@/lib/db";
+import * as cheerio from "cheerio";
+import { z } from "zod";
+import { proposalSchema } from "../contract";
+import { httpGet } from "../fetch";
+import type { PersonHint, Proposal, RawDoc, SourceAdapter } from "../types";
+import { cleanName } from "./state-rosters";
+import { matchKey } from "./union-ministers";
+
+// Heads of bodies from their own sites (Story 9.7): one doc per body, one holder per Office. Bodies whose sites refuse the
+// VM (UPSC, Finance Commission, NHRC, CVC, RBI, ECI) come from wikidata-offices and hand entries instead (story file, D-4/D-6).
+
+export const SYSTEM = "union-body";
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+export interface Body {
+  key: string; catalogueKey: string; title: string; url: string;
+  /** The element holding one person; `titleOf` inside it must read `title` for exactly one of them. */
+  block: string; nameOf: string; titleOf: string; titleIs: RegExp;
+  /** The start date in the block's text: day, month name, year. */
+  since?: RegExp;
+}
+
+export const BODIES: readonly Body[] = [
+  { key: "cag", catalogueKey: "union.cag", title: "Comptroller and Auditor General of India", url: "https://cag.gov.in/en/page-cag-of-india",
+    block: ".holderIndiaContent", nameOf: "h2", titleOf: "p strong", titleIs: /^Comptroller and Auditor General of India$/i,
+    since: /sworn in as the Comptroller and Auditor General of India on (\d{1,2})(?:st|nd|rd|th)? (\w+),? (\d{4})/i },
+  { key: "cabinet-secretary", catalogueKey: "union.cabinet-secretary", title: "Cabinet Secretary", url: "https://cabsec.gov.in/about-us/cabinet-secretary",
+    block: ".profile-content", nameOf: "h2", titleOf: "h3", titleIs: /^Cabinet Secretary$/i,
+    since: /Cabinet Secretary of India since (\d{1,2})(?:st|nd|rd|th)? (\w+),? (\d{4})/i },
+  // The page gives no date: the first load starts on the run date, approximate (correct it by hand entry).
+  { key: "cic", catalogueKey: "union.chief-information-commissioner", title: "Chief Information Commissioner", url: "https://cic.gov.in/cic-profile",
+    block: ".view-cic-profile li", nameOf: ".views-field-title", titleOf: ".views-field-field-profile-designation", titleIs: /^Chief Information Commissioner$/i },
+];
+
+export interface Holder { body: string; name: string; startDate?: string; stored?: string[] }
+
+const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+
+/** The one holder on the page. A changed page throws (never an empty Office): no block with the title, two, or no name. */
+export function parseHolder(b: Body, html: string): Holder {
+  const $ = cheerio.load(html);
+  const hits = $(b.block).toArray().filter((el) => b.titleIs.test(flat($(el).find(b.titleOf).first().text())));
+  if (hits.length !== 1) throw new Error(`union-bodies: ${hits.length} blocks titled ${b.title} on ${b.url}`);
+  const el = $(hits[0]);
+  const { name } = cleanName($(el).find(b.nameOf).first().text());
+  if (!name) throw new Error(`union-bodies: no name for the ${b.title} on ${b.url}`);
+  const m = b.since?.exec(flat(el.text()));
+  let startDate: string | undefined;
+  if (m) {
+    const month = MONTHS.indexOf(m[2].toLowerCase());
+    const d = new Date(Date.UTC(Number(m[3]), month, Number(m[1])));
+    if (month < 0 || d.getUTCDate() !== Number(m[1])) throw new Error(`union-bodies: "${m[0]}" is not a date`);
+    startDate = ymd(d);
+  }
+  return { body: b.key, name, ...(startDate ? { startDate } : {}) };
+}
+
+/** The stored side for one body, read only. */
+async function stored(b: Body, id: string) {
+  const pos = await prisma.position.findFirst({ where: { catalogueKey: b.catalogueKey }, select: { id: true } });
+  if (!pos) throw new Error(`${id}: Office ${b.catalogueKey} missing: run prisma/seed-offices.ts first`);
+  const [mapped, open, waiting] = await Promise.all([
+    prisma.externalId.findMany({ where: { system: SYSTEM, entityType: "person" }, select: { value: true, entityId: true } }),
+    prisma.tenure.findMany({ where: { positionId: pos.id, endDate: null }, select: { id: true, personId: true } }),
+    prisma.changeProposal.findMany({ where: { source: id, status: "NEEDS_REVIEW", entityType: "tenure", op: "create" }, select: { matchKey: true, after: true } }),
+  ]);
+  const people = open.map((t) => t.personId);
+  const [persons, aliases] = people.length
+    ? await Promise.all([
+      prisma.person.findMany({ where: { id: { in: people } }, select: { id: true, name: true } }),
+      prisma.personAlias.findMany({ where: { personId: { in: people } }, select: { personId: true, name: true } }),
+    ])
+    : [[], []];
+  return {
+    positionId: pos.id,
+    mapped: new Map(mapped.map((m) => [m.value, m.entityId])),
+    open: open.map((t) => ({ ...t, name: persons.find((p) => p.id === t.personId)?.name ?? "",
+      keys: [persons.find((p) => p.id === t.personId)?.name ?? "", ...aliases.filter((a) => a.personId === t.personId).map((a) => a.name)].map(matchKey) })),
+    waiting: new Map(waiting.map((w) => [w.matchKey, String((w.after as { startDate?: unknown }).startDate)] as const)),
+  };
+}
+
+const ref = z.object({ system: z.literal(SYSTEM), value: z.string() }).strict();
+const who = { personId: z.string().optional(), personRef: ref.optional() };
+
+export const unionBodies: SourceAdapter = {
+  id: "union-bodies",
+  scraperSource: "UNION_BODIES",
+  cadence: "15 4 * * 1", // weekly (D34), Monday: not at union-ministers' 04:45 on cabsec.gov.in
+  reviewNewIds: true, // every new person or id is seen once (creates are not held by the run guard)
+  schema: z.union([
+    proposalSchema("person", "create", z.object({ name: z.string() }).strict(), true),
+    proposalSchema("person", "update", z.object({}).strict(), true),
+    proposalSchema("tenure", "create", z.object({
+      label: z.string(), ...who, positionId: z.string(), mechanism: z.literal("appointed"),
+      startDate: z.string(), startDateApproximate: z.boolean(), endDate: z.null(),
+    }).strict()),
+    proposalSchema("tenure", "close", z.object({ label: z.string(), endDate: z.string() }).strict()),
+  ]),
+  expectsItems: true,
+
+  async fetch(): Promise<RawDoc[]> {
+    const docs: RawDoc[] = [];
+    for (const b of BODIES) {
+      const res = await httpGet(b.url, "text/html");
+      const h = parseHolder(b, res.body);
+      // The stored side is part of the document: an approval changes it, so the same page is parsed again (as state-rosters).
+      const db = await stored(b, "union-bodies");
+      h.stored = [...Array.from(db.mapped, ([v, p]) => `map:${v}:${p}`).filter((x) => x.startsWith(`map:${matchKey(h.name)}:`)), ...db.open.map((t) => `tenure:${t.id}`)].sort();
+      docs.push({ key: b.key, url: b.url, body: JSON.stringify(h), contentType: "application/json" });
+    }
+    return docs;
+  },
+
+  async parse(doc: RawDoc): Promise<Proposal[]> {
+    const h = JSON.parse(doc.body) as Holder;
+    const b = BODIES.find((x) => x.key === h.body);
+    if (!b) return [];
+    const id = "union-bodies";
+    const db = await stored(b, id);
+    const key = matchKey(h.name);
+    const holders = db.open.filter((t) => t.keys.includes(key));
+    const personId = db.mapped.get(key) ?? (holders.length === 1 ? holders[0].personId : null);
+    const group = b.title;
+    const out: Proposal[] = [];
+    if (!db.mapped.has(key)) {
+      const hint: PersonHint = { system: SYSTEM, value: key, name: h.name };
+      out.push(personId
+        ? { entityType: "person", op: "update", matchKey: `${id}:person:${key}`, entityId: personId, sourceUrl: b.url, person: hint, group, after: {} }
+        : { entityType: "person", op: "create", matchKey: `${id}:person:${key}`, sourceUrl: b.url, person: hint, group, after: { name: h.name } });
+    }
+    if (personId && db.open.some((t) => t.personId === personId)) return out; // the same holder
+    // Close the others only once the new holder is a known person: an unknown name may be the holder under another spelling.
+    const today = ymd(new Date());
+    if (personId) {
+      for (const t of db.open) out.push({ entityType: "tenure", op: "close", matchKey: `${id}:end:${t.id}`, entityId: t.id, sourceUrl: b.url, group,
+        after: { label: `${t.name}: ${b.title} until ${h.name}`, endDate: h.startDate ?? today } });
+    }
+    const matchKeyT = `${id}:tenure:${b.key}:${key}`;
+    out.push({ entityType: "tenure", op: "create", matchKey: matchKeyT, sourceUrl: b.url, group,
+      after: { label: `${h.name}, ${b.title}`, ...(personId ? { personId } : { personRef: { system: SYSTEM, value: key } }), positionId: db.positionId,
+        mechanism: "appointed", startDate: h.startDate ?? db.waiting.get(matchKeyT) ?? today, startDateApproximate: !h.startDate, endDate: null } });
+    return out;
+  },
+
+  countItems: () => 1,
+
+  async recordCounts() {
+    const positions = await prisma.position.findMany({ where: { catalogueKey: { in: BODIES.map((b) => b.catalogueKey) } }, select: { id: true } });
+    const active = await prisma.tenure.count({ where: { positionId: { in: positions.map((p) => p.id) }, endDate: null } });
+    return { active, total: active };
+  },
+};

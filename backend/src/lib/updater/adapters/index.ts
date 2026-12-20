@@ -9,6 +9,7 @@ import { rajyaSabha } from "./rajya-sabha";
 import { sansadLs } from "./sansad-ls";
 import { sansadLsHistory } from "./sansad-ls-history";
 import { stateRosters } from "./state-rosters";
+import { unionBodies } from "./union-bodies";
 import { unionMinisters } from "./union-ministers";
 import { wikidataOffices } from "./wikidata-offices";
 import { sciJudgments } from "./sci-judgments";
@@ -20,6 +21,7 @@ export const ADAPTERS: readonly SourceAdapter[] = [wikidataOffices, sansadLs, sa
   prsBills, // Story 5.8
   unionMinisters, // Story 9.4
   ...stateRosters, // Story 9.5: one per State config
+  unionBodies, // Story 9.7
 ];
 
 if (new Set(ADAPTERS.map((a) => a.id)).size !== ADAPTERS.length) throw new Error("duplicate SourceAdapter id in ADAPTERS");
