@@ -279,6 +279,8 @@ const NOT_FACT: Record<string, string> = {
   "jurisdiction.closeJurisdiction": "a write, not a reader",
   "coverage.saveCoverageSnapshot": "a write (Story 13.1); returns getCoverage's report, which is classified above",
   "judiciary.getCaseSources": "source link and date of case ids the caller already filtered (Story 5.11); returns no Fact",
+  "elections.listElections": "ADMIN API (Story 10.1): Election is not a suppressible Fact entity; never on a public page",
+  "elections.setElectionStatus": "a write (ADMIN, Story 10.1), not a reader",
   "suppression.*": "the suppression layer itself",
   "suppression-admin.*": "writer / admin API (Story 8.6): returns Suppression rows and an entityFound flag, no Fact",
 };

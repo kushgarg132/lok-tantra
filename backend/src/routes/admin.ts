@@ -13,6 +13,7 @@ import { adminQueuesRoutes } from "@/routes/admin-queues";
 import { adminUpdatesRoutes } from "@/routes/admin-updates";
 import { adminImportsRoutes } from "@/routes/admin-imports";
 import { adminSuppressionsRoutes } from "@/routes/admin-suppressions";
+import { adminElectionsRoutes } from "@/routes/admin-elections";
 import { lenientJson } from "@/lib/http/lenient-json";
 
 // lib/observability/recovery and lib/observability/diagnostics import lib/etl/queue, which opens
@@ -199,4 +200,5 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   await app.register(adminUpdatesRoutes, { prefix: "/updates" });
   await app.register(adminSuppressionsRoutes, { prefix: "/suppressions" });
   await app.register(adminImportsRoutes, { prefix: "/imports" });
+  await app.register(adminElectionsRoutes, { prefix: "/elections" });
 };

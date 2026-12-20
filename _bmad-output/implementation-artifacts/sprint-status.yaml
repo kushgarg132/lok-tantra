@@ -151,8 +151,8 @@ development_status:
   9-12-state-page-and-time-travel: backlog
   epic-9-retrospective: optional
 
-  epic-10: backlog
-  10-1-election-model-and-existing-election-data: backlog
+  epic-10: in-progress
+  10-1-election-model-and-existing-election-data: review
   10-2-assembly-constituencies-and-seats: backlog
   10-3-candidate-records: backlog
   10-4-affidavit-model-and-the-no-case-view: backlog

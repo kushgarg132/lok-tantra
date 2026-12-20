@@ -66,6 +66,21 @@ async function main() {
       matched++;
     }
 
+    // Story 10.1: one declared general Election per StateAssemblyElection row, on its State (same mapping as the
+    // 20261221020100_election_model backfill). Status is never updated here: the admin owns it once the row exists.
+    const stateJurisdiction = new Map(
+      (await tx.stateUT.findMany({ select: { name: true, jurisdictionId: true } })).map((u) => [u.name, u.jurisdictionId]),
+    );
+    for (const e of await tx.stateAssemblyElection.findMany({ select: { state: true, year: true, totalSeats: true, turnout: true } })) {
+      const jurisdictionId = stateJurisdiction.get(e.state);
+      if (!jurisdictionId) throw new Error(`StateAssemblyElection ${e.state} ${e.year}: no State Jurisdiction (rolled back)`);
+      await tx.election.upsert({
+        where: { jurisdictionId_year_type_kind: { jurisdictionId, year: e.year, type: "assembly", kind: "general" } },
+        update: { totalSeats: e.totalSeats, turnout: e.turnout },
+        create: { jurisdictionId, year: e.year, type: "assembly", kind: "general", status: "declared", totalSeats: e.totalSeats, turnout: e.turnout },
+      });
+    }
+
     // Seat Positions, keyed by (institution, jurisdiction, seatNo). Never touch powers/powerStatements/historyFrom.
     const seat = async (institutionId: string, jurisdictionId: string, seatNo: number, title: string, constitutionalBasis: string) => {
       await tx.position.upsert({
