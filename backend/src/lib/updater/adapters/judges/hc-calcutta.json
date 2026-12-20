@@ -1,0 +1,8 @@
+{
+  "court": "calcutta",
+  "courtName": "Calcutta High Court",
+  "url": "https://www.calcuttahighcourt.gov.in",
+  "publisher": "Calcutta High Court",
+  "manual": true,
+  "expect": [1, 72]
+}

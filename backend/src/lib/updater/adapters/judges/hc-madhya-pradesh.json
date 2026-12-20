@@ -1,0 +1,8 @@
+{
+  "court": "madhya-pradesh",
+  "courtName": "High Court of Madhya Pradesh",
+  "url": "https://mphc.gov.in",
+  "publisher": "High Court of Madhya Pradesh",
+  "manual": true,
+  "expect": [1, 53]
+}

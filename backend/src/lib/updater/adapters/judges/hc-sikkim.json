@@ -1,0 +1,8 @@
+{
+  "court": "sikkim",
+  "courtName": "High Court of Sikkim",
+  "url": "https://hcs.gov.in",
+  "publisher": "High Court of Sikkim",
+  "manual": true,
+  "expect": [1, 3]
+}

@@ -1,0 +1,8 @@
+{
+  "court": "patna",
+  "courtName": "Patna High Court",
+  "url": "https://patnahighcourt.gov.in",
+  "publisher": "Patna High Court",
+  "manual": true,
+  "expect": [1, 53]
+}

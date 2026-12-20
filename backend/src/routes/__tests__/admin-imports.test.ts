@@ -15,6 +15,7 @@ vi.mock("@/lib/db", () => ({ prisma: {
 import { testApp, sessionCookie } from "./helpers";
 import { wikidataOffices } from "@/lib/updater/adapters/wikidata-offices";
 import { STATE_CONFIGS } from "@/lib/updater/adapters/state-rosters";
+import { COURT_CONFIGS } from "@/lib/updater/adapters/judges";
 
 const URL = "/api/admin/imports";
 const PM = readFileSync(join(__dirname, "../../lib/updater/adapters/__fixtures__/wikidata-offices/Q192711.json"));
@@ -156,6 +157,7 @@ describe("GET", () => {
       { id: "sci-judgments", importTypes: ["html"], needsKey: true, keyHint: expect.stringContaining("date range") },
       { id: "union-ministers", importTypes: ["html"], needsKey: false, keyHint: null },
       ...STATE_CONFIGS.map((c) => ({ id: `state-rosters-${c.state.toLowerCase()}`, importTypes: "manual" in c ? ["json"] : ["html"], needsKey: false, keyHint: null })),
+      ...COURT_CONFIGS.map((c) => ({ id: `judges-${c.court}`, importTypes: "manual" in c ? ["json"] : ["html"], needsKey: false, keyHint: null })),
     ] });
   });
 });

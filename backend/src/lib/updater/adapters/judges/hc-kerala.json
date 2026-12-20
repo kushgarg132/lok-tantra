@@ -1,0 +1,8 @@
+{
+  "court": "kerala",
+  "courtName": "High Court of Kerala",
+  "url": "https://hckerala.gov.in",
+  "publisher": "High Court of Kerala",
+  "manual": true,
+  "expect": [1, 47]
+}

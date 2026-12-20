@@ -3,6 +3,7 @@ import type { SourceAdapter } from "../types";
 import { activity } from "./activity";
 import { handEntry } from "./hand-entry";
 import { indiaCode } from "./india-code";
+import { judges } from "./judges";
 import { myneta } from "./myneta";
 import { prsBills } from "./prs-bills";
 import { rajyaSabha } from "./rajya-sabha";
@@ -22,6 +23,7 @@ export const ADAPTERS: readonly SourceAdapter[] = [wikidataOffices, sansadLs, sa
   unionMinisters, // Story 9.4
   ...stateRosters, // Story 9.5: one per State config
   unionBodies, // Story 9.7
+  ...judges, // Story 9.9: one per court config
 ];
 
 if (new Set(ADAPTERS.map((a) => a.id)).size !== ADAPTERS.length) throw new Error("duplicate SourceAdapter id in ADAPTERS");

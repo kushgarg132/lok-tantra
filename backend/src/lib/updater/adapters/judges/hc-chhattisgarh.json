@@ -1,0 +1,8 @@
+{
+  "court": "chhattisgarh",
+  "courtName": "High Court of Chhattisgarh",
+  "url": "https://highcourt.cg.gov.in",
+  "publisher": "High Court of Chhattisgarh",
+  "manual": true,
+  "expect": [1, 22]
+}

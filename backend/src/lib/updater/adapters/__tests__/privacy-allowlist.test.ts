@@ -16,6 +16,7 @@ import * as prs from "../prs-bills";
 import * as um from "../union-ministers";
 import * as sr from "../state-rosters";
 import * as ub from "../union-bodies";
+import * as jd from "../judges";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -109,6 +110,17 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       body: JSON.stringify(ub.parseHolder(b, readFileSync(join(__dirname, `../__fixtures__/union-bodies/${b.key}-2026-12-20.html`), "utf8"))) })),
     seed: { position: ub.BODIES.map((b) => ({ id: `pos-${b.key}`, catalogueKey: b.catalogueKey })) },
   },
+  // Story 9.9: names and dates only; the court pages carry biographies (not selected). Manual courts: a typed bench.
+  ...Object.fromEntries(jd.COURT_CONFIGS.map((raw) => {
+    const c = jd.configSchema.parse(raw);
+    const bench = c.manual
+      ? jd.parseBenchJson(c, JSON.stringify({ court: c.court, judges: [{ name: "Hon'ble Mr. Justice A. B. Rao", cj: true, appointedOn: "2024-01-02", dateOfBirth: "1965-05-06" }] }))
+      : { court: c.court, rows: [{ name: "A. B. Rao", cj: true, dob: "1965-05-06", start: "2024-01-02" }, { name: "C. D. Singh", cj: false }] };
+    return [`judges-${c.court}`, {
+      docs: [{ key: "bench", url: c.url, contentType: "application/json", body: JSON.stringify(bench) }],
+      seed: { position: [{ id: "pos-cj", catalogueKey: `hc.${c.court}.chief-justice` }, { id: "pos-j", catalogueKey: `hc.${c.court}.judges` }] },
+    }];
+  })),
   // Story 9.5: names and portfolios only; the pages put phones, addresses and emails next to them (not selected).
   ...Object.fromEntries(sr.STATE_CONFIGS.map((raw) => {
     const c = sr.configSchema.parse(raw);

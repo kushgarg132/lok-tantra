@@ -1,6 +1,6 @@
 # Story 9.9: High Court Judges
 
-Status: ready-for-dev
+Status: in-progress (T1-T3 done; T4 open; T5 needs the owner)
 
 ## Story
 
@@ -46,9 +46,9 @@ Implements: CV-FR-6 (HC); M6.
 
 ## Tasks / Subtasks
 
-- [ ] T1 `judges` engine + configs for the three pilots (Meghalaya, Delhi, Telangana) with fixtures and tests; registry; `DataSource` migration.
-- [ ] T2 DOB person updates with provenance (Meghalaya); 62-year rule in `derived.ts` and the view note.
-- [ ] T3 Manual-court import (roster JSON) for the 12 unreachable courts and Gujarat; docs.
+- [x] T1 `judges` engine + configs for the three pilots (Meghalaya, Delhi, Telangana) with fixtures and tests; registry; `DataSource` migration.
+- [x] T2 DOB person updates with provenance (Meghalaya); 62-year rule in `derived.ts` and the view note.
+- [x] T3 Manual-court import (roster JSON) for the 12 unreachable courts and Gujarat; docs.
 - [ ] T4 Find the judges pages of the reachable non-pilot courts; batch 2 configs.
 - [ ] T5 Rehearsal on a prod copy; deploy; first runs.
 
@@ -61,8 +61,36 @@ Implements: CV-FR-6 (HC); M6.
 
 ### Agent Model Used
 
+claude-opus-5-5
+
 ### Debug Log References
 
 ### Completion Notes List
 
+- T1: `adapters/judges.ts` engine; configs `adapters/judges/hc-<court>.json` for 3 scraped pilots and 13 manual courts. Two scrape modes: label/value tables (Meghalaya) and list + profile prose (Delhi, Telangana). A generic date parser takes every form seen (dd/mm/yyyy, dd.mm.yyyy, dd-mm-yyyy, "07th August 1969", "26th of August 2019", "April 30, 1967", "August 18th 1967"). Start date = the earliest "Judge ... <this court> ... <date>" in the profile (`courtRe`); a transfer-in date wins over an earlier appointment elsewhere. Fixtures trimmed to names and date phrases (no biographies, no family names).
+- `judgeName` strips the bench titles in a loop, then calls `cleanName` from state-rosters (the honorific regex is not forked; the bench titles "Justice", "Acting", "Chief" stay out of the shared one).
+- An Acting Chief Justice (Delhi, Telangana on 2026-12-20) is a judge only; the CJ Office is untouched (test).
+- D-3 change: a different stored DOB is left alone, with no proposal (a review item every week for each such judge would be noise). An empty one is filled by a person update; the applier sets `fieldProvenance.dateOfBirth`.
+- D-2 note: a close has no approximate flag (as in union-bodies); "no longer listed" closes on the run date.
+- T2: `retirementAgeOf(catalogueKey)` in `derived.ts` (62 for `hc.<court>.chief-justice|judges`); `PersonTenure.retirementAge`; the message takes `{age}`. A test checks Meghalaya's own "Date of Retirement 16/04/2027" against the 62-year computation.
+- T3: manual courts are import-only (`importTypes: ["json"]`), bench JSON `{ court, judges: [{ name, cj?, appointedOn?, dateOfBirth? }] }`; docs in `docs/etl-pipelines.md#judges`. Scraped courts also take a saved list page (html).
+- **Open, owner decision:** tshc.gov.in/robots.txt answers 400. `httpGet` treats any non-404/410 failure as "disallow all", so `judges-telangana` is refused (one `updater.fetch-refused` alert) until either the policy treats other 4xx as "no robots.txt" (RFC 9309 2.3.1.3 allows that; 401/403 stay refusals) or Telangana goes manual.
+- Tests: backend 1571 passed, 27 skipped; backend and frontend typecheck clean; frontend coverage tests 13 passed.
+
 ### File List
+
+- backend/src/lib/updater/adapters/judges.ts (new)
+- backend/src/lib/updater/adapters/judges/hc-*.json (new, 16)
+- backend/src/lib/updater/adapters/__fixtures__/judges/ (new, 11)
+- backend/src/lib/updater/adapters/__tests__/judges.test.ts (new)
+- backend/src/lib/updater/adapters/index.ts
+- backend/src/lib/updater/adapters/__tests__/privacy-allowlist.test.ts
+- backend/src/lib/updater/__tests__/import.test.ts
+- backend/src/routes/__tests__/admin-imports.test.ts
+- backend/prisma/migrations/20261220170000_high_court_judges/migration.sql (new)
+- backend/src/lib/data/derived.ts, person.ts, __tests__/derived.test.ts, __tests__/suppression.contract.test.ts
+- backend/src/routes/__tests__/person-view.test.ts
+- backend/src/lib/observability/scraper-run.ts, backend/src/routes/admin.ts, shared/src/types/observability.ts
+- shared/src/types/views/person.ts
+- frontend/messages/en.json, frontend/src/components/coverage/PersonTemplate.tsx, frontend/src/components/coverage/__tests__/person-template.test.tsx
+- docs/etl-pipelines.md

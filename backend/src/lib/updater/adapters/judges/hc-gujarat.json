@@ -1,0 +1,8 @@
+{
+  "court": "gujarat",
+  "courtName": "High Court of Gujarat",
+  "url": "https://gujarathighcourt.nic.in/cjj",
+  "publisher": "High Court of Gujarat",
+  "manual": true,
+  "expect": [1, 52]
+}

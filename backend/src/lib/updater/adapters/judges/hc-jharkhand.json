@@ -1,0 +1,8 @@
+{
+  "court": "jharkhand",
+  "courtName": "Jharkhand High Court",
+  "url": "https://jharkhandhighcourt.nic.in",
+  "publisher": "Jharkhand High Court",
+  "manual": true,
+  "expect": [1, 25]
+}

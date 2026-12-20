@@ -1,0 +1,8 @@
+{
+  "court": "bombay",
+  "courtName": "Bombay High Court",
+  "url": "https://bombayhighcourt.nic.in",
+  "publisher": "Bombay High Court",
+  "manual": true,
+  "expect": [1, 94]
+}

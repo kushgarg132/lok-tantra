@@ -1,0 +1,8 @@
+{
+  "court": "himachal-pradesh",
+  "courtName": "High Court of Himachal Pradesh",
+  "url": "https://hphighcourt.nic.in",
+  "publisher": "High Court of Himachal Pradesh",
+  "manual": true,
+  "expect": [1, 17]
+}

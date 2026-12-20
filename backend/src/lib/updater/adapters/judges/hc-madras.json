@@ -1,0 +1,8 @@
+{
+  "court": "madras",
+  "courtName": "Madras High Court",
+  "url": "https://www.mhc.tn.gov.in",
+  "publisher": "Madras High Court",
+  "manual": true,
+  "expect": [1, 75]
+}

@@ -1,0 +1,38 @@
+-- Story 9.9: register the High Court judges sources, 3 scraped pilots and 13 manual courts (idempotent; keeps lastFetchedAt and fetchCount).
+INSERT INTO "DataSource" ("id", "name", "url", "publisher", "urlPattern", "attributionText", "permissionStatus", "fallback")
+VALUES
+  ('src_judges_bombay', 'judges-bombay', 'https://bombayhighcourt.nic.in', 'Bombay High Court', NULL,
+   'Chief Justice and Judges, Bombay High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-bombay takes json)'),
+  ('src_judges_calcutta', 'judges-calcutta', 'https://www.calcuttahighcourt.gov.in', 'Calcutta High Court', NULL,
+   'Chief Justice and Judges, Calcutta High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-calcutta takes json)'),
+  ('src_judges_chhattisgarh', 'judges-chhattisgarh', 'https://highcourt.cg.gov.in', 'High Court of Chhattisgarh', NULL,
+   'Chief Justice and Judges, High Court of Chhattisgarh.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-chhattisgarh takes json)'),
+  ('src_judges_delhi', 'judges-delhi', 'https://delhihighcourt.nic.in/web/CJ_Sitting_Judges', 'High Court of Delhi', NULL,
+   'Chief Justice and Judges, Delhi High Court.', 'unknown', 'Manual import of the saved list page (judges-delhi takes html)'),
+  ('src_judges_gauhati', 'judges-gauhati', 'https://ghconline.gov.in', 'Gauhati High Court', NULL,
+   'Chief Justice and Judges, Gauhati High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-gauhati takes json)'),
+  ('src_judges_gujarat', 'judges-gujarat', 'https://gujarathighcourt.nic.in/cjj', 'High Court of Gujarat', NULL,
+   'Chief Justice and Judges, High Court of Gujarat.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-gujarat takes json)'),
+  ('src_judges_himachal_pradesh', 'judges-himachal-pradesh', 'https://hphighcourt.nic.in', 'High Court of Himachal Pradesh', NULL,
+   'Chief Justice and Judges, High Court of Himachal Pradesh.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-himachal-pradesh takes json)'),
+  ('src_judges_jharkhand', 'judges-jharkhand', 'https://jharkhandhighcourt.nic.in', 'Jharkhand High Court', NULL,
+   'Chief Justice and Judges, Jharkhand High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-jharkhand takes json)'),
+  ('src_judges_karnataka', 'judges-karnataka', 'https://karnatakajudiciary.kar.nic.in', 'High Court of Karnataka', NULL,
+   'Chief Justice and Judges, High Court of Karnataka.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-karnataka takes json)'),
+  ('src_judges_kerala', 'judges-kerala', 'https://hckerala.gov.in', 'High Court of Kerala', NULL,
+   'Chief Justice and Judges, High Court of Kerala.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-kerala takes json)'),
+  ('src_judges_madhya_pradesh', 'judges-madhya-pradesh', 'https://mphc.gov.in', 'High Court of Madhya Pradesh', NULL,
+   'Chief Justice and Judges, High Court of Madhya Pradesh.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-madhya-pradesh takes json)'),
+  ('src_judges_madras', 'judges-madras', 'https://www.mhc.tn.gov.in', 'Madras High Court', NULL,
+   'Chief Justice and Judges, Madras High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-madras takes json)'),
+  ('src_judges_meghalaya', 'judges-meghalaya', 'https://meghalayahighcourt.nic.in/chief-justice-judges', 'High Court of Meghalaya', NULL,
+   'Chief Justice and Judges, High Court of Meghalaya.', 'unknown', 'Manual import of the saved list page (judges-meghalaya takes html)'),
+  ('src_judges_patna', 'judges-patna', 'https://patnahighcourt.gov.in', 'Patna High Court', NULL,
+   'Chief Justice and Judges, Patna High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-patna takes json)'),
+  ('src_judges_sikkim', 'judges-sikkim', 'https://hcs.gov.in', 'High Court of Sikkim', NULL,
+   'Chief Justice and Judges, High Court of Sikkim.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-sikkim takes json)'),
+  ('src_judges_telangana', 'judges-telangana', 'https://tshc.gov.in/processMenuTypes?id=6', 'High Court for the State of Telangana', NULL,
+   'Chief Justice and Judges, High Court for the State of Telangana.', 'unknown', 'Manual import of the saved list page (judges-telangana takes html)')
+ON CONFLICT ("name") DO UPDATE SET
+  "url" = EXCLUDED."url", "publisher" = EXCLUDED."publisher", "urlPattern" = EXCLUDED."urlPattern",
+  "attributionText" = EXCLUDED."attributionText", "permissionStatus" = EXCLUDED."permissionStatus", "fallback" = EXCLUDED."fallback";

@@ -1,0 +1,12 @@
+{
+  "court": "delhi",
+  "courtName": "Delhi High Court",
+  "url": "https://delhihighcourt.nic.in/web/CJ_Sitting_Judges",
+  "pages": ["https://delhihighcourt.nic.in/web/CJ_Sitting_Judges?page=1", "https://delhihighcourt.nic.in/web/CJ_Sitting_Judges?page=2", "https://delhihighcourt.nic.in/web/CJ_Sitting_Judges?page=3"],
+  "publisher": "High Court of Delhi",
+  "row": ".card-sec",
+  "name": ".desc-sec a",
+  "profile": ".desc-sec a",
+  "courtRe": "Delhi High Court|High Court of Delhi",
+  "expect": [20, 65]
+}

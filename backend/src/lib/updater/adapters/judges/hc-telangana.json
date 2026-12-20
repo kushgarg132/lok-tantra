@@ -1,0 +1,11 @@
+{
+  "court": "telangana",
+  "courtName": "High Court for the State of Telangana",
+  "url": "https://tshc.gov.in/processMenuTypes?id=6",
+  "publisher": "High Court for the State of Telangana",
+  "row": "a[href*='showJudgeProfile'], div.bg-light",
+  "name": "h4.card-title",
+  "profile": "a[href*='showJudgeProfile']",
+  "courtRe": "High Court[^.]{0,30}?Telangana|Telangana High Court",
+  "expect": [10, 45]
+}

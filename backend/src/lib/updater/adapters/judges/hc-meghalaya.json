@@ -1,0 +1,9 @@
+{
+  "court": "meghalaya",
+  "courtName": "High Court of Meghalaya",
+  "url": "https://meghalayahighcourt.nic.in/chief-justice-judges",
+  "publisher": "High Court of Meghalaya",
+  "row": "article table",
+  "table": { "name": "Name", "dob": "Date of Birth", "start": "Joining at Meghalaya" },
+  "expect": [2, 6]
+}

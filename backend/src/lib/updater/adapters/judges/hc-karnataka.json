@@ -1,0 +1,8 @@
+{
+  "court": "karnataka",
+  "courtName": "High Court of Karnataka",
+  "url": "https://karnatakajudiciary.kar.nic.in",
+  "publisher": "High Court of Karnataka",
+  "manual": true,
+  "expect": [1, 62]
+}

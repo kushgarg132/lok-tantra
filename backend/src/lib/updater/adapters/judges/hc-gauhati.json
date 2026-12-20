@@ -1,0 +1,8 @@
+{
+  "court": "gauhati",
+  "courtName": "Gauhati High Court",
+  "url": "https://ghconline.gov.in",
+  "publisher": "Gauhati High Court",
+  "manual": true,
+  "expect": [1, 30]
+}

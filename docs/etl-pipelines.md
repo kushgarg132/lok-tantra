@@ -263,6 +263,35 @@ Runs weekly (Monday 04:15). It reads one holder from each body's own page and ke
 
 **Hand entries for these Offices.** Use the `hand-entry` format above with the Office key from the catalogue and the appointment notice as the document (`url`): a PIB release, the ACC order on `dopt.gov.in`, the RBI press release, or the body's own page. Each Union Secretary is an `addTenure` on `union.secretary` with `"department": "Department of Expenditure"` (Story 9.7): it goes in the review label and is stored as a Portfolio on the new Tenure (open terms only: an entry with `endDate` and `department` is refused). Use the date of taking charge where the document gives it. A person needs a Wikidata QID or a stored `personId`: look the person up first (`/admin` search) and create no namesakes.
 
+### `judges-<court>`: High Court Chief Justices and judges (Story 9.9) {#judges}
+
+One engine (`adapters/judges.ts`), one JSON config per court in `adapters/judges/hc-<court>.json`, one adapter per court (`judges-<court>`, id system `hc-<court>`, keyed by the name). Scraped courts run weekly (Wednesday 05:45). Every listed judge holds a Tenure on `hc.<court>.judges` (multi-holder); the Chief Justice also one on `hc.<court>.chief-justice`.
+
+| Court | Path |
+|---|---|
+| Meghalaya | scraped: `meghalayahighcourt.nic.in/chief-justice-judges`, one label/value table per judge (`table` in the config: Name, Date of Birth, Joining at Meghalaya) |
+| Delhi | scraped: `delhihighcourt.nic.in/web/CJ_Sitting_Judges` (4 pages) plus one profile per judge (~50 requests a run): born on, and the earliest "Judge of Delhi High Court ... on <date>" |
+| Telangana | scraped: `tshc.gov.in/processMenuTypes?id=6` plus profiles. Its robots.txt answers 400, which `httpGet` reads as "disallow all": the run is refused until that is decided |
+| Bombay, Calcutta, Chhattisgarh, Gauhati, Gujarat, Himachal Pradesh, Jharkhand, Karnataka, Kerala, Madhya Pradesh, Madras, Patna, Sikkim | manual (`"manual": true`): no answer from the VM, or robots.txt refuses (Gujarat). Import-only, a bench JSON typed from the court's official list |
+| the other 9 | not configured yet (9.9 T4) |
+
+- A page that no longer reads fails the run: a count outside the config's `expect`, two Chief Justices, two judges with one name key. A bench is never emptied by a layout change.
+- An **Acting** Chief Justice is a judge only: the Chief Justice Office keeps its stored holder (or stays empty).
+- Dates: a start date is the earliest appointment to this court the page gives (another court's dates are ignored); without one, the first run's date (approximate). A date of birth from the court's page fills an empty one (with this Source, so the Person page shows "Retires on", 62-year rule); a different stored date of birth is left alone.
+- New names wait in the Review Queue (`reviewNewIds`), with their Tenures. A judge no longer listed is closed on the run date, but only once every listed judge resolves to a person (an unresolved name may be that judge under another spelling).
+- A new Chief Justice closes the previous one on the new one's start date.
+
+**Manual courts.** Upload at `/admin/imports` (adapter `judges-<court>`, file type json, the official list's URL as the document):
+
+```json
+{ "court": "madras", "judges": [
+  { "name": "Hon'ble Mr. Justice A. B. Rao", "cj": true, "appointedOn": "2024-01-02", "dateOfBirth": "1965-05-06" },
+  { "name": "Justice C. D. Singh" }
+] }
+```
+
+`appointedOn` is the date of appointment to this court, `dateOfBirth` only when the official page gives it; titles ("Hon'ble", "Justice", "Sri") are stripped. After approving the new people, upload the same file again so their Tenures apply. A scraped court also takes its saved list page (html) as an import; profiles are not followed then, so dates come only from the list.
+
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 
 | Queue | Jobs |
