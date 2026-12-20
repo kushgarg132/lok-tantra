@@ -61,7 +61,7 @@ Probe from the VM with `USER_AGENT` from `fetch.ts`: robots.txt, then one or two
 
 ### Deploy (2026-12-20)
 
-Deployed 74c3469: backup `loktantra-20261220-110600-pre-9-7.dump`, migration `20261220150000_union_bodies` applied, health ok, schedule registered (Monday 04:15). First run (queued by hand) applied with 6 items in review, as rehearsed: 3 new people (`new_mapping`: K Sanjay Murthy, T. V. Somanathan, Raj Kumar Goyal) and their Tenures (`person_pending`). Owner: approve the 3 people; the next run (or `source-job.ts run union-bodies`) adds the Tenures; then reject the undated `wikidata-offices` CAG/Cabinet Secretary proposals.
+Deployed 74c3469: backup `loktantra-20261220-110600-pre-9-7.dump`, migration `20261220150000_union_bodies` applied, health ok, schedule registered (Monday 04:15). First run (queued by hand) applied with 6 items in review, as rehearsed: 3 new people (`new_mapping`: K Sanjay Murthy, T. V. Somanathan, Raj Kumar Goyal) and their Tenures (`person_pending`). The 3 people were approved on the owner's go-ahead and a second run applied their Tenures (the waiting copies were superseded, status FAILED, as in the rehearsal). Live holders: CAG K Sanjay Murthy from 2024-11-21, Cabinet Secretary T. V. Somanathan from 2024-08-30, CIC Raj Kumar Goyal from 2026-12-20 (approximate), CEC Gyanesh Kumar unchanged (AC 2). The undated `wikidata-offices` proposals still in review are past holders (13 Cabinet Secretaries; a "Stephen Jacob" on the CAG Office), not the current ones, so none was rejected: they wait for dates.
 
 ### Review Findings
 
