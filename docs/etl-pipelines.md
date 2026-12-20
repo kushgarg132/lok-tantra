@@ -303,6 +303,7 @@ One engine (`adapters/judges.ts`), one JSON config per court in `adapters/judges
 | `api-fetch` | `manual-sync` (admin "run" button: HEAD probe of a source), `dummy-job` |
 | `image-ingest` | `ingest-entity`, `refresh-stale` |
 | `neo4j-sync` | tenure sync events and the daily reconcile (own DLQ `neo4j-sync-dlq`) |
+| `coverage-snapshot` | `snapshot`: one `CoverageSnapshot` a day at 03:30 IST, and one at worker start while the table is empty (Story 13.1; queue in `worker/coverage-snapshot.ts`, 3 attempts 1 min apart, then the dlq alert) |
 
 Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100 completed and 1000 failed jobs. On `source-sync` the wait is the source's `Retry-After` when it sent one and it is longer (at most 24 h; `retryDelay` in `worker/source-sync.ts`).
 

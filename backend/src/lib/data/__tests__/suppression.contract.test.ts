@@ -167,6 +167,9 @@ Object.assign(fake.rows, {
   jurisdiction: pair((v) => ({ code: v ? "IN-VJ" : "IN-HJ", name: N(v), aliases: [] }), "j"),
   act: [...pair((v) => ({ title: `${N(v)} Act, 2023`, year: 2023, enactedOn: at(2023), summary: v ? "s" : "HIDDEN" }), "actx"), // Story 5.9
     { id: "v-actf", title: "Visible Act, 2024", year: 2024, enactedOn: at(2024), summary: "HIDDEN date" }], // enactedOn hidden: the whole row goes
+  // Story 13.1: a snapshot taken before the State was hidden still names it; the reader drops it.
+  coverageSnapshot: [{ id: "cs1", takenAt: at(2026), report: { generatedAt: "2026-12-21T00:00:00.000Z", layers: [], tiers: [], states: [true, false].map((v) => ({
+    layer: "PARLIAMENT", tier: "A", state: { code: v ? "IN-VJ" : "IN-HJ", name: N(v) }, positions: 1, vacant: 0, covered: 0, coverage: 0 })) } }],
   bill: pair((v) => ({ title: `${N(v)} Bill, 2026`, type: "bill", introducedIn: "Lok Sabha", introducedOn: at(2026), status: "introduced", summary: null, ministry: N(v) }), "bill"),
   dataProvenance: [...(["v-actx", "h-actx"].map((entityId) => ({ id: `dp-${entityId}`, entityType: "act", entityId, fetchedAt: at(2026),
     rawData: { sourceUrl: `https://indiacode.gov.in/handle/${entityId}` }, source: { name: "india-code", publisher: "India Code", url: "https://indiacode.gov.in" } }))),
@@ -190,6 +193,7 @@ const FACT_READERS: Record<string, Check> = {
   "constitution.withVisibleCases": { visible: [() => constitution.withVisibleCases([{ id: "v-a", cases: [{ id: "v-case", name: "Visible case" }, { id: "h-case", name: "HIDDEN case" }] }])] },
   // The holders of v-pos are a Tenure with no Source and hidden ones, so only its counts and State name show.
   "coverage.getCoverage": { visible: [() => coverage.getCoverage(), () => coverage.getCoverage({ institution: "v" })], hidden: [() => coverage.getCoverage({ institution: "h" })] },
+  "coverage.getCoverageSnapshot": { visible: [() => coverage.getCoverageSnapshot()] }, // Story 13.1
   "elections.getElectionSummaries": { visible: [() => elections.getElectionSummaries()] },
   "elections.getPartyElectionResults": { visible: [() => elections.getPartyElectionResults()] },
   "elections.getLatestPartyResults": { visible: [() => elections.getLatestPartyResults()] },
@@ -257,6 +261,7 @@ const NOT_FACT: Record<string, string> = {
   "derived.retirementDate": "pure: date arithmetic (Story 9.8)", "derived.RETIREMENT_AGE": "constant (Story 9.8)", "derived.retirementAgeOf": "pure: a table lookup (Story 9.9)",
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
   "jurisdiction.closeJurisdiction": "a write, not a reader",
+  "coverage.saveCoverageSnapshot": "a write (Story 13.1); returns getCoverage's report, which is classified above",
   "judiciary.getCaseSources": "source link and date of case ids the caller already filtered (Story 5.11); returns no Fact",
   "suppression.*": "the suppression layer itself",
   "suppression-admin.*": "writer / admin API (Story 8.6): returns Suppression rows and an entityFound flag, no Fact",
@@ -407,7 +412,8 @@ describe("routes", () => {
   const API = ["/api/representatives", "/api/representatives?party=H", "/api/parties", "/api/parties?abbr=V",
     "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
     "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",
-    "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person"];
+    "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person",
+    "/api/coverage"]; // Story 13.1
   it.each([...views, ...API])("GET %s leaves out hidden Facts", async (url) => {
     const res = await app.inject({ method: "GET", url, headers: { cookie: await sessionCookie("ADMIN") } });
     expect(res.statusCode, res.body).toBe(200);

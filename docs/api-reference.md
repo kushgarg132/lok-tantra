@@ -417,6 +417,15 @@ Coverage (Story 8.9): Offices with a sourced current holder ÷ (Offices − vaca
 - Returns `{ generatedAt, layers, tiers, states }`. Every row has `positions`, `vacant`, `covered` and `coverage` (0 to 1, not rounded; null when there is nothing to cover). `layers` adds `oldestLastChecked` of the counted holders; `tiers` is per Layer and Tier; `states` is per State, Layer and Tier, with `state: null` for India-wide Offices.
 - Sourced means a Source and a `lastCheckedAt`. A Vacancy without both does not count as vacant. Closed Offices and hidden Facts are left out.
 
+### `GET /api/coverage`
+
+Public Coverage (Story 13.1): the latest daily snapshot of the report above, for the whole country (no institution scope).
+
+- No query parameters (400 on any). Returns `{ generatedAt, layers, tiers, states }` as `GET /api/admin/coverage`; `generatedAt` is the snapshot time, null (with empty lists) before the first snapshot. Type `CoverageView` in `shared/src/types/views/coverage.ts`.
+- The worker writes one `CoverageSnapshot` row a day at 03:30 IST (queue `coverage-snapshot`), and one at start when the table is empty. Rows are kept as history.
+- A State hidden after the snapshot is dropped at read time; its Offices stay in the Layer and Tier totals until the next snapshot.
+- Cached like the read-only Fact APIs (`FACT_CACHE`); the `/coverage` page revalidates every `FACT_REVALIDATE` seconds.
+
 ### `POST /api/admin/imports` · `GET /api/admin/imports` · `GET /api/admin/imports/adapters`
 
 Manual import of a source file (Story 8.8; how it runs: `docs/etl-pipelines.md`, section 4b).

@@ -1,25 +1,15 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { resolvePersonActiveTenure, windowState } from "@/lib/data/tenure-rules";
 import { todayInIndia } from "@/lib/services/temporal-graph";
 import type { PositionLayer, PositionTier } from "@/types/provenance";
+import type { CoverageFigures, CoverageReport, CoverageView } from "@/types/views/coverage";
 
 // Story 8.9 (CV-FR-17): Coverage = Offices with a sourced current holder ÷ (Offices − vacant Offices).
 
-export interface Figures {
-  positions: number;
-  vacant: number;
-  covered: number;
-  /** covered ÷ (positions − vacant), not rounded; null when there is nothing to cover. */
-  coverage: number | null;
-}
-export interface CoverageReport {
-  generatedAt: string;
-  layers: (Figures & { layer: PositionLayer; oldestLastChecked: string | null })[];
-  tiers: (Figures & { layer: PositionLayer; tier: PositionTier })[];
-  /** `state` is null for Offices of the whole country. */
-  states: (Figures & { layer: PositionLayer; tier: PositionTier; state: { code: string | null; name: string } | null })[];
-}
+export type { CoverageReport };
+type Figures = CoverageFigures;
 
 const LAYERS: PositionLayer[] = ["UNION", "PARLIAMENT", "STATE", "DISTRICT", "LOCAL_BODY"];
 /** Same test as buildProvenance (P1): without both, the page shows "not available". */
@@ -101,4 +91,29 @@ export async function getCoverage(scope: { institution?: string; seatsOnly?: boo
     tiers: Array.from(tiers.values()).map(figures).sort(byLayer),
     states: Array.from(states.values()).map(figures).sort((a, b) => (a.state?.code ?? "").localeCompare(b.state?.code ?? "") || byLayer(a, b)),
   };
+}
+
+// ── Story 13.1 (D36): daily snapshot ────────────────────────────────────────────────────────────────────────────────
+
+/** Writes today's whole-country report (the worker's daily job). */
+export async function saveCoverageSnapshot(now = new Date()): Promise<CoverageReport> {
+  const report = (await getCoverage({}, now))!; // no institution scope: never null
+  await prisma.coverageSnapshot.create({ data: { takenAt: now, report: report as unknown as Prisma.InputJsonObject } });
+  return report;
+}
+
+const EMPTY: CoverageView = { generatedAt: null, layers: [], tiers: [], states: [] };
+
+/**
+ * The latest snapshot for GET /api/coverage. A State hidden after the snapshot was taken is dropped at read time (its
+ * Offices stay in the Layer and Tier totals until the next snapshot), so a hide does not wait for the daily job.
+ */
+export async function getCoverageSnapshot(): Promise<CoverageView> {
+  const snap = await prisma.coverageSnapshot.findFirst({ orderBy: { takenAt: "desc" }, select: { report: true } });
+  if (!snap) return EMPTY;
+  const report = snap.report as unknown as CoverageReport;
+  const ids = (await loadSuppressions(["Jurisdiction"])).hidden("Jurisdiction");
+  if (!ids.length) return report;
+  const hidden = new Set((await prisma.jurisdiction.findMany({ where: { id: { in: ids } }, select: { code: true } })).map((j) => j.code));
+  return { ...report, states: report.states.filter((r) => !(r.state?.code && hidden.has(r.state.code))) };
 }
