@@ -4,8 +4,9 @@ import type { FastifyInstance } from "fastify";
 const m = vi.hoisted(() => ({
   listProposals: vi.fn(), listHeldRuns: vi.fn(), approve: vi.fn(), reject: vi.fn(), pickCandidate: vi.fn(),
   undoProposal: vi.fn(), approveRun: vi.fn(), rejectRun: vi.fn(), auditEvent: vi.fn(),
-  drawSpotCheck: vi.fn(), approveBatch: vi.fn(), undoBatch: vi.fn(), listBatches: vi.fn(),
+  drawSpotCheck: vi.fn(), approveBatch: vi.fn(), undoBatch: vi.fn(), listBatches: vi.fn(), reportCountsByParty: vi.fn(),
 }));
+vi.mock("@/lib/updater/report", () => ({ reportCountsByParty: m.reportCountsByParty }));
 vi.mock("@/lib/updater/spot-check", () => ({ drawSpotCheck: m.drawSpotCheck }));
 vi.mock("@/lib/updater/bulk", () => ({ approveBatch: m.approveBatch, undoBatch: m.undoBatch, listBatches: m.listBatches }));
 vi.mock("@/lib/updater/review", () => ({
@@ -36,7 +37,7 @@ describe("guard", () => {
     ["GET", "/api/admin/updates"], ["GET", "/api/admin/updates/runs"], ["POST", "/api/admin/updates/c1/approve"],
     ["POST", "/api/admin/updates/c1/reject"], ["POST", "/api/admin/updates/c1/candidate"], ["POST", "/api/admin/updates/c1/undo"],
     ["POST", "/api/admin/updates/runs/r1/approve"], ["POST", "/api/admin/updates/runs/r1/reject"],
-    ["POST", "/api/admin/updates/runs/r1/spot-check"], ["GET", "/api/admin/updates/batches"],
+    ["POST", "/api/admin/updates/runs/r1/spot-check"], ["GET", "/api/admin/updates/batches"], ["GET", "/api/admin/updates/report-counts"],
     ["POST", "/api/admin/updates/batches/b1/approve"], ["POST", "/api/admin/updates/batches/b1/undo"],
   ] as const)("%s %s needs ADMIN", async (method, url) => {
     expect((await app.inject({ method, url })).statusCode).toBe(401);
@@ -182,5 +183,15 @@ describe("bulk approval (Story 8.10)", () => {
     expect((await get("/api/admin/updates/batches")).statusCode).toBe(200);
     expect(m.listBatches).toHaveBeenCalledWith({ limit: 50, offset: 0 });
     expect((await get("/api/admin/updates/batches?limit=101")).statusCode).toBe(400);
+  });
+});
+
+describe("GET /api/admin/updates/report-counts (Story 13.6)", () => {
+  it("returns the counts by party", async () => {
+    const counts = { data: [{ party: "Party One", open: 3 }], notAboutPerson: 1, total: 4 };
+    m.reportCountsByParty.mockResolvedValue(counts);
+    const res = await get("/api/admin/updates/report-counts");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(counts);
   });
 });

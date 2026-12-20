@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import type {
-  AppliedBatch, AppliedBatchListResponse, BatchUndoResult, HeldRun, HeldRunListResponse, ProposalListResponse, ReviewError, ReviewGroup, ReviewProposal,
+  AppliedBatch, AppliedBatchListResponse, BatchUndoResult, HeldRun, HeldRunListResponse, ProposalListResponse, ReportCounts, ReviewError, ReviewGroup, ReviewProposal,
 } from "@/types/updater";
 
 // Review Queue (Story 5.3): held source changes, approve / edit / reject / match, held runs, undo of applied changes.
@@ -324,6 +324,25 @@ export function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: (notice?: strin
   );
 }
 
+/** Open error reports by the reported Person's party (Story 13.6): a pile on one party may be a campaign. */
+export function ReportCountsPanel({ c }: { c: ReportCounts }) {
+  if (!c.total) return null;
+  return (
+    <section aria-labelledby="rc-title" className="rounded-xl border border-slate-800 p-3 text-xs">
+      <h2 id="rc-title" className="text-slate-300 font-semibold mb-2">Open error reports by party ({c.total})</h2>
+      <table className="text-slate-400">
+        <thead className="sr-only"><tr><th scope="col">Party</th><th scope="col">Open reports</th></tr></thead>
+        <tbody>
+          {c.data.map((r) => (
+            <tr key={r.party ?? ""}><td className="pr-4 py-0.5">{r.party ?? "No party recorded"}</td><td className="text-right text-slate-200">{r.open}</td></tr>
+          ))}
+          {c.notAboutPerson > 0 && <tr><td className="pr-4 py-0.5">Not about a person</td><td className="text-right text-slate-200">{c.notAboutPerson}</td></tr>}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 export default function UpdateReview() {
   const [view, setView] = useState<View>("review");
   const [source, setSource] = useState("");
@@ -337,6 +356,7 @@ export default function UpdateReview() {
   const [notice, setNotice] = useState<string | null>(null); // outlives the card it came from
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reports, setReports] = useState<ReportCounts | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -344,14 +364,15 @@ export default function UpdateReview() {
     if (source) q.set("source", source);
     if (entityType) q.set("entityType", entityType);
     try {
-      const [l, r, b] = await Promise.all([
+      const [l, r, b, c] = await Promise.all([
         apiFetch<ProposalListResponse>(`/api/admin/updates?${q}`),
         view === "review" ? apiFetch<HeldRunListResponse>(`/api/admin/updates/runs?limit=${RUNS}`) : Promise.resolve({ data: [] as HeldRun[], total: 0 }),
         view === "applied" ? apiFetch<AppliedBatchListResponse>(`/api/admin/updates/batches?limit=${BATCHES}`) : Promise.resolve({ data: [] as AppliedBatch[], total: 0 }),
+        view === "review" ? apiFetch<ReportCounts>("/api/admin/updates/report-counts") : Promise.resolve(null),
       ]);
       // The last items of a page were handled: step back to the last page that has items.
       if (offset > 0 && l.data.length === 0 && l.total > 0) { setOffset(Math.floor((l.total - 1) / PAGE) * PAGE); return; }
-      setList(l); setRuns(r.data); setRunsTotal(r.total); setBatches(b.data); setBatchesTotal(b.total);
+      setList(l); setRuns(r.data); setRunsTotal(r.total); setBatches(b.data); setBatchesTotal(b.total); setReports(c);
     } catch (e) { setError(errorText(e)); } finally { setLoading(false); }
   }, [view, source, entityType, offset]);
 
@@ -386,6 +407,8 @@ export default function UpdateReview() {
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
 
       {notice && <p role="status" className="text-sm text-orange-300">{notice}</p>}
+
+      {view === "review" && reports && <ReportCountsPanel c={reports} />}
 
       {view === "review" && runs.length > 0 && (
         <ul className="space-y-3">{runs.map((r) => <HeldRunCard key={r.id} r={r} onDone={(n) => { setNotice(n ?? null); load(); }} />)}</ul>
