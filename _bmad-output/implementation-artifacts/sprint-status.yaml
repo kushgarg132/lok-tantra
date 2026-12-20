@@ -191,7 +191,7 @@ development_status:
   epic-13: in-progress
   13-1-coverage-snapshots-and-page: backlog
   13-2-monthly-accuracy-audit: backlog
-  13-3-feed-health-alerts: backlog
+  13-3-feed-health-alerts: review
   13-4-error-report-intake: done
   13-5-report-an-error-ui: backlog
   13-6-hand-entry-and-report-counts: backlog
