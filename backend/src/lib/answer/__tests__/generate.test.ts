@@ -55,6 +55,11 @@ describe("generateAnswerCard", () => {
     reply(card({ shortAnswer: Array(26).fill("w").join(" ") }));
     expect(await generateAnswerCard("q", "2026-12-15", chunks)).toBeNull();
   });
+  it("with offline: true (Ask LLM cap spent), builds the template card without calling the model", async () => {
+    const c = await generateAnswerCard("q", "2026-12-15", chunks, { offline: true });
+    expect(create).not.toHaveBeenCalled();
+    expect(c!.block).toMatchObject({ type: "article", ref: "Art. 75" });
+  });
   it("without ANTHROPIC_API_KEY, builds an article card from the top chunk", async () => {
     delete process.env.ANTHROPIC_API_KEY;
     const c = await generateAnswerCard("q", "2026-12-15", chunks);
