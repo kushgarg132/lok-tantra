@@ -1,6 +1,6 @@
 # Story 9.9: High Court Judges
 
-Status: in-progress (T1-T4 done; T5 needs the owner)
+Status: review
 
 ## Story
 
@@ -50,12 +50,19 @@ Implements: CV-FR-6 (HC); M6.
 - [x] T2 DOB person updates with provenance (Meghalaya); 62-year rule in `derived.ts` and the view note.
 - [x] T3 Manual-court import (roster JSON) for the 12 unreachable courts and Gujarat; docs.
 - [x] T4 Find the judges pages of the reachable non-pilot courts; batch 2 configs.
-- [ ] T5 Rehearsal on a prod copy; deploy; first runs.
+- [x] T5 Rehearsal on a prod copy; deploy; first runs.
 
 ## Dev Notes
 
 - Reuse `state-rosters.ts`: `cleanName` (add "Hon'ble Mr./Mrs. Justice", "Honourable the Chief Justice"), `withStored`, `keep()`, the manual JSON path. Do not fork the honorific regex.
 - Delhi reads one profile per judge: `httpGet` keeps 1 req/s per host; ~45 s a run.
+
+## Deploy (2026-12-20)
+
+- Backup `~/backups/loktantra/loktantra-20261220-194257-pre-9-9.dump`. Rehearsal on a copy (`loktantra_rh`, dropped after): Meghalaya, Manipur, Andhra Pradesh, Uttarakhand, J&K and Ladakh ran live from the VM; after approving the new people, each Chief Justice and bench was sourced with the page's dates (AP: Lisa Gill judge from 2026-03-13, Chief Justice from 2026-04-25; J&K: Sanjeev Kumar's past Acting Chief Justice date not used as his start) and dates of birth with provenance.
+- Deployed `3f0f27c`: migration `20261220170000_high_court_judges` (25 DataSources), health ok; 8 weekly schedules (Wed 05:45): Delhi, Meghalaya, Allahabad, Andhra Pradesh, J&K and Ladakh, Manipur, Rajasthan, Uttarakhand. Telangana and the 16 manual courts are import-only.
+- First runs: every item held for review as designed (new people, `reviewNewIds`): Meghalaya 9, Delhi 96, Andhra Pradesh 59, J&K 27, Manipur 7, Uttarakhand 14, Allahabad 194 (406 in all). Rajasthan failed: its robots.txt timed out (it answered a redirect during the spike), which `httpGet` reads as "disallow all"; left on the weekly schedule.
+- Owner next: approve the new judges in the Review Queue (the next weekly run, or `source-job.ts run judges-<court>`, then applies their Tenures); type the manual courts; save Telangana's list page and import it.
 
 ## Dev Agent Record
 
