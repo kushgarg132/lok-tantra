@@ -1,0 +1,12 @@
+{
+  "court": "andhra-pradesh",
+  "courtName": "High Court of Andhra Pradesh",
+  "url": "https://aphc.gov.in/profiles.php",
+  "publisher": "High Court of Andhra Pradesh",
+  "row": "div.row:has(> div > table.table)",
+  "name": "table b",
+  "cj": "h4",
+  "table": { "dob": "Date of Birth" },
+  "courtRe": "High Court of Andhra Pradesh|Andhra Pradesh High Court",
+  "expect": [15, 45]
+}

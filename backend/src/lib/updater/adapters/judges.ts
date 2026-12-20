@@ -22,6 +22,15 @@ import HC_MP from "./judges/hc-madhya-pradesh.json";
 import HC_MADRAS from "./judges/hc-madras.json";
 import HC_PATNA from "./judges/hc-patna.json";
 import HC_SIKKIM from "./judges/hc-sikkim.json";
+import HC_AP from "./judges/hc-andhra-pradesh.json";
+import HC_JK from "./judges/hc-jammu-kashmir-ladakh.json";
+import HC_MANIPUR from "./judges/hc-manipur.json";
+import HC_RAJASTHAN from "./judges/hc-rajasthan.json";
+import HC_UTTARAKHAND from "./judges/hc-uttarakhand.json";
+import HC_ALLAHABAD from "./judges/hc-allahabad.json";
+import HC_PH from "./judges/hc-punjab-haryana.json";
+import HC_ORISSA from "./judges/hc-orissa.json";
+import HC_TRIPURA from "./judges/hc-tripura.json";
 
 // High Court judges (Story 9.9): one adapter per court config in judges/. Every judge has a Tenure on `hc.<court>.judges`
 // (multi-holder); the Chief Justice also on `hc.<court>.chief-justice`. An Acting Chief Justice is a judge only: the CJ
@@ -38,22 +47,25 @@ export const configSchema = z.object({
   pages: z.array(z.string().url()).optional(),
   /** One element per judge (a comma list of selectors is fine). */
   row: z.string().optional(),
-  /** The name inside a row; its text also tells the Chief Justice. */
+  /** The name inside a row; its text also tells the Chief Justice (unless `cj` is set). */
   name: z.string().optional(),
-  /** A link inside the row (or the row itself) to the judge's profile page: its text is read for the dates. */
+  /** Where "Chief Justice" is written when not in the name: inside the row, else the nearest such element before the row
+   *  or before one of its ancestors (a section heading, a table caption). */
+  cj: z.string().optional(),
+  /** A link inside the row (or the row itself) to the judge's profile: `href` or `data-target`; "#id" is a part of the same page. */
   profile: z.string().optional(),
-  /** Label/value tables instead (Meghalaya): row = the table; labels of the name, date of birth and start rows. */
-  table: z.object({ name: z.string(), dob: z.string().optional(), start: z.string().optional() }).strict().optional(),
+  /** Label/value rows inside the row (Meghalaya, Andhra Pradesh): the value is the row's last cell. */
+  table: z.object({ name: z.string().optional(), dob: z.string().optional(), start: z.string().optional() }).strict().optional(),
   /** How the court is named in "Judge of <court> ... <date>" (a regex source), for the start date in prose. */
   courtRe: z.string().optional(),
   expect: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
 }).strict().superRefine((c, ctx) => {
   if (c.manual && (c.row || c.table)) ctx.addIssue({ code: "custom", message: "a manual court has no selectors" });
-  if (!c.manual && !(c.row && (c.name || c.table))) ctx.addIssue({ code: "custom", message: "a scraped court needs row and name (or table)" });
+  if (!c.manual && !(c.row && (c.name || c.table?.name))) ctx.addIssue({ code: "custom", message: "a scraped court needs row and name (or table.name)" });
 });
 export type CourtConfig = z.infer<typeof configSchema>;
 
-export interface JudgeRow { name: string; cj: boolean; dob?: string; start?: string }
+export interface JudgeRow { name: string; cj: boolean; dob?: string; start?: string; /** start as Chief Justice, when the page gives it */ cjStart?: string }
 export interface Bench { court: string; rows: JudgeRow[]; stored?: string[] }
 
 const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
@@ -80,23 +92,25 @@ export function parseDay(s: string): string | null {
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 /** "HONOURABLE SRI JUSTICE<br/>NATCHARAJU ...", "Hon’ble Mrs Justice Revati Mohite Dere, Chief Justice" -> the name. */
 export function judgeName(raw: string): string {
-  let s = flat(raw).replace(/,\s*(acting\s+)?chief justice\s*$/i, "");
-  const TITLE = /^(hon(ou)?rable|hon['\u2019]?ble|the|acting|chief|justice|sri|shri|smt|mr|mrs|ms|dr|kumari)\b\.?\s*/i;
+  let s = flat(raw).replace(/\s*\([^)]*\)\s*$/, "").replace(/,?\s*(acting\s+)?chief justice\s*$/i, ""); // "(Sr. Judge, Alld.)"
+  const TITLE = /^(hon(ou)?rable|hon['\u2019]?ble|the|acting|chief|justice|sri|shri|sh|smt|mr|mrs|ms|dr|kumari)\b\.?\s*/i;
   while (TITLE.test(s)) s = s.replace(TITLE, "");
   return cleanName(s).name;
 }
 /** The Chief Justice, not an Acting one ("ACTING CHIEF JUSTICE NITIN WASUDEO SAMBRE" is a judge). */
 const isCj = (raw: string) => /\bchief justice\b/i.test(raw) && !/\bacting\b/i.test(raw);
 
-/** The date of birth and the start at this court in a profile's prose. Start: the earliest "Judge ... <court> ... <date>". */
-export function proseDates(c: CourtConfig, text: string): { dob?: string; start?: string } {
+/** The date of birth, the start at this court and the start as its Chief Justice in prose: each the earliest
+ *  "Judge|Transferred ... <court> ... <date>" and "Chief Justice ... <court> ... <date>". */
+export function proseDates(c: CourtConfig, text: string): { dob?: string; start?: string; cjStart?: string } {
   const t = flat(text);
-  const born = new RegExp(`\\bborn\\b[^.]{0,40}?\\bon\\s+(?:the\\s+)?(${DATE})`, "i").exec(t);
-  const starts = c.courtRe
-    ? Array.from(t.matchAll(new RegExp(`\\bJudge\\b[^.]{0,60}?(?:${c.courtRe}).{0,120}?(${DATE})`, "gi"))).flatMap((m) => parseDay(m[1]) ?? [])
-    : [];
+  const born = new RegExp(`(?:\\bborn\\b[^.]{0,40}?\\bon\\s+(?:the\\s+)?|\\bDate of Birth\\s*[:-]?\\s*)(${DATE})`, "i").exec(t);
+  const earliest = (lead: string) => (c.courtRe
+    ? Array.from(t.matchAll(new RegExp(`\\b(?:${lead})\\b[^.]{0,60}?(?:${c.courtRe}).{0,120}?(${DATE})`, "gi"))).flatMap((m) => parseDay(m[1]) ?? []).sort()[0]
+    : undefined);
   const dob = born ? parseDay(born[1]) ?? undefined : undefined;
-  return { ...(dob ? { dob } : {}), ...(starts.length ? { start: starts.sort()[0] } : {}) };
+  const start = earliest("Judge|Transferred"), cjStart = earliest("Chief Justice");
+  return { ...(dob ? { dob } : {}), ...(start ? { start } : {}), ...(cjStart ? { cjStart } : {}) };
 }
 
 /** The bench from the court's list (and the profiles `profileOf` returns). Throws on a page that no longer reads. */
@@ -106,21 +120,23 @@ export async function readBench(c: CourtConfig, pages: string[], profileOf: (hre
     const $ = cheerio.load(html);
     for (const el of $(c.row!).toArray()) {
       const r = $(el);
-      if (c.table) {
-        const cell = (label: string) => flat(r.find("tr").toArray().map((tr) => $(tr).find("td")).find((tds) => flat(tds.first().text()).toLowerCase() === label.toLowerCase())?.eq(1).text() ?? "");
-        const raw = cell(c.table.name);
-        const name = judgeName(raw);
-        if (!name) continue;
-        const dob = c.table.dob ? parseDay(cell(c.table.dob)) : null, start = c.table.start ? parseDay(cell(c.table.start)) : null;
-        rows.push({ name, cj: isCj(raw), ...(dob ? { dob } : {}), ...(start ? { start } : {}) });
-        continue;
-      }
-      const raw = r.find(c.name!).first().html()?.replace(/<br\s*\/?>/gi, " ") ?? "";
-      const name = judgeName(cheerio.load(raw).text());
+      const cell = (label: string) => {
+        const tds = r.find("tr").toArray().map((tr) => $(tr).find("td")).find((x) => x.length > 1 && flat(x.first().text()).toLowerCase() === label.toLowerCase());
+        return tds ? flat(tds.last().text()) : "";
+      };
+      const raw = c.name ? cheerio.load(r.find(c.name).first().html()?.replace(/<br\s*\/?>/gi, " ") ?? "").text() : cell(c.table!.name!);
+      const name = judgeName(raw);
       if (!name) continue;
-      const href = c.profile ? (r.is("a") ? r.attr("href") : r.find(c.profile).first().attr("href")) : undefined;
-      const text = href ? await profileOf(href) : r.text();
-      rows.push({ name, cj: isCj(cheerio.load(raw).text()), ...proseDates(c, cheerio.load(text).text()) });
+      let cjRaw = raw;
+      if (c.cj) {
+        cjRaw = r.find(c.cj).first().text();
+        for (let e = r; !cjRaw && e.length && !e.is("body"); e = e.parent()) cjRaw = e.prevAll(c.cj).first().text();
+      }
+      const link = c.profile ? (r.is("a") ? r : r.find(c.profile).first()) : undefined;
+      const href = link?.attr("href") ?? link?.attr("data-target");
+      const prose = href ? (href.startsWith("#") ? $(href).text() : cheerio.load(await profileOf(href)).text()) : r.text();
+      const dob = c.table?.dob ? parseDay(cell(c.table.dob)) : null, start = c.table?.start ? parseDay(cell(c.table.start)) : null;
+      rows.push({ name, cj: isCj(cjRaw), ...proseDates(c, prose), ...(dob ? { dob } : {}), ...(start ? { start } : {}) });
     }
   }
   return checkBench(c, rows);
@@ -264,13 +280,14 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
       const matchKey = `${id}:end:${t.id}`;
       out.closes.push({ entityType: "tenure", op: "close", matchKey, entityId: t.id, sourceUrl: src, group, after: { label: `${t.name}: no longer listed`, endDate: endOf(matchKey) } });
     }
-    const start = (w: Want, matchKey: string) => w.r.start ?? db.waiting.get(matchKey) ?? today;
+    const own = (w: Want) => w.r.start ?? (w.r.cj ? w.r.cjStart : undefined); // a CJ come from another court has no judge date here
+    const start = (w: Want, matchKey: string) => own(w) ?? db.waiting.get(matchKey) ?? today;
     for (const w of wants) {
       if (w.personId && db.open.some((t) => t.positionId === db.pos.judges && t.personId === w.personId)) continue;
       const matchKey = mk("tenure", w);
       out.creates.push({ entityType: "tenure", op: "create", matchKey, sourceUrl: src, group, after: {
         label: `${w.r.name}, Judge, ${c.courtName}`, ...whoOf(w), positionId: db.pos.judges, mechanism: "appointed",
-        startDate: start(w, matchKey), startDateApproximate: !w.r.start, endDate: null } });
+        startDate: start(w, matchKey), startDateApproximate: !own(w), endDate: null } });
     }
 
     // The Chief Justice Office: only from a Chief Justice row (an Acting one leaves it as it is).
@@ -278,12 +295,12 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
     const cjOpen = db.open.filter((t) => t.positionId === db.pos.cj);
     if (cj && !(cj.personId && cjOpen.some((t) => t.personId === cj.personId))) {
       const matchKey = mk("cj", cj);
-      const since = start(cj, matchKey);
+      const since = cj.r.cjStart ?? db.waiting.get(matchKey) ?? start(cj, mk("tenure", cj));
       if (cj.personId) for (const t of cjOpen) out.closes.push({ entityType: "tenure", op: "close", matchKey: `${id}:cj-end:${t.id}`, entityId: t.id, sourceUrl: src, group,
         after: { label: `${t.name}: Chief Justice until ${cj.r.name}`, endDate: since } });
       out.creates.push({ entityType: "tenure", op: "create", matchKey, sourceUrl: src, group, after: {
         label: `${cj.r.name}, Chief Justice, ${c.courtName}`, ...whoOf(cj), positionId: db.pos.cj, mechanism: "appointed",
-        startDate: since, startDateApproximate: !cj.r.start, endDate: null } });
+        startDate: since, startDateApproximate: !(cj.r.cjStart ?? own(cj)), endDate: null } });
     }
     return [...out.persons, ...out.closes, ...out.creates];
   }
@@ -321,7 +338,10 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
   };
 }
 
-// Pilots (9.9 T1), then the manual courts (T3: no answer from the VM, or robots.txt refuses), each list alphabetical.
+// Pilots (9.9 T1), batch 2 (T4), then the manual courts (T3/T4: no answer from the VM, robots.txt refuses (Gujarat,
+// Punjab & Haryana), a list that may be partial (Orissa: 12 of ~20) or the Chief Justice only (Tripura)).
 export const COURT_CONFIGS = [HC_DELHI, HC_MEGHALAYA, HC_TELANGANA,
-  HC_BOMBAY, HC_CALCUTTA, HC_CHHATTISGARH, HC_GAUHATI, HC_GUJARAT, HC_HIMACHAL, HC_JHARKHAND, HC_KARNATAKA, HC_KERALA, HC_MP, HC_MADRAS, HC_PATNA, HC_SIKKIM];
+  HC_ALLAHABAD, HC_AP, HC_JK, HC_MANIPUR, HC_RAJASTHAN, HC_UTTARAKHAND,
+  HC_BOMBAY, HC_CALCUTTA, HC_CHHATTISGARH, HC_GAUHATI, HC_GUJARAT, HC_HIMACHAL, HC_JHARKHAND, HC_KARNATAKA, HC_KERALA, HC_MP, HC_MADRAS,
+  HC_ORISSA, HC_PATNA, HC_PH, HC_SIKKIM, HC_TRIPURA];
 export const judges: SourceAdapter[] = COURT_CONFIGS.map(judgesAdapter);

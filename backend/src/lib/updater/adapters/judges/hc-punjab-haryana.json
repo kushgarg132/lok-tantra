@@ -1,0 +1,8 @@
+{
+  "court": "punjab-haryana",
+  "courtName": "Punjab and Haryana High Court",
+  "url": "https://highcourtchd.gov.in",
+  "publisher": "Punjab and Haryana High Court",
+  "manual": true,
+  "expect": [1, 85]
+}

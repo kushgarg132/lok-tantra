@@ -1,0 +1,9 @@
+{
+  "court": "allahabad",
+  "courtName": "High Court of Judicature at Allahabad",
+  "url": "https://www.allahabadhighcourt.in/service/judgeListSeni.jsp",
+  "publisher": "High Court of Judicature at Allahabad",
+  "row": "ol.judges-list li",
+  "name": "a",
+  "expect": [60, 165]
+}

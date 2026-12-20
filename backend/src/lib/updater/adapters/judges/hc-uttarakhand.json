@@ -1,0 +1,10 @@
+{
+  "court": "uttarakhand",
+  "courtName": "High Court of Uttarakhand",
+  "url": "https://highcourtofuttarakhand.gov.in/whos-who/",
+  "publisher": "High Court of Uttarakhand",
+  "row": "table.data-table-1 tbody tr",
+  "name": "td a",
+  "cj": "caption",
+  "expect": [5, 15]
+}

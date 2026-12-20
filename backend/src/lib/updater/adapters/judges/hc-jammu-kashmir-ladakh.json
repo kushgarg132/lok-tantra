@@ -1,0 +1,12 @@
+{
+  "court": "jammu-kashmir-ladakh",
+  "courtName": "High Court of Jammu & Kashmir and Ladakh",
+  "url": "https://jkhighcourt.nic.in/cjjk.php",
+  "publisher": "High Court of Jammu & Kashmir and Ladakh",
+  "row": "div.alert.alert-info:has(p.lead)",
+  "name": "p.lead b",
+  "cj": "p.lead",
+  "profile": "a[data-target]",
+  "courtRe": "High Court of Jammu (?:&|and) Kashmir|Jammu (?:&|and) Kashmir (?:and Ladakh )?High Court",
+  "expect": [8, 30]
+}

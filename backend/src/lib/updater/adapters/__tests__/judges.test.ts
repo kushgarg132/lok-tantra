@@ -104,6 +104,39 @@ describe("readBench (pilot pages saved 2026-12-20)", () => {
       ["Natcharaju Shravan Kumar Venkat", false, "1967-08-18", "2022-03-24"],
     ]);
   });
+  it("batch 2 (T4): each court's markup, Chief Justice and dates", async () => {
+    const read = (court: string) => readBench({ ...cfg(court), expect: [1, 200] }, [fx(`hc-${court}-2026-12-20.html`)], async () => "");
+    // AP: a heading names the Chief Justice; the start is the transfer here, not the first appointment elsewhere.
+    expect((await read("andhra-pradesh")).rows).toEqual([
+      { name: "Lisa Gill", cj: true, dob: "1966-11-17", start: "2026-03-13", cjStart: "2026-04-25" },
+      { name: "Ravi Nath Tilhari", cj: false, dob: "1969-02-09" },
+      { name: "Battu Devanand", cj: false, dob: "1966-04-14", start: "2020-01-13" },
+    ]);
+    // J&K: dates in a modal on the same page; an Acting Chief Justice term in the past is not a Chief Justice.
+    expect((await read("jammu-kashmir-ladakh")).rows).toEqual([
+      { name: "Pushpendra Singh Bhati", cj: true, dob: "1970-09-21", cjStart: "2026-09-05" },
+      { name: "Sanjeev Kumar", cj: false, dob: "1966-04-08", cjStart: "2025-10-19" },
+      { name: "Sindhu Sharma", cj: false, start: "2017-02-21" },
+    ]);
+    // Manipur: a commented-out older date is not read.
+    expect((await read("manipur")).rows).toEqual([
+      { name: "M. Sundar", cj: true, dob: "1966-07-19", cjStart: "2025-09-15" },
+      { name: "A. Bimol Singh", cj: false, dob: "1966-02-01", start: "2020-03-18" },
+      { name: "A. Guneshwar Sharma", cj: false, dob: "1967-03-01", start: "2023-02-06" },
+    ]);
+    expect((await read("rajasthan")).rows.map((r) => [r.name, r.cj])).toEqual([["Sanjay K. Agrawal", true], ["Vinit Kumar Mathur", false], ["Inderjeet Singh", false]]);
+    expect((await read("uttarakhand")).rows.map((r) => [r.name, r.cj])).toEqual([["Manoj Kumar Tiwari", false], ["Ravindra Maithani", false], ["Rakesh Thapliyal", false]]);
+    expect((await read("allahabad")).rows.map((r) => r.name)).toEqual(["Arindam Sinha", "Rajan Roy", "Yashwant Varma"]);
+  });
+
+  it("a Chief Justice's own term starts on the page's Chief Justice date; their judge term on the judge date", async () => {
+    seed("andhra-pradesh", { person: [person("p-g", "Lisa Gill")], externalId: [{ id: "x", entityType: "person", entityId: "p-g", system: "hc-andhra-pradesh", value: "lisagill" }] });
+    const one = { court: "andhra-pradesh", rows: [{ name: "Lisa Gill", cj: true, start: "2026-03-13", cjStart: "2026-04-25" }] };
+    await runAdapter({ ...adapter("andhra-pradesh"), fetch: async () => [{ key: "bench", url: "u", contentType: "application/json", body: JSON.stringify(one) }] }, { now: TODAY });
+    const creates = rows("changeProposal").filter((p) => p.entityType === "tenure").map((p) => [(p.after as { positionId: string }).positionId, (p.after as { startDate: string }).startDate]);
+    expect(creates).toEqual([["pos-j", "2026-03-13"], ["pos-cj", "2026-04-25"]]);
+  });
+
   it("a page that no longer reads fails: the count, two Chief Justices, a shared name", async () => {
     await expect(bench("meghalaya", { ...cfg("meghalaya"), expect: [10, 20] })).rejects.toThrow(/4 judges, expected 10-20/);
     serve("meghalaya");

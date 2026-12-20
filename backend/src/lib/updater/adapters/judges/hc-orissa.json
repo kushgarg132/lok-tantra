@@ -1,0 +1,8 @@
+{
+  "court": "orissa",
+  "courtName": "Orissa High Court",
+  "url": "https://www.orissahighcourt.nic.in/judges/judges-profile/",
+  "publisher": "Orissa High Court",
+  "manual": true,
+  "expect": [1, 33]
+}

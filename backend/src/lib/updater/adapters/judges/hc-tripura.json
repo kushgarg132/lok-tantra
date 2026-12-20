@@ -1,0 +1,8 @@
+{
+  "court": "tripura",
+  "courtName": "High Court of Tripura",
+  "url": "https://thc.nic.in",
+  "publisher": "High Court of Tripura",
+  "manual": true,
+  "expect": [1, 5]
+}

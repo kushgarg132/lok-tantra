@@ -1,0 +1,10 @@
+{
+  "court": "rajasthan",
+  "courtName": "Rajasthan High Court",
+  "url": "https://hcraj.nic.in/hcraj/jphoto.php",
+  "publisher": "Rajasthan High Court",
+  "row": "div.mix-outer",
+  "name": "a b",
+  "cj": "a",
+  "expect": [20, 55]
+}

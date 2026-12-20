@@ -1,6 +1,6 @@
 # Story 9.9: High Court Judges
 
-Status: in-progress (T1-T3 done; T4 open; T5 needs the owner)
+Status: in-progress (T1-T4 done; T5 needs the owner)
 
 ## Story
 
@@ -49,7 +49,7 @@ Implements: CV-FR-6 (HC); M6.
 - [x] T1 `judges` engine + configs for the three pilots (Meghalaya, Delhi, Telangana) with fixtures and tests; registry; `DataSource` migration.
 - [x] T2 DOB person updates with provenance (Meghalaya); 62-year rule in `derived.ts` and the view note.
 - [x] T3 Manual-court import (roster JSON) for the 12 unreachable courts and Gujarat; docs.
-- [ ] T4 Find the judges pages of the reachable non-pilot courts; batch 2 configs.
+- [x] T4 Find the judges pages of the reachable non-pilot courts; batch 2 configs.
 - [ ] T5 Rehearsal on a prod copy; deploy; first runs.
 
 ## Dev Notes
@@ -74,14 +74,15 @@ claude-opus-5-5
 - D-2 note: a close has no approximate flag (as in union-bodies); "no longer listed" closes on the run date.
 - T2: `retirementAgeOf(catalogueKey)` in `derived.ts` (62 for `hc.<court>.chief-justice|judges`); `PersonTenure.retirementAge`; the message takes `{age}`. A test checks Meghalaya's own "Date of Retirement 16/04/2027" against the 62-year computation.
 - T3: manual courts are import-only (`importTypes: ["json"]`), bench JSON `{ court, judges: [{ name, cj?, appointedOn?, dateOfBirth? }] }`; docs in `docs/etl-pipelines.md#judges`. Scraped courts also take a saved list page (html).
+- T4 (2026-12-20, from the VM, 1 request/s, robots.txt first): scraped batch 2 = Andhra Pradesh (29 judges on the page, 27 with DOB), J&K and Ladakh (13), Manipur (3), Rajasthan (38), Uttarakhand (7, Acting CJ), Allahabad (97, CJ not in the list). Manual: Punjab & Haryana (robots.txt `Disallow: /`; one list page was fetched in the same batch before the robots answer was read, and discarded unread), Orissa (12 judges listed, likely partial), Tripura (CJ page only). All 25 courts now have a config. Engine gains: `cj` selector (a heading, caption or text in the row), the last cell as a table value, `data-target` modal profiles, "Date of Birth:" in prose, "Transferred ... <court>" as a start, `cjStart` for the CJ Tenure, a trailing "(Sr. Judge, Alld.)" stripped. Batch 2 fixtures are the courts' markup rebuilt with names and dates from the saved pages (sentences abridged, no biographies).
 - **Open, owner decision:** tshc.gov.in/robots.txt answers 400. `httpGet` treats any non-404/410 failure as "disallow all", so `judges-telangana` is refused (one `updater.fetch-refused` alert) until either the policy treats other 4xx as "no robots.txt" (RFC 9309 2.3.1.3 allows that; 401/403 stay refusals) or Telangana goes manual.
-- Tests: backend 1571 passed, 27 skipped; backend and frontend typecheck clean; frontend coverage tests 13 passed.
+- Tests (after T4): backend 1582 passed, 27 skipped; earlier: backend 1571 passed, 27 skipped; backend and frontend typecheck clean; frontend coverage tests 13 passed.
 
 ### File List
 
 - backend/src/lib/updater/adapters/judges.ts (new)
-- backend/src/lib/updater/adapters/judges/hc-*.json (new, 16)
-- backend/src/lib/updater/adapters/__fixtures__/judges/ (new, 11)
+- backend/src/lib/updater/adapters/judges/hc-*.json (new, 25)
+- backend/src/lib/updater/adapters/__fixtures__/judges/ (new, 17)
 - backend/src/lib/updater/adapters/__tests__/judges.test.ts (new)
 - backend/src/lib/updater/adapters/index.ts
 - backend/src/lib/updater/adapters/__tests__/privacy-allowlist.test.ts

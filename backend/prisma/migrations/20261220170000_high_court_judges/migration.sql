@@ -1,6 +1,10 @@
--- Story 9.9: register the High Court judges sources, 3 scraped pilots and 13 manual courts (idempotent; keeps lastFetchedAt and fetchCount).
+-- Story 9.9: register the High Court judges sources, all 25 courts (idempotent; keeps lastFetchedAt and fetchCount).
 INSERT INTO "DataSource" ("id", "name", "url", "publisher", "urlPattern", "attributionText", "permissionStatus", "fallback")
 VALUES
+  ('src_judges_allahabad', 'judges-allahabad', 'https://www.allahabadhighcourt.in/service/judgeListSeni.jsp', 'High Court of Judicature at Allahabad', NULL,
+   'Chief Justice and Judges, High Court of Judicature at Allahabad.', 'unknown', 'Manual import of the saved list page (judges-allahabad takes html)'),
+  ('src_judges_andhra_pradesh', 'judges-andhra-pradesh', 'https://aphc.gov.in/profiles.php', 'High Court of Andhra Pradesh', NULL,
+   'Chief Justice and Judges, High Court of Andhra Pradesh.', 'unknown', 'Manual import of the saved list page (judges-andhra-pradesh takes html)'),
   ('src_judges_bombay', 'judges-bombay', 'https://bombayhighcourt.nic.in', 'Bombay High Court', NULL,
    'Chief Justice and Judges, Bombay High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-bombay takes json)'),
   ('src_judges_calcutta', 'judges-calcutta', 'https://www.calcuttahighcourt.gov.in', 'Calcutta High Court', NULL,
@@ -15,6 +19,8 @@ VALUES
    'Chief Justice and Judges, High Court of Gujarat.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-gujarat takes json)'),
   ('src_judges_himachal_pradesh', 'judges-himachal-pradesh', 'https://hphighcourt.nic.in', 'High Court of Himachal Pradesh', NULL,
    'Chief Justice and Judges, High Court of Himachal Pradesh.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-himachal-pradesh takes json)'),
+  ('src_judges_jammu_kashmir_ladakh', 'judges-jammu-kashmir-ladakh', 'https://jkhighcourt.nic.in/cjjk.php', 'High Court of Jammu & Kashmir and Ladakh', NULL,
+   'Chief Justice and Judges, High Court of Jammu & Kashmir and Ladakh.', 'unknown', 'Manual import of the saved list page (judges-jammu-kashmir-ladakh takes html)'),
   ('src_judges_jharkhand', 'judges-jharkhand', 'https://jharkhandhighcourt.nic.in', 'Jharkhand High Court', NULL,
    'Chief Justice and Judges, Jharkhand High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-jharkhand takes json)'),
   ('src_judges_karnataka', 'judges-karnataka', 'https://karnatakajudiciary.kar.nic.in', 'High Court of Karnataka', NULL,
@@ -25,14 +31,26 @@ VALUES
    'Chief Justice and Judges, High Court of Madhya Pradesh.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-madhya-pradesh takes json)'),
   ('src_judges_madras', 'judges-madras', 'https://www.mhc.tn.gov.in', 'Madras High Court', NULL,
    'Chief Justice and Judges, Madras High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-madras takes json)'),
+  ('src_judges_manipur', 'judges-manipur', 'https://hcmimphal.nic.in/judges.html', 'High Court of Manipur', NULL,
+   'Chief Justice and Judges, High Court of Manipur.', 'unknown', 'Manual import of the saved list page (judges-manipur takes html)'),
   ('src_judges_meghalaya', 'judges-meghalaya', 'https://meghalayahighcourt.nic.in/chief-justice-judges', 'High Court of Meghalaya', NULL,
    'Chief Justice and Judges, High Court of Meghalaya.', 'unknown', 'Manual import of the saved list page (judges-meghalaya takes html)'),
+  ('src_judges_orissa', 'judges-orissa', 'https://www.orissahighcourt.nic.in/judges/judges-profile/', 'Orissa High Court', NULL,
+   'Chief Justice and Judges, Orissa High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-orissa takes json)'),
   ('src_judges_patna', 'judges-patna', 'https://patnahighcourt.gov.in', 'Patna High Court', NULL,
    'Chief Justice and Judges, Patna High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-patna takes json)'),
+  ('src_judges_punjab_haryana', 'judges-punjab-haryana', 'https://highcourtchd.gov.in', 'Punjab and Haryana High Court', NULL,
+   'Chief Justice and Judges, Punjab and Haryana High Court.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-punjab-haryana takes json)'),
+  ('src_judges_rajasthan', 'judges-rajasthan', 'https://hcraj.nic.in/hcraj/jphoto.php', 'Rajasthan High Court', NULL,
+   'Chief Justice and Judges, Rajasthan High Court.', 'unknown', 'Manual import of the saved list page (judges-rajasthan takes html)'),
   ('src_judges_sikkim', 'judges-sikkim', 'https://hcs.gov.in', 'High Court of Sikkim', NULL,
    'Chief Justice and Judges, High Court of Sikkim.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-sikkim takes json)'),
   ('src_judges_telangana', 'judges-telangana', 'https://tshc.gov.in/processMenuTypes?id=6', 'High Court for the State of Telangana', NULL,
-   'Chief Justice and Judges, High Court for the State of Telangana.', 'unknown', 'Manual import of the saved list page (judges-telangana takes html)')
+   'Chief Justice and Judges, High Court for the State of Telangana.', 'unknown', 'Manual import of the saved list page (judges-telangana takes html)'),
+  ('src_judges_tripura', 'judges-tripura', 'https://thc.nic.in', 'High Court of Tripura', NULL,
+   'Chief Justice and Judges, High Court of Tripura.', 'unknown', 'Manual import of a bench JSON typed from the official list (judges-tripura takes json)'),
+  ('src_judges_uttarakhand', 'judges-uttarakhand', 'https://highcourtofuttarakhand.gov.in/whos-who/', 'High Court of Uttarakhand', NULL,
+   'Chief Justice and Judges, High Court of Uttarakhand.', 'unknown', 'Manual import of the saved list page (judges-uttarakhand takes html)')
 ON CONFLICT ("name") DO UPDATE SET
   "url" = EXCLUDED."url", "publisher" = EXCLUDED."publisher", "urlPattern" = EXCLUDED."urlPattern",
   "attributionText" = EXCLUDED."attributionText", "permissionStatus" = EXCLUDED."permissionStatus", "fallback" = EXCLUDED."fallback";

@@ -1,0 +1,11 @@
+{
+  "court": "manipur",
+  "courtName": "High Court of Manipur",
+  "url": "https://hcmimphal.nic.in/judges.html",
+  "publisher": "High Court of Manipur",
+  "row": "tr:has(> td.judges-tbl-col p strong)",
+  "name": "p[align=center]",
+  "cj": "p[align=center]",
+  "courtRe": "High Court of Manipur|Manipur High Court",
+  "expect": [2, 6]
+}
