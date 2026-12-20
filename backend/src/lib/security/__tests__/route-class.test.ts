@@ -14,6 +14,7 @@ describe("classifyRoute", () => {
     ["/api/reports/:token",       "api",    200],
     ["/api/assistant",            "ai",     10],
     ["/api/search?q=x",           "search", 60],
+    ["/api/places/lookup",        "search", 60], // Story 12.1
     ["/api/admin/queues",         "admin",  300],
     ["/api/moderation/flag",      "write",  20],
     ["/api/moderation/queue",     "api",    200],

@@ -12,6 +12,10 @@ import { indexRepresentatives } from "@/lib/search/indexers/representatives.inde
 import { indexElections } from "@/lib/search/indexers/elections.indexer";
 import { lenientJson, INVALID_JSON } from "@/lib/http/lenient-json";
 import type { SearchDomain, SearchMode } from "@/lib/search/types";
+import { requireCoveragePublic } from "@/lib/auth/guard";
+import { searchPeople } from "@/lib/data/name-search";
+import { NameQuery } from "@/routes/places";
+import type { PeopleSearchResult } from "@/types/people-search";
 
 const ALL_DOMAINS: SearchDomain[] = ["constitution", "representative", "institution", "election"];
 const VALID_DOMAINS = new Set<SearchDomain>(ALL_DOMAINS);
@@ -31,6 +35,15 @@ const SearchQuery = z.object({
   category: z.string().max(100).optional(),
   branch:   z.string().max(100).optional(),
   year:     z.coerce.number().int().optional(),
+  // Story 12.1: type=people searches Persons in Postgres (no Elasticsearch), with the strict D26 rules.
+  type:     z.enum(["people"]).optional(),
+  offset:   z.coerce.number().int().min(0).optional(),
+}).superRefine((v, ctx) => {
+  if (v.type !== "people") return;
+  for (const [key, rule] of Object.entries(NameQuery)) {
+    const r = rule.safeParse(v[key as keyof typeof NameQuery]);
+    if (!r.success) r.error.issues.forEach((i) => ctx.addIssue({ ...i, path: [key, ...i.path] }));
+  }
 });
 
 /**
@@ -58,6 +71,13 @@ export const searchRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get("/search", { schema: { querystring: SearchQuery } }, async (req, reply) => {
     const sp = req.query;
+    if (sp.type === "people") {
+      // People are coverage data: hidden from non-ADMINs while COVERAGE_PUBLIC is off (Story 8.14).
+      await requireCoveragePublic(req, reply);
+      if (reply.sent) return reply;
+      const { q, limit, offset } = z.object(NameQuery).parse({ q: sp.q, limit: sp.limit, offset: sp.offset });
+      return { type: "people", ...(await searchPeople(q, limit, offset)) } satisfies PeopleSearchResult;
+    }
     const q  = (sp.q ?? "").trim();
     if (!q) return { hits: [], total: 0, took: 0, query: "" };
 

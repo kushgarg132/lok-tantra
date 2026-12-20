@@ -11,7 +11,7 @@ export function classifyRoute(pathname: string): RouteClass {
   if (AUTH_CREDENTIAL_ROUTES.test(pathname))     return { cls: "auth",   limit: 15  };
   if (REPORT_ROUTE.test(pathname))                return { cls: "report", limit: 5   };
   if (pathname.startsWith("/api/assistant"))       return { cls: "ai",     limit: 10  };
-  if (pathname.startsWith("/api/search"))          return { cls: "search", limit: 60  };
+  if (pathname.startsWith("/api/search") || pathname.startsWith("/api/places/lookup")) return { cls: "search", limit: 60 };
   if (pathname.startsWith("/api/admin"))           return { cls: "admin",  limit: 300 };
   if (pathname.startsWith("/api/moderation/flag")) return { cls: "write",  limit: 20  };
   if (pathname.startsWith("/api"))                 return { cls: "api",    limit: 200 };

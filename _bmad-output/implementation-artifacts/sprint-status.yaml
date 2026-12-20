@@ -175,8 +175,8 @@ development_status:
   11-6-district-page: backlog
   epic-11-retrospective: optional
 
-  epic-12: backlog
-  12-1-search-people-and-places: backlog
+  epic-12: in-progress
+  12-1-search-people-and-places: review  # AC 1 (GIN trigram) waits on pg_trgm; search runs in Postgres without it
   12-2-ask-router-and-the-office-holder-intent: backlog
   12-3-more-intents-my-representatives-person-place: backlog
   12-4-output-checker: backlog

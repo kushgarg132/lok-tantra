@@ -46,8 +46,17 @@ const fake = vi.hoisted(() => {
       count: async (a: Args = {}) => t().filter((r) => ok(r, a.where)).length,
     };
   };
+  // Name search (Story 12.1) ranks in SQL: every row of the searched table comes back, hidden ones too, so the reader's
+  // own suppression pass is what the test sees.
+  const queryRaw = async (_: TemplateStringsArray, ...values: unknown[]) => {
+    const sql = values.map((v) => (v as { sql?: string } | null)?.sql ?? "").join(" ");
+    const table = sql.includes('"PersonAlias"') ? "person" : sql.includes('"JurisdictionAlias"') ? "jurisdiction" : null;
+    const all = table ? rows[table] ?? [] : [];
+    return all.map((r) => ({ id: r.id, matched: r.name, total: all.length }));
+  };
   const prisma = new Proxy({} as Record<string, unknown>, {
-    get: (_, name: string) => name === "$transaction" ? (ops: Promise<unknown>[]) => Promise.all(ops) : model(name),
+    get: (_, name: string) => name === "$transaction" ? (ops: Promise<unknown>[]) => Promise.all(ops)
+      : name === "$queryRaw" ? queryRaw : model(name),
   });
   return { rows, prisma };
 });
@@ -69,6 +78,7 @@ import * as elections from "../elections";
 import * as institutions from "../institutions";
 import * as judiciary from "../judiciary";
 import * as jurisdiction from "../jurisdiction";
+import * as nameSearch from "../name-search";
 import * as office from "../office";
 import * as parties from "../parties";
 import * as person_ from "../person";
@@ -244,6 +254,8 @@ const FACT_READERS: Record<string, Check> = {
   "timeline.listTimelineEvents": { visible: [() => timeline.listTimelineEvents(undefined, 10, 0)] },
   "timeline.getTimelineViewEvents": { visible: [() => timeline.getTimelineViewEvents()] },
   "acts.getActsView": { visible: [() => acts.getActsView(10, 0)] },
+  "name-search.searchPeople": { visible: [() => nameSearch.searchPeople("Visible", 10, 0)] }, // Story 12.1
+  "name-search.lookupPlaces": { visible: [() => nameSearch.lookupPlaces("Visible", 10, 0)] },
 };
 const EDITORIAL = "editorial explainer written by the project (not a Fact, Open Question 1)";
 const NOT_FACT: Record<string, string> = {
@@ -261,6 +273,7 @@ const NOT_FACT: Record<string, string> = {
   "tenure-rules.resolveOfficeState": "pure date rule", "tenure.resolvePersonActiveTenure": "pure (re-export of tenure-rules)",
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
   "person.personSlug": "pure: a URL from an id and a name",
+  "name-search.foldName": "pure: string fold (Story 12.1)", "name-search.skeleton": "pure: string fold (Story 12.1)",
   "derived.retirementDate": "pure: date arithmetic (Story 9.8)", "derived.RETIREMENT_AGE": "constant (Story 9.8)", "derived.retirementAgeOf": "pure: a table lookup (Story 9.9)",
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
   "jurisdiction.closeJurisdiction": "a write, not a reader",
@@ -417,7 +430,8 @@ describe("routes", () => {
     "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
     "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",
     "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person",
-    "/api/coverage"]; // Story 13.1
+    "/api/coverage", // Story 13.1
+    "/api/search?type=people&q=Visible", "/api/places/lookup?q=Visible"]; // Story 12.1
   it.each([...views, ...API])("GET %s leaves out hidden Facts", async (url) => {
     const res = await app.inject({ method: "GET", url, headers: { cookie: await sessionCookie("ADMIN") } });
     expect(res.statusCode, res.body).toBe(200);
