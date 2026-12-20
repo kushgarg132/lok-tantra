@@ -16,7 +16,8 @@ const person = z.union([
   z.object({ personId: z.string().min(1).max(64) }).strict(),
 ]);
 const entry = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("addTenure"), office, person, startDate: day, startDateApproximate: z.boolean().optional(), endDate: day.optional() }).strict(),
+  z.object({ op: z.literal("addTenure"), office, person, startDate: day, startDateApproximate: z.boolean().optional(), endDate: day.optional(),
+    department: z.string().trim().min(1).max(200).optional() }).strict(), // Story 9.7: a Union Secretary's department, stored as a Portfolio
   z.object({ op: z.literal("endTenure"), office, person, endDate: day }).strict(),
   z.object({ op: z.literal("addVacancy"), office, startsOn: day }).strict(),
   z.object({ op: z.literal("endVacancy"), office, endsOn: day }).strict(),
@@ -48,6 +49,10 @@ export const handEntry: SourceAdapter = {
       endDate: z.string().nullable(), startDateApproximate: z.boolean(), label: z.string(),
     }).strict()),
     proposalSchema("tenure", "close", z.object({ endDate: z.string(), label: z.string() }).strict()),
+    proposalSchema("portfolio", "create", z.object({
+      label: z.string(), personId: z.string().optional(), personRef: z.object({ system: z.literal("wikidata"), value: z.string() }).strict().optional(),
+      positionId: z.string(), ministry: z.string(), startDate: z.string(), startDateApproximate: z.boolean(),
+    }).strict()),
     proposalSchema("vacancy", "create", z.object({ positionId: z.string(), startsOn: z.string(), label: z.string() }).strict()),
     proposalSchema("vacancy", "close", z.object({ endsOn: z.string(), label: z.string() }).strict()),
   ]),
@@ -95,8 +100,16 @@ export const handEntry: SourceAdapter = {
         }
         out.push({ ...base, entityType: "tenure", op: "create", matchKey: `${SYSTEM}:${e.office}:${who(e.person)}:${e.startDate}`, after: {
           ...ref, positionId: o.id, startDate: e.startDate, endDate: e.endDate ?? null, startDateApproximate: e.startDateApproximate ?? false,
-          label: `${name}, ${o.title}, from ${e.startDate}`,
+          label: `${name}, ${o.title}${e.department ? `, ${e.department}` : ""}, from ${e.startDate}`,
         } });
+        if (e.department) {
+          // A Portfolio needs an open Tenure: a past term's department stays in the label only.
+          if (e.endDate) throw new ImportInvalid(`hand-entry: entries.${i}.department: only for an open term (no endDate)`);
+          out.push({ ...base, entityType: "portfolio", op: "create", matchKey: `${SYSTEM}:pf:${e.office}:${who(e.person)}:${e.department}`, after: {
+            label: `${name}: ${e.department}`, ...("wikidata" in e.person ? { personRef: { system: "wikidata" as const, value: e.person.wikidata } } : { personId: e.person.personId }),
+            positionId: o.id, ministry: e.department, startDate: e.startDate, startDateApproximate: e.startDateApproximate ?? false,
+          } });
+        }
       } else if (e.op === "endTenure") {
         const personId = "wikidata" in e.person ? qidToPerson.get(e.person.wikidata) : e.person.personId;
         const open = personId ? await prisma.tenure.findMany({ where: { positionId: o.id, personId, endDate: null }, select: { id: true } }) : [];

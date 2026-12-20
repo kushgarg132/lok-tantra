@@ -79,6 +79,17 @@ describe("hand-entry", () => {
     expect(fake.current.rows("vacancy")[0]).toMatchObject({ endsOn: day("2026-12-01"), sourceUrl: "https://sansad.in/ls" });
   });
 
+  it("Story 9.7: a Union Secretary's department is stored as a Portfolio on the new Tenure, and named in the label", async () => {
+    fake.current.rows("position").push({ ...position("pos-secy", "union.secretary", "Secretary to the Government of India"), multiHolder: true });
+    const r = await run({ entries: [{ op: "addTenure", office: "union.secretary", person: { personId: "p-azad" }, startDate: "2026-01-05", department: "Department of Expenditure" }] });
+    expect(r.counts).toMatchObject({ applied: 2, review: 0 });
+    const [t] = fake.current.rows("tenure");
+    expect(fake.current.rows("portfolio")).toEqual([expect.objectContaining({ tenureId: t.id, ministry: "Department of Expenditure", startDate: day("2026-01-05"), endDate: null })]);
+    expect((fake.current.rows("changeProposal").find((p) => p.entityType === "tenure")!.after as { label: string }).label).toBe("Ghulam Nabi Azad, Secretary to the Government of India, Department of Expenditure, from 2026-01-05");
+    const past = await checkUpload({ adapter: "hand-entry", file: Buffer.from(JSON.stringify({ entries: [{ op: "addTenure", office: "union.secretary", person: { personId: "p-azad" }, startDate: "2020-01-01", endDate: "2022-01-01", department: "X" }] })), fileName: "e.json", declaredMime: "application/json", url: PIB }, [handEntry]).catch((e) => e);
+    expect(String(past?.message ?? JSON.stringify(past))).toMatch(/department: only for an open term/);
+  });
+
   it("a second open holder of a one-holder Office goes to review (overlap)", async () => {
     seed({ tenure: [{ id: "t-azad", personId: "p-azad", positionId: "pos-loo-rs", startDate: day("2014-06-08"), endDate: null, startDateApproximate: false, mechanism: null }] });
     const r = await run({ entries: [{ op: "addTenure", office: "parliament.rajya-sabha-leader-of-opposition", person: { personId: "p-azad" }, startDate: "2021-02-16" }] });
