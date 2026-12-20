@@ -17,7 +17,7 @@ const provenance = { source: { id: "s", publisher: "Lok Sabha Secretariat", url:
 
 describe("ReportError on Fact blocks", () => {
   it("/p: the header, each Office, the Lok Sabhas, each party spell and each activity block", () => {
-    const tenure: PersonView["tenures"][number] = { id: "t1", title: "Member of Lok Sabha, Wayanad (Kerala)", institution: "Lok Sabha", layer: "PARLIAMENT", party: "Party A", termNo: 18,
+    const tenure: PersonView["tenures"][number] = { id: "t1", positionId: "pos-1", title: "Member of Lok Sabha, Wayanad (Kerala)", institution: "Lok Sabha", layer: "PARLIAMENT", party: "Party A", termNo: 18,
       startDate: "2024-06-04", startDateApproximate: false, retiresOn: null, retirementAge: null, endDate: null, stale: false, provenance };
     const html = renderToStaticMarkup(<PersonTemplate person={{
       id: "p1", slug: "p1-asha-verma", name: { value: "Asha Verma", provenance }, aliases: [], dateOfBirth: null, photo: null, rank: "PARLIAMENT",
