@@ -8,7 +8,7 @@ vi.mock("@/lib/search/drop", () => ({ dropSearchDocs: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
 import {
-  factRefError, fileReport, hashToken, reportRunId, reportStatus, MAX_OPEN_PER_FACT, MAX_REPORTS_PER_DAY, ReportCapReached, ReportFactNotFound, ReportsPaused,
+  factRefError, fileReport, reportCountsByParty, hashToken, reportRunId, reportStatus, MAX_OPEN_PER_FACT, MAX_REPORTS_PER_DAY, ReportCapReached, ReportFactNotFound, ReportsPaused,
 } from "../report";
 import { approve, openReviewCount, pickCandidate, reject, undoProposal } from "../review";
 import { ReviewInvalid, ReviewRejected } from "../review-errors";
@@ -131,5 +131,32 @@ describe("Review Queue on an error report", () => {
   });
   it("does not count toward the expansion pause", async () => {
     expect(await openReviewCount()).toBe(0);
+  });
+});
+
+describe("reportCountsByParty (Story 13.6)", () => {
+  beforeEach(() => {
+    fake.current = fakePrisma({
+      politicalParty: [{ id: "pp1", name: "Party One" }, { id: "pp2", name: "Party Two" }],
+      person: [
+        { id: "p1", name: "A", partyId: "pp1" }, { id: "p2", name: "B", partyId: "pp1" }, { id: "p3", name: "C", partyId: "pp2" }, { id: "p4", name: "D", partyId: null },
+      ],
+      tenure: [{ id: "t1", personId: "p3", positionId: "x", startDate: NOW }],
+      activityRecord: [{ id: "a1", personId: "p2" }],
+      changeProposal: [
+        ["Person", "p1"], ["Person", "p1"], ["ActivityRecord", "a1"], ["Tenure", "t1"], ["Person", "p4"], ["Bill", "b1"], ["Person", "gone"],
+      ].map(([entityType, entityId], i) => ({ id: `c${i}`, kind: "error_report", status: "NEEDS_REVIEW", entityType, entityId }))
+        .concat([
+          { id: "closed", kind: "error_report", status: "REJECTED", entityType: "Person", entityId: "p3" },
+          { id: "feed", kind: "source", status: "NEEDS_REVIEW", entityType: "person", entityId: "p3" },
+        ]),
+    } as never);
+  });
+
+  it("groups open reports by the reported Person's party, through a Tenure or an ActivityRecord too", async () => {
+    expect(await reportCountsByParty()).toEqual({
+      data: [{ party: "Party One", open: 3 }, { party: "Party Two", open: 1 }, { party: null, open: 1 }],
+      notAboutPerson: 2, total: 7,
+    });
   });
 });

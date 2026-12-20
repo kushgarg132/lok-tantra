@@ -145,6 +145,8 @@ For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman af
 ] }
 ```
 
+**One breaking change, no file** (Story 13.6): the "Hand entry" form at the top of `/admin/imports` takes one entry (change, Office key, person, date, Source URL) and sends it as a one-entry file of this format with the key `hand-<epoch ms>`. For several entries of one document, a past term's `endDate`, `startDateApproximate` or a `department`, upload a file. Every hand-entry proposal, from the form or a file, is stored with `ChangeProposal.kind = "hand_entry"` (feed proposals are `source`).
+
 - `office` is the Office's catalogue key (Story 9.1, `backend/prisma/data/office-catalogue.json`).
 - `person` is `{ "wikidata": QID, "name": ... }` or `{ "personId": ... }` for a stored person without a QID.
   - A QID nobody has yet creates the person through the usual matching: a namesake goes to review.

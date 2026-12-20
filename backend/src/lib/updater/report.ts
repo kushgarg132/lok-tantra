@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { parseFactRef, SuppressionInvalid } from "@/lib/data/suppression-admin";
+import type { ReportCounts } from "@/types/updater";
 
 // Error reports (Story 13.4, D19, CV-FR-19): a reader's report on one Fact becomes a held ChangeProposal
 // (kind "error_report") in the Review Queue. No email or IP is stored; the status token is returned once, kept hashed.
@@ -82,4 +83,36 @@ export async function reportStatus(token: string) {
   });
   if (!p || p.kind !== "error_report") return null;
   return { ref: p.matchKey, status: STATUS[p.status] ?? "open", createdAt: p.createdAt.toISOString() };
+}
+
+/** Open error reports by the reported Person's current party (Story 13.6, D19): a burst on one party is a campaign signal. */
+export async function reportCountsByParty(): Promise<ReportCounts> {
+  // shortcut: reads every open report (at most 500 a day are filed); move to SQL GROUP BY if the open queue grows past ~10k.
+  const open = await prisma.changeProposal.findMany({ where: { kind: "error_report", status: "NEEDS_REVIEW" }, select: { entityType: true, entityId: true } });
+  const ids = (t: string) => Array.from(new Set(open.filter((r) => r.entityType === t && r.entityId).map((r) => r.entityId!)));
+  // The Fact entities that name one Person (FACT_ENTITIES): the Person itself, a Tenure, an ActivityRecord.
+  const [tenures, activity] = await Promise.all([
+    prisma.tenure.findMany({ where: { id: { in: ids("Tenure") } }, select: { id: true, personId: true } }),
+    prisma.activityRecord.findMany({ where: { id: { in: ids("ActivityRecord") } }, select: { id: true, personId: true } }),
+  ]);
+  const via = new Map([...tenures, ...activity].map((r) => [r.id, r.personId]));
+  const personOf = (r: { entityType: string; entityId: string | null }) => (r.entityType === "Person" ? r.entityId : r.entityId ? via.get(r.entityId) : undefined) ?? null;
+  const personIds = Array.from(new Set(open.map(personOf).filter((x): x is string => !!x)));
+  const people = await prisma.person.findMany({ where: { id: { in: personIds } }, select: { id: true, partyId: true } });
+  const partyIds = Array.from(new Set(people.map((p) => p.partyId).filter((x): x is string => !!x)));
+  const parties = await prisma.politicalParty.findMany({ where: { id: { in: partyIds } }, select: { id: true, name: true } });
+  const partyName = new Map(parties.map((p) => [p.id, p.name]));
+  const partyOf = new Map(people.map((p) => [p.id, p.partyId ? partyName.get(p.partyId) ?? null : null]));
+
+  const counts = new Map<string | null, number>();
+  let notAboutPerson = 0;
+  for (const r of open) {
+    const pid = personOf(r);
+    if (!pid || !partyOf.has(pid)) { notAboutPerson++; continue; } // a Fact not about a Person, or a Person since deleted
+    const party = partyOf.get(pid)!;
+    counts.set(party, (counts.get(party) ?? 0) + 1);
+  }
+  const data = Array.from(counts, ([party, n]) => ({ party, open: n }))
+    .sort((a, b) => b.open - a.open || (a.party === null ? 1 : b.party === null ? -1 : a.party.localeCompare(b.party))); // no party last
+  return { data, notAboutPerson, total: open.length };
 }

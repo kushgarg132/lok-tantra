@@ -409,6 +409,10 @@ Story 8.10. ADMIN only; POSTs need a JSON content type (else 415). Each POST wri
 - `GET /runs` rows carry `groups`: `{ entityType, op, reviewGroup, open, batch }`, with `batch.state` `checking`, `passed` or `blocked` and the sampled proposals still `pending`.
 - `POST /runs/:runId/approve` no longer applies changes: it accepts a run whose changes are all handled, else 422.
 
+### `GET /api/admin/updates/report-counts`
+
+Story 13.6 (D19). ADMIN only. Open error reports (`kind: error_report`, `NEEDS_REVIEW`) grouped by the reported Person's current party: `{ data: [{ party, open }], notAboutPerson, total }`, most reports first, `party: null` (no party recorded) last. A report on a Person, a Tenure or an ActivityRecord counts for that Person; reports on other Facts, or on a Person since deleted, count in `notAboutPerson`.
+
 ### `GET /api/admin/coverage`
 
 Coverage (Story 8.9): Offices with a sourced current holder ÷ (Offices − vacant Offices). ADMIN only.
