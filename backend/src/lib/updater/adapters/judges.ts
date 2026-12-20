@@ -112,7 +112,7 @@ export function proseDates(c: CourtConfig, text: string): { dob?: string; start?
     ? Array.from(t.matchAll(new RegExp(`\\b(?:${lead})\\b[^.]{0,60}?(?:${c.courtRe}).{0,120}?(${DATE})`, "gi"))).flatMap((m) => parseDay(m[1]) ?? []).sort()[0]
     : undefined);
   const dob = born ? parseDay(born[1]) ?? undefined : undefined;
-  const start = earliest("Judge|Transferred"), cjStart = earliest("Chief Justice");
+  const start = earliest("Judge|Transferred"), cjStart = earliest("(?<!Acting\\s)Chief Justice"); // an Acting term is not the start as Chief Justice
   return { ...(dob ? { dob } : {}), ...(start ? { start } : {}), ...(cjStart ? { cjStart } : {}) };
 }
 
@@ -157,17 +157,17 @@ function checkBench(c: CourtConfig, rows: JudgeRow[]): Bench {
 
 const importSchema = z.object({
   court: z.string(),
-  judges: z.array(z.object({ name: z.string().min(1).max(200), cj: z.boolean().optional(), appointedOn: DAY.optional(), dateOfBirth: DAY.optional() }).strict()).min(1),
+  judges: z.array(z.object({ name: z.string().min(1).max(200), cj: z.boolean().optional(), appointedOn: DAY.optional(), cjSince: DAY.optional(), dateOfBirth: DAY.optional() }).strict()).min(1),
 }).strict();
 
-/** A typed bench (manual courts): `{ court, judges: [{ name, cj?, appointedOn?, dateOfBirth? }] }`. */
+/** A typed bench (manual courts): `{ court, judges: [{ name, cj?, appointedOn?, cjSince?, dateOfBirth? }] }`; appointedOn = to this court as a judge, cjSince = as its Chief Justice. */
 export function parseBenchJson(c: CourtConfig, body: string): Bench {
   let raw: unknown;
   try { raw = JSON.parse(body); } catch { throw new Error(`judges-${c.court}: not JSON`); }
   const r = importSchema.safeParse(raw);
   if (!r.success) { const i = r.error.issues[0]; throw new Error(`judges-${c.court}: ${i.path.join(".")}: ${i.message}`); }
   if (r.data.court !== c.court) throw new Error(`judges-${c.court}: a bench of another court (${r.data.court})`);
-  return checkBench(c, r.data.judges.map((j) => ({ name: judgeName(j.name), cj: !!j.cj, ...(j.dateOfBirth ? { dob: j.dateOfBirth } : {}), ...(j.appointedOn ? { start: j.appointedOn } : {}) })));
+  return checkBench(c, r.data.judges.map((j) => ({ name: judgeName(j.name), cj: !!j.cj, ...(j.dateOfBirth ? { dob: j.dateOfBirth } : {}), ...(j.appointedOn ? { start: j.appointedOn } : {}), ...(j.cj && j.cjSince ? { cjStart: j.cjSince } : {}) })));
 }
 
 export const systemOf = (court: string) => `hc-${court}`;
@@ -181,7 +181,7 @@ async function stored(c: CourtConfig, id: string) {
   if (!pos.judges || !pos.cj) throw new ImportInvalid(`${id}: Office ${keys.judges} or ${keys.cj} missing: run prisma/seed-offices.ts first`);
   const [mapped, open, waiting, rejected, source] = await Promise.all([
     prisma.externalId.findMany({ where: { system: systemOf(c.court), entityType: "person" }, select: { value: true, entityId: true } }),
-    prisma.tenure.findMany({ where: { positionId: { in: [pos.judges, pos.cj] }, endDate: null }, select: { id: true, personId: true, positionId: true } }),
+    prisma.tenure.findMany({ where: { positionId: { in: [pos.judges, pos.cj] }, endDate: null }, select: { id: true, personId: true, positionId: true, startDate: true } }),
     prisma.changeProposal.findMany({ where: { source: id, status: "NEEDS_REVIEW", entityType: "tenure", op: { in: ["create", "close"] } }, select: { matchKey: true, op: true, after: true } }),
     prisma.changeProposal.findMany({ where: { source: id, status: "REJECTED", entityType: "person" }, select: { matchKey: true } }),
     prisma.source.findUnique({ where: { name: id }, select: { id: true } }),
@@ -232,7 +232,7 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
 
   async function withStored(bench: Bench): Promise<string> {
     const db = await stored(c, id);
-    bench.stored = [...Array.from(db.mapped, ([v, p]) => `map:${v}:${p}:${db.dobOf.get(p) ?? ""}`), ...db.open.map((t) => `tenure:${t.id}`),
+    bench.stored = [...Array.from(db.mapped, ([v, p]) => `map:${v}:${p}:${db.dobOf.get(p) ? "dob" : ""}`), ...db.open.map((t) => `tenure:${t.id}`),
       ...Array.from(db.rejected, (k) => `rejected:${k}`)].sort();
     return JSON.stringify(bench);
   }
@@ -258,7 +258,8 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
       .filter((w) => w.personId || !db.rejected.has(mk("person", w)));
     const twice = wants.find((w) => w.personId && wants.some((x) => x !== w && x.personId === w.personId));
     if (twice) throw new ImportInvalid(`${id}: two judges resolve to one person (${twice.r.name}): fix the mapping first`);
-    const unresolved = wants.some((w) => !w.personId);
+    // A row whose person create was rejected still blocks closes: it may be a stored judge under another spelling.
+    const unresolved = bench.rows.some((r) => !resolve(r));
     const resolved = new Set(wants.flatMap((w) => (w.personId ? [w.personId] : [])));
     const whoOf = (w: Want) => (w.personId ? { personId: w.personId } : { personRef: { system: systemOf(c.court), value: w.key } });
 
@@ -296,14 +297,17 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
     // The Chief Justice Office: only from a Chief Justice row (an Acting one leaves it as it is).
     const cj = wants.find((w) => w.r.cj);
     const cjOpen = db.open.filter((t) => t.positionId === db.pos.cj);
-    if (cj && !(cj.personId && cjOpen.some((t) => t.personId === cj.personId))) {
+    if (cj) {
       const matchKey = mk("cj", cj);
-      const since = cj.r.cjStart ?? db.waiting.get(matchKey) ?? start(cj, mk("tenure", cj));
-      if (cj.personId) for (const t of cjOpen) out.closes.push({ entityType: "tenure", op: "close", matchKey: `${id}:cj-end:${t.id}`, entityId: t.id, sourceUrl: src, group,
+      const mine = cj.personId ? cjOpen.find((t) => t.personId === cj.personId) : undefined;
+      // Without a Chief Justice date the judge date stands in, marked approximate.
+      const since = cj.r.cjStart ?? (mine ? ymd(mine.startDate) : db.waiting.get(matchKey) ?? start(cj, mk("tenure", cj)));
+      // Closes wait until the new Chief Justice resolves (also when their own Tenure is already stored).
+      if (cj.personId) for (const t of cjOpen.filter((t) => t.personId !== cj.personId)) out.closes.push({ entityType: "tenure", op: "close", matchKey: `${id}:cj-end:${t.id}`, entityId: t.id, sourceUrl: src, group,
         after: { label: `${t.name}: Chief Justice until ${cj.r.name}`, endDate: since } });
-      out.creates.push({ entityType: "tenure", op: "create", matchKey, sourceUrl: src, group, after: {
+      if (!mine) out.creates.push({ entityType: "tenure", op: "create", matchKey, sourceUrl: src, group, after: {
         label: `${cj.r.name}, Chief Justice, ${c.courtName}`, ...whoOf(cj), positionId: db.pos.cj, mechanism: "appointed",
-        startDate: since, startDateApproximate: !(cj.r.cjStart ?? own(cj)), endDate: null } });
+        startDate: since, startDateApproximate: !cj.r.cjStart, endDate: null } });
     }
     return [...out.persons, ...out.closes, ...out.creates];
   }

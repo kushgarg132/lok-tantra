@@ -64,6 +64,17 @@ Implements: CV-FR-6 (HC); M6.
 - First runs: every item held for review as designed (new people, `reviewNewIds`): Meghalaya 9, Delhi 96, Andhra Pradesh 59, J&K 27, Manipur 7, Uttarakhand 14, Allahabad 194 (406 in all). Rajasthan failed: its robots.txt timed out (it answered a redirect during the spike), which `httpGet` reads as "disallow all"; left on the weekly schedule.
 - Owner next: approve the new judges in the Review Queue (the next weekly run, or `source-job.ts run judges-<court>`, then applies their Tenures); type the manual courts; save Telangana's list page and import it.
 
+## Review Findings (2026-12-20, read-only reviewer on 1bded3d..47251af)
+
+- [x] [High] A rejected person create dropped its row before the close guard, so a stored judge under another spelling could be closed while still listed. Fixed: `unresolved` is computed over every listed row (test).
+- [x] [High] An old Chief Justice stayed open when the new one only resolved on a later run (the block was skipped once the new CJ's Tenure was in). Fixed: closes for every other open CJ Tenure whenever the CJ row resolves, ending on the new CJ's start (test).
+- [x] [Med] `cjStart` could take an Acting Chief Justice date. Fixed: `(?<!Acting\s)Chief Justice` (test).
+- [x] [Med] A typed bench's `appointedOn` became the CJ start. Fixed: `cjSince` for the Chief Justice date; without one the CJ Tenure start is approximate (test; docs).
+- [x] [Med] The stored fingerprint embedded mapped persons' dates of birth. Fixed: only whether one is set.
+- [ ] [Low, deferred] `born`/start prose is read from the whole profile page, not its biography block: no sidebar on the pilot profiles carries such sentences; scope it if a court's page does.
+- [ ] [Low, by design] A judge who exists as a Person from another source is proposed as a new person: `reviewNewIds` puts every one in review (on 2026-12-20 the one name clash, Navin Chawla, was a namesake: the former CEC).
+- [ ] [Low, by design] The `cj` walk-up can tag later rows on a layout change: `checkBench` fails the run loudly ("more than one Chief Justice").
+
 ## Dev Agent Record
 
 ### Agent Model Used

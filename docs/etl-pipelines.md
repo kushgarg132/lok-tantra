@@ -288,12 +288,12 @@ One engine (`adapters/judges.ts`), one JSON config per court in `adapters/judges
 
 ```json
 { "court": "madras", "judges": [
-  { "name": "Hon'ble Mr. Justice A. B. Rao", "cj": true, "appointedOn": "2024-01-02", "dateOfBirth": "1965-05-06" },
+  { "name": "Hon'ble Mr. Justice A. B. Rao", "cj": true, "appointedOn": "2019-01-02", "cjSince": "2024-01-02", "dateOfBirth": "1965-05-06" },
   { "name": "Justice C. D. Singh" }
 ] }
 ```
 
-`appointedOn` is the date of appointment to this court, `dateOfBirth` only when the official page gives it; titles ("Hon'ble", "Justice", "Sri") are stripped. After approving the new people, upload the same file again so their Tenures apply. A scraped court also takes its saved list page (html) as an import; profiles are not followed then, so dates come only from the list.
+`appointedOn` is the date of appointment to this court as a judge, `cjSince` (Chief Justice row only) the date as its Chief Justice (without it the Chief Justice term starts on `appointedOn`, marked approximate), `dateOfBirth` only when the official page gives it; titles ("Hon'ble", "Justice", "Sri") are stripped. After approving the new people, upload the same file again so their Tenures apply. A scraped court also takes its saved list page (html) as an import; profiles are not followed then, so dates come only from the list.
 
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 

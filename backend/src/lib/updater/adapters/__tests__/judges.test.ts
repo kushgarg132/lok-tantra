@@ -115,7 +115,7 @@ describe("readBench (pilot pages saved 2026-12-20)", () => {
     // J&K: dates in a modal on the same page; an Acting Chief Justice term in the past is not a Chief Justice.
     expect((await read("jammu-kashmir-ladakh")).rows).toEqual([
       { name: "Pushpendra Singh Bhati", cj: true, dob: "1970-09-21", cjStart: "2026-09-05" },
-      { name: "Sanjeev Kumar", cj: false, dob: "1966-04-08", cjStart: "2025-10-19" },
+      { name: "Sanjeev Kumar", cj: false, dob: "1966-04-08" }, // his Acting Chief Justice date is not read
       { name: "Sindhu Sharma", cj: false, start: "2017-02-21" },
     ]);
     // Manipur: a commented-out older date is not read.
@@ -199,6 +199,42 @@ describe("judges runs", () => {
     expect(rows("person").find((p) => p.id === "p-a")!.dateOfBirth).toEqual(d("1965-11-05"));
     // The fill is proposed (the run guard holds updates while the court has no stored Tenures yet).
     expect(rows("changeProposal").filter((p) => p.op === "update").map((p) => [p.entityId, p.after])).toEqual([["p-b", { dateOfBirth: "1968-03-26" }]]);
+  });
+});
+
+describe("review fixes (9.9 code review)", () => {
+  const run = (court: string, rows: object[]) => runAdapter({ ...adapter(court), fetch: async () => [{ key: "bench", url: "u", contentType: "application/json", body: JSON.stringify({ court, rows, stored: [String(Math.random())] }) }] }, { now: TODAY });
+  const tenure = (id: string, personId: string, positionId: string, start: string) => ({ id, personId, positionId, startDate: d(start), endDate: null, startDateApproximate: false, mechanism: "appointed" });
+
+  it("a rejected person create still blocks closes: that row may be a stored judge under another spelling", async () => {
+    seed("meghalaya", { person: [person("p-ak", "Ajay Kumar")], tenure: [tenure("t-ak", "p-ak", "pos-j", "2015-01-01")],
+      changeProposal: [{ id: "rej", source: "judges-meghalaya", status: "REJECTED", entityType: "person", op: "create", matchKey: "judges-meghalaya:person:ajaykr", after: {} }] });
+    await run("meghalaya", [{ name: "Ajay Kr.", cj: false }]);
+    expect(rows("changeProposal").filter((p) => p.op === "close")).toEqual([]);
+  });
+
+  it("the old Chief Justice is closed once the new one resolves, also when the new one's Tenure is already in", async () => {
+    seed("meghalaya", { person: [person("p-old", "Old Cj"), person("p-gr", "Gita Rao")],
+      externalId: [{ id: "x", entityType: "person", entityId: "p-gr", system: "hc-meghalaya", value: "gitarao" }],
+      tenure: [tenure("t-old", "p-old", "pos-cj", "2020-01-01"), tenure("t-gr", "p-gr", "pos-cj", "2026-05-01"), tenure("t-grj", "p-gr", "pos-j", "2026-05-01")] });
+    await run("meghalaya", [{ name: "Gita Rao", cj: true }]);
+    const closes = rows("changeProposal").filter((p) => p.op === "close");
+    expect(closes.map((p) => [p.entityId, (p.after as { endDate: string }).endDate])).toEqual([["t-old", "2026-05-01"]]);
+    expect(rows("changeProposal").filter((p) => p.op === "create" && p.entityType === "tenure")).toEqual([]);
+  });
+
+  it("an Acting Chief Justice date is not the start as Chief Justice", () => {
+    expect(proseDates(cfg("delhi"), "Acting Chief Justice of Delhi High Court on 01.02.2024. Appointed Chief Justice of Delhi High Court on 15.05.2024.").cjStart).toBe("2024-05-15");
+  });
+
+  it("a typed bench gives the Chief Justice date separately; without it the CJ Tenure start is approximate", async () => {
+    const c = configSchema.parse(COURT_CONFIGS.find((x) => x.court === "madras"));
+    expect(parseBenchJson(c, JSON.stringify({ court: "madras", judges: [{ name: "X Y", cj: true, appointedOn: "2015-01-01", cjSince: "2022-03-01" }] })).rows)
+      .toEqual([{ name: "X Y", cj: true, start: "2015-01-01", cjStart: "2022-03-01" }]);
+    seed("meghalaya", { person: [person("p-x", "X Y")], externalId: [{ id: "x", entityType: "person", entityId: "p-x", system: "hc-meghalaya", value: "xy" }] });
+    await run("meghalaya", [{ name: "X Y", cj: true, start: "2015-01-01" }]);
+    const cjc = rows("changeProposal").find((p) => p.op === "create" && (p.after as { positionId: string }).positionId === "pos-cj")!;
+    expect([(cjc.after as { startDate: string }).startDate, (cjc.after as { startDateApproximate: boolean }).startDateApproximate]).toEqual(["2015-01-01", true]);
   });
 });
 
