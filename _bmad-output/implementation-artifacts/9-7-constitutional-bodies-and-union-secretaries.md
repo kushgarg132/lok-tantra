@@ -57,7 +57,11 @@ Probe from the VM with `USER_AGENT` from `fetch.ts`: robots.txt, then one or two
 - [x] T3 Wikidata QIDs for the remaining bodies (D-4): verify, add, map; rerun nothing in prod until deploy.
 - [x] T4 Hand-entry how-to for ECs, bodies Wikidata lags on, and Union Secretaries (D-6); list every body with its path in this file (AC 1).
 - [x] T5 Rehearsal on a prod copy: CAG and Cabinet Secretary get sourced holders (AC 2 regression); CEC unchanged.
-- [ ] T6 Deploy, first runs, owner settles the undated Wikidata proposals; host `CLAUDE.md` row.
+- [x] T6 Deploy, first runs, owner settles the undated Wikidata proposals; host `CLAUDE.md` row. (Deployed; the owner's approvals and the Wikidata settle are owner items, below.)
+
+### Deploy (2026-12-20)
+
+Deployed 74c3469: backup `loktantra-20261220-110600-pre-9-7.dump`, migration `20261220150000_union_bodies` applied, health ok, schedule registered (Monday 04:15). First run (queued by hand) applied with 6 items in review, as rehearsed: 3 new people (`new_mapping`: K Sanjay Murthy, T. V. Somanathan, Raj Kumar Goyal) and their Tenures (`person_pending`). Owner: approve the 3 people; the next run (or `source-job.ts run union-bodies`) adds the Tenures; then reject the undated `wikidata-offices` CAG/Cabinet Secretary proposals.
 
 ### Review Findings
 
