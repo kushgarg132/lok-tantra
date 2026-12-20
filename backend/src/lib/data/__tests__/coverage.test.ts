@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const m = vi.hoisted(() => ({ suppressions: vi.fn(), positions: vi.fn(), institution: vi.fn() }));
+const m = vi.hoisted(() => ({
+  suppressions: vi.fn(), positions: vi.fn(), institution: vi.fn(), jurisdictions: vi.fn(), snapCreate: vi.fn(), snapFind: vi.fn(),
+}));
 vi.mock("@/lib/db", () => ({ prisma: {
   suppression: { findMany: m.suppressions }, position: { findMany: m.positions }, institution: { findUnique: m.institution },
+  jurisdiction: { findMany: m.jurisdictions }, coverageSnapshot: { create: m.snapCreate, findFirst: m.snapFind },
 } }));
 
-import { getCoverage } from "../coverage";
+import { getCoverage, getCoverageSnapshot, saveCoverageSnapshot } from "../coverage";
 
 const NOW = new Date("2026-12-17T10:00:00Z");
 const TODAY = new Date("2026-12-17T00:00:00Z");
@@ -133,5 +136,37 @@ describe("getCoverage", () => {
     m.institution.mockResolvedValue(null);
     expect(await getCoverage({ institution: "nope" }, NOW)).toBeNull();
     expect(m.positions).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("coverage snapshots (Story 13.1)", () => {
+  it("saveCoverageSnapshot writes the whole-country report taken at `now`", async () => {
+    m.positions.mockResolvedValue([pos({ tenures: [ten()] })]); m.suppressions.mockResolvedValue([]);
+    const r = await saveCoverageSnapshot(NOW);
+    expect(m.positions.mock.calls[0][0].where).toEqual({ institutionId: undefined });
+    expect(m.snapCreate).toHaveBeenCalledWith({ data: { takenAt: NOW, report: r } });
+    expect(r).toMatchObject({ generatedAt: NOW.toISOString(), layers: [{ layer: "PARLIAMENT", covered: 1 }] });
+  });
+
+  it("getCoverageSnapshot: the latest row; empty with a null time before the first one", async () => {
+    m.snapFind.mockResolvedValue(null);
+    expect(await getCoverageSnapshot()).toEqual({ generatedAt: null, layers: [], tiers: [], states: [] });
+    const report = { generatedAt: NOW.toISOString(), layers: [], tiers: [], states: [] };
+    m.snapFind.mockResolvedValue({ report }); m.suppressions.mockResolvedValue([]);
+    expect(await getCoverageSnapshot()).toEqual(report);
+    expect(m.snapFind).toHaveBeenCalledWith({ orderBy: { takenAt: "desc" }, select: { report: true } });
+    expect(m.jurisdictions).not.toHaveBeenCalled();
+  });
+
+  it("drops a State hidden after the snapshot was taken; a field hide or another entity does not", async () => {
+    const row = (code: string | null) => ({ layer: "PARLIAMENT", tier: "A", state: code ? { code, name: `Name ${code}` } : null, positions: 1, vacant: 0, covered: 0, coverage: 0 });
+    m.snapFind.mockResolvedValue({ report: { generatedAt: NOW.toISOString(), layers: [], tiers: [], states: [row(null), row("IN-RJ"), row("IN-BR")] } });
+    m.suppressions.mockResolvedValue([
+      { entityType: "Jurisdiction", entityId: "j-IN-RJ", field: "*" }, { entityType: "Jurisdiction", entityId: "j-IN-BR", field: "validFrom" },
+    ]);
+    m.jurisdictions.mockResolvedValue([{ code: "IN-RJ" }]);
+    const r = await getCoverageSnapshot();
+    expect(m.jurisdictions).toHaveBeenCalledWith({ where: { id: { in: ["j-IN-RJ"] } }, select: { code: true } });
+    expect(r.states.map((s) => s.state?.code ?? null)).toEqual([null, "IN-BR"]);
   });
 });

@@ -1264,3 +1264,13 @@ enum ActivityKind {
   PRIVATE_MEMBER_BILLS
 }
 
+
+/// The daily Coverage report (Story 13.1, D36): written by the worker's coverage-snapshot job from lib/data/coverage.ts,
+/// read (latest row) by GET /api/coverage. `report` is a CoverageReport (shared/src/types/views/coverage.ts). Kept as history.
+model CoverageSnapshot {
+  id      String   @id @default(cuid())
+  takenAt DateTime @default(now())
+  report  Json
+
+  @@index([takenAt])
+}

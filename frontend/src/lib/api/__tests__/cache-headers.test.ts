@@ -28,8 +28,8 @@ function cacheControl(all: Rule[], path: string): string | undefined {
 
 const seconds = (v: string, d: string) => Number(new RegExp(`${d}=(\\d+)`).exec(v)?.[1] ?? 0);
 const PEOPLE_AND_PLACES = ["/p/some-person", "/place/IN", "/place/PC-IN-KL-4", "/me", "/o/some-office", "/groups/x"];
-const FACT_APIS = ["/api/parties", "/api/parties/bjp", "/api/timeline", "/api/institutions/x", "/api/judiciary"];
-const FACT_HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/power-explorer"];
+const FACT_APIS = ["/api/parties", "/api/parties/bjp", "/api/timeline", "/api/institutions/x", "/api/judiciary", "/api/coverage"];
+const FACT_HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/power-explorer", "/coverage"];
 
 afterEach(() => { vi.unstubAllEnvs(); });
 

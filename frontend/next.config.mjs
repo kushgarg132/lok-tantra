@@ -83,7 +83,7 @@ nextConfig.headers = async () => [
   // Constitution / parties / election pages: a hidden Fact must leave every cached page within 10 minutes
   // (CV-FR-20, V3, Story 13.7; the Takedown page says so).
   {
-    source: "/(constitution|parties|elections|judiciary|power-explorer)",
+    source: "/(constitution|parties|elections|judiciary|power-explorer|coverage)",
     headers: [
       { key: "Cache-Control", value: FACT_CACHE },
     ],
@@ -97,7 +97,7 @@ nextConfig.headers = async () => [
   })),
   // Read-only Fact APIs: the same 10-minute bound as the pages (the backend drops a hidden Fact at once).
   {
-    source: "/api/(parties|timeline|institutions|judiciary)/:path*",
+    source: "/api/(parties|timeline|institutions|judiciary|coverage)/:path*",
     headers: [
       { key: "Cache-Control", value: FACT_CACHE },
     ],
