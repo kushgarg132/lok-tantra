@@ -216,5 +216,21 @@
   "legal.takedown.next.p1": "A legal notice or court order is acknowledged within 72 hours. The disputed field is hidden when the notice is received, while it is reviewed.",
   "legal.takedown.next.p2": "A hidden field leaves LokTantra's data at once. Pages already cached clear within 10 minutes. Answers already shared from Ask that quote it are updated separately.",
   "legal.takedown.next.p3": "After review the field is restored, corrected with a Source, or kept hidden, and you are told which.",
-  "legal.takedown.contact.h": "Where to send it"
+  "legal.takedown.contact.h": "Where to send it",
+  "office.notFound": "We could not find this office.",
+  "office.description": "Powers, current holder and past holders of {name}, with sources.",
+  "office.citation": "Constitutional basis",
+  "office.noCitation": "Not in the Constitution",
+  "office.powers": "Powers",
+  "office.powersOf": "Powers of the {institution}",
+  "office.current": "Holder",
+  "office.currentMany": "Current holders",
+  "office.vacantSince": "Vacant since {date}",
+  "office.past": "Past holders",
+  "office.noPast": "No earlier holders recorded.",
+  "office.pastTruncated": "Only the latest {n} terms are listed.",
+  "office.noRecordBefore": "No record before {year}.",
+  "office.historyUnknown": "Our records of earlier holders have no start year yet.",
+  "office.portfolios": "Portfolios",
+  "office.order": "Lists show the latest first."
 }

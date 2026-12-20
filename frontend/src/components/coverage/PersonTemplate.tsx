@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { copy } from "@shared/copy";
 import type { PositionLayer } from "@/types/provenance";
 import type { PersonView } from "@/types/views/person";
@@ -36,7 +37,7 @@ function content(section: Section, p: PersonView): ReactNode {
   if (section === "offices" && p.tenures.length) return (
     <ul className={list}>{p.tenures.map((x) => (
       <li key={x.id} className={item}>
-        <p className="m-0 flex flex-wrap items-center gap-2 font-semibold">{x.title} <BetaBadge layer={x.layer} /><StaleFlag stale={x.stale} /></p>
+        <p className="m-0 flex flex-wrap items-center gap-2 font-semibold"><Link href={`/o/${x.positionId}`} className={`underline ${focusRing}`}>{x.title}</Link> <BetaBadge layer={x.layer} /><StaleFlag stale={x.stale} /></p>
         <p className="m-0">{period(x.startDate, x.startDateApproximate, x.endDate)}{x.party ? ` · ${x.party}` : ""}{x.termNo ? ` · ${t("person.term", { n: ordinal(x.termNo) })}` : ""}</p>
         {x.retiresOn && <p className="m-0 text-sm text-ink-muted">{t("person.retiresOn", { date: formatDate(x.retiresOn), age: x.retirementAge ?? 65 })}</p>}
         <ProvenanceLine provenance={x.provenance} />

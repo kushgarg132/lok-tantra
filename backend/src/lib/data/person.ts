@@ -102,7 +102,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
     const retireAt = t.endDate === null && p.catalogueKey ? retirementAgeOf(p.catalogueKey) : undefined;
     if (retireAt) ageOf.set(t.id, retireAt);
     return [{
-      id: t.id, institution: inst.name, layer: p.layer,
+      id: t.id, positionId: p.id, institution: inst.name, layer: p.layer,
       title: p.title.replace(/ \(seat \d+\)$/, ""), // a Rajya Sabha seat number is a slot of ours, not a fact (Story 8.3)
       party: t.partyName, termNo: t.termNo, startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate,
       endDate: t.endDate ? ymd(t.endDate) : null,
