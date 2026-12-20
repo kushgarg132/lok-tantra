@@ -1,6 +1,6 @@
 # Story 9.6: State Rosters for Remaining States
 
-Status: review
+Status: done
 
 ## Story
 
@@ -71,9 +71,13 @@ Result: 4 more scrapable States (NL, TR, AR, PY), 24 manual. With the 3 pilots, 
 - [x] T5 Batch 4 (manual import): one config each
   - [x] IN-TS, IN-JH, IN-MN, IN-BR, IN-CG, IN-JK, IN-AP, IN-MZ
 - [x] T6 Migration (D-5); test lists (`import.test.ts`, `admin-imports.test.ts`, `privacy-allowlist.test.ts`); coverage route test (D-6, AC 3).
-- [ ] T7 Rehearsal on a prod copy (as 9.5 T5) for batch 1 and one manual State from the fixture; `docs/etl-pipelines.md` (engine options, roster-JSON format, the manual list); host `CLAUDE.md` row after deploy.
+- [x] T7 Rehearsal on a prod copy (as 9.5 T5) for batch 1 and one manual State from the fixture; `docs/etl-pipelines.md` (engine options, roster-JSON format, the manual list); host `CLAUDE.md` row after deploy.
   - [x] Rehearsal and docs
-  - [ ] Host `CLAUDE.md` row (after deploy)
+  - [x] Host `CLAUDE.md` row (after deploy)
+
+### Deploy (2026-12-20)
+
+Deployed 88456ca: backup `loktantra-20261220-084930-pre-9-6.dump`, migration `20261220090000_state_rosters_remaining` applied (31 roster DataSources), schedules registered for the 7 scraped States, none for the 24 manual ones. No roster run yet: the Review Queue held 5513 open items at deploy (5427 from `sansad-ls-history`'s first import, held by design for the owner's spot-check; 70 bills; 16 offices), so the expansion pause applies until it drops below 50.
 
 ### Review Findings
 

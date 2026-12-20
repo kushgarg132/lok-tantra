@@ -1,5 +1,5 @@
 # generated: 2026-12-07
-# last_updated: 2026-12-19
+# last_updated: 2026-12-20
 # project: lok-tantra
 # project_key: NOKEY
 # tracking_system: file-system
@@ -142,7 +142,7 @@ development_status:
   9-3-cms-and-governors: done
   9-4-union-council-of-ministers: done
   9-5-state-roster-engine-and-pilot-states: done
-  9-6-state-rosters-for-remaining-states: review
+  9-6-state-rosters-for-remaining-states: done
   9-7-constitutional-bodies-and-union-secretaries: backlog
   9-8-supreme-court-judges: backlog
   9-9-high-court-judges: backlog
