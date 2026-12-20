@@ -101,6 +101,55 @@ export const ALERT_RULES: AlertRule[] = [
       return { fired: false };
     },
   },
+  // Feed health (Story 13.3, D39): one rule per failure kind, each listing the adapters it covers.
+  {
+    id: "feed-failed",
+    name: "Feed Run Failed",
+    severity: "critical",
+    check: async () => {
+      const { failedFeeds } = await import("./feed-health");
+      const ids = await failedFeeds();
+      if (!ids.length) return { fired: false };
+      return { fired: true, message: `Latest run failed: ${ids.join(", ")}. See dlq and the worker log.`, context: { adapters: ids } };
+    },
+  },
+  {
+    id: "feed-schema-mismatch",
+    name: "Feed Schema Mismatch",
+    severity: "critical",
+    check: async () => {
+      const { schemaMismatches } = await import("./feed-health");
+      const ids = await schemaMismatches();
+      if (!ids.length) return { fired: false };
+      return { fired: true, message: `Proposals broke the adapter schema (source layout changed?): ${ids.join(", ")}. No data was changed.`, context: { adapters: ids } };
+    },
+  },
+  {
+    id: "feed-held",
+    name: "Feed Run Held",
+    severity: "warning",
+    check: async () => {
+      const { heldFeeds } = await import("./feed-health");
+      const ids = await heldFeeds();
+      if (!ids.length) return { fired: false };
+      return { fired: true, message: `Held run waiting in /admin/updates: ${ids.join(", ")}`, context: { adapters: ids } };
+    },
+  },
+  {
+    id: "feed-silent",
+    name: "Feed Silent",
+    severity: "warning",
+    check: async () => {
+      const { silentFeeds } = await import("./feed-health");
+      const silent = await silentFeeds();
+      if (!silent.length) return { fired: false };
+      return {
+        fired:   true,
+        message: `No scheduled run for over twice the cadence: ${silent.map((s) => `${s.adapterId} (last ${s.lastRunAt.slice(0, 10)})`).join(", ")}`,
+        context: { feeds: silent },
+      };
+    },
+  },
   {
     id: "queue-backlog",
     name: "Queue Backlog",
