@@ -9,7 +9,7 @@ const base: PersonView = {
   id: "p1", slug: "p1-asha-verma", name: { value: "Asha Verma", provenance }, aliases: [{ name: "आशा वर्मा", lang: "hi" }],
   dateOfBirth: null, lokSabhaTerms: null, photo: null, rank: null, tenures: [], partyHistory: [], activity: [],
 };
-const tenure: PersonView["tenures"][number] = { id: "t", title: "Member of Lok Sabha, Wayanad (Kerala)", institution: "Lok Sabha", layer: "PARLIAMENT", party: "Party A", termNo: 18,
+const tenure: PersonView["tenures"][number] = { id: "t", positionId: "pos1", title: "Member of Lok Sabha, Wayanad (Kerala)", institution: "Lok Sabha", layer: "PARLIAMENT", party: "Party A", termNo: 18,
   startDate: "2024-06-04", startDateApproximate: true, retiresOn: null, retirementAge: null, endDate: null, stale: true, provenance };
 const render = (o: Partial<PersonView> = {}) => renderToStaticMarkup(<PersonTemplate person={{ ...base, ...o }} />);
 const headings = (html: string) => Array.from(html.matchAll(/<h2[^>]*>([^<]+)/g)).map((m) => m[1]);
@@ -34,6 +34,7 @@ describe("PersonTemplate", () => {
     expect(html).not.toMatch(/<button|<details/);
     expect(html).toContain("4 Jun 2024 (approximate) – present · Party A · 18th Lok Sabha");
     expect(html).toContain("18th, 2nd");
+    expect(html).toContain('href="/o/pos1"'); // Story 9.11: each Office links to its page
     expect(html).toContain("may be outdated");
     expect(html).not.toContain(">beta<");
   });

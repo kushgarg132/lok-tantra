@@ -69,6 +69,7 @@ import * as elections from "../elections";
 import * as institutions from "../institutions";
 import * as judiciary from "../judiciary";
 import * as jurisdiction from "../jurisdiction";
+import * as office from "../office";
 import * as parties from "../parties";
 import * as person_ from "../person";
 import * as profiles from "../profiles";
@@ -211,6 +212,8 @@ const FACT_READERS: Record<string, Check> = {
   "jurisdiction.getJurisdictionByCode": { visible: [() => jurisdiction.getJurisdictionByCode("IN-VJ")], hidden: [() => jurisdiction.getJurisdictionByCode("IN-HJ")] },
   "jurisdiction.getJurisdictionChildren": { visible: [() => jurisdiction.getJurisdictionChildren("IN")] },
   "jurisdiction.getJurisdictionView": { visible: [() => jurisdiction.getJurisdictionView("IN-VJ")], hidden: [() => jurisdiction.getJurisdictionView("IN-HJ")] },
+  // Story 9.11: v-pos is held by a visible Person and by a hidden one, and has a hidden Tenure; its basis is field-hidden.
+  "office.getOfficeView": { visible: [() => office.getOfficeView("v-pos", new Date(D))], hidden: [() => office.getOfficeView("h-pos", new Date(D))] },
   "parties.getAllParties": { visible: [() => parties.getAllParties()] },
   "parties.getPartyByAbbreviation": { visible: [() => parties.getPartyByAbbreviation("V")], hidden: [() => parties.getPartyByAbbreviation("H")] },
   "parties.getPartyWithMembers": { visible: [() => parties.getPartyWithMembers("V")], hidden: [() => parties.getPartyWithMembers("H")] },
@@ -317,6 +320,7 @@ describe("field suppression", () => {
     expect(rows.find((r) => r.id === "v-person")).toMatchObject({ photoUrl: null, thumbnailUrl: null, party: null });
     const o = await profiles.getOfficeProfile("v-pos", D);
     expect(o && typeof o === "object" && o.constitutionalBasisText).toBeNull();
+    expect((await office.getOfficeView("v-pos", new Date(D)))?.citation).toBeNull(); // Story 9.11: not filled from the Institution
   });
 });
 
@@ -403,7 +407,7 @@ describe("routes", () => {
     expect(offenders).toEqual([]);
   });
 
-  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${({ "person.ts": "/v-person", "jurisdiction.ts": "/IN-VJ" } as Record<string, string>)[f] ?? ""}`);
+  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${({ "person.ts": "/v-person", "jurisdiction.ts": "/IN-VJ", "office.ts": "/v-pos" } as Record<string, string>)[f] ?? ""}`);
   const API = ["/api/representatives", "/api/representatives?party=H", "/api/parties", "/api/parties?abbr=V",
     "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
     "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",

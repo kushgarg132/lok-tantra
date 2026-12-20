@@ -5,6 +5,7 @@ export type SourcedField<T> = { value: T; provenance: Provenance | null };
 
 export type PersonTenure = {
   id: string;
+  positionId: string; // the Office page /o/<positionId> (Story 9.11)
   title: string;
   institution: string;
   layer: PositionLayer;
