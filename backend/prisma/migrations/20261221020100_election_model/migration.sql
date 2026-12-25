@@ -14,6 +14,9 @@ ALTER TABLE "Election" ADD COLUMN "jurisdictionId" TEXT,
 ADD COLUMN "kind" "ElectionKind",
 ADD COLUMN "status" "ElectionStatus";
 
+-- DropIndex (before the backfill: several States vote in one year)
+DROP INDEX "Election_year_type_key";
+
 -- Backfill. A row that cannot be mapped stops the migration (nothing is dropped or guessed).
 DO $$
 DECLARE
@@ -55,9 +58,6 @@ BEGIN
 
   DROP TABLE "_sae_jurisdiction";
 END $$;
-
--- DropIndex
-DROP INDEX "Election_year_type_key";
 
 -- AlterTable
 ALTER TABLE "Election" ALTER COLUMN "jurisdictionId" SET NOT NULL,
