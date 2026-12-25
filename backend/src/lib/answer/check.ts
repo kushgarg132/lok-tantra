@@ -73,8 +73,7 @@ const CAP_RUN = new RegExp(`(?<![\\p{L}\\p{M}.])${WORD}(?:[ \\t]+${WORD})*`, "gu
 function nameRuns(text: string): { run: string; sentenceStart: boolean }[] {
   const out: { run: string; sentenceStart: boolean }[] = [];
   for (const m of Array.from(text.matchAll(CAP_RUN))) {
-    const before = text.slice(0, m.index).trimEnd();
-    out.push({ run: m[0].trim(), sentenceStart: before === "" || /[.!?:;\n"“(]$/.test(before) });
+    out.push({ run: m[0].trim(), sentenceStart: /(?:^|[.!?:;\n"“(])\s*$/.test(text.slice(0, m.index)) });
   }
   return out;
 }

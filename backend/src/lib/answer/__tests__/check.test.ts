@@ -45,6 +45,7 @@ const accept: [string, string][] = [
   ["generic civic words only", "The Supreme Court of India and the Lok Sabha are Union bodies."],
   ["office words around a name", "Bihar Chief Minister Nitish Kumar took office in November 2025."],
   ["plain sentence starter", "Originally it had 8 Schedules."],
+  ["plain word at the start of a new line", "Article 75\nThe PM is appointed by the President."],
   ["no claims", "the president appoints the prime minister."],
 ];
 

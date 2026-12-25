@@ -1,5 +1,5 @@
 # generated: 2026-12-07
-# last_updated: 2026-12-20
+# last_updated: 2026-12-25
 # project: lok-tantra
 # project_key: NOKEY
 # tracking_system: file-system
@@ -46,7 +46,7 @@
 #   Epics 2–4 are then built in the Gazette design through the Power hub plan.
 
 generated: 2026-12-07
-last_updated: 2026-12-20
+last_updated: 2026-12-25
 project: lok-tantra
 project_key: NOKEY
 tracking_system: file-system
@@ -179,7 +179,7 @@ development_status:
   12-1-search-people-and-places: review  # AC 1 (GIN trigram) waits on pg_trgm; search runs in Postgres without it
   12-2-ask-router-and-the-office-holder-intent: backlog
   12-3-more-intents-my-representatives-person-place: backlog
-  12-4-output-checker: backlog
+  12-4-output-checker: review
   12-5-llm-daily-cap: review
   12-6-disambiguation-gaps-and-declines: backlog
   12-7-fresh-answer-cards: backlog
