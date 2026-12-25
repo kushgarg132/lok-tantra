@@ -1,0 +1,151 @@
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
+import type { FastifyInstance } from "fastify";
+
+// Story 12.2: Ask answers "who holds this Office" from stored Facts; everything else keeps the RAG path.
+const m = vi.hoisted(() => ({
+  positions: vi.fn(), getOfficeView: vi.fn(), create: vi.fn(), findByKey: vi.fn(), findBySlug: vi.fn(), saveCard: vi.fn(), replaceCard: vi.fn(),
+  takeAskLlmCall: vi.fn(), generateAnswerCard: vi.fn(), auditEvent: vi.fn(),
+}));
+vi.mock("@/lib/db", () => ({ prisma: { position: { findMany: m.positions }, suppression: { findMany: async () => [] } } }));
+vi.mock("@/lib/data/office", async (orig) => ({ ...(await orig<typeof import("@/lib/data/office")>()), getOfficeView: m.getOfficeView }));
+vi.mock("@/lib/answer/generate", async (orig) => ({ ...(await orig<typeof import("@/lib/answer/generate")>()),
+  generateAnswerCard: m.generateAnswerCard, getClient: () => ({ messages: { create: m.create } }) }));
+vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard, replaceCard: m.replaceCard }));
+vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: m.takeAskLlmCall }));
+vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent }));
+vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: async () => ({ blocked: false, headers: {} }) }));
+
+import { sessionCookie, testApp } from "@/routes/__tests__/helpers";
+import { findOfficeByName } from "@/lib/data/office";
+import { routeByPattern } from "@/lib/answer/route-intent";
+
+const place = (code: string, name: string, aliases: string[] = []) => ({ id: code, code, name, aliases: aliases.map((a) => ({ name: a })) });
+const IN = place("IN", "India"), BR = place("IN-BR", "Bihar", ["बिहार"]), UP = place("IN-UP", "Uttar Pradesh"), JK = place("IN-JK", "Jammu & Kashmir");
+const POSITIONS = [
+  ["pm", "Prime Minister of India", IN], ["pres", "President of India", IN], ["vp", "Vice President of India", IN], ["cji", "Chief Justice of India", IN],
+  ["spk", "Speaker of the Lok Sabha", IN], ["rbi", "Governor of the Reserve Bank of India", IN], ["cag", "Comptroller and Auditor General of India", IN],
+  ["cm-br", "Chief Minister of Bihar", BR], ["gov-br", "Governor of Bihar", BR], ["spk-br", "Speaker of the Bihar Legislative Assembly", BR],
+  ["dspk-br", "Deputy Speaker of the Bihar Legislative Assembly", BR], ["dgp-br", "Director General of Police, Bihar", BR],
+  ["cj-pat", "Chief Justice of the Patna High Court", BR], ["cm-up", "Chief Minister of Uttar Pradesh", UP], ["cm-jk", "Chief Minister of Jammu & Kashmir", JK],
+].map(([id, title, jurisdiction]) => ({ id, title, jurisdiction }));
+
+const provenance = { source: { id: "wd", publisher: "Wikidata", url: "https://wikidata.org/Q1", licence: "CC0" }, sourceUpdated: "2026-12-20T00:00:00.000Z", lastChecked: "2026-12-25T00:00:00.000Z" };
+const holder = { tenureId: "t1", person: { id: "p1", name: "Asha Verma", slug: "p1-asha-verma" }, party: "Party A", startDate: "2026-04-15",
+  startDateApproximate: false, endDate: null, portfolios: [], stale: false, provenance };
+const view = { id: "cm-br", title: "Chief Minister of Bihar", institution: { name: "Chief Minister", slug: "cm" }, layer: "STATE", current: [holder], vacancy: null };
+const rag = { question: "q", shortAnswer: "RAG", why: "", block: { type: "article", ref: "Art. 1", quote: "x", highlight: "" }, citations: [], followUps: [],
+  provenance: { asOf: "2026-12-25", sources: [], neutralityChecked: true } };
+const llm = (o: unknown) => m.create.mockResolvedValue({ content: [{ type: "text", text: typeof o === "string" ? o : JSON.stringify(o) }] });
+
+let app: FastifyInstance, cookie: string;
+beforeAll(async () => { app = await testApp(); cookie = await sessionCookie("ADMIN"); });
+afterAll(async () => { await app.close(); });
+beforeEach(() => {
+  vi.resetAllMocks();
+  delete process.env.ANTHROPIC_API_KEY; delete process.env.COVERAGE_PUBLIC;
+  m.positions.mockResolvedValue(POSITIONS); m.getOfficeView.mockResolvedValue(view);
+  m.findByKey.mockResolvedValue(null); m.takeAskLlmCall.mockResolvedValue(true); m.generateAnswerCard.mockResolvedValue(rag);
+  m.saveCard.mockImplementation(async (_k: string, c: unknown) => c); m.replaceCard.mockImplementation(async (_k: string, c: unknown) => c);
+});
+afterEach(() => { delete process.env.ANTHROPIC_API_KEY; delete process.env.COVERAGE_PUBLIC; });
+const ask = async (payload: object, as: string | null = cookie) =>
+  (await app.inject({ method: "POST", url: "/api/ask", headers: as ? { cookie: as } : {}, payload })).json();
+
+describe("office lookup", () => {
+  it.each([
+    ["Who is the CM of Bihar?", "cm-br"], ["who is Bihar's chief minister", "cm-br"], ["Who's the current C.M. of Bihar?", "cm-br"],
+    ["who is the cm of up", "cm-up"], ["Who is the CM of J&K?", "cm-jk"], ["who is the cm of बिहार", "cm-br"],
+    ["Who is the PM?", "pm"], ["who is the Prime Minister of India", "pm"], ["what is the name of the president of India", "pres"],
+    ["who is the vice-president", "vp"], ["Who is the Chief Justice of the Supreme Court?", "cji"], ["who is the lok sabha speaker", "spk"],
+    ["Who is the governor of RBI?", "rbi"], ["who is the CAG", "cag"], ["who is the speaker of bihar vidhan sabha", "spk-br"],
+    ["who is the dgp of bihar", "dgp-br"], ["who is chief justice of patna hc", "cj-pat"], ["Who is the governor of Bihar?", "gov-br"],
+  ])("%s", async (q, id) => { expect(await routeByPattern(q)).toEqual({ intent: "office_holder", slots: { positionId: id } }); });
+
+  it.each(["Who is the chief minister?", "who was the first prime minister of india", "who is the pm of nepal", "who appoints the prime minister",
+    "what are the powers of the president", "who is the president of the bjp", "who is the corrupt cm of bihar", "chief minister of bihar", "who is the state of india"])(
+    "no match: %s", async (q) => { expect(await routeByPattern(q)).toBeNull(); });
+
+  it("two Offices of one name are not guessed between", async () => {
+    m.positions.mockResolvedValue([...POSITIONS, { id: "dup", title: "Prime Minister of India", jurisdiction: IN }]);
+    expect(await findOfficeByName("pm")).toBeNull();
+  });
+});
+
+describe("POST /api/ask, office holder", () => {
+  it("answers from the record with Source dates, and stores the newest build", async () => {
+    const r = await ask({ question: "Who is the CM of Bihar?" });
+    expect(r).toMatchObject({ status: "answered", card: {
+      shortAnswer: "Asha Verma is the Chief Minister of Bihar.", why: "", sources: [provenance],
+      block: { type: "holder", office: { id: "cm-br" }, beta: false, vacant: null, holders: [{ name: "Asha Verma", since: "2026-04-15" }] } } });
+    expect(r.card.slug).toMatch(/^fact-who-is-the-cm-of-bihar-/);
+    expect(m.replaceCard).toHaveBeenCalledTimes(1);
+    expect(m.generateAnswerCard).not.toHaveBeenCalled();
+  });
+
+  it("uses the past tense for an earlier date and beta for a District Office", async () => {
+    m.getOfficeView.mockResolvedValue({ ...view, layer: "DISTRICT" });
+    const r = await ask({ question: "Who is the CM of Bihar?", on: "2026-05-01" });
+    expect(r.card).toMatchObject({ shortAnswer: "Asha Verma was the Chief Minister of Bihar.", block: { beta: true } });
+    expect(m.getOfficeView).toHaveBeenCalledWith("cm-br", new Date("2026-05-01"));
+  });
+
+  it("says vacant only from a sourced Vacancy; else no sourced answer with the Office page", async () => {
+    m.getOfficeView.mockResolvedValue({ ...view, current: [], vacancy: { since: "2026-10-01", stale: false, provenance } });
+    expect((await ask({ question: "who is the cm of bihar" })).card).toMatchObject({ shortAnswer: "The office of Chief Minister of Bihar is vacant.", block: { vacant: { since: "2026-10-01" } } });
+    for (const v of [{ ...view, current: [] }, { ...view, current: [{ ...holder, provenance: null }] }]) {
+      m.getOfficeView.mockResolvedValue(v);
+      expect(await ask({ question: "who is the cm of bihar" })).toMatchObject({ status: "no_sourced_answer", nearest: [{ label: "Chief Minister of Bihar", href: "/o/cm-br" }] });
+    }
+  });
+
+  it("while COVERAGE_PUBLIC is off, only an ADMIN gets it; others keep the RAG path", async () => {
+    for (const c of [null, await sessionCookie("USER" as never)]) expect((await ask({ question: "who is the cm of bihar" }, c)).card?.block?.type).not.toBe("holder");
+    expect(m.positions).not.toHaveBeenCalled();
+    process.env.COVERAGE_PUBLIC = "true";
+    expect((await ask({ question: "who is the cm of bihar" }, null)).card.block.type).toBe("holder");
+  });
+
+  it("a future or impossible date is not answered from today's record", async () => {
+    for (const on of ["2999-01-01", "2026-13-45"]) await ask({ question: "who is the cm of bihar", on });
+    expect(m.getOfficeView).not.toHaveBeenCalled();
+  });
+
+  it("GET /answers/:slug hides a stored holder card while the flag is off", async () => {
+    m.findBySlug.mockResolvedValue({ block: { type: "holder" } });
+    const get = (headers = {}) => app.inject({ method: "GET", url: "/api/answers/fact-x", headers });
+    expect((await get()).statusCode).toBe(404);
+    expect((await get({ cookie })).statusCode).toBe(200);
+  });
+});
+
+describe("LLM routing", () => {
+  const q = "Bihar ka mukhyamantri kaun hai?";
+  beforeEach(() => { process.env.ANTHROPIC_API_KEY = "k"; });
+
+  it("resolves the model's phrase through the same lookup", async () => {
+    llm({ intent: "office_holder", slots: { office: "Chief Minister of Bihar" } });
+    expect((await ask({ question: q })).card.block).toMatchObject({ type: "holder", office: { id: "cm-br" } });
+    expect(m.takeAskLlmCall).toHaveBeenCalledWith("intent");
+  });
+
+  it("a repeat question reuses the stored routing but rebuilds the Facts", async () => {
+    m.findByKey.mockImplementation(async (k: string) => (k.startsWith("fact:") ? { block: { type: "holder", office: { id: "cm-br" } }, shortAnswer: "old" } : null));
+    expect((await ask({ question: q })).card.shortAnswer).toBe("Asha Verma is the Chief Minister of Bihar.");
+    expect(m.create).not.toHaveBeenCalled();
+  });
+
+  it.each([["not JSON", "oops"], ["unknown intent", { intent: "overthrow", slots: { office: "x" } }], ["none", { intent: "none", slots: { office: "" } }],
+    ["an Office we do not have", { intent: "office_holder", slots: { office: "King of Bihar" } }]])("%s falls through to RAG", async (_, out) => {
+    llm(out);
+    expect((await ask({ question: "who appoints the prime minister" })).card.block.type).toBe("article");
+    expect(m.generateAnswerCard).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed call or a spent cap falls through to RAG", async () => {
+    m.create.mockRejectedValue(new Error("timeout"));
+    expect((await ask({ question: "who appoints the prime minister" })).status).toBe("answered");
+    m.create.mockClear(); m.takeAskLlmCall.mockResolvedValue(false);
+    expect((await ask({ question: "who appoints the prime minister" })).status).toBe("answered");
+    expect(m.create).not.toHaveBeenCalled();
+  });
+});

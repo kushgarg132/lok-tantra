@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { foldName } from "@/lib/data/name-search";
 import { personSlug } from "@/lib/data/person";
 import { parseStatements } from "@/lib/data/power-statements";
 import { buildProvenance } from "@/lib/data/provenance";
@@ -100,4 +101,48 @@ export async function getOfficeView(id: string, now = new Date()): Promise<Offic
     pastTruncated: pastRows.length > PAST_LIMIT,
     historyFrom: position.historyFrom,
   };
+}
+
+// ── Office by name (Story 12.2) ─────────────────────────────────────────────────
+// A phrase names an Office when both reduce to the same set of words, in any order: "Bihar's CM" and "Chief Minister of
+// Bihar" are {chief, minister, bihar}. A word left over on either side is no match, so "first Prime Minister of India",
+// "PM of Nepal" and a bare "Chief Minister" find nothing rather than a near miss.
+
+const FILLER = new Set("the of in for and is to india indian state legislative assembly current present incumbent today now".split(" "));
+const SHORT: Record<string, string> = {
+  cm: "chief minister", pm: "prime minister", lg: "lieutenant governor", lt: "lieutenant", vp: "vice president", hc: "high court",
+  dgp: "director general police", cji: "chief justice", cec: "chief election commissioner", cag: "comptroller auditor general",
+  cic: "chief information commissioner", cvc: "central vigilance commissioner", rbi: "reserve bank", lop: "leader opposition",
+  upsc: "union public service commission", nhrc: "national human rights commission",
+};
+
+/** The words that identify an Office. `places` maps a State's short code ("up") to its name. */
+export function officeWords(phrase: string, places: Record<string, string> = {}): string {
+  const words = foldName(phrase.replace(/['’]s\b/g, "")).replace(/[?!।]/g, " ")
+    .replace(/\bvidhan sabha\b/g, " ").replace(/\bsupreme court\b/g, " ").replace(/\bj k\b/g, "jammu kashmir")
+    .split(/\s+/).filter((w) => w && !FILLER.has(w))
+    .flatMap((w) => (SHORT[w] ?? places[w] ?? w).split(" ")).filter((w) => !FILLER.has(w));
+  return Array.from(new Set(words)).sort().join(" ");
+}
+
+/** The one single-holder Office a phrase names, or null (none, several, or hidden). Seats and multi-holder Offices are not matched. */
+export async function findOfficeByName(phrase: string): Promise<{ id: string; title: string } | null> {
+  if (!officeWords(phrase)) return null;
+  const s = await loadSuppressions(["Position", "Jurisdiction"]);
+  const rows = withSuppression(s, "Position", await prisma.position.findMany({
+    where: { seatNo: null, multiHolder: false },
+    select: { id: true, title: true, jurisdiction: { select: { id: true, code: true, name: true, aliases: { select: { name: true } } } } },
+  }));
+  const places: Record<string, string> = {};
+  let text = ` ${foldName(phrase.replace(/['’]s\b/g, "").replace(/[?!।]/g, " "))} `;
+  for (const { jurisdiction } of rows) {
+    const j = jurisdiction && withSuppression(s, "Jurisdiction", jurisdiction);
+    if (!j?.code || !j.name || j.code === "IN") continue;
+    const name = foldName(j.name);
+    places[j.code.slice(3).toLowerCase()] = name; // IN-UP: "up"
+    for (const a of j.aliases ?? []) text = text.replace(` ${foldName(a.name)} `, ` ${name} `);
+  }
+  const want = officeWords(text, places);
+  const hits = rows.filter((p) => p.title != null && officeWords(p.title) === want);
+  return want && hits.length === 1 ? { id: hits[0].id, title: hits[0].title } : null;
 }

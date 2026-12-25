@@ -50,6 +50,14 @@ export function requireRole(...roles: [Role, ...Role[]]): onRequestHookHandler {
   };
 }
 
+/** May this caller see coverage Facts: everyone once COVERAGE_PUBLIC is on, until then an ADMIN only. */
+export async function canSeeCoverage(req: FastifyRequest): Promise<boolean> {
+  if (coveragePublic()) return true;
+  const session = await getSessionUser(req);
+  const role = session && (await lookupRole(session));
+  return !!role && hasRole(role, "ADMIN");
+}
+
 /**
  * onRequest hook of the coverage surfaces (Story 8.14): while COVERAGE_PUBLIC is off they answer 404 to everyone but an
  * ADMIN (404, not 403: the page does not exist for them yet), and nothing may index or cache the answer.
@@ -57,7 +65,5 @@ export function requireRole(...roles: [Role, ...Role[]]): onRequestHookHandler {
 export async function requireCoveragePublic(req: FastifyRequest, reply: FastifyReply) {
   if (coveragePublic()) return;
   reply.header("x-robots-tag", "noindex").header("cache-control", "private, no-store");
-  const session = await getSessionUser(req);
-  const role = session && (await lookupRole(session));
-  if (!role || !hasRole(role, "ADMIN")) return reply.code(404).send({ error: "Not found" });
+  if (!(await canSeeCoverage(req))) return reply.code(404).send({ error: "Not found" });
 }

@@ -11,6 +11,7 @@
   "card.why": "Why",
   "card.sources": "Sources",
   "card.neutralityChecked": "Neutrality checked",
+  "card.tookOffice": "Took office on {date}",
   "card.explore": "Explore this",
   "card.provenance": "LokTantra · as of {date} · Sources: {sources} · Neutrality checked",
   "shell.search": "Search",

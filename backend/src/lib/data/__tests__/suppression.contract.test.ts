@@ -103,10 +103,10 @@ const inst = {
 };
 const pos = {
   // Both sit in the visible Jurisdiction, so getJurisdictionView meets the hidden Office too (Story 8.15).
-  v: { id: "v-pos", title: "Visible office", seatNo: null, jurisdictionId: "v-j", layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
+  v: { id: "v-pos", title: "Visible office", seatNo: null, multiHolder: false, jurisdictionId: "v-j", layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
     jurisdiction: { id: "v-state", kind: "STATE", code: "IN-V", name: "Visible state", validFrom: null, validTo: null, parent: null }, vacancies: [],
     constitutionalBasis: "HIDDEN basis", powerStatements: null, appointedBy: null, removableBy: null, tenures: [] as unknown[] },
-  h: { id: "h-pos", title: "HIDDEN office", seatNo: null, jurisdictionId: "v-j", vacancies: [], layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
+  h: { id: "h-pos", title: "HIDDEN office", seatNo: null, multiHolder: false, jurisdictionId: "v-j", vacancies: [], layer: "national", tier: "1", institutionId: "v-inst", institution: inst.v,
     constitutionalBasis: null, powerStatements: null, appointedBy: null, removableBy: null, tenures: [] },
 };
 const personBase = { designation: "MP", state: "S", stateCode: "S", constituency: "C", chamber: "lok_sabha", thumbnailUrl: null,
@@ -228,6 +228,8 @@ const FACT_READERS: Record<string, Check> = {
   "jurisdiction.getJurisdictionView": { visible: [() => jurisdiction.getJurisdictionView("IN-VJ")], hidden: [() => jurisdiction.getJurisdictionView("IN-HJ")] },
   // Story 9.11: v-pos is held by a visible Person and by a hidden one, and has a hidden Tenure; its basis is field-hidden.
   "office.getOfficeView": { visible: [() => office.getOfficeView("v-pos", new Date(D))], hidden: [() => office.getOfficeView("h-pos", new Date(D))] },
+  // Story 12.2: the phrase of a hidden Office finds nothing.
+  "office.findOfficeByName": { visible: [() => office.findOfficeByName("Visible office")], hidden: [() => office.findOfficeByName("HIDDEN office")] },
   "parties.getAllParties": { visible: [() => parties.getAllParties()] },
   "parties.getPartyByAbbreviation": { visible: [() => parties.getPartyByAbbreviation("V")], hidden: [() => parties.getPartyByAbbreviation("H")] },
   "parties.getPartyWithMembers": { visible: [() => parties.getPartyWithMembers("V")], hidden: [() => parties.getPartyWithMembers("H")] },
@@ -274,6 +276,7 @@ const NOT_FACT: Record<string, string> = {
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
   "person.personSlug": "pure: a URL from an id and a name",
   "name-search.foldName": "pure: string fold (Story 12.1)", "name-search.skeleton": "pure: string fold (Story 12.1)",
+  "office.officeWords": "pure: string fold (Story 12.2)",
   "derived.retirementDate": "pure: date arithmetic (Story 9.8)", "derived.RETIREMENT_AGE": "constant (Story 9.8)", "derived.retirementAgeOf": "pure: a table lookup (Story 9.9)",
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
   "jurisdiction.closeJurisdiction": "a write, not a reader",
@@ -450,12 +453,22 @@ describe("routes", () => {
 
   it("Ask reads no Fact table; its answer carries no hidden Fact", async () => {
     const files = [join(SRC, "routes/ask.ts"), ...walk(join(SRC, "lib/answer")), ...walk(join(SRC, "lib/rag"))];
-    const offenders = files.filter((f) => factAccess.test(readFileSync(f, "utf8")) || /lib\/data\//.test(readFileSync(f, "utf8")));
-    // Epic 12 (Ask intents over the DB) must read through lib/data readers and extend this test.
+    // Only an intent (Story 12.2) reads Facts, and only through the lib/data readers classified above.
+    const offenders = files.filter((f) => factAccess.test(readFileSync(f, "utf8"))
+      || (!f.includes("/intents/") && /lib\/data\//.test(readFileSync(f, "utf8"))));
     expect(offenders).toEqual([]);
     // The question names a hidden Person; the answer must add nothing the DB holds about them.
     const res = await app.inject({ method: "POST", url: "/api/ask", payload: { question: "which seat does HIDDEN person represent" } });
     expect(res.statusCode).toBe(200);
     expect(res.body).not.toContain("SECRET-SEAT");
+  });
+
+  it("the office-holder intent never names a hidden holder or Office (Story 12.2)", async () => {
+    const cookie = await sessionCookie("ADMIN");
+    const ask = (question: string) => app.inject({ method: "POST", url: "/api/ask", headers: { cookie }, payload: { question } });
+    const visible = await ask("Who is the Visible office?"); // held by a hidden Person, a hidden Tenure and an unsourced one
+    expect(visible.json()).toMatchObject({ status: "no_sourced_answer", nearest: [{ href: "/o/v-pos" }] });
+    noLeak("ask visible office", visible.json());
+    expect((await ask("Who is the HIDDEN office?")).body).not.toContain("h-pos");
   });
 });

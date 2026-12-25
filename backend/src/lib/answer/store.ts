@@ -13,6 +13,13 @@ export async function findBySlug(slug: string): Promise<AnswerCard | null> {
   return row ? (row.card as unknown as AnswerCard) : null;
 }
 
+/** Structured cards (Story 12.2) are rebuilt from the DB on every ask: the newest build replaces the stored one. */
+export async function replaceCard(key: string, card: AnswerCard): Promise<AnswerCard> {
+  const data = { slug: card.slug, question: card.question, asOf: card.provenance.asOf, card: card as object };
+  await prisma.answerCard.upsert({ where: { key }, create: { key, ...data }, update: data });
+  return card;
+}
+
 /** First writer wins: a concurrent save with the same key returns the stored card. */
 export async function saveCard(key: string, card: AnswerCard): Promise<AnswerCard> {
   try {

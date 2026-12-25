@@ -10,6 +10,9 @@ const rel: AnswerCard = { ...base, block: { type: "relation", nodes: [
   { id: "p1", label: "P", kind: "person" }, { id: "o1", label: "O", kind: "office" }], edges: [] } };
 
 describe("answer-model", () => {
+  it("a holder card explores the Office page", () => {
+    expect(exploreHref({ ...base, block: { type: "holder", office: { id: "o1", title: "O" }, holders: [], vacant: null, beta: false } })).toBe("/o/o1");
+  });
   it("provenanceLine", () => {
     expect(provenanceLine(rel)).toBe("LokTantra · as of 2026-12-15 · Sources: A, B · Neutrality checked");
   });

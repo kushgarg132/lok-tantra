@@ -10,6 +10,8 @@ const blocks: AnswerBlock[] = [
   { type: "timeline", events: [{ date: "1950", label: "Constitution in force" }, { date: "1975", label: "Emergency", approximate: true }] },
   { type: "stat", value: "543", unit: "seats", label: "Lok Sabha elected members" },
   { type: "compare", unit: "seats", items: [{ label: "A", value: 240 }, { label: "B", value: 99 }, { label: "C", value: 0 }] },
+  { type: "holder", office: { id: "o", title: "Sample Office" }, vacant: null, beta: true,
+    holders: [{ name: "Sample Person", slug: "p", since: "2024-06-04", sinceApproximate: false, stale: true }] },
 ];
 
 export function SampleCards() {

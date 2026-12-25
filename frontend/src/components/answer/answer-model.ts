@@ -33,6 +33,7 @@ export function exploreHref(card: AnswerCard): string {
     const focus = b.nodes.find((n) => n.kind === "office" || n.kind === "institution");
     if (focus) return `/power-explorer?focus=${encodeURIComponent(focus.id)}&on=${on}`;
   }
+  if (b.type === "holder") return `/o/${b.office.id}`;
   if (b.type === "article") return `/constitution?article=${encodeURIComponent(articleNumber(b.ref))}`;
   return `/power-explorer?on=${on}`;
 }

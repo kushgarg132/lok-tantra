@@ -14,6 +14,8 @@ import { ArticleBlock } from "./blocks/ArticleBlock";
 import { TimelineBlock } from "./blocks/TimelineBlock";
 import { StatBlock } from "./blocks/StatBlock";
 import { CompareBlock } from "./blocks/CompareBlock";
+import { HolderBlock } from "./blocks/HolderBlock";
+import { ProvenanceLine } from "@/components/coverage/ProvenanceLine";
 
 function Block({ block }: { block: AnswerBlock }) {
   switch (block.type) {
@@ -22,6 +24,7 @@ function Block({ block }: { block: AnswerBlock }) {
     case "timeline": return <TimelineBlock block={block} />;
     case "stat": return <StatBlock block={block} />;
     case "compare": return <CompareBlock block={block} />;
+    case "holder": return <HolderBlock block={block} />;
   }
 }
 
@@ -69,10 +72,11 @@ export function AnswerCard({ card, onFollowUp, onShare }: { card: Card; onFollow
       </div>
       <h2 className="m-0 mt-2 font-display text-[26px] font-semibold leading-[1.15] md:text-[32px]">{card.shortAnswer}</h2>
       <div className="mt-4"><Block block={card.block} /></div>
-      <details className="mt-4">
+      {card.sources?.map((p, i) => <ProvenanceLine key={i} provenance={p} className="mt-2" />)}
+      {card.why && <details className="mt-4">
         <summary className={`cursor-pointer ${labelCaps} ${focusRing}`}>{t("card.why")}</summary>
         <p className="m-0 mt-2 text-sm">{card.why}</p>
-      </details>
+      </details>}
       <div className="mt-4 flex flex-wrap gap-2">
         {card.citations.map((c) => <CitationChip key={c.ref} c={c} wide={wide} />)}
       </div>

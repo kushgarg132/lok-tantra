@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { AnswerCard, AskResult, NearestLink } from "@/types/answer-card";
+import { canSeeCoverage } from "@/lib/auth/guard";
 import { getSessionUser } from "@/lib/auth/session";
 import { getRateMultiplier } from "@/lib/auth/permissions";
 import { retrieveRelevantChunks } from "@/lib/rag/knowledge";
@@ -12,7 +13,8 @@ import { AskRequestSchema } from "@/lib/answer/schema";
 import { answerKey, answerSlug } from "@/lib/answer/key";
 import { generateAnswerCard, isOffline, templateCard } from "@/lib/answer/generate";
 import { checkCard, chunkFacts } from "@/lib/answer/check";
-import { findByKey, findBySlug, saveCard } from "@/lib/answer/store";
+import { answerIntent, routeByLlm, routeByPattern, routeOfCard, type RoutedIntent } from "@/lib/answer/route-intent";
+import { findByKey, findBySlug, replaceCard, saveCard } from "@/lib/answer/store";
 import { takeAskLlmCall } from "@/lib/answer/cap";
 
 const cardText = (c: Omit<AnswerCard, "slug">, q: string) => {
@@ -22,6 +24,7 @@ const cardText = (c: Omit<AnswerCard, "slug">, q: string) => {
     : b.type === "relation" ? [...b.nodes.map((n) => n.label), ...b.edges.map((e) => e.label)].join(" ")
     : b.type === "timeline" ? b.events.map((e) => `${e.date} ${e.label}`).join(" ")
     : b.type === "stat" ? `${b.value} ${b.unit} ${b.label}`
+    : b.type === "holder" ? `${b.office.title} ${b.holders.map((h) => h.name).join(" ")}`
     : `${b.unit} ${b.items.map((i) => `${i.label} ${i.value}`).join(" ")}`;
   return `${q}\n${c.shortAnswer}\n${c.why}\n${block}\n${c.followUps.join("\n")}`;
 };
@@ -38,7 +41,8 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
     }
 
     const question = sanitizeQuery(req.body.question, 500);
-    const asOf = req.body.on ?? new Date().toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10);
+    const asOf = req.body.on ?? today;
     if (!question) return reply.code(400).send({ error: "Invalid request" });
     // Offline fallback cards live under their own key and slug so they never shadow real answers.
     const hash = answerKey(question, asOf);
@@ -46,8 +50,41 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
     const keyFor = (off: boolean) => (off ? "offline:" : "") + hash;
     const slugFor = (off: boolean) => (off ? "offline-" : "") + answerSlug(question, hash);
 
+    const neutral = async (c: Omit<AnswerCard, "slug">): Promise<boolean> => {
+      const check = autoCheckResponse(cardText(c, question));
+      if (check.safe) return true;
+      await auditEvent({
+        action: "ask.neutrality_block", userId: user?.id, ipAddress: ip,
+        payload: { issues: check.issues.slice(0, 3), score: check.neutralityScore },
+        result: "blocked", reason: "Neutrality scanner flagged answer card",
+      });
+      return false;
+    };
+
+    // Structured first (Story 12.2, D23): people and offices from stored Facts, for callers who may see coverage.
+    // Rebuilt on every ask, never served from the store, so a change or a hidden Fact shows at once. The text is all
+    // template, so the output checker below (for generated text) does not apply.
+    const factKey = `fact:${hash}`;
+    const structured = asOf <= today && !Number.isNaN(Date.parse(asOf)) && (await canSeeCoverage(req));
+    const answerFrom = async (routed: RoutedIntent | null): Promise<AskResult | null> => {
+      const built = routed && (await answerIntent(routed, question, asOf, today));
+      if (!built) return null;
+      if ("nearest" in built) return { status: "no_sourced_answer", question, nearest: built.nearest };
+      if (!(await neutral(built))) return { status: "no_sourced_answer", question, nearest: [] };
+      return { status: "answered", card: await replaceCard(factKey, { ...built, slug: `fact-${answerSlug(question, hash)}` }) };
+    };
+    if (structured) {
+      const res = await answerFrom((await routeByPattern(question)) ?? routeOfCard(await findByKey(factKey)));
+      if (res) return res;
+    }
+
     const cached = await findByKey(keyFor(offline));
     if (cached) return { status: "answered", card: cached };
+
+    if (structured && !offline && (await takeAskLlmCall("intent"))) {
+      const res = await answerFrom(await routeByLlm(question));
+      if (res) return res;
+    }
 
     const chunks = retrieveRelevantChunks(question, 5);
     // Story 12.5: past the daily LLM cap (or Redis down) the card is the template one, stored as an offline card.
@@ -81,15 +118,7 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       }
     }
 
-    const check = autoCheckResponse(cardText(generated, question));
-    if (!check.safe) {
-      await auditEvent({
-        action: "ask.neutrality_block", userId: user?.id, ipAddress: ip,
-        payload: { issues: check.issues.slice(0, 3), score: check.neutralityScore },
-        result: "blocked", reason: "Neutrality scanner flagged answer card",
-      });
-      return none();
-    }
+    if (!(await neutral(generated))) return none();
 
     const card = await saveCard(keyFor(offline), { ...generated, slug: slugFor(offline) });
     return { status: "answered", card };
@@ -98,6 +127,8 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/answers/:slug", { schema: { params: z.object({ slug: z.string().regex(/^[a-z0-9-]{3,80}$/) }) } },
     async (req, reply) => {
       const card = await findBySlug(req.params.slug);
-      return card ?? reply.code(404).send({ error: "Not found" });
+      // A structured card holds coverage Facts: it stays behind COVERAGE_PUBLIC as the pages do.
+      if (!card || (card.block.type === "holder" && !(await canSeeCoverage(req)))) return reply.code(404).send({ error: "Not found" });
+      return card;
     });
 };

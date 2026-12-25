@@ -14,7 +14,7 @@ export const isOffline = () => !process.env.ANTHROPIC_API_KEY;
 
 // Frontend aborts at 20 s, so fail first and do not retry.
 let client: Anthropic | undefined;
-const getClient = () => (client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 15_000, maxRetries: 0 }));
+export const getClient = () => (client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 15_000, maxRetries: 0 }));
 const bareRef = (r: string) => r.replace(/^Art(icle)?\.?\s*/i, "").trim();
 const norm = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -58,7 +58,7 @@ RULES:
 const sentences = (t: string) => t.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
 const num = (ref: string) => /^\d+[A-Za-z]*$/.test(ref);
 
-function followUpsFor(question: string): string[] {
+export function followUpsFor(question: string): string[] {
   return SUGGESTED_QUESTIONS.filter((q) => q !== question).slice(0, 3);
 }
 
