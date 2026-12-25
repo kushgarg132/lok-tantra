@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vites
 import type { FastifyInstance } from "fastify";
 
 const m = vi.hoisted(() => ({
-  retrieveRelevantChunks: vi.fn(), generateAnswerCard: vi.fn(), enforceRateLimit: vi.fn(),
+  retrieveRelevantChunks: vi.fn(), generateAnswerCard: vi.fn(), templateCard: vi.fn(), enforceRateLimit: vi.fn(),
   autoCheckResponse: vi.fn(), auditEvent: vi.fn(), findByKey: vi.fn(), findBySlug: vi.fn(), saveCard: vi.fn(),
 }));
 vi.mock("@/lib/rag/knowledge", () => ({ retrieveRelevantChunks: m.retrieveRelevantChunks }));
-vi.mock("@/lib/answer/generate", () => ({ generateAnswerCard: m.generateAnswerCard, isOffline: () => !process.env.ANTHROPIC_API_KEY }));
+vi.mock("@/lib/answer/generate", () => ({ generateAnswerCard: m.generateAnswerCard, templateCard: m.templateCard, isOffline: () => !process.env.ANTHROPIC_API_KEY }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard }));
 vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: m.enforceRateLimit }));
 vi.mock("@/lib/moderation/service", () => ({ autoCheckResponse: m.autoCheckResponse }));
@@ -87,6 +87,28 @@ describe("POST /api/ask", () => {
     expect(res.json().status).toBe("no_sourced_answer");
     expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "ask.neutrality_block" }));
     expect(m.saveCard).not.toHaveBeenCalled();
+  });
+
+  it("output check: an unsourced name ships the template card and is audited (Story 12.4)", async () => {
+    const template = { ...gen, shortAnswer: "Article 75", why: "", followUps: ["x", "y", "z"] };
+    m.templateCard.mockReturnValue(template);
+    m.generateAnswerCard.mockResolvedValue({ ...gen, shortAnswer: "Jawaharlal Nehru appoints the PM." });
+    const res = await ask({ question: "who appoints the pm" });
+    expect(res.json()).toEqual({ status: "answered", card: expect.objectContaining({ shortAnswer: "Article 75" }) });
+    expect(m.templateCard).toHaveBeenCalledWith("who appoints the pm", today, chunks[0]);
+    expect(m.auditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      action: "ask.output_check_fail", result: "blocked", payload: { question: "who appoints the pm", unsourced: ["Jawaharlal Nehru"] } }));
+    expect(m.saveCard).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ shortAnswer: "Article 75" }));
+  });
+
+  it("output check passes a sourced card unchanged and skips offline template cards", async () => {
+    await ask({ question: "who appoints the pm" });
+    expect(m.templateCard).not.toHaveBeenCalled();
+    delete process.env.ANTHROPIC_API_KEY;
+    m.generateAnswerCard.mockResolvedValue({ ...gen, shortAnswer: "Jawaharlal Nehru." });
+    await ask({ question: "who appoints the pm" });
+    expect(m.templateCard).not.toHaveBeenCalled();
+    expect(m.auditEvent).not.toHaveBeenCalled();
   });
 
   it("neutrality scan also covers the question and follow-ups", async () => {

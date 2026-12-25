@@ -81,7 +81,8 @@ function build(
   };
 }
 
-function offlineCard(question: string, asOf: string, c: KnowledgeChunk) {
+/** Template card: the top chunk's own text, no generated text (offline, and when the output checker fails a card). */
+export function templateCard(question: string, asOf: string, c: KnowledgeChunk) {
   const [first = c.title, ...rest] = sentences(c.content);
   const art = c.articleRefs[0];
   return build(question, asOf, {
@@ -97,7 +98,7 @@ export async function generateAnswerCard(
   question: string, asOf: string, chunks: KnowledgeChunk[],
 ): Promise<Omit<AnswerCard, "slug"> | null> {
   if (chunks.length === 0) return null;
-  if (isOffline()) return offlineCard(question, asOf, chunks[0]);
+  if (isOffline()) return templateCard(question, asOf, chunks[0]);
 
   const sources = chunks
     .map((c) => `[id: ${c.id}] ${c.title}\narticleRefs: ${c.articleRefs.join(", ") || "none"}\n${c.content}`)

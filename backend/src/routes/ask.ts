@@ -10,7 +10,8 @@ import { autoCheckResponse } from "@/lib/moderation/service";
 import { auditEvent } from "@/lib/audit/service";
 import { AskRequestSchema } from "@/lib/answer/schema";
 import { answerKey, answerSlug } from "@/lib/answer/key";
-import { generateAnswerCard, isOffline } from "@/lib/answer/generate";
+import { generateAnswerCard, isOffline, templateCard } from "@/lib/answer/generate";
+import { checkCard, chunkFacts } from "@/lib/answer/check";
 import { findByKey, findBySlug, saveCard } from "@/lib/answer/store";
 
 const cardText = (c: Omit<AnswerCard, "slug">, q: string) => {
@@ -56,8 +57,22 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       }),
     });
 
-    const generated = await generateAnswerCard(question, asOf, chunks);
+    let generated = await generateAnswerCard(question, asOf, chunks);
     if (!generated) return none();
+
+    // Output checker (D23 step 4): an unsourced name, number or date ships the template card instead.
+    if (!offline) {
+      const checked = checkCard(generated, chunkFacts(chunks));
+      if (!checked.ok) {
+        const unsourced = checked.unsourced.slice(0, 10);
+        req.log.warn({ unsourced }, "ask: output check failed, template card served");
+        await auditEvent({
+          action: "ask.output_check_fail", userId: user?.id, ipAddress: ip,
+          payload: { question, unsourced }, result: "blocked", reason: "Unsourced name, number or date in card text",
+        });
+        generated = templateCard(question, asOf, chunks[0]);
+      }
+    }
 
     const check = autoCheckResponse(cardText(generated, question));
     if (!check.safe) {
