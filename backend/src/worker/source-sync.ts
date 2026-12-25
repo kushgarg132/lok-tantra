@@ -12,6 +12,7 @@ import { HELD_RULE, openReviewCount, raiseReviewAlerts } from "@/lib/updater/rev
 import { runAdapter, ZeroItemsError } from "@/lib/updater/run";
 import { AdapterSchemaError } from "@/lib/updater/contract";
 import { RobotsDisallowedError } from "@/lib/updater/fetch";
+import { SCHEMA_RULE } from "@/lib/observability/feed-health";
 import type { SourceAdapter } from "@/lib/updater/types";
 
 // Data updater queue (Story 5.2): one job = one adapter run (Architecture Decision 8).
@@ -22,6 +23,8 @@ export const SCHEDULER_PREFIX = "source-sync:";
 export const ZERO_ITEMS = "zero-items:";
 /** Message prefix of a fetch the Source refuses (robots.txt, 401/403/451, a 429 for `finalOn429` adapters): already alerted, so it skips the dlq alert (Story 5.9). */
 export const FETCH_REFUSED = "fetch-refused:";
+/** Message prefix of a schema mismatch: already alerted (Story 13.3), so it skips the dlq alert. */
+export const SCHEMA_MISMATCH = "schema-mismatch:";
 /** Refusals a retry within the hour will not change: no BullMQ retries, one open alert per adapter. */
 const REFUSED_STATUS = new Set([401, 403, 451]);
 const statusOf = (e: unknown) => (e as { httpStatus?: number })?.httpStatus;
@@ -108,13 +111,18 @@ async function processRun(job: SyncJob, adapter: SourceAdapter, run: () => Retur
     return await withJobInstrumentation(
       async () => {
         const r = await run();
+        await resolveSchemaAlert(adapter.id);
         if (r.status === "held") await alertHeld(adapter.id, r.runId, r.heldReason);
         return { ...r, recordsProcessed: r.counts.proposals };
       },
       { source: adapter.scraperSource, jobId: job.id },
     );
   } catch (e) {
-    if (e instanceof AdapterSchemaError) throw new UnrecoverableError(e.message); // deterministic: a retry parses the same output; dlq alerts
+    if (e instanceof AdapterSchemaError) {
+      // deterministic: a retry parses the same output. One open alert per adapter (Story 13.3); the dlq path alerts if it cannot be written.
+      if (!(await alertOnce(SCHEMA_RULE, "critical", adapter.id, `${e.message}. No data was changed.`, { jobId: job.id ?? null }))) throw new UnrecoverableError(e.message);
+      throw new UnrecoverableError(`${SCHEMA_MISMATCH} ${e.message}`);
+    }
     if (fetchRefused(e, adapter)) {
       // Story 5.9: robots.txt (or the server) refuses us; retries and a new dlq alert every run would only add noise.
       const msg = (e as Error).message;
@@ -126,6 +134,15 @@ async function processRun(job: SyncJob, adapter: SourceAdapter, run: () => Retur
     if (!(await alertOnce("updater.zero-items", "critical", adapter.id, `${e.message}: source layout changed? No data was changed.`,
       { runId: e.runId, docs: e.docs, jobId: job.id ?? null }))) throw new UnrecoverableError(e.message); // no prefix: the dlq path raises the alert instead
     throw new UnrecoverableError(`${ZERO_ITEMS} ${e.message}`); // a retry would parse the same page
+  }
+}
+
+/** A run that got through parsing closes the adapter's open schema-mismatch alert; an error here never fails the job. */
+async function resolveSchemaAlert(adapterId: string) {
+  try {
+    await prisma.alertEvent.updateMany({ where: { rule: SCHEMA_RULE, resolvedAt: null, context: { path: ["adapterId"], equals: adapterId } }, data: { resolvedAt: new Date() } });
+  } catch (err) {
+    log.error("schema alert not resolved", { adapterId, error: (err as Error).message });
   }
 }
 
@@ -152,9 +169,9 @@ export function retryDelay(attemptsMade: number, _type?: string, err?: Error): n
   return sec === undefined ? backoff : Math.max(backoff, Math.min(sec, MAX_RETRY_AFTER_SEC) * 1000);
 }
 
-/** True when a failed job will not run again: retries used up, or unrecoverable (except zero-items and fetch-refused, alerted above). */
+/** True when a failed job will not run again: retries used up, or unrecoverable (except zero-items, fetch-refused and schema-mismatch, alerted above). */
 export function deadLettered(job: { attemptsMade?: number; opts?: { attempts?: number } } | undefined, err: Error): boolean {
-  if (err.name === "UnrecoverableError") return ![ZERO_ITEMS, FETCH_REFUSED].some((x) => err.message.startsWith(x));
+  if (err.name === "UnrecoverableError") return ![ZERO_ITEMS, FETCH_REFUSED, SCHEMA_MISMATCH].some((x) => err.message.startsWith(x));
   return (job?.attemptsMade ?? 0) >= (job?.opts?.attempts ?? 3);
 }
 

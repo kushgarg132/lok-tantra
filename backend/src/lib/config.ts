@@ -23,6 +23,7 @@ const REQUIRED_ENV: EnvSpec[] = [
   { key: "OMNIROUTE_API_KEY", required: false, description: "Updater AI: OmniRoute gateway key" },
   { key: "OMNIROUTE_MODEL",   required: false, description: "Updater AI: model, provider/model format" },
   { key: "AI_DAILY_CALL_CAP", required: false, description: "Updater AI: calls per UTC day (default 50)" },
+  { key: "ASK_LLM_DAILY_CAP", required: false, description: "Ask/assistant LLM calls per IST day (default 1000; 0 = template answers only)" },
 ];
 
 const INSECURE_DEFAULTS: Record<string, string> = {

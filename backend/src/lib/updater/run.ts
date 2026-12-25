@@ -317,6 +317,8 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     const [, ...rows] = await prisma.$transaction([
       prisma.changeProposal.updateMany({ where: { id: { in: superseded }, status: "NEEDS_REVIEW" }, data: { status: "FAILED", reviewNote: `superseded by run ${run.id}` } }),
       ...staged.map((s) => prisma.changeProposal.create({ data: {
+      // Story 13.6 (D21): an admin's hand entry is kept apart from feed changes.
+      ...(adapter.id === "hand-entry" ? { kind: "hand_entry" } : {}),
       runId: run.id, source: adapter.id, entityType: String(s.p.entityType), op: String(s.p.op), matchKey: String(s.p.matchKey), entityId: s.entityId,
       after: (s.failedChecks.includes("after_invalid") ? { invalid: stableJson(s.p.after) ?? null } : s.p.after) as Prisma.InputJsonValue,
       person: (s.p.person ?? undefined) as Prisma.InputJsonValue | undefined,

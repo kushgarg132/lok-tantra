@@ -4,7 +4,8 @@ import { tmpdir } from "os";
 import { dirname, join } from "path";
 import { UnrecoverableError } from "bullmq";
 
-const { alertCreate, alertFind, instrument, openCount, sourceFind } = vi.hoisted(() => ({
+const { alertCreate, alertFind, alertResolve, instrument, openCount, sourceFind } = vi.hoisted(() => ({
+  alertResolve: vi.fn(),
   openCount: vi.fn(),
   sourceFind: vi.fn(),
   alertCreate: vi.fn(),
@@ -12,7 +13,7 @@ const { alertCreate, alertFind, instrument, openCount, sourceFind } = vi.hoisted
   instrument: vi.fn(async (fn: () => Promise<unknown>, _opts: unknown) => fn()),
 }));
 vi.mock("@/lib/etl/queue", () => ({ redisConnection: {} }));
-vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate, findFirst: alertFind }, changeProposal: { count: openCount }, source: { findUnique: sourceFind } } }));
+vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate, findFirst: alertFind, updateMany: alertResolve }, changeProposal: { count: openCount }, source: { findUnique: sourceFind } } }));
 vi.mock("@/lib/observability/instrumentation", () => ({ withJobInstrumentation: instrument }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
@@ -26,7 +27,7 @@ const a = { ...testAdapter([]), id: "alpha", cadence: "0 */6 * * *" };
 const b = { ...testAdapter([]), id: "beta", cadence: "0 2 * * 1", scraperSource: "PRS_INDIA" as const };
 const result = { runId: "r1", status: "applied", heldReason: null, counts: { docs: 1, skipped: 0, proposals: 4, duplicates: 0, unchanged: 0, applied: 4, review: 0, failed: 0 } };
 
-beforeEach(() => { vi.clearAllMocks(); alertCreate.mockResolvedValue({}); alertFind.mockResolvedValue(null); });
+beforeEach(() => { vi.clearAllMocks(); alertCreate.mockResolvedValue({}); alertFind.mockResolvedValue(null); alertResolve.mockResolvedValue({ count: 0 }); });
 const zero = () => new ZeroItemsError("alpha", "run-9", [{ key: "doc-1", previousItems: 12 }]);
 
 describe("processSourceSync", () => {
@@ -132,12 +133,32 @@ describe("processSourceSync", () => {
     expect(alertCreate).not.toHaveBeenCalled();
   });
 
-  it("fails a schema violation without retry, and the dlq path alerts it", async () => {
+  it("Story 13.3: fails a schema violation without retry, with one open schema-mismatch alert per adapter", async () => {
     const run = vi.fn().mockRejectedValue(new AdapterSchemaError("alpha", "doc-1", "after.phone"));
     const err = await processSourceSync({ id: "j5", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never }).catch((e) => e);
     expect(err).toBeInstanceOf(UnrecoverableError);
     expect(err.message).toMatch(/after\.phone/);
+    expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, err)).toBe(false); // alerted here, not by the dlq path
+    expect(alertCreate.mock.calls[0][0].data).toMatchObject({ rule: "updater.schema-mismatch", severity: "critical", context: { adapterId: "alpha", jobId: "j5" } });
+    expect(alertResolve).not.toHaveBeenCalled();
+    alertFind.mockResolvedValue({ id: "al-1" });
+    await processSourceSync({ id: "j5b", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never }).catch(() => {});
+    expect(alertCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("Story 13.3: the dlq path alerts a schema violation when its alert cannot be written", async () => {
+    alertCreate.mockRejectedValue(new Error("db down"));
+    const run = vi.fn().mockRejectedValue(new AdapterSchemaError("alpha", "doc-1", "after.phone"));
+    const err = await processSourceSync({ id: "j5c", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never }).catch((e) => e);
     expect(deadLettered({ attemptsMade: 1, opts: { attempts: 3 } }, err)).toBe(true);
+  });
+
+  it("Story 13.3: a run that parses resolves the adapter's open schema-mismatch alert, and a failing resolve never fails the job", async () => {
+    const run = vi.fn().mockResolvedValue(result);
+    await processSourceSync({ id: "j5d", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never });
+    expect(alertResolve.mock.calls[0][0].where).toMatchObject({ rule: "updater.schema-mismatch", resolvedAt: null, context: { path: ["adapterId"], equals: "alpha" } });
+    alertResolve.mockRejectedValue(new Error("db down"));
+    await expect(processSourceSync({ id: "j5e", data: { adapterId: "alpha" } }, { adapters: [a], runAdapter: run as never })).resolves.toMatchObject({ runId: "r1" });
   });
 });
 

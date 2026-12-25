@@ -12,6 +12,7 @@ import { startNeo4jSyncWorker } from "./neo4j-sync";
 import { neo4jSyncQueue, neo4jSyncDlq } from "../lib/neo4j/sync-queue";
 import { ADAPTERS } from "../lib/updater/adapters";
 import { deadLettered, registerSourceSchedules, startSourceSyncWorker } from "./source-sync";
+import { startCoverageSnapshotWorker } from "./coverage-snapshot";
 
 // No ADR_MYNETA: myneta.info is not contacted at all until ADR's permission is recorded (CV-NFR-13, Story 5.6).
 const SOURCE_PROBE_URLS: Partial<Record<ScraperSource, string>> = {
@@ -104,6 +105,9 @@ registerSourceSchedules(sourceSyncQueue, ADAPTERS)
   .catch((e: Error) => log.error("Failed to register source-sync schedules", { error: e.message }))
   .finally(() => sourceSyncWorker.run().catch((e: Error) => log.error("source-sync worker stopped", { error: e.message })));
 
+// ── 5. Coverage snapshot (daily, Story 13.1, D36) ─────────────────────────────
+const coverageSnapshot = startCoverageSnapshotWorker();
+
 // ── Structured event logging + DLQ routing for all workers ───────────────────
 async function handleExhaustedJob(
   queueName: string,
@@ -147,6 +151,7 @@ for (const [worker, name] of [
   [apiFetchWorker,    "api-fetch"   ],
   [imageIngestWorker, "image-ingest"],
   [sourceSyncWorker,  "source-sync" ],
+  [coverageSnapshot.worker, "coverage-snapshot"],
 ] as const) {
   const wlog = createLogger(`QUEUE:${name}`);
   worker.on("completed", (job) => wlog.info("Job completed", { jobId: job.id, jobName: job.name }));
@@ -169,6 +174,8 @@ async function shutdown() {
     imageIngestWorker.close(),
     sourceSyncWorker.close(),
     sourceSyncQueue.close(),
+    coverageSnapshot.worker.close(),
+    coverageSnapshot.queue.close(),
     neo4jSyncWorker.close(),
     neo4jSyncQueue.close(),
     neo4jSyncDlq.close(),

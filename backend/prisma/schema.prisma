@@ -399,6 +399,7 @@ model Jurisdiction {
   positions    Position[]
   stateUT      StateUT?
   constituency Constituency?
+  elections    Election[]
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 
@@ -755,17 +756,34 @@ model PinCode {
 }
 
 // [NEW] Comprehensive Election Models
-model Election {
-  id         String              @id @default(cuid())
-  year       Int
-  type       String
-  startDate  DateTime?
-  endDate    DateTime?
-  totalSeats Int
-  turnout    Float?
-  candidates ElectionCandidate[]
+// Story 10.1 (V1): one row per election per Jurisdiction (`IN` for Lok Sabha, `IN-xx` for a State Assembly).
+// `type` stays a string: "lok_sabha" | "assembly". D35 election mode reads `status`.
+enum ElectionStatus {
+  scheduled
+  counting
+  declared
+}
 
-  @@unique([year, type])
+enum ElectionKind {
+  general
+  bye
+}
+
+model Election {
+  id             String              @id @default(cuid())
+  jurisdictionId String
+  jurisdiction   Jurisdiction        @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
+  year           Int
+  type           String
+  kind           ElectionKind        @default(general)
+  status         ElectionStatus      @default(scheduled)
+  startDate      DateTime?
+  endDate        DateTime?
+  totalSeats     Int
+  turnout        Float?
+  candidates     ElectionCandidate[]
+
+  @@unique([jurisdictionId, year, type, kind])
 }
 
 model ElectionCandidate {
@@ -1264,3 +1282,13 @@ enum ActivityKind {
   PRIVATE_MEMBER_BILLS
 }
 
+
+/// The daily Coverage report (Story 13.1, D36): written by the worker's coverage-snapshot job from lib/data/coverage.ts,
+/// read (latest row) by GET /api/coverage. `report` is a CoverageReport (shared/src/types/views/coverage.ts). Kept as history.
+model CoverageSnapshot {
+  id      String   @id @default(cuid())
+  takenAt DateTime @default(now())
+  report  Json
+
+  @@index([takenAt])
+}

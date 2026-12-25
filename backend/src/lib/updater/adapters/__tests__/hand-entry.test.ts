@@ -65,6 +65,8 @@ describe("hand-entry", () => {
     expect(tenures.find((t) => t.id === "t-azad")!.endDate).toEqual(day("2021-02-15"));
     expect(tenures.filter((t) => t.endDate === null)).toHaveLength(1);
 
+    // Story 13.6 AC 1: every hand entry is a ChangeProposal of kind hand_entry, applied, and undoable.
+    expect(fake.current.rows("changeProposal").map((p) => [p.kind, p.status])).toEqual(Array(3).fill(["hand_entry", "AUTO_APPLIED"]));
     const close = fake.current.rows("changeProposal").find((p) => p.op === "close")!;
     await undo(close.id, "admin-1");
     expect(fake.current.rows("tenure").find((t) => t.id === "t-azad")!.endDate).toBeNull();

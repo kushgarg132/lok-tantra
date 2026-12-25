@@ -94,11 +94,12 @@ export function templateCard(question: string, asOf: string, c: KnowledgeChunk) 
 }
 
 /** Null = no sourced answer. SDK, network and timeout errors propagate so the route answers 500 and the UI offers Retry. */
+/** `offline`: template card without the model (no key, or the Ask LLM daily cap is spent: Story 12.5). */
 export async function generateAnswerCard(
-  question: string, asOf: string, chunks: KnowledgeChunk[],
+  question: string, asOf: string, chunks: KnowledgeChunk[], opts: { offline?: boolean } = {},
 ): Promise<Omit<AnswerCard, "slug"> | null> {
   if (chunks.length === 0) return null;
-  if (isOffline()) return templateCard(question, asOf, chunks[0]);
+  if (opts.offline || isOffline()) return templateCard(question, asOf, chunks[0]);
 
   const sources = chunks
     .map((c) => `[id: ${c.id}] ${c.title}\narticleRefs: ${c.articleRefs.join(", ") || "none"}\n${c.content}`)

@@ -46,8 +46,17 @@ const fake = vi.hoisted(() => {
       count: async (a: Args = {}) => t().filter((r) => ok(r, a.where)).length,
     };
   };
+  // Name search (Story 12.1) ranks in SQL: every row of the searched table comes back, hidden ones too, so the reader's
+  // own suppression pass is what the test sees.
+  const queryRaw = async (_: TemplateStringsArray, ...values: unknown[]) => {
+    const sql = values.map((v) => (v as { sql?: string } | null)?.sql ?? "").join(" ");
+    const table = sql.includes('"PersonAlias"') ? "person" : sql.includes('"JurisdictionAlias"') ? "jurisdiction" : null;
+    const all = table ? rows[table] ?? [] : [];
+    return all.map((r) => ({ id: r.id, matched: r.name, total: all.length }));
+  };
   const prisma = new Proxy({} as Record<string, unknown>, {
-    get: (_, name: string) => name === "$transaction" ? (ops: Promise<unknown>[]) => Promise.all(ops) : model(name),
+    get: (_, name: string) => name === "$transaction" ? (ops: Promise<unknown>[]) => Promise.all(ops)
+      : name === "$queryRaw" ? queryRaw : model(name),
   });
   return { rows, prisma };
 });
@@ -69,6 +78,8 @@ import * as elections from "../elections";
 import * as institutions from "../institutions";
 import * as judiciary from "../judiciary";
 import * as jurisdiction from "../jurisdiction";
+import * as nameSearch from "../name-search";
+import * as office from "../office";
 import * as parties from "../parties";
 import * as person_ from "../person";
 import * as profiles from "../profiles";
@@ -167,6 +178,9 @@ Object.assign(fake.rows, {
   jurisdiction: pair((v) => ({ code: v ? "IN-VJ" : "IN-HJ", name: N(v), aliases: [] }), "j"),
   act: [...pair((v) => ({ title: `${N(v)} Act, 2023`, year: 2023, enactedOn: at(2023), summary: v ? "s" : "HIDDEN" }), "actx"), // Story 5.9
     { id: "v-actf", title: "Visible Act, 2024", year: 2024, enactedOn: at(2024), summary: "HIDDEN date" }], // enactedOn hidden: the whole row goes
+  // Story 13.1: a snapshot taken before the State was hidden still names it; the reader drops it.
+  coverageSnapshot: [{ id: "cs1", takenAt: at(2026), report: { generatedAt: "2026-12-21T00:00:00.000Z", layers: [], tiers: [], states: [true, false].map((v) => ({
+    layer: "PARLIAMENT", tier: "A", state: { code: v ? "IN-VJ" : "IN-HJ", name: N(v) }, positions: 1, vacant: 0, covered: 0, coverage: 0 })) } }],
   bill: pair((v) => ({ title: `${N(v)} Bill, 2026`, type: "bill", introducedIn: "Lok Sabha", introducedOn: at(2026), status: "introduced", summary: null, ministry: N(v) }), "bill"),
   dataProvenance: [...(["v-actx", "h-actx"].map((entityId) => ({ id: `dp-${entityId}`, entityType: "act", entityId, fetchedAt: at(2026),
     rawData: { sourceUrl: `https://indiacode.gov.in/handle/${entityId}` }, source: { name: "india-code", publisher: "India Code", url: "https://indiacode.gov.in" } }))),
@@ -190,6 +204,7 @@ const FACT_READERS: Record<string, Check> = {
   "constitution.withVisibleCases": { visible: [() => constitution.withVisibleCases([{ id: "v-a", cases: [{ id: "v-case", name: "Visible case" }, { id: "h-case", name: "HIDDEN case" }] }])] },
   // The holders of v-pos are a Tenure with no Source and hidden ones, so only its counts and State name show.
   "coverage.getCoverage": { visible: [() => coverage.getCoverage(), () => coverage.getCoverage({ institution: "v" })], hidden: [() => coverage.getCoverage({ institution: "h" })] },
+  "coverage.getCoverageSnapshot": { visible: [() => coverage.getCoverageSnapshot()] }, // Story 13.1
   "elections.getElectionSummaries": { visible: [() => elections.getElectionSummaries()] },
   "elections.getPartyElectionResults": { visible: [() => elections.getPartyElectionResults()] },
   "elections.getLatestPartyResults": { visible: [() => elections.getLatestPartyResults()] },
@@ -211,6 +226,8 @@ const FACT_READERS: Record<string, Check> = {
   "jurisdiction.getJurisdictionByCode": { visible: [() => jurisdiction.getJurisdictionByCode("IN-VJ")], hidden: [() => jurisdiction.getJurisdictionByCode("IN-HJ")] },
   "jurisdiction.getJurisdictionChildren": { visible: [() => jurisdiction.getJurisdictionChildren("IN")] },
   "jurisdiction.getJurisdictionView": { visible: [() => jurisdiction.getJurisdictionView("IN-VJ")], hidden: [() => jurisdiction.getJurisdictionView("IN-HJ")] },
+  // Story 9.11: v-pos is held by a visible Person and by a hidden one, and has a hidden Tenure; its basis is field-hidden.
+  "office.getOfficeView": { visible: [() => office.getOfficeView("v-pos", new Date(D))], hidden: [() => office.getOfficeView("h-pos", new Date(D))] },
   "parties.getAllParties": { visible: [() => parties.getAllParties()] },
   "parties.getPartyByAbbreviation": { visible: [() => parties.getPartyByAbbreviation("V")], hidden: [() => parties.getPartyByAbbreviation("H")] },
   "parties.getPartyWithMembers": { visible: [() => parties.getPartyWithMembers("V")], hidden: [() => parties.getPartyWithMembers("H")] },
@@ -237,6 +254,8 @@ const FACT_READERS: Record<string, Check> = {
   "timeline.listTimelineEvents": { visible: [() => timeline.listTimelineEvents(undefined, 10, 0)] },
   "timeline.getTimelineViewEvents": { visible: [() => timeline.getTimelineViewEvents()] },
   "acts.getActsView": { visible: [() => acts.getActsView(10, 0)] },
+  "name-search.searchPeople": { visible: [() => nameSearch.searchPeople("Visible", 10, 0)] }, // Story 12.1
+  "name-search.lookupPlaces": { visible: [() => nameSearch.lookupPlaces("Visible", 10, 0)] },
 };
 const EDITORIAL = "editorial explainer written by the project (not a Fact, Open Question 1)";
 const NOT_FACT: Record<string, string> = {
@@ -254,10 +273,14 @@ const NOT_FACT: Record<string, string> = {
   "tenure-rules.resolveOfficeState": "pure date rule", "tenure.resolvePersonActiveTenure": "pure (re-export of tenure-rules)",
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
   "person.personSlug": "pure: a URL from an id and a name",
+  "name-search.foldName": "pure: string fold (Story 12.1)", "name-search.skeleton": "pure: string fold (Story 12.1)",
   "derived.retirementDate": "pure: date arithmetic (Story 9.8)", "derived.RETIREMENT_AGE": "constant (Story 9.8)", "derived.retirementAgeOf": "pure: a table lookup (Story 9.9)",
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
   "jurisdiction.closeJurisdiction": "a write, not a reader",
+  "coverage.saveCoverageSnapshot": "a write (Story 13.1); returns getCoverage's report, which is classified above",
   "judiciary.getCaseSources": "source link and date of case ids the caller already filtered (Story 5.11); returns no Fact",
+  "elections.listElections": "ADMIN API (Story 10.1): Election is not a suppressible Fact entity; never on a public page",
+  "elections.setElectionStatus": "a write (ADMIN, Story 10.1), not a reader",
   "suppression.*": "the suppression layer itself",
   "suppression-admin.*": "writer / admin API (Story 8.6): returns Suppression rows and an entityFound flag, no Fact",
 };
@@ -317,6 +340,7 @@ describe("field suppression", () => {
     expect(rows.find((r) => r.id === "v-person")).toMatchObject({ photoUrl: null, thumbnailUrl: null, party: null });
     const o = await profiles.getOfficeProfile("v-pos", D);
     expect(o && typeof o === "object" && o.constitutionalBasisText).toBeNull();
+    expect((await office.getOfficeView("v-pos", new Date(D)))?.citation).toBeNull(); // Story 9.11: not filled from the Institution
   });
 });
 
@@ -403,11 +427,13 @@ describe("routes", () => {
     expect(offenders).toEqual([]);
   });
 
-  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${({ "person.ts": "/v-person", "jurisdiction.ts": "/IN-VJ" } as Record<string, string>)[f] ?? ""}`);
+  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${({ "person.ts": "/v-person", "jurisdiction.ts": "/IN-VJ", "office.ts": "/v-pos" } as Record<string, string>)[f] ?? ""}`);
   const API = ["/api/representatives", "/api/representatives?party=H", "/api/parties", "/api/parties?abbr=V",
     "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
     "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",
-    "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person"];
+    "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person",
+    "/api/coverage", // Story 13.1
+    "/api/search?type=people&q=Visible", "/api/places/lookup?q=Visible"]; // Story 12.1
   it.each([...views, ...API])("GET %s leaves out hidden Facts", async (url) => {
     const res = await app.inject({ method: "GET", url, headers: { cookie: await sessionCookie("ADMIN") } });
     expect(res.statusCode, res.body).toBe(200);

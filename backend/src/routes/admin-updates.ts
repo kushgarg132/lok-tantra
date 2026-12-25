@@ -7,6 +7,7 @@ import {
 } from "@/lib/updater/review";
 import { approveBatch, listBatches, undoBatch } from "@/lib/updater/bulk";
 import { drawSpotCheck } from "@/lib/updater/spot-check";
+import { reportCountsByParty } from "@/lib/updater/report";
 import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected, ReviewStale } from "@/lib/updater/review-errors";
 
 // Review Queue API (Story 5.3). Registered inside adminRoutes with prefix "/updates": the ADMIN guard covers it.
@@ -66,6 +67,9 @@ export const adminUpdatesRoutes: FastifyPluginAsyncZod = async (app) => {
       ...Page,
     }) },
   }, async (req) => listProposals(req.query));
+
+  // Story 13.6: open error reports by the reported Person's party; bounded by the number of parties, not paginated.
+  app.get("/report-counts", async () => reportCountsByParty());
 
   app.get("/runs", { schema: { querystring: z.object(Page) } }, async (req) => listHeldRuns(req.query));
 

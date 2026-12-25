@@ -102,3 +102,35 @@ export async function getElectionsViewData() {
     assemblyElections: strip(withSuppression(s, "StateAssemblyElection", assemblyElections)),
   };
 }
+
+// ── Admin (Story 10.1): Election rows per Jurisdiction and their status ──
+
+export const ELECTION_STATUSES = ["scheduled", "counting", "declared"] as const;
+export type ElectionStatusValue = (typeof ELECTION_STATUSES)[number];
+
+const ADMIN_ELECTION_SELECT = {
+  id: true, year: true, type: true, kind: true, status: true, totalSeats: true,
+  jurisdiction: { select: { code: true, name: true } },
+} as const;
+
+/** GET /admin/elections: newest first, paginated. */
+export async function listElections({ limit, offset }: { limit: number; offset: number }) {
+  const [data, total] = await Promise.all([
+    prisma.election.findMany({
+      select: ADMIN_ELECTION_SELECT,
+      orderBy: [{ year: "desc" }, { type: "asc" }, { id: "asc" }],
+      take: limit,
+      skip: offset,
+    }),
+    prisma.election.count(),
+  ]);
+  return { data, total, limit, offset };
+}
+
+/** Sets an Election's status; null when there is no such Election. `from` is the previous status, for the audit row. */
+export async function setElectionStatus(id: string, status: ElectionStatusValue) {
+  const before = await prisma.election.findUnique({ where: { id }, select: { status: true } });
+  if (!before) return null;
+  const election = await prisma.election.update({ where: { id }, data: { status }, select: ADMIN_ELECTION_SELECT });
+  return { from: before.status, election };
+}

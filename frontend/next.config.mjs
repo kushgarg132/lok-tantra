@@ -83,7 +83,7 @@ nextConfig.headers = async () => [
   // Constitution / parties / election pages: a hidden Fact must leave every cached page within 10 minutes
   // (CV-FR-20, V3, Story 13.7; the Takedown page says so).
   {
-    source: "/(constitution|parties|elections|judiciary|power-explorer)",
+    source: "/(constitution|parties|elections|judiciary|power-explorer|coverage)",
     headers: [
       { key: "Cache-Control", value: FACT_CACHE },
     ],
@@ -95,9 +95,14 @@ nextConfig.headers = async () => [
     source,
     headers: [{ key: "Cache-Control", value: process.env.COVERAGE_PUBLIC === "true" ? FACT_CACHE : "private, no-store" }],
   })),
+  // An error report's status page (Story 13.5): the private token is in the path, so no shared cache and no Referer.
+  {
+    source: "/report/:path*",
+    headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "Referrer-Policy", value: "no-referrer" }],
+  },
   // Read-only Fact APIs: the same 10-minute bound as the pages (the backend drops a hidden Fact at once).
   {
-    source: "/api/(parties|timeline|institutions|judiciary)/:path*",
+    source: "/api/(parties|timeline|institutions|judiciary|coverage)/:path*",
     headers: [
       { key: "Cache-Control", value: FACT_CACHE },
     ],

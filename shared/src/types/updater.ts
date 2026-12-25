@@ -85,3 +85,12 @@ export interface HeldRunListResponse { data: HeldRun[]; total: number; limit: nu
 
 /** Error body of a review action: `reason` on 400 and 422. */
 export interface ReviewError { error: string; reason?: string }
+
+/** GET /api/admin/updates/report-counts (Story 13.6): open error reports by the reported Person's current party. */
+export interface ReportCounts {
+  /** `party` null: the Person has no party recorded. Most reports first. */
+  data: { party: string | null; open: number }[];
+  /** Reports on a Fact that names no Person (a Bill, a Court...), or on a Person since deleted. */
+  notAboutPerson: number;
+  total: number;
+}

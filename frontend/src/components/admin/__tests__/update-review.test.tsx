@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BatchRow, GroupRow, HeldRunCard, ProposalCard } from "../UpdateReview";
+import { BatchRow, GroupRow, HeldRunCard, ProposalCard, ReportCountsPanel } from "../UpdateReview";
 import type { HeldRun, ReviewGroup, ReviewProposal } from "@/types/updater";
 
 const p: ReviewProposal = {
@@ -60,5 +60,18 @@ describe("AI proposals (Story 5.7)", () => {
     const html = card({ entityType: "case", aiGenerated: true, failedChecks: ["ai_review"], after: { name: "A vs B", benchSize: 5 },
       aiInput: [{ kind: "case", text: "t", truncated: false, done: true, gaveUp: false }, { kind: "judgment", text: "t", truncated: false, done: true, gaveUp: false }] });
     expect(html).toContain("Bench or date read by AI: check the PDF");
+  });
+});
+
+describe("error reports by party (Story 13.6)", () => {
+  it("lists open reports per party, no-party and not-a-person rows", () => {
+    const html = renderToStaticMarkup(<ReportCountsPanel c={{ data: [{ party: "Party One", open: 3 }, { party: null, open: 1 }], notAboutPerson: 2, total: 6 }} />);
+    expect(html).toContain("Open error reports by party (6)");
+    expect(html).toMatch(/Party One<\/td><td[^>]*>3</);
+    expect(html).toMatch(/No party recorded<\/td><td[^>]*>1</);
+    expect(html).toMatch(/Not about a person<\/td><td[^>]*>2</);
+  });
+  it("shows nothing when no report is open", () => {
+    expect(renderToStaticMarkup(<ReportCountsPanel c={{ data: [], notAboutPerson: 0, total: 0 }} />)).toBe("");
   });
 });

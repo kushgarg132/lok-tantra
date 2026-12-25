@@ -13,6 +13,7 @@ import { answerKey, answerSlug } from "@/lib/answer/key";
 import { generateAnswerCard, isOffline, templateCard } from "@/lib/answer/generate";
 import { checkCard, chunkFacts } from "@/lib/answer/check";
 import { findByKey, findBySlug, saveCard } from "@/lib/answer/store";
+import { takeAskLlmCall } from "@/lib/answer/cap";
 
 const cardText = (c: Omit<AnswerCard, "slug">, q: string) => {
   const b = c.block;
@@ -41,14 +42,20 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
     if (!question) return reply.code(400).send({ error: "Invalid request" });
     // Offline fallback cards live under their own key and slug so they never shadow real answers.
     const hash = answerKey(question, asOf);
-    const offline = isOffline();
-    const key = (offline ? "offline:" : "") + hash;
-    const slug = (offline ? "offline-" : "") + answerSlug(question, hash);
+    let offline = isOffline();
+    const keyFor = (off: boolean) => (off ? "offline:" : "") + hash;
+    const slugFor = (off: boolean) => (off ? "offline-" : "") + answerSlug(question, hash);
 
-    const cached = await findByKey(key);
+    const cached = await findByKey(keyFor(offline));
     if (cached) return { status: "answered", card: cached };
 
     const chunks = retrieveRelevantChunks(question, 5);
+    // Story 12.5: past the daily LLM cap (or Redis down) the card is the template one, stored as an offline card.
+    if (!offline && chunks.length > 0 && !(await takeAskLlmCall("card"))) {
+      offline = true;
+      const offlineCached = await findByKey(keyFor(true));
+      if (offlineCached) return { status: "answered", card: offlineCached };
+    }
     const none = (): AskResult => ({
       status: "no_sourced_answer", question,
       nearest: chunks.slice(0, 3).map((c): NearestLink => {
@@ -57,7 +64,7 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       }),
     });
 
-    let generated = await generateAnswerCard(question, asOf, chunks);
+    let generated = await generateAnswerCard(question, asOf, chunks, { offline });
     if (!generated) return none();
 
     // Output checker (D23 step 4): an unsourced name, number or date ships the template card instead.
@@ -84,7 +91,7 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       return none();
     }
 
-    const card = await saveCard(key, { ...generated, slug });
+    const card = await saveCard(keyFor(offline), { ...generated, slug: slugFor(offline) });
     return { status: "answered", card };
   });
 

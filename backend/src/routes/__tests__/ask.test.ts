@@ -4,7 +4,9 @@ import type { FastifyInstance } from "fastify";
 const m = vi.hoisted(() => ({
   retrieveRelevantChunks: vi.fn(), generateAnswerCard: vi.fn(), templateCard: vi.fn(), enforceRateLimit: vi.fn(),
   autoCheckResponse: vi.fn(), auditEvent: vi.fn(), findByKey: vi.fn(), findBySlug: vi.fn(), saveCard: vi.fn(),
+  takeAskLlmCall: vi.fn(),
 }));
+vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: m.takeAskLlmCall }));
 vi.mock("@/lib/rag/knowledge", () => ({ retrieveRelevantChunks: m.retrieveRelevantChunks }));
 vi.mock("@/lib/answer/generate", () => ({ generateAnswerCard: m.generateAnswerCard, templateCard: m.templateCard, isOffline: () => !process.env.ANTHROPIC_API_KEY }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard }));
@@ -41,6 +43,7 @@ beforeEach(() => {
   m.findByKey.mockResolvedValue(null);
   m.findBySlug.mockResolvedValue(null);
   m.saveCard.mockImplementation(async (_k: string, c: unknown) => c);
+  m.takeAskLlmCall.mockResolvedValue(true);
 });
 
 afterEach(() => { delete process.env.ANTHROPIC_API_KEY; });
@@ -133,6 +136,38 @@ describe("POST /api/ask", () => {
     const hash = answerKey("who appoints the pm", today);
     expect(m.findByKey).toHaveBeenCalledWith(`offline:${hash}`);
     expect(m.saveCard).toHaveBeenCalledWith(`offline:${hash}`, expect.objectContaining({ slug: `offline-${answerSlug("who appoints the pm", hash)}` }));
+  });
+
+  it("counts one LLM call on a cache miss, none on a hit or without a key", async () => {
+    await ask({ question: "who appoints the pm" });
+    expect(m.takeAskLlmCall).toHaveBeenCalledTimes(1);
+    expect(m.takeAskLlmCall).toHaveBeenCalledWith("card");
+    expect(m.generateAnswerCard).toHaveBeenCalledWith("who appoints the pm", today, chunks, { offline: false });
+    m.findByKey.mockResolvedValueOnce({ ...gen, slug: "s-1" });
+    await ask({ question: "who appoints the pm" });
+    delete process.env.ANTHROPIC_API_KEY;
+    await ask({ question: "who appoints the pm" });
+    expect(m.takeAskLlmCall).toHaveBeenCalledTimes(1);
+  });
+
+  it("past the LLM cap or with Redis down (cap says no): template card under the offline key, still answered", async () => {
+    m.takeAskLlmCall.mockResolvedValue(false);
+    const res = await ask({ question: "who appoints the pm" });
+    const hash = answerKey("who appoints the pm", today);
+    expect(res.json().status).toBe("answered");
+    expect(m.findByKey).toHaveBeenNthCalledWith(1, hash);
+    expect(m.findByKey).toHaveBeenNthCalledWith(2, `offline:${hash}`);
+    expect(m.generateAnswerCard).toHaveBeenCalledWith("who appoints the pm", today, chunks, { offline: true });
+    expect(m.saveCard).toHaveBeenCalledWith(`offline:${hash}`, expect.objectContaining({ slug: `offline-${answerSlug("who appoints the pm", hash)}` }));
+  });
+
+  it("past the LLM cap: a stored offline card is served without generating", async () => {
+    m.takeAskLlmCall.mockResolvedValue(false);
+    const card = { ...gen, slug: "offline-s-1" };
+    m.findByKey.mockResolvedValueOnce(null).mockResolvedValueOnce(card);
+    const res = await ask({ question: "who appoints the pm" });
+    expect(res.json()).toEqual({ status: "answered", card });
+    expect(m.generateAnswerCard).not.toHaveBeenCalled();
   });
 
   it("accepts 500 Devanagari characters with emoji, rejects 501", async () => {

@@ -409,6 +409,10 @@ Story 8.10. ADMIN only; POSTs need a JSON content type (else 415). Each POST wri
 - `GET /runs` rows carry `groups`: `{ entityType, op, reviewGroup, open, batch }`, with `batch.state` `checking`, `passed` or `blocked` and the sampled proposals still `pending`.
 - `POST /runs/:runId/approve` no longer applies changes: it accepts a run whose changes are all handled, else 422.
 
+### `GET /api/admin/updates/report-counts`
+
+Story 13.6 (D19). ADMIN only. Open error reports (`kind: error_report`, `NEEDS_REVIEW`) grouped by the reported Person's current party: `{ data: [{ party, open }], notAboutPerson, total }`, most reports first, `party: null` (no party recorded) last. A report on a Person, a Tenure or an ActivityRecord counts for that Person; reports on other Facts, or on a Person since deleted, count in `notAboutPerson`.
+
 ### `GET /api/admin/coverage`
 
 Coverage (Story 8.9): Offices with a sourced current holder ÷ (Offices − vacant Offices). ADMIN only.
@@ -416,6 +420,15 @@ Coverage (Story 8.9): Offices with a sourced current holder ÷ (Offices − vaca
 - Query: `institution` (optional slug; 404 if unknown) limits the report to one Institution; `seats=true` counts only seats, e.g. `?institution=lok-sabha&seats=true` leaves out the Speaker's Office.
 - Returns `{ generatedAt, layers, tiers, states }`. Every row has `positions`, `vacant`, `covered` and `coverage` (0 to 1, not rounded; null when there is nothing to cover). `layers` adds `oldestLastChecked` of the counted holders; `tiers` is per Layer and Tier; `states` is per State, Layer and Tier, with `state: null` for India-wide Offices.
 - Sourced means a Source and a `lastCheckedAt`. A Vacancy without both does not count as vacant. Closed Offices and hidden Facts are left out.
+
+### `GET /api/coverage`
+
+Public Coverage (Story 13.1): the latest daily snapshot of the report above, for the whole country (no institution scope).
+
+- No query parameters (400 on any). Returns `{ generatedAt, layers, tiers, states }` as `GET /api/admin/coverage`; `generatedAt` is the snapshot time, null (with empty lists) before the first snapshot. Type `CoverageView` in `shared/src/types/views/coverage.ts`.
+- The worker writes one `CoverageSnapshot` row a day at 03:30 IST (queue `coverage-snapshot`), and one at start when the table is empty. Rows are kept as history.
+- A State hidden after the snapshot is dropped at read time; its Offices stay in the Layer and Tier totals until the next snapshot.
+- Cached like the read-only Fact APIs (`FACT_CACHE`); the `/coverage` page revalidates every `FACT_REVALIDATE` seconds.
 
 ### `POST /api/admin/imports` · `GET /api/admin/imports` · `GET /api/admin/imports/adapters`
 

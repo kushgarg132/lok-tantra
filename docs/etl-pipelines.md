@@ -145,6 +145,8 @@ For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman af
 ] }
 ```
 
+**One breaking change, no file** (Story 13.6): the "Hand entry" form at the top of `/admin/imports` takes one entry (change, Office key, person, date, Source URL) and sends it as a one-entry file of this format with the key `hand-<epoch ms>`. For several entries of one document, a past term's `endDate`, `startDateApproximate` or a `department`, upload a file. Every hand-entry proposal, from the form or a file, is stored with `ChangeProposal.kind = "hand_entry"` (feed proposals are `source`).
+
 - `office` is the Office's catalogue key (Story 9.1, `backend/prisma/data/office-catalogue.json`).
 - `person` is `{ "wikidata": QID, "name": ... }` or `{ "personId": ... }` for a stored person without a QID.
   - A QID nobody has yet creates the person through the usual matching: a namesake goes to review.
@@ -303,6 +305,7 @@ One engine (`adapters/judges.ts`), one JSON config per court in `adapters/judges
 | `api-fetch` | `manual-sync` (admin "run" button: HEAD probe of a source), `dummy-job` |
 | `image-ingest` | `ingest-entity`, `refresh-stale` |
 | `neo4j-sync` | tenure sync events and the daily reconcile (own DLQ `neo4j-sync-dlq`) |
+| `coverage-snapshot` | `snapshot`: one `CoverageSnapshot` a day at 03:30 IST, and one at worker start while the table is empty (Story 13.1; queue in `worker/coverage-snapshot.ts`, 3 attempts 1 min apart, then the dlq alert) |
 
 Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100 completed and 1000 failed jobs. On `source-sync` the wait is the source's `Retry-After` when it sent one and it is longer (at most 24 h; `retryDelay` in `worker/source-sync.ts`).
 
@@ -322,7 +325,7 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 | The Source refuses the fetch: robots.txt disallows it (a robots.txt answering 5xx or 401/403 counts), or HTTP 401/403/451 (Story 5.9, `fetchRefused` in `worker/source-sync.ts`); a 429 too for an adapter marked `finalOn429` (Story 9.7: `wikidata-offices`, whose retries within minutes only kept WDQS limiting us; other adapters retry a 429 after its `Retry-After`) | fails at once, no retry, no `dlq` alert; one open warning `AlertEvent` `updater.fetch-refused` per adapter (resolve it once the Source answers) |
 | Worker killed mid-run | the next run of that adapter closes the stale run and its unapplied proposals (`run interrupted`) |
 | A schedule cannot be registered | the other adapters still register; `AlertEvent` `updater.schedule` |
-| A proposal does not match its adapter's strict `schema` (Story 8.7) | run failed, nothing stored, no retry (the same output fails the same way): straight to `dlq`, which raises the alert; the error names the field path, never the value |
+| A proposal does not match its adapter's strict `schema` (Story 8.7) | run failed, nothing stored, no retry (the same output fails the same way), no `dlq` alert; one open critical `AlertEvent` `updater.schema-mismatch` per adapter (Story 13.3), resolved by the adapter's next run that parses; the error names the field path, never the value (if the alert cannot be written, the `dlq` path alerts) |
 | robots.txt disallows the URL, or cannot be read (5xx, 403, network) | `RobotsDisallowedError` before the request, run failed, ordinary retry; a 404 robots.txt allows all |
 | URL is a listed API exception (`ROBOTS_API_EXCEPTIONS` in `fetch.ts`; today only `query.wikidata.org/sparql`, owner decision 2026-12-16: no robots-allowed Wikidata route answers "who held office X") | fetched despite robots.txt (also when robots.txt cannot be read), still 1 req/s and identified; add an exception only with the owner's sign-off |
 | OmniRoute unset, down, or the daily AI cap reached (Story 5.7) | the proposal is created `NEEDS_REVIEW` with `aiPending = true` and the field empty; the next run of that adapter fills it (section 4c) |
@@ -330,6 +333,21 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 
 Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the admin observability dashboard
 (`/admin/observability`) shows source health, alerts and queue depths.
+
+Feed health (Story 13.3, D39; `lib/observability/feed-health.ts`): four rules of the alert engine, shown under Active Alerts
+on `/admin/observability`, each naming its adapters:
+
+| Rule | Fires when |
+|---|---|
+| `feed-failed` (critical) | the adapter's latest `UpdateRun` (any trigger) is `failed`, a schema mismatch excepted |
+| `feed-schema-mismatch` (critical) | an `updater.schema-mismatch` alert is open for the adapter |
+| `feed-held` (warning) | the adapter has an `UpdateRun` still `held` (it clears once reviewed) |
+| `feed-silent` (warning) | the adapter's last scheduled run started more than twice the longest gap of its `cadence` ago (`cronMaxGapMs`: weekly = 14 days, daily = 2 days, every 6 h = 12 h) |
+
+Never silent: import-only and manual-only adapters, an adapter that never ran (no anchor), and a `requiresPermission` adapter
+still locked. An `expansion` adapter paused by a full Review Queue makes no run, so it shows as silent: that is meant (its data is
+going stale). `cronMaxGapMs` reads day-of-week patterns only (day-of-month and month `*`); a monthly cadence is never silent until
+it learns them.
 
 ---
 

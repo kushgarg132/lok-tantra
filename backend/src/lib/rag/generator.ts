@@ -1,4 +1,5 @@
 import type { KnowledgeChunk, Citation, AssistantResponse } from "@/types/rag";
+import { takeAskLlmCall } from "@/lib/answer/cap";
 
 const CLAUDE_API = "https://api.anthropic.com/v1/messages";
 
@@ -132,7 +133,8 @@ export async function generateResponse(
   // Local fallback answer
   const fallbackAnswer = generateLocalAnswer(query, chunks);
 
-  if (!apiKey) {
+  // No key, or the Ask LLM daily cap spent / Redis down (Story 12.5): the local answer, no LLM call.
+  if (!apiKey || !(await takeAskLlmCall("assistant"))) {
     return {
       answer: fallbackAnswer,
       citations: parseCitations(fallbackAnswer),

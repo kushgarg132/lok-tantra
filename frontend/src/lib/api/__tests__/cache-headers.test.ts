@@ -28,8 +28,8 @@ function cacheControl(all: Rule[], path: string): string | undefined {
 
 const seconds = (v: string, d: string) => Number(new RegExp(`${d}=(\\d+)`).exec(v)?.[1] ?? 0);
 const PEOPLE_AND_PLACES = ["/p/some-person", "/place/IN", "/place/PC-IN-KL-4", "/me", "/o/some-office", "/groups/x"];
-const FACT_APIS = ["/api/parties", "/api/parties/bjp", "/api/timeline", "/api/institutions/x", "/api/judiciary"];
-const FACT_HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/power-explorer"];
+const FACT_APIS = ["/api/parties", "/api/parties/bjp", "/api/timeline", "/api/institutions/x", "/api/judiciary", "/api/coverage"];
+const FACT_HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/power-explorer", "/coverage"];
 
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -53,6 +53,10 @@ describe("Fact page Cache-Control", () => {
   it("other pages are untouched", async () => {
     const all = await rules("true");
     for (const path of ["/", "/pa", "/terms", "/takedown", "/places"]) expect(cacheControl(all, path), path).toBeUndefined();
+  });
+
+  it("an error report's status page (Story 13.5): never shared, whatever the flag", async () => {
+    for (const flag of ["true", "false"]) expect(cacheControl(await rules(flag), "/report/abc"), flag).toBe("private, no-store");
   });
 
   it("covers every coverage page (COVERAGE_PAGES)", async () => {
