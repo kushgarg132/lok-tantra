@@ -7,6 +7,7 @@ vi.mock("@/lib/db", () => ({ prisma: {
 } }));
 
 import { findParties, getGroup } from "@/lib/data/group";
+import { csvCell, groupCsv } from "@/lib/data/group-csv";
 import { GROUP_SORT_KEYS, type GroupKind, type GroupSort } from "@/types/views/group";
 import { sessionCookie, testApp } from "./helpers";
 
@@ -114,5 +115,45 @@ describe("GET /api/groups/:kind/:id", () => {
     for (const q of ["sort=cases", "sort=criminalCases", "sort=--name", "limit=101", "limit=0", "offset=-1", "x=1"]) expect((await app.inject({ url: `${url}?${q}` })).statusCode, q).toBe(400);
     expect((await app.inject({ url: "/api/groups/people/IN" })).statusCode).toBe(400);
     expect((await app.inject({ url: "/api/groups/offices/nope" })).statusCode).toBe(404);
+  });
+});
+
+describe("CSV (Story 12.9)", () => {
+  const url = "/api/groups/council/IN-BR.csv";
+  const csv = async (q = "") => { vi.stubEnv("COVERAGE_PUBLIC", "true"); return (await testApp()).inject({ url: url + q }); };
+  it("a file with a byte order mark, a Source column and every row, in the order asked", async () => {
+    const r = await csv("?sort=-name");
+    expect(r.headers).toMatchObject({ "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="loktantra-council-IN-BR.csv"', "cache-control": "private, no-store" });
+    expect(r.headers["x-truncated"]).toBeUndefined();
+    expect(Array.from(r.rawPayload.subarray(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    const lines = r.body.slice(1).split("\r\n");
+    expect(lines[0].split(",").slice(0, 10)).toEqual(["Name", "Status", "Office", "Constituency or State", "State", "Party", "Portfolios", "In office since", "Start date approximate", "Source"]);
+    expect(lines[1]).toBe('Zed Rai,in office,"Minister, Government of Bihar",Bihar,,B Party,Health,2025-02-01,no,Digital Sansad,https://sansad.in,open,,2026-12-25,,,,,,,');
+    expect(lines.slice(1).map((l) => l.split(",")[0])).toEqual(["Zed Rai", "Mina Roy", "Anu Das", ""]);
+  });
+  it.each([["=1+1", "'=1+1"], ["+91", "'+91"], ["-2", "'-2"], ["@x", "'@x"], [" =1", "' =1"], ["\t=1", "'\t=1"], ["\r=1", '"\'\r=1"'], ['=A("b",1)', '"\'=A(""b"",1)"'], ["a, b", '"a, b"'], ["a-b", "a-b"], [-5, "-5"], ["कुश", "कुश"]])(
+    "cell %j", (v, out) => { expect(csvCell(v)).toBe(out); });
+  it("over 5,000 rows: the first 5,000, a header and a last note row", async () => {
+    db.positions.mockResolvedValue([pos("min", "state.IN-BR.minister", "Minister", Array.from({ length: 5001 }, (_, i) => ten(`t${i}`, `P ${i}`, "2025-01-01")), { multiHolder: true })]);
+    const r = await csv(); const lines = r.body.trimEnd().split("\r\n");
+    expect(r.headers["x-truncated"]).toBe("true"); expect(lines).toHaveLength(5002);
+    expect(lines.at(-1)).toBe("Note: only the first 5000 of 5001 rows are in this file.");
+  });
+  it.each([["Person", "p-t3", "*"], ["Tenure", "t3", "*"]])("a hidden %s is not in the file", async (entityType, entityId, field) => {
+    db.suppressions.mockResolvedValue([{ entityType, entityId, field }]);
+    const r = await csv(); expect(r.body).toContain("Zed Rai"); expect(r.body).not.toContain("Anu Das");
+  });
+  it("P6: no declared case in the file or its header", async () => { expect((await csv()).body).not.toMatch(/case|criminal|SECRET/i); });
+  it("a vacant Office and one with nobody on record are told apart", () => {
+    const row = { id: "o", office: { id: "o", title: "Governor of Goa" }, place: null, holder: null, assets: null, attendance: null };
+    const [, vacant, none] = Array.from(groupCsv({ total: 2, data: [{ ...row, vacancy: { since: "2026-10-01", stale: true, provenance: null } }, { ...row, vacancy: null }] }));
+    expect(vacant).toMatch(/^,vacant since 2026-10-01 \(not checked recently\),/); expect(none).toMatch(/^,not available,/);
+  });
+  it("is 404 while the flag is off, except for an ADMIN; bad input is 400, an unknown group 404", async () => {
+    const app = await testApp();
+    expect((await app.inject({ url })).statusCode).toBe(404); expect(db.positions).not.toHaveBeenCalled();
+    expect((await app.inject({ url, headers: { cookie: await sessionCookie("ADMIN") } })).statusCode).toBe(200);
+    for (const [u, code] of [[`${url}?sort=cases`, 400], [`${url}?limit=5`, 400], ["/api/groups/offices/nope.csv", 404], ["/api/groups/people/IN.csv", 400]] as const)
+      expect((await app.inject({ url: u, headers: { cookie: await sessionCookie("ADMIN") } })).statusCode, u).toBe(code);
   });
 });

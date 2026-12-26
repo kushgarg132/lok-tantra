@@ -26,6 +26,7 @@ describe("GroupTemplate (Story 12.8)", () => {
     expect(h).toContain('href="/groups/mps/IN-BR?sort=-tenure&amp;offset=100"'); expect(h).toContain('href="/groups/mps/IN-BR?sort=-tenure"');
     expect(h).toContain('aria-sort="ascending"'); // the date column: earliest first
     expect(h).toContain("51 to 53 of 120");
+    expect(h).toContain('href="/api/groups/mps/IN-BR.csv?sort=-tenure"'); // the file has the order of the page
   });
   it("a council names what is missing instead of counting it", () => {
     const h = html({ kind: "council", id: "IN-BR", order: "protocol", held: 1, total: 2, missing: ["Minister, Government of Bihar"] });

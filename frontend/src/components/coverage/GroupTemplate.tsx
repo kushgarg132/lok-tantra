@@ -45,6 +45,8 @@ export function GroupTemplate({ group: g }: { group: GroupView }) {
         {g.sort ? t("group.sorted") : t(`group.orderNote.${g.order}` as MessageKey)}
         {missing.map((k) => ` ${t(`group.none.${k}` as MessageKey)}`).join("")}
       </p>
+      {/* A plain link: next/link would fetch the file ahead of a click. */}
+      <p className="m-0 mb-4"><a href={`/api/groups/${g.kind}/${g.id}.csv${g.sort ? `?sort=${g.sort}` : ""}`} download className={`inline-flex min-h-11 items-center text-sm text-ink underline ${focusRing}`}>{t("group.csv")}</a></p>
       {g.data.length ? <GroupTable kind={g.kind} rows={g.data} sortKeys={g.sortKeys} sort={g.sort} caption={g.title} /> : <p className="m-0">{t("group.pastEnd")}</p>}
       {(g.offset > 0 || g.offset + g.limit < g.total) && (
         <nav aria-label={t("group.pages")} className="mt-6 flex flex-wrap items-center gap-3">

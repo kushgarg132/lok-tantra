@@ -154,6 +154,7 @@
   "group.onRecord": "{held} of {total} on record.",
   "group.count": "{n} on record.",
   "group.missing": "Not available: {offices}.",
+  "group.csv": "Download as CSV, with sources",
   "group.open": "Open the full table",
   "group.asTable": "As a table:",
   "group.council": "Council of Ministers",

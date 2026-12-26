@@ -429,6 +429,10 @@ A group as a table (Story 12.8). 404 unless `COVERAGE_PUBLIC` is on or the calle
 - `sort`: `name`, `party`, `constituency`, `tenure`, `assets`, `attendance`, each also with `-` in front; anything else is 400. `limit` 1 to 100 (default 50), `offset`.
 - Returns `GroupView` in `shared/src/types/views/group.ts`. Declared cases are never part of it.
 
+### `GET /api/groups/:kind/:id.csv`
+
+The whole group as a CSV file (Story 12.9), behind the same gate. Only `sort` is accepted. UTF-8 with a byte order mark; Source columns on every row; a cell that would start a formula gets a `'` in front. Over 5,000 rows: the first 5,000, `X-Truncated: true` and a last note row.
+
 ### `GET /api/coverage`
 
 Public Coverage (Story 13.1): the latest daily snapshot of the report above, for the whole country (no institution scope).

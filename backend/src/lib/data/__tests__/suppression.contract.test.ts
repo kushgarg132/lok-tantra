@@ -293,6 +293,8 @@ const NOT_FACT: Record<string, string> = {
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
   "person.personSlug": "pure: a URL from an id and a name",
   "name-search.foldName": "pure: string fold (Story 12.1)", "name-search.skeleton": "pure: string fold (Story 12.1)",
+  "group-csv.csvCell": "escapes one cell",
+  "group-csv.groupCsv": "writes the rows of getGroup, which drops hidden ones (Story 12.9; tests in groups.test.ts)",
   "office.currentHolders": "picks today's terms from rows its callers read; drops hidden ones itself (Story 12.8)",
   "office.currentOfficeSelect": "a Prisma select, no data (Story 12.8)",
   "office.officeHolders": "maps Tenure rows its callers read; applies withSuppression itself (Story 9.12)",
