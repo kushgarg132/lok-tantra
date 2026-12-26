@@ -142,6 +142,7 @@ export function cardClaims(c: Pick<AnswerCard, "shortAnswer" | "why" | "block">)
     : b.type === "timeline" ? b.events.map((e) => `${e.date}\n${e.label}`).join("\n")
     : b.type === "stat" ? `${b.value} ${b.unit}\n${b.label}`
     : b.type === "holder" ? [b.office.title, ...b.holders.map((h) => `${h.name}\n${h.since}`), b.vacant?.since ?? ""].join("\n")
+    : b.type === "record" ? [b.title, ...b.rows.map((r) => [r.label, r.value, r.from, r.to].filter(Boolean).join("\n"))].join("\n")
     : [b.unit, ...b.items.map((i) => `${i.label}\n${i.value}`)].join("\n");
   return `${c.shortAnswer}\n${c.why}\n${block}`;
 }

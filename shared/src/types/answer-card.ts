@@ -1,7 +1,7 @@
 import type { PositionLayer, Provenance } from "./provenance";
 
 /** Questions Ask answers from stored Facts (Story 12.2, P10): one file per intent in backend/src/lib/answer/intents/. */
-export const ASK_INTENTS = ["office_holder"] as const;
+export const ASK_INTENTS = ["my_reps", "office_holder", "place", "person"] as const;
 export type AskIntent = (typeof ASK_INTENTS)[number];
 
 export type NodeKind = "person" | "office" | "institution";
@@ -12,7 +12,8 @@ export type AnswerBlock =
   | { type: "timeline"; events: { date: string; label: string; approximate?: boolean }[] }
   | { type: "stat"; value: string; unit: string; label: string }
   | { type: "compare"; unit: string; items: { label: string; value: number }[] }
-  | HolderBlock;
+  | HolderBlock
+  | RecordBlock;
 
 /** Who holds an Office on the card's date (D24). `holders` is empty only when `vacant` is set. */
 export type HolderBlock = {
@@ -21,6 +22,18 @@ export type HolderBlock = {
   holders: { name: string; slug: string; since: string; sinceApproximate: boolean; stale: boolean }[];
   vacant: { since: string; stale: boolean } | null;
   beta: boolean; // District Facts
+};
+
+/** What is on record about a Person or a place (Story 12.3): dated rows, each linked to its page. */
+export type RecordBlock = {
+  type: "record";
+  kind: "person" | "place";
+  id: string; // Person id, or the place's P7 code
+  title: string;
+  href: string;
+  /** `value` null: the label says it all (a Person's Office). `to` null: still so on the card's date. */
+  rows: { label: string; value: string | null; href: string; from: string | null; fromApproximate: boolean; to: string | null; stale: boolean }[];
+  more: number; // rows left out
 };
 
 export interface AnswerCitation { ref: string; label: string; text: string; source: string }

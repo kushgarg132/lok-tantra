@@ -12,6 +12,7 @@ const rel: AnswerCard = { ...base, block: { type: "relation", nodes: [
 describe("answer-model", () => {
   it("a holder card explores the Office page", () => {
     expect(exploreHref({ ...base, block: { type: "holder", office: { id: "o1", title: "O" }, holders: [], vacant: null, beta: false } })).toBe("/o/o1");
+    expect(exploreHref({ ...base, block: { type: "record", kind: "person", id: "p1", title: "P", href: "/p/p1-x", rows: [], more: 0 } })).toBe("/p/p1-x");
   });
   it("provenanceLine", () => {
     expect(provenanceLine(rel)).toBe("LokTantra · as of 2026-12-15 · Sources: A, B · Neutrality checked");

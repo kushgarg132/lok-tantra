@@ -14,7 +14,7 @@ import type { HitPage, PersonHit, PlaceHit } from "@/types/people-search";
 const MARKS = `[${String.fromCharCode(0x300)}-${String.fromCharCode(0x36f)}${String.fromCharCode(0x93c)}]`;
 // Dots and apostrophes join ("J.P." is "jp", "O'Brien" is "obrien"); other punctuation separates words.
 const JOIN = "[.'’‘`]+";
-const PUNCT = "[\\s,;:\"()\\[\\]/\\\\_%&-]+";
+const PUNCT = "[\\s,;:\"()\\[\\]/\\\\_%&–-]+";
 const MAX_WORDS = 8;
 
 /** The JS twin of the SQL fold below. */

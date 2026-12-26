@@ -12,6 +12,9 @@ const blocks: AnswerBlock[] = [
   { type: "compare", unit: "seats", items: [{ label: "A", value: 240 }, { label: "B", value: 99 }, { label: "C", value: 0 }] },
   { type: "holder", office: { id: "o", title: "Sample Office" }, vacant: null, beta: true,
     holders: [{ name: "Sample Person", slug: "p", since: "2024-06-04", sinceApproximate: false, stale: true }] },
+  { type: "record", kind: "place", id: "IN-XX", title: "Sample State", href: "/place/IN-XX", more: 3, rows: [
+    { label: "Governor of Sample State", value: "Sample Person", href: "/o/g", from: "2024-06-04", fromApproximate: false, to: null, stale: true },
+    { label: "Chief Minister of Sample State", value: "Another Person", href: "/o/cm", from: "2019-05-23", fromApproximate: true, to: "2024-06-04", stale: false }] },
 ];
 
 export function SampleCards() {

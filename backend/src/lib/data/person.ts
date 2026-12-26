@@ -62,7 +62,13 @@ function activityOf(rows: ActivityRow[]): PersonActivity[] {
   return Array.from(out.values());
 }
 
-/** Everything the Person page shows (Story 8.14), with the Source of each Fact; null when not found or hidden. */
+/** Ids a card about this Person depends on (Story 12.7): the Person, their terms and Offices, hidden ones included. Never sent to a client. */
+export async function personRefs(id: string): Promise<string[]> {
+  const terms = await prisma.tenure.findMany({ where: { personId: id }, select: { id: true, positionId: true } });
+  return Array.from(new Set([id, ...terms.flatMap((t) => [t.id, t.positionId])]));
+}
+
+/** Everything the Person page shows (Story 8.14), with the Source of each Fact; null when not found or hidden. `now` only measures freshness. */
 export async function getPersonView(id: string, now = new Date()): Promise<PersonView | null> {
   const found = await prisma.person.findUnique({
     where: { id },

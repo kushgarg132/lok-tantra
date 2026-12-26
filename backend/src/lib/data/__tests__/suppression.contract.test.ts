@@ -231,7 +231,7 @@ const FACT_READERS: Record<string, Check> = {
   // Story 9.11: v-pos is held by a visible Person and by a hidden one, and has a hidden Tenure; its basis is field-hidden.
   "office.getOfficeView": { visible: [() => office.getOfficeView("v-pos", new Date(D))], hidden: [() => office.getOfficeView("h-pos", new Date(D))] },
   // Stories 12.2, 12.6: the phrase of a hidden Office finds nothing, neither as the Office nor as a choice.
-  "office.findOffice": { visible: [() => office.findOffice("Visible office"), () => office.findOffice("Visible")],
+  "office.findOffice": { visible: [() => office.findOffice("Visible office"), () => office.findOffice("office")],
     hidden: [async () => { const r = await office.findOffice("HIDDEN office"); return r.office ?? r.choices; }] },
   "accountability.getDeclaredCases": { visible: [() => accountability.getDeclaredCases("v-person")], hidden: [() => accountability.getDeclaredCases("h-person")] },
   "parties.getAllParties": { visible: [() => parties.getAllParties()] },
@@ -281,6 +281,7 @@ const NOT_FACT: Record<string, string> = {
   "person.personSlug": "pure: a URL from an id and a name",
   "name-search.foldName": "pure: string fold (Story 12.1)", "name-search.skeleton": "pure: string fold (Story 12.1)",
   "office.officeWords": "pure: string fold (Story 12.2)",
+  "person.personRefs": "ids only, hidden ones included, as office.officeRefs (Story 12.3)",
   "office.officeRefs": "ids only, hidden ones included, stored with an Ask card to spot changes (Story 12.7); never sent to a client",
   "derived.retirementDate": "pure: date arithmetic (Story 9.8)", "derived.RETIREMENT_AGE": "constant (Story 9.8)", "derived.retirementAgeOf": "pure: a table lookup (Story 9.9)",
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",

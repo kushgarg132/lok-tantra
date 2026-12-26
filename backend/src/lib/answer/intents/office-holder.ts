@@ -23,13 +23,16 @@ async function slots(phrase: string): Promise<OfficeHolderSlots | { choices: Ask
 }
 
 /** The Office on `asOf`; null when it is unknown or hidden. */
-const query = ({ positionId }: OfficeHolderSlots, asOf: string) => getOfficeView(positionId, new Date(asOf));
+const query = ({ positionId }: OfficeHolderSlots, asOf: string) => getOfficeView(positionId, new Date(asOf), new Date());
 
 /** Entities whose change makes the card stale (Story 12.7). */
 const refs = ({ positionId }: OfficeHolderSlots, asOf: string) => officeRefs(positionId, new Date(asOf));
 
-const distinct = (ps: Provenance[]) =>
+export const distinct = (ps: Provenance[]) =>
   Array.from(new Map(ps.map((p) => [`${p.source.url}|${p.sourceUpdated}|${p.lastChecked}`, p])).values());
+
+/** "Member of Lok Sabha, Varanasi (Uttar Pradesh)" as it reads after "is the". */
+export const officePhrase = (title: string) => title.replace(/^(Member of Lok Sabha), (.+) \((.+)\)$/, (_, m, pc, state) => `${m} for ${pc === state ? pc : `${pc}, ${state}`}`).replace(/^(Member of Rajya Sabha), /, "$1 for ");
 
 /** The card, or where to look when we hold no sourced holder and no sourced Vacancy for the Office. */
 function template(o: OfficeView, question: string, asOf: string, today: string): Omit<AnswerCard, "slug"> | { nearest: NearestLink[]; missing: Missing } {
@@ -48,7 +51,7 @@ function template(o: OfficeView, question: string, asOf: string, today: string):
   const sources = distinct(vacancy ? [vacancy.provenance] : held.map((h) => h.provenance));
   return {
     question, block, why: "", citations: [], followUps: followUpsFor(question), sources,
-    shortAnswer: vacancy ? `The office of ${o.title} ${verb} vacant.` : `${names} ${verb} the ${o.title}.`,
+    shortAnswer: vacancy ? `The office of ${o.title} ${verb} vacant.` : `${names} ${verb} the ${officePhrase(o.title)}.`,
     provenance: { asOf, sources: Array.from(new Set(sources.map((s) => s.source.publisher))), neutralityChecked: true },
   };
 }

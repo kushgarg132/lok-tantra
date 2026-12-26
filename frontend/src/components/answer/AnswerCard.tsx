@@ -15,6 +15,7 @@ import { TimelineBlock } from "./blocks/TimelineBlock";
 import { StatBlock } from "./blocks/StatBlock";
 import { CompareBlock } from "./blocks/CompareBlock";
 import { HolderBlock } from "./blocks/HolderBlock";
+import { RecordBlock } from "./blocks/RecordBlock";
 import { ProvenanceLine } from "@/components/coverage/ProvenanceLine";
 
 function Block({ block }: { block: AnswerBlock }) {
@@ -25,6 +26,7 @@ function Block({ block }: { block: AnswerBlock }) {
     case "stat": return <StatBlock block={block} />;
     case "compare": return <CompareBlock block={block} />;
     case "holder": return <HolderBlock block={block} />;
+    case "record": return <RecordBlock block={block} />;
   }
 }
 

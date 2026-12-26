@@ -25,3 +25,7 @@ Implements: D25; M15. Acceptance criteria: `epics.md`, Story 12.7.
 - Checked on a restored copy of the live DB (2026-12-26): hide gives 404, Unhide and a new Tenure rebuild, an unchanged card is served as stored, and all 11 stored `offline:` cards were rebuilt.
 - Migration `20261226210000_answer_card_refs`: two new columns on `answer_cards`, no data touched.
 - Limit: chat apps keep their own copy of a link preview; we cannot refresh it.
+
+## Review (2026-12-26)
+
+Fixed with Story 12.3: a rebuilt card measured freshness on its own date, so an old shared card never showed "may be outdated". `getOfficeView` now takes the date asked about and the clock separately.
