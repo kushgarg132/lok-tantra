@@ -20,4 +20,18 @@ export interface CoverageReport {
 }
 
 /** GET /api/coverage: the latest daily snapshot (Story 13.1); `generatedAt` null until the first one is written. */
-export type CoverageView = Omit<CoverageReport, "generatedAt"> & { generatedAt: string | null };
+export type CoverageView = Omit<CoverageReport, "generatedAt"> & { generatedAt: string | null; accuracy: AccuracyResult[] };
+
+/** Accuracy audit (Story 13.2): the latest month of a Layer whose every sampled holder has a verdict; no row = none yet. */
+export interface AccuracyResult {
+  layer: PositionLayer;
+  /** "2026-12" */
+  month: string;
+  correct: number;
+  /** Correct + wrong; the ones that could not be verified are only in `unverified`. */
+  checked: number;
+  unverified: number;
+  /** Wilson 95% interval of correct ÷ checked; null when nothing could be verified. */
+  interval: [number, number] | null;
+  tierA: { correct: number; checked: number };
+}

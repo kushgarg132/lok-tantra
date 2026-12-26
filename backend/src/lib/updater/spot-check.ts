@@ -1,6 +1,6 @@
-import { randomInt } from "crypto";
 import type { ReviewBatch } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { randomSample } from "@/lib/random";
 import { flagDuplicates } from "./apply/duplicates";
 import { UNDO_NOTE } from "./apply/types";
 import { ReviewConflict, ReviewNotFound } from "./review-errors";
@@ -57,12 +57,11 @@ export async function drawSpotCheck(g: Group, reviewer: string) {
   const duplicates = new Set(await flagDuplicates(group));
   const ids = group.filter((id) => !duplicates.has(id));
   if (!ids.length) throw new ReviewNotFound("the group has no held change");
-  const n = Math.min(SAMPLE_SIZE, ids.length);
-  for (let i = 0; i < n; i++) { const j = randomInt(i, ids.length); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const sampleIds = randomSample(ids, SAMPLE_SIZE);
   const { runId, entityType, op, reviewGroup } = g;
   try {
-    const b = await prisma.reviewBatch.create({ data: { runId, entityType, op, reviewGroup, sampleIds: ids.slice(0, n), createdBy: reviewer }, select: { id: true } });
-    return { batchId: b.id, sample: n, total: ids.length };
+    const b = await prisma.reviewBatch.create({ data: { runId, entityType, op, reviewGroup, sampleIds, createdBy: reviewer }, select: { id: true } });
+    return { batchId: b.id, sample: sampleIds.length, total: ids.length };
   } catch (e) {
     if ((e as { code?: string })?.code === "P2002") throw new ReviewConflict("the group's spot-check is already drawn");
     throw e;

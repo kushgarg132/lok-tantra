@@ -1,6 +1,7 @@
 import { Queue, Worker } from "bullmq";
 import { redisConnection } from "@/lib/etl/queue";
 import { prisma } from "@/lib/db";
+import { drawAuditSamples } from "@/lib/data/audit-sample";
 import { saveCoverageSnapshot } from "@/lib/data/coverage";
 import { purgeGapQuestions } from "@/lib/data/gap";
 import { createLogger } from "@/lib/observability/logger";
@@ -21,6 +22,10 @@ export async function processCoverageSnapshot(now = new Date()) {
   const r = await saveCoverageSnapshot(now);
   const figures = r.layers.map((l) => `${l.layer} ${l.covered}/${l.positions - l.vacant}`).join(", ");
   log.info("coverage snapshot written", { generatedAt: r.generatedAt, figures });
+  // Monthly accuracy audit (Story 13.2): draws on the first run of a month, else does nothing. Daily, so that a worker
+  // that was down on the 1st catches up; last, so that a failed draw does not keep the snapshot.
+  const drawn = await drawAuditSamples(now);
+  if (drawn.length) log.info("audit samples drawn", { figures: drawn.map((d) => `${d.layer} ${d.drawn}`).join(", ") });
   return { generatedAt: r.generatedAt };
 }
 

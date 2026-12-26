@@ -425,10 +425,18 @@ Coverage (Story 8.9): Offices with a sourced current holder ÷ (Offices − vaca
 
 Public Coverage (Story 13.1): the latest daily snapshot of the report above, for the whole country (no institution scope).
 
-- No query parameters (400 on any). Returns `{ generatedAt, layers, tiers, states }` as `GET /api/admin/coverage`; `generatedAt` is the snapshot time, null (with empty lists) before the first snapshot. Type `CoverageView` in `shared/src/types/views/coverage.ts`.
+- No query parameters (400 on any). Returns `{ generatedAt, layers, tiers, states, accuracy }`; the first four as `GET /api/admin/coverage`; `generatedAt` is the snapshot time, null (with empty lists) before the first snapshot. Type `CoverageView` in `shared/src/types/views/coverage.ts`.
 - The worker writes one `CoverageSnapshot` row a day at 03:30 IST (queue `coverage-snapshot`), and one at start when the table is empty. Rows are kept as history.
+- `accuracy` (Story 13.2) is read live: per Layer the latest month whose every sampled holder has a verdict, `{ layer, month, correct, checked, unverified, interval, tierA: { correct, checked } }`. `checked` is correct + wrong; `interval` is the Wilson 95% interval of correct ÷ checked, null when nothing could be verified. A Layer without a completed month has no row.
 - A State hidden after the snapshot is dropped at read time; its Offices stay in the Layer and Tier totals until the next snapshot.
 - Cached like the read-only Fact APIs (`FACT_CACHE`); the `/coverage` page revalidates every `FACT_REVALIDATE` seconds.
+
+### `GET /api/admin/audit-samples` · `PATCH /api/admin/audit-samples/:id`
+
+Monthly accuracy audit (Story 13.2). ADMIN only; the screen is `/admin/audit-samples`.
+
+- `GET` query: `limit` (1-100, default 30), `offset`. Newest month first, then by Layer: `{ data, total, open, limit, offset }` (`open`: samples without a verdict). A row is `{ id, month, layer, tier, verdict, checkedAt, claim }`; `claim` holds what was shown at the draw plus `secondSourceUrl` and `note`, and is null when the holder, term or Office was hidden or deleted since.
+- `PATCH` body `{ verdict, secondSourceUrl?, note? }`, JSON content type (else 415). `verdict` is `CORRECT`, `WRONG` or `UNVERIFIED`; the link (http(s)) is required for the first two. Returns the row. 404 for an unknown sample, 409 when its claim is hidden and the verdict is not `UNVERIFIED`. Writes one `AuditLog` row without the link or note.
 
 ### `POST /api/admin/imports` · `GET /api/admin/imports` · `GET /api/admin/imports/adapters`
 

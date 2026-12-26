@@ -1,5 +1,5 @@
 import type { PositionLayer, PositionTier } from "@/types/provenance";
-import type { CoverageFigures, CoverageView } from "@/types/views/coverage";
+import type { AccuracyResult, CoverageFigures, CoverageView } from "@/types/views/coverage";
 import { labelCaps } from "@/components/ui/focus";
 import { t, type MessageKey } from "@/lib/i18n";
 import { formatDate } from "./format";
@@ -23,6 +23,29 @@ function Figures({ f, layer, oldest }: { f?: CoverageFigures; layer: PositionLay
       <p className="m-0 font-display text-2xl font-semibold">{share(f.coverage)}</p>
       <p className="m-0 text-sm">{t("coverage.ratio", { covered: f.covered, total: f.positions - f.vacant })}{f.vacant ? ` · ${t("coverage.vacant", { n: f.vacant })}` : ""}</p>
       {oldest && <p className="m-0 text-sm text-ink-muted">{t("coverage.oldest", { date: formatDate(oldest) })}</p>}
+    </>
+  );
+}
+
+const MONTH = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** Accuracy audit of one Layer (Story 13.2). No completed month: says so, with no figure. */
+function Accuracy({ a, layer }: { a?: AccuracyResult; layer: PositionLayer }) {
+  if (layer === "LOCAL_BODY" && !a) return <Figures layer={layer} />;
+  if (!a) return <p className="m-0 font-display text-2xl font-semibold">{t("coverage.accuracyNone")}</p>;
+  return (
+    <>
+      <p className="m-0 font-display text-2xl font-semibold">{a.interval ? share(a.correct / a.checked) : t("coverage.accuracyAllUnverified")}</p>
+      {a.interval && (
+        <>
+          {/* Rounded outward: the interval is never shown narrower than it is. */}
+          <p className="m-0 text-sm">{t("coverage.accuracyRange", { low: share(a.interval[0]), high: `${Math.ceil(a.interval[1] * 1000) / 10}%` })}</p>
+          <p className="m-0 text-sm">{t("coverage.accuracyRatio", { correct: a.correct, checked: a.checked })}</p>
+        </>
+      )}
+      {a.tierA.checked > 0 && <p className="m-0 text-sm">{t("coverage.accuracyTierA", a.tierA)}</p>}
+      {a.unverified > 0 && <p className="m-0 text-sm">{t("coverage.accuracyUnverified", { n: a.unverified })}</p>}
+      <p className="m-0 text-sm text-ink-muted">{t("coverage.accuracyMonth", { month: MONTH.format(new Date(`${a.month}-01`)) })}</p>
     </>
   );
 }
@@ -71,6 +94,13 @@ export function CoverageReport({ view: v }: { view: CoverageView }) {
               <Figures f={v.tiers.find((x) => x.layer === l && x.tier === tier)} layer={l} />
             </Card>
           )))}
+        </ul>
+      </Section>
+      <Section id="accuracy" heading="coverage.accuracy">
+        <p className="m-0 mb-3 max-w-3xl text-sm">{t("coverage.accuracyLead")}</p>
+        <ul className={grid}>
+          {/* `?? []`: a response cached or sent by a backend from before Story 13.2 has no `accuracy`. */}
+          {LAYERS.map((l) => <Card key={l} title={layerName(l)}><Accuracy a={(v.accuracy ?? []).find((x) => x.layer === l)} layer={l} /></Card>)}
         </ul>
       </Section>
       <Section id="states" heading="coverage.states">
