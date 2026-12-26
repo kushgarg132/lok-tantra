@@ -1,16 +1,23 @@
 import Link from "next/link";
 import { copy } from "@shared/copy";
 import type { JurisdictionView, Seat } from "@/types/views/jurisdiction";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { focusRing, labelCaps } from "@/components/ui/focus";
+import { SCRUB_START } from "@/components/power-explorer/scrub-model";
 import { t, type MessageKey } from "@/lib/i18n";
+import { todayInIndia } from "@shared/dates";
 import { StaleFlag } from "./badges";
 import { formatDate } from "./format";
+import { OfficeHolders } from "./OfficeTemplate";
 import { ProvenanceLine } from "./ProvenanceLine";
 import { ReportError } from "./ReportError";
 import { factRef } from "./report-model";
 
 const item = "border-t border-line-soft py-3 first:border-t-0 first:pt-0";
 const link = `underline ${focusRing}`;
+/** A place link keeps the date being looked at (D30). */
+const placeHref = (code: string, on?: string) => `/place/${code}${on ? `?on=${on}` : ""}`;
 const reserved = (r: string | null) => (r && r !== "GEN" ? t("place.reserved", { r }) : null);
 
 // Report an error (Story 13.5): a held seat on its holder's Tenure; a vacant or unknown one on the seat (Position) itself.
@@ -24,13 +31,13 @@ function seatFields(seat: Seat) {
   ];
 }
 
-function SeatRow({ seat, place, placeName }: { seat: Seat; place: boolean; placeName: string }) {
+function SeatRow({ seat, place, placeName, on }: { seat: Seat; place: boolean; placeName: string; on?: string }) {
   const c = seat.constituency;
   return (
     <li className={item}>
       {place && c && (
         <p className="m-0 text-sm text-ink-muted">
-          <Link href={`/place/${c.code}`} className={link}>{c.name}</Link>{reserved(c.reservation) ? ` · ${reserved(c.reservation)}` : ""}
+          <Link href={placeHref(c.code, on)} className={link}>{c.name}</Link>{reserved(c.reservation) ? ` · ${reserved(c.reservation)}` : ""}
         </p>
       )}
       {seat.state === "held" ? (
@@ -38,7 +45,7 @@ function SeatRow({ seat, place, placeName }: { seat: Seat; place: boolean; place
           <p className="m-0 flex flex-wrap items-center gap-2 font-semibold">
             <Link href={`/p/${seat.holder.person.slug}`} className={link}>{seat.holder.person.name}</Link><StaleFlag stale={seat.holder.stale} />
           </p>
-          <p className="m-0">{seat.holder.party ? `${seat.holder.party} · ` : ""}{t("place.since", { date: formatDate(seat.holder.since) })}</p>
+          <p className="m-0">{seat.holder.party ? `${seat.holder.party} · ` : ""}{t("place.since", { date: formatDate(seat.holder.since) })}{seat.holder.sinceApproximate ? ` (${copy.approximate})` : ""}</p>
           <ProvenanceLine provenance={seat.holder.provenance} />
         </>
       ) : seat.state === "vacant" ? (
@@ -64,24 +71,54 @@ function Section({ id, heading, children }: { id: string; heading: MessageKey; c
 }
 
 // Seats are seeded from the Constitution (Story 8.3), so an empty list means the place has none (a UT without Rajya Sabha seats).
-const seatList = (seats: Seat[], place: boolean, placeName: string) =>
-  seats.length ? <ul className="m-0 list-none p-0">{seats.map((s) => <SeatRow key={s.id} seat={s} place={place} placeName={placeName} />)}</ul> : <p className="m-0 text-ink-muted">{t("place.noSeats")}</p>;
+const seatList = (seats: Seat[], place: boolean, placeName: string, on?: string) =>
+  seats.length ? <ul className="m-0 list-none p-0">{seats.map((s) => <SeatRow key={s.id} seat={s} place={place} placeName={placeName} on={on} />)}</ul> : <p className="m-0 text-ink-muted">{t("place.noSeats")}</p>;
 
-/** A Jurisdiction's Members of Parliament (Story 8.15): the same layout for every State and party (CV-NFR-1). */
-export function PlaceTemplate({ place: p }: { place: JurisdictionView }) {
+/** Pick a past date (Story 9.12): a plain GET form, so it works without scripts and the link can be shared. */
+function DatePicker({ code, on, badDate }: { code: string; on?: string; badDate?: boolean }) {
+  const today = todayInIndia();
+  return (
+    <form method="get" action={`/place/${code}`} className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-3">
+      {badDate && <p role="alert" className="m-0 w-full font-semibold">{t("place.badDate")}</p>}
+      <div className="w-full sm:w-52"><Input label={t("place.dateLabel")} type="date" name="on" required className="dark:[color-scheme:dark]" min={SCRUB_START} max={today} defaultValue={on ?? today} /></div>
+      <Button type="submit" variant="secondary">{t("place.showDate")}</Button>
+      {on && <Button href={`/place/${code}`} variant="ghost">{t("explorer.returnToday")}</Button>}
+      {on && <p className="m-0 w-full font-semibold">{t("place.asOf", { date: formatDate(on) })}</p>}
+    </form>
+  );
+}
+
+/**
+ * A State's leadership (Story 9.12) and a Jurisdiction's Members of Parliament (Story 8.15), today or on the past date
+ * `on`: the same layout for every State and party (CV-NFR-1).
+ */
+export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionView; on?: string; badDate?: boolean }) {
   return (
     <article className="mx-auto max-w-3xl px-4 py-8 font-body text-ink md:py-12">
-      {p.parent && <p className="m-0 text-sm text-ink-muted"><Link href={`/place/${p.parent.code}`} className={link}>{p.parent.name}</Link></p>}
+      {p.parent && <p className="m-0 text-sm text-ink-muted"><Link href={placeHref(p.parent.code, on)} className={link}>{p.parent.name}</Link></p>}
       <h1 className="m-0 font-display text-3xl font-semibold md:text-4xl">{p.name}</h1>
       {reserved(p.reservation) && <p className="m-0 mt-1">{reserved(p.reservation)}</p>}
-      {p.kind === "INDIA" && (
-        <Section id="states" heading="place.states">
-          <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
-            {p.children.map((c) => <li key={c.code}><Link href={`/place/${c.code}`} className={link}>{c.name}</Link></li>)}
+      <DatePicker key={on ?? "today"} code={p.code} on={on} badDate={badDate} />
+      {p.leadership.length > 0 && (
+        <Section id="leadership" heading="place.leadership">
+          <ul className="m-0 list-none p-0">
+            {p.leadership.map((o) => (
+              <li key={o.id} className={item}>
+                <h3 className="m-0 mb-1 text-sm font-normal text-ink-muted"><Link href={`/o/${o.id}`} className={link}>{o.title}</Link></h3>
+                <OfficeHolders holders={o.holders} vacancy={o.vacancy} />
+              </li>
+            ))}
           </ul>
         </Section>
       )}
-      {p.kind !== "INDIA" && <Section id="lok-sabha" heading="place.lokSabha">{seatList(p.lokSabha, p.kind !== "PC", p.name)}</Section>}
+      {p.kind === "INDIA" && (
+        <Section id="states" heading="place.states">
+          <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
+            {p.children.map((c) => <li key={c.code}><Link href={placeHref(c.code, on)} className={link}>{c.name}</Link></li>)}
+          </ul>
+        </Section>
+      )}
+      {p.kind !== "INDIA" && <Section id="lok-sabha" heading="place.lokSabha">{seatList(p.lokSabha, p.kind !== "PC", p.name, on)}</Section>}
       {p.kind !== "PC" && <Section id="rajya-sabha" heading={p.kind === "INDIA" ? "place.nominated" : "place.rajyaSabha"}>{seatList(p.rajyaSabha, false, p.name)}</Section>}
     </article>
   );

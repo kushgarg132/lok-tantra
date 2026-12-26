@@ -30,6 +30,18 @@ function Holder({ h }: { h: OfficeHolder }) {
   );
 }
 
+/** Who holds an Office: its holders, else an open Vacancy, else "not available" (never a guess). Also on the place page. */
+export function OfficeHolders({ holders, vacancy }: { holders: OfficeHolder[]; vacancy: OfficeView["vacancy"] }) {
+  if (holders.length) return <ul className={list}>{holders.map((h) => <Holder key={h.tenureId} h={h} />)}</ul>;
+  if (!vacancy) return <p className={muted}>{copy.notAvailable}</p>;
+  return (
+    <>
+      <p className="m-0 flex flex-wrap items-center gap-2 font-semibold">{t("office.vacantSince", { date: formatDate(vacancy.since) })}<StaleFlag stale={vacancy.stale} /></p>
+      <ProvenanceLine provenance={vacancy.provenance} />
+    </>
+  );
+}
+
 function Section({ id, heading, children }: { id: string; heading: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={`office-${id}`} className="mt-8 border-t border-line pt-3">
@@ -54,14 +66,7 @@ export function OfficeTemplate({ office: o }: { office: OfficeView }) {
       {o.removableBy && <p className="m-0">{t("profile.removableBy")}: {o.removableBy}</p>}
 
       <Section id="current" heading={t(currentHeading)}>
-        {o.current.length ? (
-          <ul className={list}>{o.current.map((h) => <Holder key={h.tenureId} h={h} />)}</ul>
-        ) : o.vacancy ? (
-          <>
-            <p className="m-0 flex flex-wrap items-center gap-2 font-semibold">{t("office.vacantSince", { date: formatDate(o.vacancy.since) })}<StaleFlag stale={o.vacancy.stale} /></p>
-            <ProvenanceLine provenance={o.vacancy.provenance} />
-          </>
-        ) : <p className={muted}>{copy.notAvailable}</p>}
+        <OfficeHolders holders={o.current} vacancy={o.vacancy} />
       </Section>
 
       <Section id="powers" heading={o.powersOf === "institution" ? t("office.powersOf", { institution: o.institution.name }) : t("office.powers")}>

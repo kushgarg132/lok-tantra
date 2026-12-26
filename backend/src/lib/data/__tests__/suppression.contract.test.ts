@@ -280,6 +280,7 @@ const NOT_FACT: Record<string, string> = {
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
   "person.personSlug": "pure: a URL from an id and a name",
   "name-search.foldName": "pure: string fold (Story 12.1)", "name-search.skeleton": "pure: string fold (Story 12.1)",
+  "office.officeHolders": "maps Tenure rows its callers read; applies withSuppression itself (Story 9.12)",
   "office.officeWords": "pure: string fold (Story 12.2)",
   "office.officeRefs": "ids only, hidden ones included, stored with an Ask card to spot changes (Story 12.7); never sent to a client",
   "derived.retirementDate": "pure: date arithmetic (Story 9.8)", "derived.RETIREMENT_AGE": "constant (Story 9.8)", "derived.retirementAgeOf": "pure: a table lookup (Story 9.9)",
@@ -350,6 +351,33 @@ describe("field suppression", () => {
     const o = await profiles.getOfficeProfile("v-pos", D);
     expect(o && typeof o === "object" && o.constitutionalBasisText).toBeNull();
     expect((await office.getOfficeView("v-pos", new Date(D)))?.citation).toBeNull(); // Story 9.11: not filled from the Institution
+  });
+});
+
+describe("State leadership (Story 9.12)", () => {
+  // A State of its own, so each kind of hide meets getJurisdictionView; every Tenure has a Source, or it would not show at all.
+  const source = { id: "src", name: "s", publisher: "P", url: "https://example.org", licence: null, permissionStatus: "unknown" };
+  const held = (id: string, p: Linked, o = {}) => ({ ...ten(id, 2010, p, pos.v), positionId: undefined as unknown, source, lastCheckedAt: at(2026), portfolios: [{ ministry: `Portfolio of ${id}` }], ...o });
+  const office = (id: string, key: string, tenuresOf: ReturnType<typeof held>[], o = {}) => ({
+    ...pos.v, id, title: id, jurisdictionId: "v-place", catalogueKey: `state.IN-VP.${key}`, institution: inst.v, tenures: tenuresOf.map((t) => ({ ...t, positionId: id })), ...o });
+  const rows = [
+    office("v-cm", "chief-minister", [held("v-older", person.v), held("h-ten", person.v, { startDate: at(2015), portfolios: [{ ministry: "HIDDEN tenure" }] })]),
+    office("v-gov", "governor", [held("v-held-by-hidden", person.h, { portfolios: [{ ministry: "HIDDEN person" }] })]),
+    office("v-min", "minister", [held("v-min-1", person.v), held("v-min-2", person.h), held("h-ten", person.v)], { multiHolder: true }),
+    office("h-pos", "speaker", [held("v-x", person.v, { portfolios: [{ ministry: "HIDDEN position" }] })], { title: "HIDDEN office" }),
+    office("v-cs", "chief-secretary", [held("v-y", person.v)], { title: "HIDDEN office of a hidden inst", institution: inst.h }),
+  ];
+  const place = { id: "v-place", kind: "STATE", code: "IN-VP", name: "Visible place", reservation: null, parent: null, children: [] };
+  beforeAll(() => { fake.rows.position.push(...rows); fake.rows.jurisdiction.push(place); });
+  afterAll(() => { fake.rows.position.splice(-rows.length); fake.rows.jurisdiction.pop(); });
+
+  it.each([["today", undefined], ["a past date", new Date(D)]])("%s: a hidden Person, Tenure, Position or Institution is absent", async (_, on) => {
+    const v = await jurisdiction.getJurisdictionView("IN-VP", on);
+    noLeak("leadership", v);
+    // A hidden Tenure or holder leaves the Office listed, not vacant; a hidden Position or Institution takes the Office with it.
+    expect(v!.leadership.map((o) => [o.id, o.holders.map((h) => h.tenureId), o.vacancy])).toEqual([
+      ["v-gov", [], null], ["v-cm", ["v-older"], null], ["v-min", ["v-min-1"], null],
+    ]);
   });
 });
 

@@ -4,11 +4,11 @@ import { t } from "@/lib/i18n";
 import { collapseNeighborhood, mergeNeighborhood, type Expansions } from "@/components/power-explorer/graph-model";
 import { keepProfile, type ProfileRef } from "@/components/power-explorer/profile-model";
 import { mergeTenures } from "@/lib/power-explorer/tenure-resolver";
+import { todayInIndia } from "@shared/dates";
 import { canvasDate, corrections, resolveGraphAt, rewindFocus, rewindNodes, sameIds } from "@/components/power-explorer/scrub-model";
 import type { GraphEdgeData, GraphNodeData, TemporalGraph, TenureSummary } from "@/types/power-explorer";
 
-/** Today's date in India, YYYY-MM-DD (the backend defaults to the same). */
-export const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+export { todayInIndia };
 
 /** An open citation (Story 1.6): the articles it cites and the basis as written. */
 export interface Citation {
