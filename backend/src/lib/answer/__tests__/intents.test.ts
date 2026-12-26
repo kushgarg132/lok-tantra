@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Story 12.3: "Who is my MP?" and "Tell me about X" route by pattern and answer from the views; nothing is guessed.
-const m = vi.hoisted(() => ({ searchPeople: vi.fn(), lookupPlaces: vi.fn(), getJurisdictionView: vi.fn(), getOfficeView: vi.fn(), getPersonView: vi.fn() }));
+const m = vi.hoisted(() => ({ searchPeople: vi.fn(), lookupPlaces: vi.fn(), getJurisdictionView: vi.fn(), getOfficeView: vi.fn(), getPersonView: vi.fn(), getGroup: vi.fn(), findParties: vi.fn() }));
+vi.mock("@/lib/data/group", () => ({ getGroup: m.getGroup, findParties: m.findParties }));
 vi.mock("@/lib/data/name-search", async (orig) => ({ ...(await orig<typeof import("@/lib/data/name-search")>()), searchPeople: m.searchPeople, lookupPlaces: m.lookupPlaces }));
 vi.mock("@/lib/data/jurisdiction", () => ({ getJurisdictionView: m.getJurisdictionView }));
 vi.mock("@/lib/data/office", () => ({ findOffice: async () => ({ office: null, choices: [] }), getOfficeView: m.getOfficeView, officeRefs: async () => ["seat"] }));
@@ -30,7 +31,7 @@ const people = (...results: object[]) => m.searchPeople.mockResolvedValue({ resu
 const choices = (r: unknown) => (r as { choices: AskChoice[] }).choices;
 
 beforeEach(() => {
-  vi.resetAllMocks(); people();
+  vi.resetAllMocks(); people(); m.findParties.mockResolvedValue([]);
   m.lookupPlaces.mockImplementation(async (q: string) => ({ results: PLACES.filter((p) => p.code === q.toUpperCase() || p.name.toLowerCase().replace("–", " ") === q || p.name.toLowerCase().startsWith(q)) }));
   m.getJurisdictionView.mockImplementation(async (code: string) => VIEWS[code] ?? null);
 });
@@ -53,6 +54,7 @@ describe("my representatives", () => {
     const r = (await routeByPattern("Who is my MLA?")) as RoutedIntent;
     expect(await answerIntent(r, "q", TODAY, TODAY)).toMatchObject({ nearest: [{ href: "/me" }], missing: { layer: "STATE" } });
   });
+  it("who are my MPs: the same choices", async () => { expect(choices(await routeByPattern("Who are my MPs?"))).toHaveLength(2); });
   it("answers with the seat's holder, as an Office card", async () => {
     m.getOfficeView.mockResolvedValue({ id: "vns", title: "Member of Lok Sabha, Varanasi (Uttar Pradesh)", institution: { name: "Lok Sabha", slug: "lok-sabha" }, layer: "PARLIAMENT", vacancy: null,
       current: [{ person: { id: "p1", name: "Asha Verma", slug: "p1-x" }, startDate: "2024-06-04", startDateApproximate: false, stale: false, provenance }] });
@@ -123,5 +125,35 @@ describe("place", () => {
   it("without a sourced holder there is no answer, and the place is linked", async () => {
     m.getJurisdictionView.mockResolvedValue({ ...BR, kind: "STATE", parent: null, lokSabha: [], leadership: [office({})] });
     expect(await answerIntent({ intent: "place", slots: { code: "IN-BR" } }, "q", TODAY, TODAY)).toMatchObject({ nearest: [{ href: "/place/IN-BR" }] });
+  });
+});
+
+describe("group (Story 12.8)", () => {
+  it.each([["Bihar council of ministers", "council", "IN-BR"], ["Who are the ministers of Bihar?", "council", "IN-BR"], ["Bihar's cabinet", "council", "IN-BR"], ["Union cabinet", "council", "IN"], ["Who is in the cabinet of Bihar?", "council", "IN-BR"],
+    ["list the ministers", "council", "IN"], ["List all Chief Ministers", "offices", "chief-minister"], ["Chief ministers of all states", "offices", "chief-minister"], ["who are the governors of India", "offices", "governor"],
+    ["MPs from Bihar", "mps", "IN-BR"], ["Bihar MPs", "mps", "IN-BR"], ["Lok Sabha MPs", "mps", "lok-sabha"], ["members of the Rajya Sabha", "mps", "rajya-sabha"], ["Lok Sabha members", "mps", "lok-sabha"], ["list all members of parliament from Bihar", "mps", "IN-BR"]])(
+    "%s", async (q, kind, id) => { expect(await routeByPattern(q)).toEqual({ intent: "group", slots: { kind, id } }); });
+  it("a party's MPs, by name; several parties are asked about", async () => {
+    m.findParties.mockResolvedValue([{ id: "bharatiya-janata-party", name: "Bharatiya Janata Party" }]);
+    expect(await routeByPattern("List BJP MPs")).toEqual({ intent: "group", slots: { kind: "party", id: "bharatiya-janata-party" } });
+    m.findParties.mockResolvedValue([{ id: "a", name: "A Congress" }, { id: "b", name: "B Congress" }]);
+    expect(choices(await routeByPattern("Congress MPs"))).toEqual([{ label: "A Congress", question: "List the MPs of A Congress" }, { label: "B Congress", question: "List the MPs of B Congress" }]);
+  });
+  it.each(["What does the council of ministers do?", "Council of Ministers", "How do MPs vote for the President?", "Who appoints governors?", "How are ministers appointed?", "What is a cabinet?", "Can MPs be ministers?", "tell me about the cabinet", "Who appoints the Chief Justices?", "How many MPs are there?"])(
+    "still a civics question: %s", async (q) => { expect(await routeByPattern(q)).toBeNull(); });
+
+  const row = (id: string, held = true) => ({ id, office: { id: `o-${id}`, title: "Minister, Government of Bihar" }, place: BR, vacancy: null, assets: null, attendance: null,
+    holder: held ? { tenureId: id, person: { id: `p-${id}`, name: `Person ${id}`, slug: "s" }, party: "P", startDate: "2025-01-02", startDateApproximate: false, endDate: null, portfolios: [], stale: false, provenance } : null });
+  const answer = async () => (await answerIntent({ intent: "group", slots: { kind: "council", id: "IN-BR" } }, "q", TODAY, TODAY)) as unknown as { card: AnswerCard; entityRefs: string[] };
+  it("the first rows with their Sources, the total and a link to the page", async () => {
+    m.getGroup.mockResolvedValue({ kind: "council", id: "IN-BR", title: "Council of Ministers of Bihar", order: "protocol", held: 24, missing: ["Chief Minister of Bihar"], total: 25, data: [row("t1"), row("t2", false)] });
+    const { card, entityRefs } = await answer();
+    expect(card).toMatchObject({ shortAnswer: "Council of Ministers of Bihar: 24 on record. Not available: Chief Minister of Bihar.", sources: [provenance], block: { type: "table", href: "/groups/council/IN-BR", total: 25, rows: [{ id: "t1" }, { id: "t2" }] } });
+    expect(entityRefs).toEqual(["o-t1", "t1", "p-t1", "o-t2"]);
+    expect(routeOfCard(card)).toEqual({ intent: "group", slots: { kind: "council", id: "IN-BR" } }); expect(isFactCard(card)).toBe(true);
+  });
+  it("nobody on record is no answer, not a table of gaps", async () => {
+    m.getGroup.mockResolvedValue({ kind: "council", id: "IN-BR", title: "Council of Ministers of Bihar", order: "protocol", held: 0, missing: [], total: 2, data: [row("t1", false)] });
+    expect(await answer()).toMatchObject({ nearest: [{ href: "/groups/council/IN-BR" }], missing: { layer: "STATE" } });
   });
 });

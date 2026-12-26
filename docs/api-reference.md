@@ -421,6 +421,14 @@ Coverage (Story 8.9): Offices with a sourced current holder ÷ (Offices − vaca
 - Returns `{ generatedAt, layers, tiers, states }`. Every row has `positions`, `vacant`, `covered` and `coverage` (0 to 1, not rounded; null when there is nothing to cover). `layers` adds `oldestLastChecked` of the counted holders; `tiers` is per Layer and Tier; `states` is per State, Layer and Tier, with `state: null` for India-wide Offices.
 - Sourced means a Source and a `lastCheckedAt`. A Vacancy without both does not count as vacant. Closed Offices and hidden Facts are left out.
 
+### `GET /api/groups/:kind/:id`
+
+A group as a table (Story 12.8). 404 unless `COVERAGE_PUBLIC` is on or the caller is an ADMIN.
+
+- `kind`/`id`: `council` (`IN` or a State code), `offices` (`governor`, `chief-minister`, `speaker`, `chief-secretary`, `police-head`, `chief-justice`), `mps` (`lok-sabha`, `rajya-sabha` or a State code), `party` (the folded party name, `bharatiya-janata-party`).
+- `sort`: `name`, `party`, `constituency`, `tenure`, `assets`, `attendance`, each also with `-` in front; anything else is 400. `limit` 1 to 100 (default 50), `offset`.
+- Returns `GroupView` in `shared/src/types/views/group.ts`. Declared cases are never part of it.
+
 ### `GET /api/coverage`
 
 Public Coverage (Story 13.1): the latest daily snapshot of the report above, for the whole country (no institution scope).

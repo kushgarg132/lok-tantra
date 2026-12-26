@@ -79,6 +79,7 @@ import * as bills from "../bills";
 import * as constitution from "../constitution";
 import * as coverage from "../coverage";
 import * as elections from "../elections";
+import * as group from "../group";
 import * as institutions from "../institutions";
 import * as judiciary from "../judiciary";
 import * as jurisdiction from "../jurisdiction";
@@ -132,6 +133,7 @@ const tenures = {
   hiddenOffice: ten("v-ten3", 2001, person.v, pos.h), // a visible Tenure of a hidden Office: must drop
   h: ten("h-ten", 2015, person.v, pos.v, "HIDDEN"),
 };
+Object.assign(tenures.v, { partyName: "Visible party" }); Object.assign(tenures.h, { partyName: "HIDDEN party" }); // Story 12.8
 person.v.tenures = [tenures.v, tenures.hiddenOffice, tenures.h];
 const act = (id: string, legislature: string) => ({ id, personId: "v-person", legislature, session: "term", kind: "QUESTIONS", value: 3, note: null,
   periodFrom: null, periodTo: null, sourceId: null, source: null, sourceUpdatedAt: null, lastCheckedAt: null });
@@ -223,6 +225,9 @@ const FACT_READERS: Record<string, Check> = {
   "elections.getStateByCode": { visible: [() => elections.getStateByCode("VS")], hidden: [() => elections.getStateByCode("HS")] },
   "elections.getAssemblyStateNames": { visible: [() => elections.getAssemblyStateNames()] },
   "elections.getElectionsViewData": { visible: [() => elections.getElectionsViewData()] },
+  // Story 12.8: hidden holders, Offices and a hidden State; with Sources and case data: group.test.ts.
+  "group.getGroup": { visible: [() => group.getGroup("mps", "IN-VJ", { limit: 50, offset: 0 })], hidden: [() => group.getGroup("mps", "IN-HJ", { limit: 50, offset: 0 })] },
+  "group.findParties": { visible: [() => group.findParties("Visible party")], hidden: [() => group.findParties("HIDDEN party")] },
   "institutions.listInstitutions": { visible: [() => institutions.listInstitutions({}, 10, 0)] },
   "institutions.getInstitutionBySlug": { visible: [() => institutions.getInstitutionBySlug("v")], hidden: [() => institutions.getInstitutionBySlug("h")] },
   "institutions.getInstitutionTree": { visible: [() => institutions.getInstitutionTree()] },
@@ -288,6 +293,8 @@ const NOT_FACT: Record<string, string> = {
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
   "person.personSlug": "pure: a URL from an id and a name",
   "name-search.foldName": "pure: string fold (Story 12.1)", "name-search.skeleton": "pure: string fold (Story 12.1)",
+  "office.currentHolders": "picks today's terms from rows its callers read; drops hidden ones itself (Story 12.8)",
+  "office.currentOfficeSelect": "a Prisma select, no data (Story 12.8)",
   "office.officeHolders": "maps Tenure rows its callers read; applies withSuppression itself (Story 9.12)",
   "office.officeWords": "pure: string fold (Story 12.2)",
   "person.personRefs": "ids only, hidden ones included, as office.officeRefs (Story 12.3)",

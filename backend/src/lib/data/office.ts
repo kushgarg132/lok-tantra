@@ -5,6 +5,7 @@ import { personSlug } from "@/lib/data/person";
 import { parseStatements } from "@/lib/data/power-statements";
 import { buildProvenance } from "@/lib/data/provenance";
 import { loadSuppressions, withSuppression, type Suppressions } from "@/lib/data/suppression";
+import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import { freshness } from "@shared/freshness";
 import type { PositionLayer, PositionTier } from "@/types/provenance";
 import type { OfficeHolder, OfficeView } from "@/types/views/office";
@@ -40,6 +41,37 @@ export const officeHolders = (s: Suppressions, rows: HolderRow[], { layer, tier 
       provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt, t.sourceUrl),
     }];
   });
+
+/** What `currentHolders` reads of a Position, with the terms that contain `now` (both ends inclusive, as tenure-rules) and the open Vacancy. */
+export const currentOfficeSelect = (now: Date) => {
+  const active = { startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gte: now } }] };
+  return {
+    id: true, title: true, layer: true, tier: true, multiHolder: true, catalogueKey: true,
+    institution: { select: { id: true, establishedOn: true, abolishedOn: true } },
+    vacancies: {
+      where: { startsOn: { lte: now }, OR: [{ endsOn: null }, { endsOn: { gt: now } }] }, orderBy: { startsOn: "desc" }, take: 1,
+      select: { startsOn: true, sourceId: true, sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true },
+    },
+    tenures: {
+      where: active, orderBy: [{ startDate: "desc" }, { person: { name: "asc" } }, { id: "asc" }],
+      select: { ...HOLDER_SELECT, positionId: true, portfolios: { where: active, orderBy: { ministry: "asc" }, select: { ministry: true } } },
+    },
+  } satisfies Prisma.PositionSelect;
+};
+type CurrentOffice = Prisma.PositionGetPayload<{ select: ReturnType<typeof currentOfficeSelect> }>;
+
+/**
+ * Who holds an Office on `now`, with a Source (Stories 9.12, 12.8). `held`: someone is on record, shown or not, so an open
+ * Vacancy row does not count. `s` must hold Tenure and Person.
+ */
+export function currentHolders(s: Suppressions, p: CurrentOffice, now: Date, clock: Date): { holders: OfficeHolder[]; held: boolean } {
+  const visible = p.tenures.filter((t) => !s.has("Tenure", t.id) && !s.has("Person", t.person.id));
+  const { tenure } = resolveOfficeState(visible, p.id, now, p.institution);
+  // Many holders: each Person once, with the latest term (a minister whose term was closed and reopened on one day).
+  const held = !p.multiHolder ? (tenure ? [tenure] : []) : windowState(p.institution, now) ? []
+    : visible.filter((t, i) => isActiveOn(t, now) && visible.findIndex((x) => x.person.id === t.person.id) === i);
+  return { holders: officeHolders(s, held, p, clock, true).filter((h) => h.provenance), held: held.length > 0 };
+}
 
 /**
  * One Office (Story 9.11): its powers and Constitutional Citation, who holds it today (every holder of a multi-holder

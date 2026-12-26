@@ -1,7 +1,8 @@
+import type { GroupKind, GroupRow, GroupView } from "./views/group";
 import type { PositionLayer, Provenance } from "./provenance";
 
 /** Questions Ask answers from stored Facts (Story 12.2, P10): one file per intent in backend/src/lib/answer/intents/. */
-export const ASK_INTENTS = ["my_reps", "office_holder", "place", "person"] as const;
+export const ASK_INTENTS = ["my_reps", "group", "office_holder", "place", "person"] as const;
 export type AskIntent = (typeof ASK_INTENTS)[number];
 
 export type NodeKind = "person" | "office" | "institution";
@@ -13,7 +14,8 @@ export type AnswerBlock =
   | { type: "stat"; value: string; unit: string; label: string }
   | { type: "compare"; unit: string; items: { label: string; value: number }[] }
   | HolderBlock
-  | RecordBlock;
+  | RecordBlock
+  | TableBlock;
 
 /** Who holds an Office on the card's date (D24). `holders` is empty only when `vacant` is set. */
 export type HolderBlock = {
@@ -35,6 +37,9 @@ export type RecordBlock = {
   rows: { label: string; value: string | null; href: string; from: string | null; fromApproximate: boolean; to: string | null; stale: boolean }[];
   more: number; // rows left out
 };
+
+/** The first rows of a group (Story 12.8, CV-FR-15) in its default order; the rest is at `href`. No declared cases (P6). */
+export type TableBlock = { type: "table"; kind: GroupKind; id: string; title: string; href: string; order: GroupView["order"]; rows: GroupRow[]; total: number };
 
 export interface AnswerCitation { ref: string; label: string; text: string; source: string }
 

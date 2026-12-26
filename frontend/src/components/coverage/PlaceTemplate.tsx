@@ -74,6 +74,11 @@ function Section({ id, heading, children }: { id: string; heading: MessageKey; c
 const seatList = (seats: Seat[], place: boolean, placeName: string, on?: string) =>
   seats.length ? <ul className="m-0 list-none p-0">{seats.map((s) => <SeatRow key={s.id} seat={s} place={place} placeName={placeName} on={on} />)}</ul> : <p className="m-0 text-ink-muted">{t("place.noSeats")}</p>;
 
+const INDIA_GROUPS = [
+  ["council", "IN", "group.council"], ["mps", "lok-sabha", "group.lokSabha"], ["mps", "rajya-sabha", "group.rajyaSabha"],
+  ["offices", "chief-minister", "group.chiefMinisters"], ["offices", "governor", "group.governors"],
+] as const;
+
 /** Pick a past date (Story 9.12): a plain GET form, so it works without scripts and the link can be shared. */
 function DatePicker({ code, on, badDate }: { code: string; on?: string; badDate?: boolean }) {
   const today = todayInIndia();
@@ -99,6 +104,14 @@ export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionVi
       <h1 className="m-0 font-display text-3xl font-semibold md:text-4xl">{p.name}</h1>
       {reserved(p.reservation) && <p className="m-0 mt-1">{reserved(p.reservation)}</p>}
       <DatePicker key={on ?? "today"} code={p.code} on={on} badDate={badDate} />
+      {/* The tables show today only (Story 12.8). */}
+      {!on && p.kind !== "PC" && (
+        <p className="m-0 mt-4 flex flex-wrap gap-x-4 gap-y-2">
+          {t("group.asTable")}
+          {(p.kind === "INDIA" ? INDIA_GROUPS : [...(p.leadership.some((o) => o.role === "chief-minister") ? [["council", p.code, "group.council"] as const] : []), ["mps", p.code, "group.mps"] as const])
+            .map(([kind, id, label]) => <Link key={kind + id} href={`/groups/${kind}/${id}`} className={link}>{t(label)}</Link>)}
+        </p>
+      )}
       {p.leadership.length > 0 && (
         <Section id="leadership" heading="place.leadership">
           <ul className="m-0 list-none p-0">

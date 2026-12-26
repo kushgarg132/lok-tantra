@@ -11,7 +11,7 @@ import { matchPlaces, type Place } from "./places";
 export type MyRepsSlots = { positionId: string } | { mla: true };
 
 /** Group 1 is the whole phrase; `slots` splits it. */
-const patterns = [/^(?:(?:who(?:['’]?s| is| are)|find|show(?: me)?|tell me about) )?((?:my|our|the) (?:mla|mp|member of (?:parliament|legislative assembly|lok sabha)|(?:elected )?representatives?)(?: (?:in|for|from|of) .+)?)$/];
+const patterns = [/^(?:(?:who(?:['’]?s| is| are)|find|show(?: me)?|tell me about) )?((?:my|our) (?:mlas|mps)|(?:my|our|the) (?:mla|mp|member of (?:parliament|legislative assembly|lok sabha)|(?:elected )?representatives?)(?: (?:in|for|from|of) .+)?)$/];
 // "member of parliament" holds an "of" itself.
 const KIND = /^(member of (?:parliament|legislative assembly|lok sabha)|\S+(?: representatives?)?)/;
 

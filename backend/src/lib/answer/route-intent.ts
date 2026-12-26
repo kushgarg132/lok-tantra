@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createLogger } from "@/lib/observability/logger";
 import { ASK_INTENTS, type AnswerCard, type AskChoice, type AskIntent, type Missing, type NearestLink } from "@/types/answer-card";
 import { ANSWER_MODEL, getClient } from "./generate";
+import { group, type GroupSlots } from "./intents/group";
 import { myReps, type MyRepsSlots } from "./intents/my-reps";
 import { officeHolder, type OfficeHolderSlots } from "./intents/office-holder";
 import { person, type PersonSlots } from "./intents/person";
@@ -11,7 +12,7 @@ import { place, type PlaceSlots } from "./intents/place";
 // The model never sees or writes a Fact here: its phrase goes through the same Office lookup as a typed one.
 
 const log = createLogger("ASK");
-type Slots = OfficeHolderSlots | MyRepsSlots | PersonSlots | PlaceSlots;
+type Slots = OfficeHolderSlots | MyRepsSlots | PersonSlots | PlaceSlots | GroupSlots;
 type Built = Omit<AnswerCard, "slug"> | { nearest: NearestLink[]; missing: Missing };
 /** One file per intent. Its slots and row are its own; the router only passes them on. */
 interface Intent<S extends Slots = Slots, R = unknown> {
@@ -21,7 +22,7 @@ interface Intent<S extends Slots = Slots, R = unknown> {
   refs(slots: S, asOf: string): Promise<string[]>;
   template(row: R, question: string, asOf: string, today: string): Built;
 }
-const INTENTS: Record<AskIntent, Intent> = { my_reps: myReps as Intent, office_holder: officeHolder as Intent, place: place as Intent, person: person as Intent };
+const INTENTS: Record<AskIntent, Intent> = { my_reps: myReps as Intent, group: group as Intent, office_holder: officeHolder as Intent, place: place as Intent, person: person as Intent };
 export type RoutedIntent = { intent: AskIntent; slots: Slots };
 /** The question names several things: the caller asks which one (Story 12.6). */
 export type Choices = { choices: AskChoice[] };
@@ -50,6 +51,7 @@ const LLM_SCHEMA = {
 const PROMPT = `Classify a question about Indian government. Do not answer it.
 office_holder: it asks only who holds one named public office now. Set slots.phrase to the office's full English title with its State, for example "Chief Minister of Bihar".
 my_reps: it asks who represents the user, or a place, in the Lok Sabha or an Assembly. Set slots.phrase to "my MP", "my MLA" or, with a place, "the MP for Varanasi".
+group: it asks for a list of ministers, MPs, or the holders of one office in every State. Set slots.phrase to, for example, "list the ministers of Bihar", "list all chief ministers", "list the MPs of Bihar" or "list the MPs of BJP".
 place: it asks about a State, Union Territory or Lok Sabha constituency as a whole. Set slots.phrase to "about" and its name, for example "about Bihar".
 person: it asks who one named person is. Set slots.phrase to the name in Latin letters.
 none: anything else (powers, appointment, history, a past holder, opinion, several offices). Set slots.phrase to "".`;
@@ -78,11 +80,12 @@ export async function routeByLlm(question: string): Promise<RoutedIntent | Choic
 /** The routing a stored structured card came from, so a repeat question needs no model call. */
 export const routeOfCard = (card: AnswerCard | null): RoutedIntent | null =>
   card?.block.type === "holder" ? { intent: "office_holder", slots: { positionId: card.block.office.id } }
+    : card?.block.type === "table" ? { intent: "group", slots: { kind: card.block.kind, id: card.block.id } }
     : card?.block.type !== "record" ? null
     : card.block.kind === "place" ? { intent: "place", slots: { code: card.block.id } } : { intent: "person", slots: { personId: card.block.id } };
 
 /** A card that shows coverage Facts stays behind COVERAGE_PUBLIC, as the pages do. */
-export const isFactCard = (card: AnswerCard) => card.block.type === "holder" || card.block.type === "record";
+export const isFactCard = (card: AnswerCard) => ["holder", "record", "table"].includes(card.block.type);
 
 /** Runs the intent's query and template; null when the entity is gone or hidden. */
 export async function answerIntent(

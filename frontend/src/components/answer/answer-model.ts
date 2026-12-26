@@ -34,7 +34,7 @@ export function exploreHref(card: AnswerCard): string {
     if (focus) return `/power-explorer?focus=${encodeURIComponent(focus.id)}&on=${on}`;
   }
   if (b.type === "holder") return `/o/${b.office.id}`;
-  if (b.type === "record") return b.href;
+  if (b.type === "record" || b.type === "table") return b.href;
   if (b.type === "article") return `/constitution?article=${encodeURIComponent(articleNumber(b.ref))}`;
   return `/power-explorer?on=${on}`;
 }

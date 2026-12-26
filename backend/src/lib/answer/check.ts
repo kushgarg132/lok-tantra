@@ -143,6 +143,7 @@ export function cardClaims(c: Pick<AnswerCard, "shortAnswer" | "why" | "block">)
     : b.type === "stat" ? `${b.value} ${b.unit}\n${b.label}`
     : b.type === "holder" ? [b.office.title, ...b.holders.map((h) => `${h.name}\n${h.since}`), b.vacant?.since ?? ""].join("\n")
     : b.type === "record" ? [b.title, ...b.rows.map((r) => [r.label, r.value, r.from, r.to].filter(Boolean).join("\n"))].join("\n")
+    : b.type === "table" ? [b.title, ...b.rows.map((r) => [r.office.title, r.holder?.person.name, r.holder?.party, r.holder?.startDate, r.vacancy?.since].filter(Boolean).join("\n"))].join("\n")
     : [b.unit, ...b.items.map((i) => `${i.label}\n${i.value}`)].join("\n");
   return `${c.shortAnswer}\n${c.why}\n${block}`;
 }

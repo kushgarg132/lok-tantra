@@ -1,11 +1,10 @@
 import { prisma } from "@/lib/db";
 import { SHARED_HIGH_COURT } from "@/lib/data/high-courts";
-import { HOLDER_SELECT, officeHolders } from "@/lib/data/office";
+import { currentHolders, currentOfficeSelect } from "@/lib/data/office";
 import { personSlug } from "@/lib/data/person";
 import { buildProvenance } from "@/lib/data/provenance";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { getActiveTenuresForPositions } from "@/lib/data/tenure";
-import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import { freshness } from "@shared/freshness";
 import type { PositionLayer, PositionTier } from "@/types/provenance";
 import type { JurisdictionView, PlaceOffice, Seat } from "@/types/views/jurisdiction";
@@ -29,7 +28,6 @@ const HOUSES = ["lok-sabha", "rajya-sabha"];
 const RANK = { held: 0, vacant: 1, unknown: 2 } as const;
 const PROVENANCE_SOURCE = { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true } as const;
 
-
 /** Last part of the catalogue key (Story 9.1) -> role, in page order. A State has one of the first three. */
 const ROLES: Record<string, PlaceOffice["role"]> = {
   governor: "governor", "lieutenant-governor": "governor", administrator: "governor", "chief-minister": "chief-minister",
@@ -37,29 +35,15 @@ const ROLES: Record<string, PlaceOffice["role"]> = {
 };
 const ROLE_ORDER = Object.values(ROLES);
 
-const openVacancy = (now: Date) => ({
-  where: { startsOn: { lte: now }, OR: [{ endsOn: null }, { endsOn: { gt: now } }] }, orderBy: { startsOn: "desc" as const }, take: 1,
-  select: { startsOn: true, sourceId: true, sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true },
-});
-
-/** A State's Offices with the terms that contain `now` (both ends inclusive, as tenure-rules), in one round of queries. */
+/** A State's Offices with their terms, in one round of queries. */
 async function stateOffices(j: { id: string; code: string }, now: Date) {
-  const active = { startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gte: now } }] };
   const court = SHARED_HIGH_COURT[j.code];
   return prisma.position.findMany({
     where: { OR: [
       { catalogueKey: { in: [...Object.keys(ROLES).map((k) => `state.${j.code}.${k}`), ...(court ? [`hc.${court}.chief-justice`] : [])] } },
       { jurisdictionId: j.id, catalogueKey: { startsWith: "hc.", endsWith: ".chief-justice" } },
     ] },
-    select: {
-      id: true, title: true, layer: true, tier: true, multiHolder: true, catalogueKey: true,
-      institution: { select: { id: true, establishedOn: true, abolishedOn: true } },
-      vacancies: openVacancy(now),
-      tenures: {
-        where: active, orderBy: [{ startDate: "desc" }, { person: { name: "asc" } }, { id: "asc" }],
-        select: { ...HOLDER_SELECT, positionId: true, portfolios: { where: active, orderBy: { ministry: "asc" }, select: { ministry: true } } },
-      },
-    },
+    select: currentOfficeSelect(now),
   });
 }
 
@@ -93,7 +77,7 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
       id: true, layer: true, tier: true,
       institution: { select: { id: true, slug: true } },
       jurisdiction: { select: { id: true, code: true, name: true, reservation: true } },
-      vacancies: openVacancy(now),
+      vacancies: currentOfficeSelect(now).vacancies,
     },
   }), j.kind === "STATE" ? stateOffices(j, now) : []]);
   const offices = withSuppression(s, "Position", officeRows).filter((p) => !s.has("Institution", p.institution.id));
@@ -114,15 +98,11 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
       provenance: buildProvenance(v.sourceId ? sources.get(v.sourceId) ?? null : null, v.sourceUpdatedAt, v.lastCheckedAt, v.sourceUrl) } : null;
 
   const leadership = offices.map((p): PlaceOffice => {
-    const visible = p.tenures.filter((t) => !s.has("Tenure", t.id) && !s.has("Person", t.person.id));
-    const { tenure } = resolveOfficeState(visible, p.id, now, p.institution);
-    // Many holders: each Person once, with the latest term (a minister whose term was closed and reopened on one day).
-    const held = !p.multiHolder ? (tenure ? [tenure] : []) : windowState(p.institution, now) ? []
-      : visible.filter((t, i) => isActiveOn(t, now) && visible.findIndex((x) => x.person.id === t.person.id) === i);
+    const { holders, held } = currentHolders(s, p, now, clock);
     return {
       id: p.id, title: p.title, role: ROLES[p.catalogueKey!.split(".").pop()!],
-      holders: officeHolders(s, held, p, clock, true).filter((h) => h.provenance), // no Source: not shown
-      vacancy: held.length ? null : vacancy(p.vacancies[0], p),
+      holders,
+      vacancy: held ? null : vacancy(p.vacancies[0], p),
     };
   }).sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
 

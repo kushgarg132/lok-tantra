@@ -31,6 +31,7 @@ const cardText = (c: Omit<AnswerCard, "slug">, q: string) => {
     : b.type === "stat" ? `${b.value} ${b.unit} ${b.label}`
     : b.type === "holder" ? `${b.office.title} ${b.holders.map((h) => h.name).join(" ")}`
     : b.type === "record" ? `${b.title} ${b.rows.map((r) => `${r.label} ${r.value ?? ""}`).join(" ")}`
+    : b.type === "table" ? `${b.title} ${b.rows.map((r) => `${r.office.title} ${r.holder?.person.name ?? ""} ${r.holder?.party ?? ""}`).join(" ")}`
     : `${b.unit} ${b.items.map((i) => `${i.label} ${i.value}`).join(" ")}`;
   return `${q}\n${c.shortAnswer}\n${c.why}\n${block}\n${c.followUps.join("\n")}`;
 };
