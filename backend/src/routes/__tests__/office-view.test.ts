@@ -64,6 +64,13 @@ describe("getOfficeView", () => {
     expect([o.citation, o.powers]).toEqual([null, []]);
   });
 
+  it("a past date asked about: freshness is measured by the clock, and an ended term does not go stale", async () => {
+    const stale = async () => (await getOfficeView("pos", NOW, new Date("2028-01-01")))!.current.map((h) => h.stale);
+    expect(await stale()).toEqual([true]);
+    rows([ten("t2", "p2", "2022-07-25", "2027-07-25", { portfolios: [] })]);
+    expect(await stale()).toEqual([false]);
+  });
+
   it("lists every current holder of a multi-holder Office, with open portfolios", async () => {
     rows([
       ten("a", "p1", "2024-06-09", null, { portfolios: [{ ministry: "Defence" }, { ministry: "Defence" }] }),

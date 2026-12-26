@@ -15,7 +15,8 @@ export const jurisdictionView: FastifyPluginAsyncZod = async (app) => {
     schema: { params: z.object({ code: z.string().regex(/^[A-Z0-9-]{2,32}$/) }).strict(), querystring: z.object({ on: pastDate.optional() }).strict() },
   }, async (req, reply) => {
     const { on } = req.query;
-    const view = await getJurisdictionView(req.params.code, on && on < todayInIndia() ? new Date(on) : new Date());
+    const clock = new Date();
+    const view = await getJurisdictionView(req.params.code, on && on < todayInIndia() ? new Date(on) : clock, clock);
     if (!view) return reply.code(404).send({ error: "Not found" });
     return view satisfies JurisdictionView;
   });

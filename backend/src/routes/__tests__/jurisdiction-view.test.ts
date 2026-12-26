@@ -148,6 +148,13 @@ describe("leadership (Story 9.12)", () => {
     expect(o.holders.map((h) => [h.tenureId, h.portfolios, h.startDateApproximate])).toEqual([["min.3", ["Law"], false], ["min.2", [], true]]);
   });
 
+  it("a past date: freshness is measured today, and a term that has ended since does not go out of date", async () => {
+    const old = { lastCheckedAt: new Date("2026-10-01") };
+    db.offices.mockResolvedValue([office("gov", "state.IN-KL.governor", [term("gov.1", "Asha", "2014-01-01", "2020-01-01", old)]), office("cm", "state.IN-KL.chief-minister", [term("cm.1", "Bina", "2014-01-01", null, old)])]);
+    const v = (await getJurisdictionView("IN-KL", new Date("2019-06-01"), NOW))!.leadership;
+    expect(v.map((o) => o.holders[0].stale)).toEqual([false, true]);
+  });
+
   it("asks for the State's own keys and the High Court it shares, in one query; nothing for a PC or India", async () => {
     await getJurisdictionView("IN-KL", NOW);
     expect(db.offices).toHaveBeenCalledTimes(1);

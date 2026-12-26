@@ -17,7 +17,7 @@ import { checkCard, chunkFacts } from "@/lib/answer/check";
 import { declineOf, layerOf, RELATED } from "@/lib/answer/classify";
 import { declaredCases } from "@/lib/answer/intents/declared-cases";
 import { isRelevant } from "@/lib/answer/relevance";
-import { answerIntent, routeByLlm, routeByPattern, routeOfCard, type Choices, type RoutedIntent } from "@/lib/answer/route-intent";
+import { answerIntent, isFactCard, routeByLlm, routeByPattern, routeOfCard, type Choices, type RoutedIntent } from "@/lib/answer/route-intent";
 import { findByKey, findBySlug, isStale, replaceCard, saveCard, type StoredCard } from "@/lib/answer/store";
 import { takeAskLlmCall } from "@/lib/answer/cap";
 import { writeGap } from "@/lib/data/gap";
@@ -30,6 +30,7 @@ const cardText = (c: Omit<AnswerCard, "slug">, q: string) => {
     : b.type === "timeline" ? b.events.map((e) => `${e.date} ${e.label}`).join(" ")
     : b.type === "stat" ? `${b.value} ${b.unit} ${b.label}`
     : b.type === "holder" ? `${b.office.title} ${b.holders.map((h) => h.name).join(" ")}`
+    : b.type === "record" ? `${b.title} ${b.rows.map((r) => `${r.label} ${r.value ?? ""}`).join(" ")}`
     : `${b.unit} ${b.items.map((i) => `${i.label} ${i.value}`).join(" ")}`;
   return `${q}\n${c.shortAnswer}\n${c.why}\n${block}\n${c.followUps.join("\n")}`;
 };
@@ -52,6 +53,7 @@ async function isNeutral(req: FastifyRequest, c: Omit<AnswerCard, "slug">, quest
  * rate limit, so a RAG card from before 12.7 becomes the template card.
  */
 async function rebuildCard(req: FastifyRequest, { key, question, asOf, card }: StoredCard): Promise<AnswerCard | null> {
+  if (declineOf(question)) return null; // stored before Ask declined such questions
   const routed = routeOfCard(card);
   if (routed) {
     const built = await answerIntent(routed, question, asOf, new Date().toISOString().slice(0, 10));
@@ -80,7 +82,8 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
     const asOf = req.body.on ?? today;
     if (!question) return reply.code(400).send({ error: "Invalid request" });
     // Offline fallback cards live under their own key and slug so they never shadow real answers.
-    const hash = answerKey(question, asOf);
+    // Two people can share a name: a picked one has a card of its own.
+    const hash = answerKey(req.body.pick ? `${question}#${req.body.pick}` : question, asOf);
     let offline = isOffline();
     const keyFor = (off: boolean) => (off ? "offline:" : "") + hash;
     const slugFor = (off: boolean) => (off ? "offline-" : "") + answerSlug(question, hash);
@@ -120,7 +123,7 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       return { status: "answered", card: await replaceCard(factKey, card, built.entityRefs, built.builtAt) };
     };
     if (structured) {
-      const res = await answerFrom((await routeByPattern(question)) ?? routeOfCard(await findByKey(factKey)));
+      const res = await answerFrom((await routeByPattern(question, req.body.pick)) ?? routeOfCard(await findByKey(factKey)));
       if (res) return res;
     }
 
@@ -171,7 +174,7 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       const stored = await findBySlug(req.params.slug);
       // A structured card holds coverage Facts: it stays behind COVERAGE_PUBLIC as the pages do.
-      const visible = stored && (stored.card.block.type !== "holder" || (await canSeeCoverage(req)));
+      const visible = stored && (!isFactCard(stored.card) || (await canSeeCoverage(req)));
       const card = !visible ? null : (await isStale(stored)) ? await rebuildCard(req, stored) : stored.card;
       return card ?? reply.code(404).send({ error: "Not found" });
     });

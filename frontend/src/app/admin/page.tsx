@@ -40,6 +40,13 @@ const CARDS = [
     external: true,
   },
   {
+    href:  "/admin/audit-samples",
+    title: "Accuracy audit",
+    desc:  "Check this month's sample of office holders against a second source.",
+    icon:  "🎯",
+    color: "border-teal-700/50 hover:border-teal-600",
+  },
+  {
     href:  "/admin/gaps",
     title: "Unanswered questions",
     desc:  "What Ask could not answer, counted by office and layer.",
@@ -125,6 +132,7 @@ export default function AdminPage() {
             <li>GET  /api/admin/updates — review queue (view=review|applied), /runs — held runs</li>
             <li>POST /api/admin/updates/:id/approve|reject|candidate|undo — review actions</li>
             <li>POST /api/admin/updates/runs/:runId/approve|reject — held run actions</li>
+            <li>GET  /api/admin/audit-samples — accuracy audit samples; PATCH /:id — record a verdict</li>
             <li>POST /api/admin/imports — import a source file (GET lists import runs)</li>
             <li>GET  /api/sources/verify?url= — verify source credibility</li>
           </ul>

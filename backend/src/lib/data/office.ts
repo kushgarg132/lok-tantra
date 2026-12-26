@@ -22,13 +22,14 @@ export const HOLDER_SELECT = {
 } as const;
 type HolderRow = Prisma.TenureGetPayload<{ select: typeof HOLDER_SELECT }> & { portfolios?: { ministry: string }[] };
 
-/** Terms of one Office as holders, without the hidden ones; `s` must hold Tenure and Person. `current`: in office on `now`. */
-export const officeHolders = (s: Suppressions, rows: HolderRow[], { layer, tier }: { layer: PositionLayer; tier: PositionTier }, now: Date, current: boolean): OfficeHolder[] =>
+/** Terms of one Office as holders, without the hidden ones; `s` must hold Tenure and Person. `current`: in office on the date asked about; `clock`: when freshness is measured. */
+export const officeHolders = (s: Suppressions, rows: HolderRow[], { layer, tier }: { layer: PositionLayer; tier: PositionTier }, clock: Date, current: boolean): OfficeHolder[] =>
   withSuppression(s, "Tenure", rows).flatMap((t) => {
     // A hidden holder drops the term: the hidden Fact is who held it.
     const person = withSuppression(s, "Person", t.person);
     if (!person || person.name == null) return [];
-    const age = current ? freshness(layer, tier, t.lastCheckedAt, now) : "fresh";
+    // A term that has ended by the clock no longer goes out of date.
+    const age = current && !(t.endDate && t.endDate <= clock) ? freshness(layer, tier, t.lastCheckedAt, clock) : "fresh";
     if (age === "hidden") return []; // an expired District check is not shown as held (Story 8.14)
     return [{
       tenureId: t.id, person: { id: person.id, name: person.name, slug: personSlug(person.id, person.name) },
@@ -43,9 +44,9 @@ export const officeHolders = (s: Suppressions, rows: HolderRow[], { layer, tier 
 /**
  * One Office (Story 9.11): its powers and Constitutional Citation, who holds it today (every holder of a multi-holder
  * Office), else an open Vacancy, and past holders with their Sources. Seat Positions (Story 8.3) are Offices too: the
- * Person page links every term. Null when unknown or hidden, or a seat whose constituency is hidden.
+ * Person page links every term. `now` is the date asked about, `clock` the time freshness is measured at. Null when unknown or hidden, or a seat whose constituency is hidden.
  */
-export async function getOfficeView(id: string, now = new Date()): Promise<OfficeView | null> {
+export async function getOfficeView(id: string, now = new Date(), clock = now): Promise<OfficeView | null> {
   const s = await loadSuppressions(["Position", "Institution", "Jurisdiction", "Tenure", "Person"]);
   const position = withSuppression(s, "Position", await prisma.position.findUnique({
     where: { id },
@@ -79,7 +80,7 @@ export async function getOfficeView(id: string, now = new Date()): Promise<Offic
   ]);
 
   const layer = position.layer, tier = position.tier;
-  const current = officeHolders(s, currentRows, { layer, tier }, now, true);
+  const current = officeHolders(s, currentRows, { layer, tier }, clock, true);
 
   const open = current.length ? undefined : (position.vacancies ?? [])[0];
   const vacancySource = open?.sourceId
@@ -101,10 +102,10 @@ export async function getOfficeView(id: string, now = new Date()): Promise<Offic
     appointedBy: position.appointedBy, removableBy: position.removableBy,
     current,
     vacancy: open ? {
-      since: ymd(open.startsOn), stale: freshness(layer, tier, open.lastCheckedAt, now) !== "fresh",
+      since: ymd(open.startsOn), stale: freshness(layer, tier, open.lastCheckedAt, clock) !== "fresh",
       provenance: buildProvenance(vacancySource, open.sourceUpdatedAt, open.lastCheckedAt, open.sourceUrl),
     } : null,
-    past: officeHolders(s, pastRows.slice(0, PAST_LIMIT), { layer, tier }, now, false),
+    past: officeHolders(s, pastRows.slice(0, PAST_LIMIT), { layer, tier }, clock, false),
     pastTruncated: pastRows.length > PAST_LIMIT,
     historyFrom: position.historyFrom,
   };
@@ -147,6 +148,8 @@ export function officeWords(phrase: string, places: Record<string, string> = {})
   return Array.from(new Set(words)).sort().join(" ");
 }
 
+/** Enough for one Office in every State and Union Territory. */
+const MAX_CHOICES = 40;
 type OfficeHit = { id: string; title: string };
 /**
  * The one single-holder Office a phrase names, else the Offices it may mean, by title. Hidden ones, seats and
@@ -155,11 +158,11 @@ type OfficeHit = { id: string; title: string };
 export async function findOffice(phrase: string): Promise<{ office: OfficeHit | null; choices: OfficeHit[] }> {
   const none = { office: null, choices: [] };
   if (!officeWords(phrase)) return none;
-  const s = await loadSuppressions(["Position", "Jurisdiction"]);
+  const s = await loadSuppressions(["Position", "Jurisdiction", "Institution"]);
   const rows = withSuppression(s, "Position", await prisma.position.findMany({
     where: { seatNo: null, multiHolder: false },
-    select: { id: true, title: true, jurisdiction: { select: { id: true, code: true, name: true, aliases: { select: { name: true } } } } },
-  }));
+    select: { id: true, title: true, institution: { select: { id: true, name: true } }, jurisdiction: { select: { id: true, code: true, name: true, aliases: { select: { name: true } } } } },
+  })).filter((p) => !p.institution || withSuppression(s, "Institution", p.institution)?.name != null); // getOfficeView shows none of a hidden Institution
   const places: Record<string, string> = {};
   let text = ` ${foldName(phrase.replace(/['’]s\b/g, "").replace(/[?!।]/g, " "))} `;
   for (const { jurisdiction } of rows) {
@@ -176,6 +179,9 @@ export async function findOffice(phrase: string): Promise<{ office: OfficeHit | 
   const exact = titled.filter((p) => p.words === want);
   if (exact.length) return exact.length === 1 ? { office: pick(exact[0]), choices: [] } : none;
   const asked = want.split(" ");
+  const placeWords = new Set(Object.values(places).flatMap((n) => n.split(" ")));
+  if (asked.every((w) => placeWords.has(w))) return none; // a place, not an Office
   const loose = titled.filter((p) => { const has = new Set(p.words.split(" ")); return asked.every((w) => has.has(w)) && has.has("deputy") === asked.includes("deputy"); });
-  return { office: null, choices: loose.map(pick).sort((a, b) => a.title.localeCompare(b.title)) };
+  // "chief" alone would list a hundred.
+  return { office: null, choices: loose.length > MAX_CHOICES ? [] : loose.map(pick).sort((a, b) => a.title.localeCompare(b.title)) };
 }

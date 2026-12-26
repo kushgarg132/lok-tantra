@@ -14,6 +14,7 @@ import { adminQueuesRoutes } from "@/routes/admin-queues";
 import { adminUpdatesRoutes } from "@/routes/admin-updates";
 import { adminImportsRoutes } from "@/routes/admin-imports";
 import { adminSuppressionsRoutes } from "@/routes/admin-suppressions";
+import { adminAuditSamplesRoutes } from "@/routes/admin-audit-samples";
 import { adminElectionsRoutes } from "@/routes/admin-elections";
 import { lenientJson } from "@/lib/http/lenient-json";
 
@@ -210,4 +211,5 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   await app.register(adminSuppressionsRoutes, { prefix: "/suppressions" });
   await app.register(adminImportsRoutes, { prefix: "/imports" });
   await app.register(adminElectionsRoutes, { prefix: "/elections" });
+  await app.register(adminAuditSamplesRoutes, { prefix: "/audit-samples" });
 };

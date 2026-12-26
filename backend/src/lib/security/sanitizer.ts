@@ -13,6 +13,7 @@ const QUERY_DISALLOWED = new RegExp("[^\\p{L}\\p{M}\\p{N}_\\s\\-.,?!:;'\"()[\\]@
 // Sanitize a search query (allow letters, digits, spaces, common punctuation)
 export function sanitizeQuery(q: string, maxLen = 500): string {
   return stripHtml(q)
+    .replace(/[’‘]/g, "'") // what a phone types for an apostrophe
     .replace(QUERY_DISALLOWED, " ")
     .replace(/\s+/g, " ")
     .slice(0, maxLen)

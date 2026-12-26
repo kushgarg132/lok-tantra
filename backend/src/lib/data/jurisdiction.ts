@@ -66,9 +66,10 @@ async function stateOffices(j: { id: string; code: string }, now: Date) {
 /**
  * A Jurisdiction with its children, a State's leadership (Story 9.12) and its Parliament seats (Story 8.15): a State's Lok Sabha seats (those of its PCs)
  * and its Rajya Sabha seats; a PC's own seat; India's nominated Rajya Sabha seats. Null when unknown or hidden.
- * `now` may be a past date (?on=): holders, seats and Vacancies are those of that day.
+ * `now` may be a past date (?on=): holders, seats and Vacancies are those of that day. `clock` is the time freshness is
+ * measured at, as in getOfficeView.
  */
-export async function getJurisdictionView(code: string, now = new Date()): Promise<JurisdictionView | null> {
+export async function getJurisdictionView(code: string, now = new Date(), clock = now): Promise<JurisdictionView | null> {
   const s = await loadSuppressions(["Jurisdiction", "Position", "Institution", "Tenure", "Person"]);
   const open = { AND: [{ OR: [{ validFrom: null }, { validFrom: { lte: now } }] }, { OR: [{ validTo: null }, { validTo: { gt: now } }] }] };
   const j = withSuppression(s, "Jurisdiction", await prisma.jurisdiction.findUnique({
@@ -109,7 +110,7 @@ export async function getJurisdictionView(code: string, now = new Date()): Promi
   type Open = { startsOn: Date; sourceId: string | null; sourceUpdatedAt: Date | null; lastCheckedAt: Date | null; sourceUrl: string | null } | undefined;
   // Only an open Vacancy row makes a seat vacant; it carries its Source and goes stale like a member's term.
   const vacancy = (v: Open, { layer, tier }: { layer: PositionLayer; tier: PositionTier }): PlaceOffice["vacancy"] =>
-    v ? { since: ymd(v.startsOn), stale: freshness(layer, tier, v.lastCheckedAt, now) !== "fresh",
+    v ? { since: ymd(v.startsOn), stale: freshness(layer, tier, v.lastCheckedAt, clock) !== "fresh",
       provenance: buildProvenance(v.sourceId ? sources.get(v.sourceId) ?? null : null, v.sourceUpdatedAt, v.lastCheckedAt, v.sourceUrl) } : null;
 
   const leadership = offices.map((p): PlaceOffice => {
@@ -120,7 +121,7 @@ export async function getJurisdictionView(code: string, now = new Date()): Promi
       : visible.filter((t, i) => isActiveOn(t, now) && visible.findIndex((x) => x.person.id === t.person.id) === i);
     return {
       id: p.id, title: p.title, role: ROLES[p.catalogueKey!.split(".").pop()!],
-      holders: officeHolders(s, held, p, now, true).filter((h) => h.provenance), // no Source: not shown
+      holders: officeHolders(s, held, p, clock, true).filter((h) => h.provenance), // no Source: not shown
       vacancy: held.length ? null : vacancy(p.vacancies[0], p),
     };
   }).sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
@@ -133,7 +134,7 @@ export async function getJurisdictionView(code: string, now = new Date()): Promi
     if (lok && !pc) continue;
     const base = { id: p.id, constituency: pc ? { code: pc.code, name: pc.name, reservation: pc.reservation } : null };
     const t = active.get(p.id);
-    const age = t && typeof t === "object" ? freshness(p.layer, p.tier, t.lastCheckedAt, now) : null;
+    const age = t && typeof t === "object" ? (t.endDate && t.endDate <= clock ? "fresh" : freshness(p.layer, p.tier, t.lastCheckedAt, clock)) : null;
     const vacant = vacancy(p.vacancies[0], p);
     // A hidden holder (no Tenure) or an expired District check is not a Vacancy: only an open Vacancy row is.
     const seat: Seat = t && typeof t === "object" && age !== "hidden"

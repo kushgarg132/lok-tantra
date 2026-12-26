@@ -47,7 +47,7 @@ afterAll(async () => { await app.close(); });
 beforeEach(() => {
   vi.resetAllMocks();
   delete process.env.ANTHROPIC_API_KEY; delete process.env.COVERAGE_PUBLIC;
-  m.positions.mockResolvedValue(POSITIONS); m.getOfficeView.mockResolvedValue(view); m.officeRefs.mockResolvedValue(["cm-br", "t1", "p1"]); m.isStale.mockResolvedValue(false); m.writeGap.mockResolvedValue({ id: "g" });
+  m.positions.mockResolvedValue(POSITIONS); m.getOfficeView.mockResolvedValue(view); m.officeRefs.mockResolvedValue(["cm-br", "t1", "p1"]); m.isStale.mockResolvedValue(false); m.writeGap.mockResolvedValue({ id: "g" }); m.searchPeople.mockResolvedValue({ results: [] });
   m.findByKey.mockResolvedValue(null); m.takeAskLlmCall.mockResolvedValue(true); m.generateAnswerCard.mockResolvedValue(rag);
   m.saveCard.mockImplementation(async (_k: string, c: unknown) => c); m.replaceCard.mockImplementation(async (_k: string, c: unknown) => c);
 });
@@ -105,7 +105,7 @@ describe("POST /api/ask, office holder", () => {
     m.getOfficeView.mockResolvedValue({ ...view, layer: "DISTRICT" });
     const r = await ask({ question: "Who is the CM of Bihar?", on: "2026-05-01" });
     expect(r.card).toMatchObject({ shortAnswer: "Asha Verma was the Chief Minister of Bihar.", block: { beta: true } });
-    expect(m.getOfficeView).toHaveBeenCalledWith("cm-br", new Date("2026-05-01"));
+    expect(m.getOfficeView).toHaveBeenCalledWith("cm-br", new Date("2026-05-01"), expect.any(Date));
   });
 
   it("says vacant only from a sourced Vacancy; else no sourced answer with the Office page", async () => {
@@ -152,7 +152,7 @@ describe("GET /api/answers/:slug, stale card (Story 12.7)", () => {
   it("a stale card is rebuilt for its own date, under the same key and slug", async () => {
     const r = (await get()).json();
     expect(r).toMatchObject({ slug: "fact-x", question: stored.question, shortAnswer: "Asha Verma was the Chief Minister of Bihar.", provenance: { asOf: "2026-12-20" } });
-    expect(m.getOfficeView).toHaveBeenCalledWith("cm-br", new Date("2026-12-20"));
+    expect(m.getOfficeView).toHaveBeenCalledWith("cm-br", new Date("2026-12-20"), expect.any(Date));
     expect(m.replaceCard).toHaveBeenCalledWith("fact:h", r, ["cm-br", "t1", "p1"], expect.any(Date));
   });
 
@@ -258,7 +258,7 @@ describe("LLM routing", () => {
   beforeEach(() => { process.env.ANTHROPIC_API_KEY = "k"; });
 
   it("resolves the model's phrase through the same lookup", async () => {
-    llm({ intent: "office_holder", slots: { office: "Chief Minister of Bihar" } });
+    llm({ intent: "office_holder", slots: { phrase: "Chief Minister of Bihar" } });
     expect((await ask({ question: q })).card.block).toMatchObject({ type: "holder", office: { id: "cm-br" } });
     expect(m.takeAskLlmCall).toHaveBeenCalledWith("intent");
   });
@@ -269,8 +269,8 @@ describe("LLM routing", () => {
     expect(m.create).not.toHaveBeenCalled();
   });
 
-  it.each([["not JSON", "oops"], ["unknown intent", { intent: "overthrow", slots: { office: "x" } }], ["none", { intent: "none", slots: { office: "" } }],
-    ["an Office we do not have", { intent: "office_holder", slots: { office: "King of Bihar" } }]])("%s falls through to RAG", async (_, out) => {
+  it.each([["not JSON", "oops"], ["unknown intent", { intent: "overthrow", slots: { phrase: "x" } }], ["none", { intent: "none", slots: { phrase: "" } }],
+    ["an Office we do not have", { intent: "office_holder", slots: { phrase: "King of Bihar" } }]])("%s falls through to RAG", async (_, out) => {
     llm(out);
     expect((await ask({ question: "who appoints the prime minister" })).card.block.type).toBe("article");
     expect(m.generateAnswerCard).toHaveBeenCalledTimes(1);

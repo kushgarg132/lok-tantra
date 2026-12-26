@@ -28,3 +28,9 @@ Implements: CV-FR-14; D24; M15. Acceptance criteria: `epics.md`, Story 12.6.
 
 - Checked on a restored copy of the live DB (2026-12-26): all 31 "chief minister" choices resolve, Gap rows, the purge and the admin report work, no schema drift.
 - Migration `20261226220000_gap`: new table only.
+
+## Review (2026-12-26)
+
+An independent review found no leak. Fixed with Story 12.3: accusation wordings that were missed ("criminal cases against X", "has X been convicted"), civics questions declined by mistake ("Will an ordinance become law?"), curly apostrophes lost in `sanitizeQuery`, "vote" not matching "voter" in the relevance gate, a bare place or "chief" offering a long list of Offices, Offices of a hidden Institution among the choices, and old cards rebuilt for a question Ask now declines. The wordings are regression tests in `classify.test.ts`.
+
+Known: a 500-character question costs about 2 s of retrieval CPU (older than this story, limited to 8 asks a minute per IP).

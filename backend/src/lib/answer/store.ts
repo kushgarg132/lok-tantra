@@ -24,7 +24,7 @@ const COMMIT_MARGIN = 120_000;
 /**
  * Whether a stored card must be rebuilt (Story 12.7, D25): an EntityEvent (a Suppression writes one too) on an entity
  * it refers to since it was built. Decided on read, so every event writer counts without a hook. A new term or Vacancy
- * has an id no card knows yet: its event names the Office in `positionId`. What changes without an event (freshness
+ * has an id no card knows yet: its event names the Office or the Person. What changes without an event (freshness
  * flags, Source permission, seeds) is caught by the one-day limit.
  */
 export async function isStale({ entityRefs, builtAt }: Pick<StoredCard, "entityRefs" | "builtAt">, now = new Date()): Promise<boolean> {
@@ -36,7 +36,7 @@ export async function isStale({ entityRefs, builtAt }: Pick<StoredCard, "entityR
       timestamp: { gt: new Date(+builtAt - COMMIT_MARGIN) },
       OR: [
         { entityId: { in: entityRefs } },
-        ...entityRefs.flatMap((id) => ["before", "after"].map((side) => ({ payload: { path: [side, "positionId"], equals: id } }))),
+        ...entityRefs.flatMap((id) => ["before", "after"].flatMap((side) => ["positionId", "personId"].map((key) => ({ payload: { path: [side, key], equals: id } })))),
       ],
     },
     select: { id: true },

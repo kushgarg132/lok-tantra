@@ -7,7 +7,7 @@ import type { CoverageView } from "@/types/views/coverage";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: t("coverage.title"), description: t("coverage.description") };
 
-const EMPTY: CoverageView = { generatedAt: null, layers: [], tiers: [], states: [] };
+const EMPTY: CoverageView = { generatedAt: null, layers: [], tiers: [], states: [], accuracy: [] };
 
 /** Story 13.1: the daily snapshot changes once a day; State names are Facts, so the page keeps the 10-minute hide bound. */
 export default async function CoveragePage() {

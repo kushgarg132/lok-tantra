@@ -26,6 +26,15 @@ describe("holder card (Story 12.2)", () => {
     expect(html).toContain("Vacant since 1 Oct 2026");
     expect(html).toContain(">beta<");
   });
+  it("lists dated rows of a Person or place, and links to the rest (Story 12.3)", () => {
+    const row = { label: "Chief Minister of Bihar", value: null, href: "/o/o1", from: "2026-04-15", fromApproximate: true, to: null, stale: false };
+    const html = render({ ...card, block: { type: "record", kind: "person", id: "p1", title: "Asha Verma", href: "/p/p1-asha-verma", more: 2,
+      rows: [row, { ...row, label: "Governor of Bihar", value: "Ravi Rao", from: "2019-05-23", fromApproximate: false, to: "2024-06-04" }] } });
+    expect(html).toContain("Since 15 Apr 2026 (approximate)");
+    expect(html).toContain("23 May 2019 to 4 Jun 2024");
+    expect(html).toMatch(/Governor of Bihar<\/p>.*Ravi Rao<\/a>/);
+    expect(html).toContain("2 more on the full page");
+  });
   it("still renders a card stored before the new fields", () => {
     const old: Card = { ...card, sources: undefined, why: "Because.", block: { type: "stat", value: "543", unit: "seats", label: "Seats" } };
     expect(render(old)).toContain("Because.");

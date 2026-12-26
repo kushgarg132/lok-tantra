@@ -178,7 +178,7 @@ development_status:
   epic-12: in-progress
   12-1-search-people-and-places: review  # AC 1 (GIN trigram) waits on pg_trgm; search runs in Postgres without it
   12-2-ask-router-and-the-office-holder-intent: review
-  12-3-more-intents-my-representatives-person-place: backlog
+  12-3-more-intents-my-representatives-person-place: review
   12-4-output-checker: review
   12-5-llm-daily-cap: review
   12-6-disambiguation-gaps-and-declines: review

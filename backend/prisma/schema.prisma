@@ -1309,3 +1309,35 @@ model CoverageSnapshot {
 
   @@index([takenAt])
 }
+
+/// One Office Holder drawn for the accuracy audit (Story 13.2, V4), with the claim as shown at the draw. Plain ids, no
+/// relations: a sample outlives the rows it names. Read only through lib/data/audit-sample.ts, which withholds hidden people.
+model AuditSample {
+  id                   String        @id @default(cuid())
+  month                String // of the draw, Indian time: "2026-12"
+  layer                PositionLayer
+  tier                 PositionTier
+  jurisdictionId       String? // the State of a District Audit Gate draw (Story 11.3); null = the monthly draw of the whole Layer
+  tenureId             String
+  personId             String
+  positionId           String
+  holderName           String
+  office               String
+  startDate            DateTime
+  startDateApproximate Boolean
+  sourceUrl            String
+  drawnAt              DateTime
+  verdict              AuditVerdict? // null = not checked yet
+  secondSourceUrl      String?
+  note                 String?
+  checkedBy            String? // user id
+  checkedAt            DateTime?
+
+  @@index([month, layer])
+}
+
+enum AuditVerdict {
+  CORRECT
+  WRONG
+  UNVERIFIED
+}

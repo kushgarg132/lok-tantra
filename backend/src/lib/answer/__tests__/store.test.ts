@@ -60,7 +60,7 @@ describe("isStale", () => {
     expect(await isStale({ entityRefs: ["pos"], builtAt }, now)).toBe(false);
     expect(prisma.entityEvent.findFirst).toHaveBeenCalledWith({ select: { id: true }, where: {
       timestamp: { gt: new Date("2026-12-26T10:58:00Z") },
-      OR: [{ entityId: { in: ["pos"] } }, { payload: { path: ["before", "positionId"], equals: "pos" } }, { payload: { path: ["after", "positionId"], equals: "pos" } }],
+      OR: [{ entityId: { in: ["pos"] } }, ...["before", "after"].flatMap((side) => ["positionId", "personId"].map((key) => ({ payload: { path: [side, key], equals: "pos" } })))],
     } });
     prisma.entityEvent.findFirst.mockResolvedValue({ id: "e" });
     expect(await isStale({ entityRefs: ["pos"], builtAt }, now)).toBe(true);
