@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const m = vi.hoisted(() => ({
-  suppressions: vi.fn(), positions: vi.fn(), institution: vi.fn(), jurisdictions: vi.fn(), snapCreate: vi.fn(), snapFind: vi.fn(),
+  suppressions: vi.fn(), positions: vi.fn(), institution: vi.fn(), jurisdictions: vi.fn(), snapCreate: vi.fn(), snapFind: vi.fn(), accuracy: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ prisma: {
   suppression: { findMany: m.suppressions }, position: { findMany: m.positions }, institution: { findUnique: m.institution },
   jurisdiction: { findMany: m.jurisdictions }, coverageSnapshot: { create: m.snapCreate, findFirst: m.snapFind },
 } }));
+
+vi.mock("../audit-sample", () => ({ getAccuracy: m.accuracy })); // Story 13.2
 
 import { getCoverage, getCoverageSnapshot, saveCoverageSnapshot } from "../coverage";
 
@@ -33,7 +35,7 @@ const one = async (rows: unknown[], hidden: unknown[] = []) => {
   return [layers[0].positions, layers[0].vacant, layers[0].covered, layers[0].coverage];
 };
 
-beforeEach(() => { vi.clearAllMocks(); });
+beforeEach(() => { vi.clearAllMocks(); m.accuracy.mockResolvedValue([]); });
 
 describe("getCoverage", () => {
   it("a sourced Vacancy leaves both sides, even with a Tenure still open; an unsourced one is a shortfall", async () => {
@@ -148,12 +150,14 @@ describe("coverage snapshots (Story 13.1)", () => {
     expect(r).toMatchObject({ generatedAt: NOW.toISOString(), layers: [{ layer: "PARLIAMENT", covered: 1 }] });
   });
 
-  it("getCoverageSnapshot: the latest row; empty with a null time before the first one", async () => {
+  it("getCoverageSnapshot: the latest row; empty with a null time before the first one; both with the audit results", async () => {
+    const accuracy = [{ layer: "UNION" }];
+    m.accuracy.mockResolvedValue(accuracy);
     m.snapFind.mockResolvedValue(null);
-    expect(await getCoverageSnapshot()).toEqual({ generatedAt: null, layers: [], tiers: [], states: [] });
+    expect(await getCoverageSnapshot()).toEqual({ generatedAt: null, layers: [], tiers: [], states: [], accuracy });
     const report = { generatedAt: NOW.toISOString(), layers: [], tiers: [], states: [] };
     m.snapFind.mockResolvedValue({ report }); m.suppressions.mockResolvedValue([]);
-    expect(await getCoverageSnapshot()).toEqual(report);
+    expect(await getCoverageSnapshot()).toEqual({ ...report, accuracy });
     expect(m.snapFind).toHaveBeenCalledWith({ orderBy: { takenAt: "desc" }, select: { report: true } });
     expect(m.jurisdictions).not.toHaveBeenCalled();
   });

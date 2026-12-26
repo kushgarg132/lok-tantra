@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { getAccuracy } from "@/lib/data/audit-sample";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { resolvePersonActiveTenure, windowState } from "@/lib/data/tenure-rules";
 import { todayInIndia } from "@/lib/services/temporal-graph";
@@ -102,18 +103,21 @@ export async function saveCoverageSnapshot(now = new Date()): Promise<CoverageRe
   return report;
 }
 
-const EMPTY: CoverageView = { generatedAt: null, layers: [], tiers: [], states: [] };
+const EMPTY = { generatedAt: null, layers: [], tiers: [], states: [] };
 
 /**
- * The latest snapshot for GET /api/coverage. A State hidden after the snapshot was taken is dropped at read time (its
+ * The latest snapshot for GET /api/coverage, with the accuracy audit's results (Story 13.2, not part of the snapshot: a
+ * verdict shows without waiting for the daily job). A State hidden after the snapshot was taken is dropped at read time (its
  * Offices stay in the Layer and Tier totals until the next snapshot), so a hide does not wait for the daily job.
  */
 export async function getCoverageSnapshot(): Promise<CoverageView> {
-  const snap = await prisma.coverageSnapshot.findFirst({ orderBy: { takenAt: "desc" }, select: { report: true } });
-  if (!snap) return EMPTY;
+  const [snap, accuracy] = await Promise.all([
+    prisma.coverageSnapshot.findFirst({ orderBy: { takenAt: "desc" }, select: { report: true } }), getAccuracy(),
+  ]);
+  if (!snap) return { ...EMPTY, accuracy };
   const report = snap.report as unknown as CoverageReport;
   const ids = (await loadSuppressions(["Jurisdiction"])).hidden("Jurisdiction");
-  if (!ids.length) return report;
+  if (!ids.length) return { ...report, accuracy };
   const hidden = new Set((await prisma.jurisdiction.findMany({ where: { id: { in: ids } }, select: { code: true } })).map((j) => j.code));
-  return { ...report, states: report.states.filter((r) => !(r.state?.code && hidden.has(r.state.code))) };
+  return { ...report, accuracy, states: report.states.filter((r) => !(r.state?.code && hidden.has(r.state.code))) };
 }

@@ -44,6 +44,7 @@ const fake = vi.hoisted(() => {
       findFirst: async (a: Args = {}) => { const r = t().find((x) => ok(x, a.where)); return r ? project(r, a) : null; },
       findUnique: async (a: Args = {}) => { const r = t().find((x) => ok(x, a.where)); return r ? project(r, a) : null; },
       count: async (a: Args = {}) => t().filter((r) => ok(r, a.where)).length,
+      groupBy: async () => [], // Story 13.2: counts only
     };
   };
   // Name search (Story 12.1) ranks in SQL: every row of the searched table comes back, hidden ones too, so the reader's
@@ -73,6 +74,7 @@ import { DiscoveryService } from "@/lib/services/discovery.service";
 import { GraphService } from "@/lib/services/graph.service";
 import * as accountability from "../accountability";
 import * as acts from "../acts";
+import * as auditSample from "../audit-sample";
 import * as bills from "../bills";
 import * as constitution from "../constitution";
 import * as coverage from "../coverage";
@@ -183,6 +185,11 @@ Object.assign(fake.rows, {
   // Story 13.1: a snapshot taken before the State was hidden still names it; the reader drops it.
   coverageSnapshot: [{ id: "cs1", takenAt: at(2026), report: { generatedAt: "2026-12-21T00:00:00.000Z", layers: [], tiers: [], states: [true, false].map((v) => ({
     layer: "PARLIAMENT", tier: "A", state: { code: v ? "IN-VJ" : "IN-HJ", name: N(v) }, positions: 1, vacant: 0, covered: 0, coverage: 0 })) } }],
+  // Story 13.2: drawn before the hides. The visible row keeps its claim; the hidden Person's, term's and Office's do not.
+  auditSample: [["v-as", "v-person", "v-ten", "v-pos"], ["as2", "h-person", "v-ten2", "v-pos"], ["as3", "v-person", "h-ten", "v-pos"], ["as4", "v-person", "v-ten3", "h-pos"]]
+    .map(([id, personId, tenureId, positionId]) => ({ id, personId, tenureId, positionId, month: "2026-12", layer: "UNION", tier: "A", jurisdictionId: null, startDate: at(2020),
+      startDateApproximate: false, holderName: id === "v-as" ? "Visible person" : "HIDDEN person", office: id === "v-as" ? "Visible office" : "HIDDEN office", sourceUrl: id === "v-as" ? "https://a.in" : "https://a.in/HIDDEN",
+      secondSourceUrl: id === "v-as" ? null : "https://b.in/HIDDEN", note: id === "v-as" ? null : "HIDDEN", verdict: null, checkedBy: null, checkedAt: null })),
   bill: pair((v) => ({ title: `${N(v)} Bill, 2026`, type: "bill", introducedIn: "Lok Sabha", introducedOn: at(2026), status: "introduced", summary: null, ministry: N(v) }), "bill"),
   dataProvenance: [...(["v-actx", "h-actx"].map((entityId) => ({ id: `dp-${entityId}`, entityType: "act", entityId, fetchedAt: at(2026),
     rawData: { sourceUrl: `https://indiacode.gov.in/handle/${entityId}` }, source: { name: "india-code", publisher: "India Code", url: "https://indiacode.gov.in" } }))),
@@ -206,6 +213,7 @@ const FACT_READERS: Record<string, Check> = {
   "constitution.withVisibleCases": { visible: [() => constitution.withVisibleCases([{ id: "v-a", cases: [{ id: "v-case", name: "Visible case" }, { id: "h-case", name: "HIDDEN case" }] }])] },
   // The holders of v-pos are a Tenure with no Source and hidden ones, so only its counts and State name show.
   "coverage.getCoverage": { visible: [() => coverage.getCoverage(), () => coverage.getCoverage({ institution: "v" })], hidden: [() => coverage.getCoverage({ institution: "h" })] },
+  "audit-sample.listAuditSamples": { visible: [() => auditSample.listAuditSamples({ limit: 10, offset: 0 })] }, // Story 13.2
   "coverage.getCoverageSnapshot": { visible: [() => coverage.getCoverageSnapshot()] }, // Story 13.1
   "elections.getElectionSummaries": { visible: [() => elections.getElectionSummaries()] },
   "elections.getPartyElectionResults": { visible: [() => elections.getPartyElectionResults()] },
@@ -286,6 +294,9 @@ const NOT_FACT: Record<string, string> = {
   "provenance.buildProvenance": "pure: builds a Provenance from a row the caller already read",
   "jurisdiction.closeJurisdiction": "a write, not a reader",
   "coverage.saveCoverageSnapshot": "a write (Story 13.1); returns getCoverage's report, which is classified above",
+  "audit-sample.drawAuditSamples": "a write (Story 13.2) that returns counts; it draws no hidden holder (audit-sample.test.ts)",
+  "audit-sample.setAuditVerdict": "a write (ADMIN, Story 13.2); its row goes through the same filter as listAuditSamples (audit-sample.test.ts)",
+  "audit-sample.getAccuracy": "counts per Layer and month (Story 13.2), no Fact", "audit-sample.wilson": "pure: arithmetic (Story 13.2)",
   "judiciary.getCaseSources": "source link and date of case ids the caller already filtered (Story 5.11); returns no Fact",
   "gap.*": "questions people asked (Story 12.6), read by an ADMIN; the Office named is one Ask could show",
   "elections.listElections": "ADMIN API (Story 10.1): Election is not a suppressible Fact entity; never on a public page",
