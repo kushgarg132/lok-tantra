@@ -1,16 +1,45 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { foldName } from "@/lib/data/name-search";
 import { personSlug } from "@/lib/data/person";
 import { parseStatements } from "@/lib/data/power-statements";
 import { buildProvenance } from "@/lib/data/provenance";
-import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
+import { loadSuppressions, withSuppression, type Suppressions } from "@/lib/data/suppression";
 import { freshness } from "@shared/freshness";
+import type { PositionLayer, PositionTier } from "@/types/provenance";
 import type { OfficeHolder, OfficeView } from "@/types/views/office";
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const SOURCE = { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true } as const;
 /** Ended terms listed at most; the rest is counted as `pastTruncated` (a court's judges since 1950 run to thousands). */
 export const PAST_LIMIT = 200;
+
+/** What `officeHolders` reads of a Tenure. */
+export const HOLDER_SELECT = {
+  id: true, startDate: true, endDate: true, startDateApproximate: true, partyName: true,
+  sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true, source: { select: SOURCE },
+  person: { select: { id: true, name: true } },
+} as const;
+type HolderRow = Prisma.TenureGetPayload<{ select: typeof HOLDER_SELECT }> & { portfolios?: { ministry: string }[] };
+
+/** Terms of one Office as holders, without the hidden ones; `s` must hold Tenure and Person. `current`: in office on the date asked about; `clock`: when freshness is measured. */
+export const officeHolders = (s: Suppressions, rows: HolderRow[], { layer, tier }: { layer: PositionLayer; tier: PositionTier }, clock: Date, current: boolean): OfficeHolder[] =>
+  withSuppression(s, "Tenure", rows).flatMap((t) => {
+    // A hidden holder drops the term: the hidden Fact is who held it.
+    const person = withSuppression(s, "Person", t.person);
+    if (!person || person.name == null) return [];
+    // A term that has ended by the clock no longer goes out of date.
+    const age = current && !(t.endDate && t.endDate <= clock) ? freshness(layer, tier, t.lastCheckedAt, clock) : "fresh";
+    if (age === "hidden") return []; // an expired District check is not shown as held (Story 8.14)
+    return [{
+      tenureId: t.id, person: { id: person.id, name: person.name, slug: personSlug(person.id, person.name) },
+      party: t.partyName, startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate,
+      endDate: t.endDate ? ymd(t.endDate) : null,
+      portfolios: current ? Array.from(new Set((t.portfolios ?? []).map((p) => p.ministry))) : [],
+      stale: age === "flagged", // an ended term does not go out of date
+      provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt, t.sourceUrl),
+    }];
+  });
 
 /**
  * One Office (Story 9.11): its powers and Constitutional Citation, who holds it today (every holder of a multi-holder
@@ -38,42 +67,20 @@ export async function getOfficeView(id: string, now = new Date(), clock = now): 
   const place = position.jurisdiction ? withSuppression(s, "Jurisdiction", position.jurisdiction) : null;
   if (position.seatNo != null && !place) return null; // as on the place page: a hidden constituency takes its seat with it
 
-  const TENURE = {
-    id: true, startDate: true, endDate: true, startDateApproximate: true, partyName: true,
-    sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true, source: { select: SOURCE },
-    person: { select: { id: true, name: true } },
-  } as const;
   const order = [{ startDate: "desc" as const }, { id: "asc" as const }];
   const [currentRows, pastRows] = await Promise.all([
     prisma.tenure.findMany({
       where: { positionId: position.id, startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gt: now } }] },
       orderBy: order,
-      select: { ...TENURE, portfolios: {
+      select: { ...HOLDER_SELECT, portfolios: {
         where: { startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gt: now } }] }, orderBy: { ministry: "asc" }, select: { ministry: true },
       } },
     }),
-    prisma.tenure.findMany({ where: { positionId: position.id, endDate: { lte: now } }, orderBy: order, take: PAST_LIMIT + 1, select: TENURE }),
+    prisma.tenure.findMany({ where: { positionId: position.id, endDate: { lte: now } }, orderBy: order, take: PAST_LIMIT + 1, select: HOLDER_SELECT }),
   ]);
 
   const layer = position.layer, tier = position.tier;
-  type Row = (typeof pastRows)[number] & { portfolios?: { ministry: string }[] };
-  const holders = (rows: Row[], current: boolean): OfficeHolder[] => withSuppression(s, "Tenure", rows).flatMap((t) => {
-    // A hidden holder drops the term: the hidden Fact is who held it.
-    const person = withSuppression(s, "Person", t.person);
-    if (!person || person.name == null) return [];
-    // A term that has ended by the clock no longer goes out of date.
-    const age = current && !(t.endDate && t.endDate <= clock) ? freshness(layer, tier, t.lastCheckedAt, clock) : "fresh";
-    if (age === "hidden") return []; // an expired District check is not shown as held (Story 8.14)
-    return [{
-      tenureId: t.id, person: { id: person.id, name: person.name, slug: personSlug(person.id, person.name) },
-      party: t.partyName, startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate,
-      endDate: t.endDate ? ymd(t.endDate) : null,
-      portfolios: current ? Array.from(new Set((t.portfolios ?? []).map((p) => p.ministry))) : [],
-      stale: age === "flagged", // an ended term does not go out of date
-      provenance: buildProvenance(t.source, t.sourceUpdatedAt, t.lastCheckedAt, t.sourceUrl),
-    }];
-  });
-  const current = holders(currentRows, true);
+  const current = officeHolders(s, currentRows, { layer, tier }, clock, true);
 
   const open = current.length ? undefined : (position.vacancies ?? [])[0];
   const vacancySource = open?.sourceId
@@ -98,7 +105,7 @@ export async function getOfficeView(id: string, now = new Date(), clock = now): 
       since: ymd(open.startsOn), stale: freshness(layer, tier, open.lastCheckedAt, clock) !== "fresh",
       provenance: buildProvenance(vacancySource, open.sourceUpdatedAt, open.lastCheckedAt, open.sourceUrl),
     } : null,
-    past: holders(pastRows.slice(0, PAST_LIMIT), false),
+    past: officeHolders(s, pastRows.slice(0, PAST_LIMIT), { layer, tier }, clock, false),
     pastTruncated: pastRows.length > PAST_LIMIT,
     historyFrom: position.historyFrom,
   };

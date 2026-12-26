@@ -39,9 +39,9 @@ describe("ReportError on Fact blocks", () => {
 
   it("/place: a held seat on its holder's Tenure, a vacant or unknown seat on the seat", () => {
     const pc = (n: string) => ({ code: `PC-IN-KL-${n}`, name: n, reservation: null });
-    const place: JurisdictionView = { code: "IN-KL", name: "Kerala", kind: "STATE", reservation: null, parent: null, children: [],
+    const place: JurisdictionView = { code: "IN-KL", name: "Kerala", kind: "STATE", reservation: null, parent: null, children: [], leadership: [],
       lokSabha: [
-        { id: "ls1", constituency: pc("Wayanad"), state: "held", holder: { tenureId: "t1", person: { id: "p1", name: "Asha Verma", slug: "p1-asha-verma" }, party: null, since: "2024-06-04", stale: false, provenance } },
+        { id: "ls1", constituency: pc("Wayanad"), state: "held", holder: { tenureId: "t1", person: { id: "p1", name: "Asha Verma", slug: "p1-asha-verma" }, party: null, since: "2024-06-04", sinceApproximate: false, stale: false, provenance } },
         { id: "ls2", constituency: pc("Alathur"), state: "vacant", since: "2026-11-22", stale: false, provenance },
       ],
       rajyaSabha: [{ id: "rs1", constituency: null, state: "unknown" }],

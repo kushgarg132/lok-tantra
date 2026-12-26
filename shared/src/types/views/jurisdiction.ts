@@ -1,4 +1,5 @@
 import type { Provenance } from "../provenance";
+import type { OfficeHolder, OfficeView } from "./office";
 
 /** The sitting member of a seat, with the Source of their Tenure. */
 export type SeatHolder = {
@@ -6,6 +7,7 @@ export type SeatHolder = {
   person: { id: string; name: string; slug: string }; // slug: /p/<slug>
   party: string | null;
   since: string; // YYYY-MM-DD
+  sinceApproximate: boolean;
   stale: boolean; // not confirmed within the limits of shared/freshness.ts
   provenance: Provenance | null;
 };
@@ -20,7 +22,19 @@ export type Seat = { id: string; constituency: { code: string; name: string; res
   | { state: "unknown" }
 );
 
-/** GET /api/views/jurisdiction/:code (Story 8.15): the props of /place/[code], and of /me for `IN`. */
+/**
+ * A State-level Office of the place page (Story 9.12). `governor` is also a Lieutenant Governor or an Administrator;
+ * `minister` has many holders. Without a sourced holder `holders` is empty: "not available", or vacant with `vacancy`.
+ */
+export type PlaceOffice = {
+  id: string; // Position id: /o/<id>
+  title: string;
+  role: "governor" | "chief-minister" | "minister" | "speaker" | "chief-justice" | "chief-secretary" | "dgp";
+  holders: OfficeHolder[];
+  vacancy: OfficeView["vacancy"];
+};
+
+/** GET /api/views/jurisdiction/:code?on= (Stories 8.15, 9.12): the props of /place/[code], and of /me for `IN`. */
 export type JurisdictionView = {
   code: string; // P7: IN, IN-RJ, PC-IN-RJ-<no>
   name: string;
@@ -28,6 +42,7 @@ export type JurisdictionView = {
   reservation: string | null; // PC only: GEN | SC | ST
   parent: { code: string; name: string } | null;
   children: { code: string; name: string; kind: string }[]; // by name
+  leadership: PlaceOffice[]; // in the order of `role` above; empty for a place that is not a State or UT
   lokSabha: Seat[]; // a State's seats by constituency name, or a PC's own seat
   rajyaSabha: Seat[]; // members by name, then vacant, then unknown seats
 };

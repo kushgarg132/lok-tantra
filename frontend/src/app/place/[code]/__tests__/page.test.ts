@@ -12,13 +12,14 @@ vi.mock("next/navigation", () => ({
   redirect: (to: string) => { throw new Error(`307 ${to}`); },
 }));
 
+import { todayInIndia } from "@shared/dates";
 import PlacePage, { generateMetadata } from "../page";
 import MePage from "@/app/me/page";
 import RepresentativesPage from "@/app/representatives/page";
 import { renderToStaticMarkup } from "react-dom/server";
 import { hubActive, hubs } from "@/components/shell/hubs";
 
-const params = (code: string) => ({ params: Promise.resolve({ code }) });
+const params = (code: string, on?: string | string[]) => ({ params: Promise.resolve({ code }), searchParams: Promise.resolve({ on }) });
 beforeEach(() => { m.get.mockReset(); });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -35,6 +36,19 @@ describe("/place/[code]", () => {
   it("not found when the view is null (flag off without ADMIN, or unknown code)", async () => {
     m.get.mockResolvedValue(null);
     await expect(PlacePage(params("IN-XX"))).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("?on= (Story 9.12): a real past date is passed on; today, an impossible or a future date is today's page", async () => {
+    m.get.mockResolvedValue({ name: "Kerala" });
+    const props = async (on: string | string[]) => (await PlacePage(params("IN-KL", on))).props;
+    expect(await props("2019-06-01")).toMatchObject({ on: "2019-06-01" });
+    expect(m.get).toHaveBeenLastCalledWith("/api/views/jurisdiction/IN-KL?on=2019-06-01");
+    expect(await props(["x", "2019-06-01"])).toMatchObject({ on: "2019-06-01" });
+    for (const bad of ["2019-02-30", "9999-01-01", "soon", "2019-06-01&x=1"]) {
+      expect(await props(bad), bad).toMatchObject({ on: undefined, badDate: true });
+      expect(m.get).toHaveBeenLastCalledWith("/api/views/jurisdiction/IN-KL");
+    }
+    for (const none of ["", todayInIndia()]) expect(await props(none)).toMatchObject({ on: undefined, badDate: undefined });
   });
 
   it("metadata: noindex while the flag is off", async () => {

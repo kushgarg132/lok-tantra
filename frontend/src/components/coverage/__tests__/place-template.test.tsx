@@ -9,11 +9,11 @@ import { PlaceTemplate } from "../PlaceTemplate";
 
 const provenance = { source: { id: "s", publisher: "Lok Sabha Secretariat", url: "https://sansad.in", licence: "licence not stated" }, sourceUpdated: null, lastChecked: "2026-12-16T00:00:00.000Z" };
 const pc = (no: number, name: string, reservation = "GEN") => ({ code: `PC-IN-KL-${no}`, name, reservation });
-const held: Seat = { id: "a", constituency: pc(4, "Wayanad"), state: "held", holder: { tenureId: "t1", person: { id: "p1", name: "Asha Verma", slug: "p1-asha-verma" }, party: "Party A", since: "2024-06-04", stale: true, provenance } };
+const held: Seat = { id: "a", constituency: pc(4, "Wayanad"), state: "held", holder: { tenureId: "t1", person: { id: "p1", name: "Asha Verma", slug: "p1-asha-verma" }, party: "Party A", since: "2024-06-04", sinceApproximate: true, stale: true, provenance } };
 const vacant: Seat = { id: "b", constituency: pc(9, "Alathur", "SC"), state: "vacant", since: "2026-11-22", stale: false, provenance };
 const unknown: Seat = { id: "c", constituency: pc(2, "Kannur"), state: "unknown" };
 const rs: Seat = { id: "r", constituency: null, state: "held", holder: { ...(held as Extract<Seat, { state: "held" }>).holder, person: { id: "p2", name: "Bina Rao", slug: "p2-bina-rao" }, stale: false } };
-const state: JurisdictionView = { code: "IN-KL", name: "Kerala", kind: "STATE", reservation: null, parent: { code: "IN", name: "India" }, children: [], lokSabha: [vacant, held, unknown], rajyaSabha: [rs] };
+const state: JurisdictionView = { code: "IN-KL", name: "Kerala", kind: "STATE", reservation: null, parent: { code: "IN", name: "India" }, children: [], leadership: [], lokSabha: [vacant, held, unknown], rajyaSabha: [rs] };
 const headings = (html: string) => Array.from(html.matchAll(/<h2[^>]*>([^<]+)/g)).map((m) => m[1]);
 
 describe("PlaceTemplate", () => {
@@ -25,11 +25,11 @@ describe("PlaceTemplate", () => {
     expect(html).toContain("Vacant since 22 Nov 2026");
     expect(html).toContain("not available");
     expect(html).toContain('href="/p/p1-asha-verma"');
-    expect(html).toContain("Party A · since 4 Jun 2024");
+    expect(html).toContain("Party A · since 4 Jun 2024 (approximate)");
     expect(html.match(/we checked: 16 Dec 2026/g)).toHaveLength(3); // two members and the Vacancy
     expect(html).toContain("may be outdated");
     expect(html).toContain('href="/place/IN"');
-    expect(html.replace(/<button[^>]*aria-label="Report an error: [^"]*"[^>]*>Report an error<\/button>/g, "")).not.toMatch(/seat \d|<button|<details/); // Story 13.5: report triggers only
+    expect(html.replace(/<button[^>]*aria-label="Report an error: [^"]*"[^>]*>Report an error<\/button>|<form[\s\S]*?<\/form>/g, "")).not.toMatch(/seat \d|<button|<details/); // Story 13.5: report triggers only
   });
 
   it("a PC: its seat only, without linking to itself; India: its States and the nominated members", () => {
@@ -41,6 +41,35 @@ describe("PlaceTemplate", () => {
     expect(headings(india)).toEqual(["States and Union Territories", "Rajya Sabha: nominated members"]);
     expect(india).toContain('href="/place/IN-KL"');
     expect(india).toContain("No seats"); // seats are seeded: none listed means none exist
+  });
+
+  it("leadership (Story 9.12): holders with Sources and portfolios, a Vacancy, else not available; Office links", () => {
+    const h = (id: string, name: string, o = {}) => ({ tenureId: id, person: { id, name, slug: `${id}-x` }, party: null, startDate: "2014-10-31", startDateApproximate: false, endDate: "2019-11-12", portfolios: [], stale: false, provenance, ...o });
+    const html = renderToStaticMarkup(<PlaceTemplate place={{ ...state, leadership: [
+      { id: "o1", title: "Chief Minister of Kerala", role: "chief-minister", holders: [h("p8", "Dev Nair", { startDateApproximate: true })], vacancy: null },
+      { id: "o2", title: "Minister, Government of Kerala", role: "minister", holders: [h("p9", "Esha Pillai", { portfolios: ["Finance", "Law"] })], vacancy: null },
+      { id: "o3", title: "Speaker", role: "speaker", holders: [], vacancy: { since: "2019-05-01", stale: false, provenance } },
+      { id: "o4", title: "Chief Secretary of Kerala", role: "chief-secretary", holders: [], vacancy: null },
+    ] }} on="2019-06-01" />);
+    expect(headings(html)[0]).toBe("Leadership");
+    expect(html).toContain('href="/o/o1"');
+    expect(html).toContain("31 Oct 2014 (approximate) – 12 Nov 2019");
+    expect(html).toContain("Portfolios: Finance, Law");
+    expect(html).toContain("Vacant since 1 May 2019");
+    expect(html).toMatch(/Chief Secretary of Kerala<\/a><\/h3><p[^>]*>not available</);
+  });
+
+  it("the date picker: a labelled GET form up to today; on a past date it says so, links back, and place links keep it", () => {
+    const now = renderToStaticMarkup(<PlaceTemplate place={state} />);
+    expect(now).toMatch(/<form [^>]*action="\/place\/IN-KL" method="get"/);
+    expect(now).toMatch(/<label for="([^"]+)"[^>]*>Date to show<\/label><input id="\1"/);
+    expect(now).not.toMatch(/Return to today|Showing|\?on=/);
+    const past = renderToStaticMarkup(<PlaceTemplate place={state} on="2019-06-01" />);
+    expect(past).toContain("Showing 1 Jun 2019, not today.");
+    expect(past).toMatch(/<a href="\/place\/IN-KL"[^>]*>Return to today/);
+    expect(past).toContain('href="/place/PC-IN-KL-4?on=2019-06-01"');
+    expect(past).toContain('href="/place/IN?on=2019-06-01"');
+    expect(renderToStaticMarkup(<PlaceTemplate place={state} badDate />)).toMatch(/role="alert"[^>]*>That date is in the future or does not exist/);
   });
 
   it("one layout for every party", () => {

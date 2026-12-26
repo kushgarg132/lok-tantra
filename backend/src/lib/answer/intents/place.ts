@@ -26,7 +26,7 @@ async function slots(phrase: string): Promise<PlaceSlots | { choices: AskChoice[
 
 async function query({ code }: PlaceSlots, asOf: string): Promise<Row | null> {
   const now = new Date(asOf);
-  const v = await getJurisdictionView(code, now);
+  const v = await getJurisdictionView(code, now, new Date());
   if (!v) return null;
   const seat = v.kind === "PC" && v.lokSabha[0] ? await getOfficeView(v.lokSabha[0].id, now, new Date()) : null;
   return {
@@ -46,9 +46,9 @@ function template(p: Row, question: string, asOf: string, today: string): Omit<A
   const href = `/place/${p.code}`;
   const known = p.offices.flatMap((o) => {
     const holders = o.holders.flatMap((h) => (h.provenance ? [{ ...h, provenance: h.provenance }] : []));
-    if (holders.length) return [{ o, names: holders.map((h) => h.person.name).join(" and "), from: holders[0].startDate,
+    if (holders.length) return [{ o, names: holders.map((h) => h.person.name).join(" and ") as string | null, from: holders[0].startDate,
       fromApproximate: holders[0].startDateApproximate, stale: holders.some((h) => h.stale), provenances: holders.map((h) => h.provenance) }];
-    return o.vacancy?.provenance ? [{ o, names: null, from: o.vacancy.since, fromApproximate: false, stale: o.vacancy.stale, provenances: [o.vacancy.provenance] }] : [];
+    return o.vacancy?.provenance ? [{ o, names: null as string | null, from: o.vacancy.since, fromApproximate: false, stale: o.vacancy.stale, provenances: [o.vacancy.provenance] }] : [];
   });
   if (!known.length) return { nearest: [{ ref: "", label: p.name, href }], missing: { office: null, layer: p.kind === "PC" ? "PARLIAMENT" : "STATE" } };
   const verb = asOf < today ? "was" : "is";
