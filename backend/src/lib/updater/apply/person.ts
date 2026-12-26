@@ -122,11 +122,11 @@ export const personApplier: EntityApplier = {
     if (p.op === "delete") {
       const id = p.entityId;
       const linked = await Promise.all([
-        tx.tenure.count({ where: { personId: id } }), tx.electionCandidate.count({ where: { personId: id } }),
+        tx.tenure.count({ where: { personId: id } }), tx.candidateRecord.count({ where: { personId: id } }),
         tx.electionResult.count({ where: { winnerId: id } }), tx.personPartyHistory.count({ where: { personId: id } }),
         tx.personRole.count({ where: { personId: id } }),
       ]);
-      const names = ["tenures", "election rows", "election wins", "party history rows", "roles"];
+      const names = ["tenures", "candidate records", "election wins", "party history rows", "roles"];
       const found = linked.map((n, i) => (n ? `${n} ${names[i]}` : "")).filter(Boolean);
       if (found.length) throw new Error(`person: not deleted, it has ${found.join(", ")}`);
       await tx.person.delete({ where: { id: p.entityId } });

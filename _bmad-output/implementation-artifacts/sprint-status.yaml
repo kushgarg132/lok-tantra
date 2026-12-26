@@ -154,7 +154,7 @@ development_status:
   epic-10: in-progress
   10-1-election-model-and-existing-election-data: review
   10-2-assembly-constituencies-and-seats: review
-  10-3-candidate-records: backlog
+  10-3-candidate-records: review
   10-4-affidavit-model-and-the-no-case-view: backlog
   10-5-per-field-policy-and-election-mode: backlog
   10-6-identity-matching-at-scale: backlog

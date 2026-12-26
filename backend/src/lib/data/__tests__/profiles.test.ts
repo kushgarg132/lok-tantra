@@ -107,8 +107,8 @@ describe("getPersonProfile", () => {
       { positionId: "pos-pm", startDate: d("2014-05-26"), endDate: null, startDateApproximate: false, mechanism: "appointed",
         position: { title: "Prime Minister", institution: { name: "Union Executive" } } },
     ],
-    elections: [{ isWinner: true, updatedAt: new Date("2026-11-02T10:00:00Z"), constituency: { name: "Varanasi" }, election: { year: 2014 } },
-                { isWinner: false, updatedAt: new Date("2026-11-05T10:00:00Z"), constituency: { name: "Vadodara" }, election: { year: 2009 } }],
+    candidacies: [{ id: "c1", result: "won", updatedAt: new Date("2026-11-02T10:00:00Z"), jurisdiction: { id: "j1", name: "Varanasi" }, election: { year: 2014 } },
+                { id: "c2", result: "lost", updatedAt: new Date("2026-11-05T10:00:00Z"), jurisdiction: { id: "j2", name: "Vadodara" }, election: { year: 2009 } }],
     ...over,
   });
 
@@ -118,7 +118,7 @@ describe("getPersonProfile", () => {
     const p = await getPersonProfile("p1", "2020-01-01");
     const select = prisma.person.findUnique.mock.calls[0][0].select;
     expect(select.tenures.orderBy).toEqual({ startDate: "asc" });
-    expect(select.elections.orderBy).toEqual({ election: { year: "desc" } });
+    expect(select.candidacies).toMatchObject({ where: { result: { not: null } }, orderBy: { election: { year: "desc" } } });
     expect(select.updatedAt).toBeUndefined();
     expect(p?.tenures).toEqual([
       { positionId: "pos-mp", positionTitle: "MP", institutionName: "Lok Sabha", startDate: "2009-05-16", endDate: "2014-05-25", startDateApproximate: true, mechanism: "elected" },
@@ -135,7 +135,7 @@ describe("getPersonProfile", () => {
   });
 
   it("missing accountability gives nulls and [] elections; no active tenure gives currentOffices []", async () => {
-    prisma.person.findUnique.mockResolvedValue(personRow({ party: null, assets: null, criminalCases: null, elections: [] }));
+    prisma.person.findUnique.mockResolvedValue(personRow({ party: null, assets: null, criminalCases: null, candidacies: [] }));
     const p = await getPersonProfile("p1", "2000-01-01");
     expect(p?.partyAbbreviation).toBeNull();
     expect(p?.accountability).toMatchObject({ assets: null, criminalCases: null, elections: [], electionsUpdatedAt: null });

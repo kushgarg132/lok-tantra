@@ -134,11 +134,11 @@ Row-level provenance (Story 8.4): `Tenure.sourceId`, `sourceUpdatedAt` (the Sour
 | `ElectionSummary` | Macro election statistics per election (total seats, winner, turnout). |
 | `PartyElectionResult` | Party-level seat and vote-share data per election year. |
 | `Election` | Comprehensive election event model (new). |
-| `ElectionCandidate` | Full candidate data linked to Election, Constituency, Person, and Party (new). |
+| `CandidateRecord` | One person's candidacy in one seat of one Election: party as the Source writes it, votes, vote share, result (`won`, `lost`, empty until declared) and row-level provenance (Story 10.3). Unique per Election, constituency (`Jurisdiction`) and Person, so a later election never replaces an earlier one. |
 
-**Key indexes**: `District(stateId)`, `Constituency(stateCode, type)`, `ElectionResult(year, type)`, `ElectionResult(constituencyId)`, `ElectionResult(winnerId)`, `ElectionCandidate(electionId)`, `ElectionCandidate(constituencyId)`, `ElectionCandidate(personId)`, `ElectionCandidate(partyId)`.
+**Key indexes**: `District(stateId)`, `Constituency(stateCode, type)`, `ElectionResult(year, type)`, `ElectionResult(constituencyId)`, `ElectionResult(winnerId)`, `CandidateRecord(electionId, jurisdictionId, personId)` (unique), `CandidateRecord(personId)`, `CandidateRecord(jurisdictionId)`, `CandidateRecord(sourceId)`.
 
-**Cascade rules**: `ElectionCandidate` uses `onDelete: Restrict` on all FKs — historical election data must not be orphaned.
+**Cascade rules**: `CandidateRecord` uses `onDelete: Restrict` on Person, Election and Jurisdiction — historical election data must not be orphaned.
 
 ---
 
@@ -232,7 +232,7 @@ All foreign key columns are indexed (PostgreSQL does not auto-index FKs unlike M
 | `PersonRole.institutionId` | SetNull | Roles survive institution reorganisation |
 | `PersonPartyHistory → Person` | Cascade | Party history meaningless without the person |
 | `PersonPartyHistory → Party` | Restrict | Party cannot be deleted while members have history |
-| `ElectionCandidate → *` | Restrict | Historical electoral records are immutable |
+| `CandidateRecord → Person, Election, Jurisdiction` | Restrict | Historical electoral records are immutable |
 | `LandmarkCase → Court` | Restrict | Cases cannot be orphaned if court data changes |
 | `Department → Ministry` | Cascade | Departments are sub-units of their ministry |
 | `ProcessStep → GovernanceProcess` | Cascade | Steps are meaningless without the process |
@@ -246,7 +246,7 @@ Historical civic data should never be hard-deleted. The following models are can
 
 - `Person`, `Institution`, `PoliticalParty`
 - `Amendment`, `LandmarkCase`, `Bill`, `Act`
-- `ElectionResult`, `ElectionCandidate`, `Election`
+- `ElectionResult`, `CandidateRecord`, `Election`
 
 This will be implemented as part of the Phase 2 performance sprint (see [AUDIT.md](../AUDIT.md)).
 

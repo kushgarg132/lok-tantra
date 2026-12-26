@@ -302,6 +302,9 @@ describe("undo", () => {
     fake.current.rows("tenure").length = 0;
     fake.current.rows("personRole").push({ id: "r1", personId: created.entityId as string });
     await expect(undo(created.id, "a")).rejects.toThrow(/1 roles/);
+    fake.current.rows("personRole").length = 0;
+    fake.current.rows("candidateRecord").push({ id: "c1", personId: created.entityId as string }); // Story 10.3
+    await expect(undo(created.id, "a")).rejects.toThrow(/1 candidate records/);
   });
 
   it("refuses a second undo, and an undo after a newer change to the same fields", async () => {

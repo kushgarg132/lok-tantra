@@ -95,7 +95,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     deleteMany: async (a: { where: Where }) => { const before = t(name).length; db[name] = t(name).filter((x) => !matches(x, a.where)); return { count: before - t(name).length }; },
   });
 
-  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "electionCandidate", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch", "vacancy", "position", "stateUT", "activityRecord", "suppression",
+  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "candidateRecord", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch", "vacancy", "position", "stateUT", "activityRecord", "suppression",
     "act", "bill", // Story 5.9
     "institution", "portfolio", // Story 9.4
     "politicalParty"]; // Story 13.6

@@ -11,6 +11,7 @@ export const FACT_ENTITIES = [
   "BureaucraticLevel", "CivilService", "Jurisdiction", "ActivityRecord",
   "Act", // Story 5.9
   "Bill", // Story 5.8
+  "CandidateRecord", // Story 10.3
 ] as const;
 export type FactEntity = (typeof FACT_ENTITIES)[number];
 
@@ -32,6 +33,7 @@ const EMPTY: ReadonlySet<string> = new Set();
 const WHOLE_ROW_ANY = new Set(["id", "name", "title"]);
 const WHOLE_ROW_FIELDS: Partial<Record<FactEntity, ReadonlySet<string>>> = {
   Tenure: new Set(["startDate", "endDate", "personId", "positionId"]),
+  CandidateRecord: new Set(["personId", "electionId", "jurisdictionId", "result"]), // Story 10.3: who stood where, and whether they won
   Act: new Set(["enactedOn", "year", "title"]), // Story 5.9: the acts view formats and sorts by them
 };
 export const wholeRow = (e: string, field: string) => WHOLE_ROW_ANY.has(field) || !!WHOLE_ROW_FIELDS[e as FactEntity]?.has(field);

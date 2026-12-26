@@ -117,7 +117,7 @@ const pos = {
 };
 const personBase = { designation: "MP", state: "S", stateCode: "S", constituency: "C", chamber: "lok_sabha", thumbnailUrl: null,
   assets: null, criminalCases: null, socialLinks: null, profile: null, level: "central",
-  elections: [], partyHistory: [], roles: [], electionResults: [] };
+  candidacies: [] as unknown[], partyHistory: [], roles: [], electionResults: [] };
 const person = {
   // photoUrl is field-suppressed on the visible Person.
   v: { ...personBase, id: "v-person", name: "Visible person", photoUrl: "HIDDEN.jpg", thumbnailUrl: "HIDDEN-thumb.jpg", partyId: "h-party", party: party.h, tenures: [] as unknown[] },
@@ -139,6 +139,9 @@ person.v.tenures = [tenures.v, tenures.hiddenOffice, tenures.h];
 const act = (id: string, legislature: string) => ({ id, personId: "v-person", legislature, session: "term", kind: "QUESTIONS", value: 3, note: null,
   periodFrom: null, periodTo: null, sourceId: null, source: null, sourceUpdatedAt: null, lastCheckedAt: null });
 Object.assign(person.v, { activity: [act("v-act", "LS-18"), act("h-act", "HIDDEN")] }); // Story 8.16
+// Story 10.3: a visible candidacy, a hidden one, and one in a hidden constituency.
+const cand = (id: string, j: string, name: string) => ({ id, result: "won", votes: 1, updatedAt: at(2024), election: { year: 2024, type: "lok_sabha" }, jurisdiction: { id: j, name } });
+person.v.candidacies = [cand("v-cand", "v-j", "Visible seat"), cand("h-cand", "v-j", "HIDDEN candidacy"), cand("v-cand2", "h-j", "HIDDEN seat")];
 person.h.tenures = [tenures.hiddenPerson];
 pos.v.tenures = [tenures.v, tenures.hiddenPerson, tenures.h];
 inst.v.children = [inst.h];
@@ -162,6 +165,7 @@ const HIDDEN_WHOLE: [string, string][] = [
   ["Ministry", "h-min"], ["BureaucraticLevel", "h-bl"], ["CivilService", "h-cs"], ["Jurisdiction", "h-j"],
   ["ActivityRecord", "h-act"], ["Act", "h-actx"],
   ["Bill", "h-bill"], // Story 5.8
+  ["CandidateRecord", "h-cand"], // Story 10.3
 ];
 Object.assign(fake.rows, {
   suppression: [
@@ -366,6 +370,10 @@ describe("field suppression", () => {
   it("Story 5.9: a hidden Act date hides the whole Act, without a 500", async () => {
     const { acts: rows } = await acts.getActsView(10, 0);
     expect(rows.map((a) => a.id)).toEqual(["v-actx"]);
+  });
+
+  it("Story 10.3: a hidden candidacy, and one in a hidden constituency, is not on the profile", async () => {
+    expect((await profiles.getPersonProfile("v-person", D))?.accountability.elections).toEqual([{ constituency: "Visible seat", year: 2024, result: "won" }]);
   });
 
   it("a hidden photo is null with its thumbnail; a hidden basis is null", async () => {

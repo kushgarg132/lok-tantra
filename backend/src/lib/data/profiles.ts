@@ -109,13 +109,14 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
           position: { select: { id: true, title: true, institution: { select: { id: true, name: true } } } },
         },
       },
-      elections: {
+      candidacies: {
+        where: { result: { not: null } }, // not declared yet: neither won nor lost
         orderBy: { election: { year: "desc" } },
-        select: { isWinner: true, updatedAt: true, constituency: { select: { name: true } }, election: { select: { year: true } } },
+        select: { id: true, result: true, updatedAt: true, jurisdiction: { select: { id: true, name: true } }, election: { select: { year: true } } },
       },
     },
   });
-  const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution", "PoliticalParty"]);
+  const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution", "PoliticalParty", "CandidateRecord", "Jurisdiction"]);
   const visible = withSuppression(s, "Person", found);
   if (!visible) return null;
   const person = {
@@ -129,6 +130,8 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
         position: { ...withSuppression(s, "Position", t.position)!, institution: withSuppression(s, "Institution", t.position.institution)! },
       })),
   };
+
+  const candidacies = withSuppression(s, "CandidateRecord", visible.candidacies).filter((c) => !s.has("Jurisdiction", c.jurisdiction.id));
 
   const at = new Date(date);
   // Built per Office so holder and Institution window match the Office route; drop where they disagree.
@@ -148,11 +151,9 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
     currentOffices: offices.filter((o): o is OfficeProfile => typeof o === "object" && o?.holder?.personId === person.id),
     accountability: {
       assets: parseAssets(person.assets, person.id), criminalCases: parseCases(person.criminalCases, person.id),
-      elections: person.elections.map((e) => ({
-        constituency: e.constituency.name, year: e.election.year, result: e.isWinner ? "won" : "lost",
-      })),
-      electionsUpdatedAt: person.elections.length > 0
-        ? ymd(new Date(Math.max(...person.elections.map((e) => e.updatedAt.getTime()))))
+      elections: candidacies.map((c) => ({ constituency: c.jurisdiction.name, year: c.election.year, result: c.result! })),
+      electionsUpdatedAt: candidacies.length > 0
+        ? ymd(new Date(Math.max(...candidacies.map((c) => c.updatedAt.getTime()))))
         : null,
       source: ACCOUNTABILITY_SOURCE, electionsSource: ELECTIONS_SOURCE,
     },

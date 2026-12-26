@@ -23,7 +23,7 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
   try {
     // Person with current direct party relation + current roles + recent election candidacies
     // Story 8.5: hidden rows are not indexed.
-    const s = await loadSuppressions(["Person", "PoliticalParty", "Institution"]);
+    const s = await loadSuppressions(["Person", "PoliticalParty", "Institution", "CandidateRecord", "Jurisdiction"]);
     const people = withNested(s, "PoliticalParty", withSuppression(s, "Person", await prisma.person.findMany({
       where: LISTED,
       select: {
@@ -46,26 +46,28 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
           orderBy: { validFrom: "desc" },
         },
         // Most recent election candidacy
-        elections: {
+        candidacies: {
           select: {
+            id:      true,
             votes:   true,
-            isWinner: true,
+            result:  true,
             election: { select: { year: true, type: true } },
-            constituency: { select: { name: true, stateCode: true } },
+            jurisdiction: { select: { id: true, name: true } },
           },
           orderBy: { election: { year: "desc" } },
-          take: 1,
         },
       },
       take: 2000,
     })), "party")
       // A role in a hidden Institution is not indexed.
-      .map((p) => ({ ...p, roles: p.roles.filter((r) => !(r.institutionId && s.has("Institution", r.institutionId))) }));
+      .map((p) => ({ ...p,
+        candidacies: withSuppression(s, "CandidateRecord", p.candidacies).filter((c) => !s.has("Jurisdiction", c.jurisdiction.id)),
+        roles: p.roles.filter((r) => !(r.institutionId && s.has("Institution", r.institutionId))) }));
 
     const docs: IndexedDocument[] = people.map((p) => {
-      const recentElection  = p.elections[0];
+      const recentElection  = p.candidacies[0];
       const currentRole     = p.roles[0];
-      const cname           = recentElection?.constituency?.name ?? p.constituency ?? "";
+      const cname           = recentElection?.jurisdiction.name ?? p.constituency ?? "";
 
       const contentParts = [
         `${p.name}${p.designation ? ` — ${p.designation}` : ""}`,
@@ -76,7 +78,7 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
         p.level  ? `Level: ${p.level}` : "",
         currentRole?.title ? `Current role: ${currentRole.title}${currentRole.institution ? ` at ${currentRole.institution.name}` : ""}` : "",
         recentElection
-          ? `${recentElection.isWinner ? "Won" : "Contested"} ${recentElection.election.type} ${recentElection.election.year} with ${recentElection.votes} votes`
+          ? `${recentElection.result === "won" ? "Won" : "Contested"} ${recentElection.election.type} ${recentElection.election.year}${recentElection.votes == null ? "" : ` with ${recentElection.votes} votes`}`
           : "",
       ].filter(Boolean);
 

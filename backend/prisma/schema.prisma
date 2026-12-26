@@ -203,6 +203,7 @@ model Source {
   activity         ActivityRecord[]
   portfolios       Portfolio[]
   pinCodes         PinCodeConstituency[]
+  candidates       CandidateRecord[]
 
   @@map("DataSource")
 }
@@ -402,6 +403,7 @@ model Jurisdiction {
   constituency Constituency?
   elections    Election[]
   pinCodes     PinCodeConstituency[]
+  candidates   CandidateRecord[]
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 
@@ -521,7 +523,7 @@ model Person {
   aliases         PersonAlias[]
   activity        ActivityRecord[]
   electionResults ElectionResult[]     @relation("ElectionWinner")
-  elections       ElectionCandidate[] // [NEW] Candidate Link
+  candidacies     CandidateRecord[]
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
@@ -587,7 +589,6 @@ model PoliticalParty {
   currentSeats   Json?
   history        String?
   states         String[]
-  candidates     ElectionCandidate[] // [NEW] Candidate Link
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 }
@@ -642,7 +643,6 @@ model Constituency {
   validTo         DateTime? // [NEW] Temporal
   // geom         Unsupported("geometry")? // PostGIS — enable in prod with postgis/postgis image
   electionResults ElectionResult[]
-  elections       ElectionCandidate[] // [NEW] Candidate Link
   jurisdictionId  String?             @unique
   jurisdiction    Jurisdiction?       @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
   createdAt       DateTime            @default(now())
@@ -796,29 +796,42 @@ model Election {
   endDate        DateTime?
   totalSeats     Int
   turnout        Float?
-  candidates     ElectionCandidate[]
+  candidates     CandidateRecord[]
 
   @@unique([jurisdictionId, year, type, kind])
 }
 
-model ElectionCandidate {
-  id             String         @id @default(cuid())
-  electionId     String
-  election       Election       @relation(fields: [electionId], references: [id], onDelete: Restrict)
-  constituencyId String
-  constituency   Constituency   @relation(fields: [constituencyId], references: [id], onDelete: Restrict)
-  personId       String
-  person         Person         @relation(fields: [personId], references: [id], onDelete: Restrict)
-  partyId        String
-  party          PoliticalParty @relation(fields: [partyId], references: [id], onDelete: Restrict)
-  votes          Int
-  isWinner       Boolean        @default(false)
-  updatedAt      DateTime       @default(now()) @updatedAt
+/// One person's candidacy in one seat of one Election (Story 10.3, D12): a later election adds a row and changes none.
+model CandidateRecord {
+  id              String           @id @default(cuid())
+  personId        String
+  person          Person           @relation(fields: [personId], references: [id], onDelete: Restrict)
+  electionId      String
+  election        Election         @relation(fields: [electionId], references: [id], onDelete: Restrict)
+  jurisdictionId  String // the constituency: a PC or an AC
+  jurisdiction    Jurisdiction     @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
+  partyName       String? // as the Source writes it, like Tenure.partyName
+  votes           Int?
+  voteShare       Decimal?         @db.Decimal(5, 2) // percent of the valid votes
+  result          CandidateResult? // null: not declared yet
+  // Provenance (D11)
+  sourceId        String?
+  source          Source?          @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourceUpdatedAt DateTime?
+  lastCheckedAt   DateTime?
+  sourceUrl       String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
-  @@index([electionId])
-  @@index([constituencyId])
+  @@unique([electionId, jurisdictionId, personId])
   @@index([personId])
-  @@index([partyId])
+  @@index([jurisdictionId])
+  @@index([sourceId])
+}
+
+enum CandidateResult {
+  won
+  lost
 }
 
 // ─── JUDICIARY ───────────────────────────────────────────────
