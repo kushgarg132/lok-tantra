@@ -35,6 +35,8 @@ vi.mock("@/lib/updater/review", () => ({
 vi.mock("@/lib/observability/scraper-run", () => ({ getScraperHealth: m.getScraperHealth }));
 vi.mock("@/lib/observability/freshness", () => ({ getDataFreshness: m.getDataFreshness }));
 vi.mock("@/lib/data/coverage", () => ({ getCoverage: m.getCoverage }));
+const getGapReport = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/data/gap", () => ({ getGapReport }));
 vi.mock("@/lib/observability/alert-engine", () => ({
   evaluateAlerts: m.evaluateAlerts,
   getRecentAlerts: m.getRecentAlerts,
@@ -371,6 +373,19 @@ describe("Bull Board at /api/admin/queues", () => {
       expect((await get(`/api/admin/queues/api/queues/${name}/job-data-schema`)).statusCode).toBe(200);
     }
     expect((await get("/api/admin/queues/api/queues/image-ingest/job-data-schema")).statusCode).toBe(404);
+  });
+});
+
+describe("GET /api/admin/gaps (Story 12.6)", () => {
+  const get = (q = "", cookie?: string) => app.inject({ method: "GET", url: `/api/admin/gaps${q}`, headers: cookie ? { cookie } : {} });
+  it("is for an ADMIN only and pages within 100", async () => {
+    getGapReport.mockResolvedValue({ total: 0 });
+    expect((await get()).statusCode).toBe(401);
+    expect((await get("", await sessionCookie("MODERATOR"))).statusCode).toBe(403);
+    const admin = await sessionCookie("ADMIN");
+    expect((await get("?limit=101", admin)).statusCode).toBe(400);
+    expect((await get("?limit=100&offset=5", admin)).json()).toEqual({ total: 0 });
+    expect(getGapReport).toHaveBeenCalledWith(100, 5);
   });
 });
 

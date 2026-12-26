@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createLogger } from "@/lib/observability/logger";
-import { ASK_INTENTS, type AnswerCard, type AskIntent, type NearestLink } from "@/types/answer-card";
+import { ASK_INTENTS, type AnswerCard, type AskChoice, type AskIntent, type Missing, type NearestLink } from "@/types/answer-card";
 import { ANSWER_MODEL, getClient } from "./generate";
 import { officeHolder, type OfficeHolderSlots } from "./intents/office-holder";
 
@@ -10,15 +10,17 @@ import { officeHolder, type OfficeHolderSlots } from "./intents/office-holder";
 const log = createLogger("ASK");
 const INTENTS = { office_holder: officeHolder };
 export type RoutedIntent = { intent: AskIntent; slots: OfficeHolderSlots };
+/** The question names several things: the caller asks which one (Story 12.6). */
+export type Choices = { choices: AskChoice[] };
 
 /** Deterministic routing; null when no pattern names something we know. */
-export async function routeByPattern(question: string): Promise<RoutedIntent | null> {
+export async function routeByPattern(question: string): Promise<RoutedIntent | Choices | null> {
   const q = question.toLowerCase().trim().replace(/\s+/g, " ").replace(/[?.!\s]+$/, "");
   for (const intent of ASK_INTENTS) {
     for (const re of INTENTS[intent].patterns) {
       const phrase = re.exec(q)?.[1];
       const slots = phrase ? await INTENTS[intent].slots(phrase) : null;
-      if (slots) return { intent, slots };
+      if (slots) return "choices" in slots ? slots : { intent, slots };
     }
   }
   return null;
@@ -37,7 +39,7 @@ office_holder: it asks only who holds one named public office now. Set slots.off
 none: anything else (powers, appointment, history, a past holder, opinion, a person, several offices). Set slots.office to "".`;
 
 /** LLM routing for what the patterns miss (any wording or language). Bad output or any failure is null: the RAG path answers. */
-export async function routeByLlm(question: string): Promise<RoutedIntent | null> {
+export async function routeByLlm(question: string): Promise<RoutedIntent | Choices | null> {
   let out: z.infer<typeof LlmIntent>;
   try {
     // 4 s: the card call may still follow, and the browser gives up at 20 s.
@@ -54,7 +56,7 @@ export async function routeByLlm(question: string): Promise<RoutedIntent | null>
   }
   if (out.intent === "none") return null;
   const slots = await INTENTS[out.intent].slots(out.slots.office);
-  return slots && { intent: out.intent, slots };
+  return slots && ("choices" in slots ? slots : { intent: out.intent, slots });
 }
 
 /** The routing a stored structured card came from, so a repeat question needs no model call. */
@@ -64,7 +66,7 @@ export const routeOfCard = (card: AnswerCard | null): RoutedIntent | null =>
 /** Runs the intent's query and template; null when the entity is gone or hidden. */
 export async function answerIntent(
   { intent, slots }: RoutedIntent, question: string, asOf: string, today: string,
-): Promise<{ card: Omit<AnswerCard, "slug">; entityRefs: string[]; builtAt: Date } | { nearest: NearestLink[] } | null> {
+): Promise<{ card: Omit<AnswerCard, "slug">; entityRefs: string[]; builtAt: Date } | { nearest: NearestLink[]; missing: Missing } | null> {
   const builtAt = new Date(); // before the reads: a change during them makes the card stale, not missed
   const [row, entityRefs] = await Promise.all([INTENTS[intent].query(slots, asOf), INTENTS[intent].refs(slots, asOf)]);
   const built = row && INTENTS[intent].template(row, question, asOf, today);

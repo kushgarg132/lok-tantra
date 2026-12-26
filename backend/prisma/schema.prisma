@@ -1122,6 +1122,19 @@ model AnswerCard {
   @@map("answer_cards")
 }
 
+/// A question Ask could not answer (Story 12.6, D24). No user or IP; `question` is set to null after 90 days.
+model Gap {
+  id        String         @id @default(cuid())
+  question  String?
+  intent    String?
+  slots     Json
+  office    String? // title of the Office we hold no sourced holder for
+  layer     PositionLayer?
+  createdAt DateTime       @default(now())
+
+  @@index([createdAt])
+}
+
 // ─── DATA UPDATER (Epic 5) ───────────────────────────────────
 // Staged change pipeline (Architecture Decision 8, Story 5.1): adapters propose, rules check, one applier writes.
 

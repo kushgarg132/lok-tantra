@@ -120,8 +120,8 @@ export async function officeRefs(id: string, on: Date): Promise<string[]> {
 
 // ── Office by name (Story 12.2) ─────────────────────────────────────────────────
 // A phrase names an Office when both reduce to the same set of words, in any order: "Bihar's CM" and "Chief Minister of
-// Bihar" are {chief, minister, bihar}. A word left over on either side is no match, so "first Prime Minister of India",
-// "PM of Nepal" and a bare "Chief Minister" find nothing rather than a near miss.
+// Bihar" are {chief, minister, bihar}. A word of the phrase no title has is no match ("first Prime Minister of India", "PM of
+// Nepal"). A phrase that leaves words of a title out ("Chief Minister") is never guessed: its Offices are choices (12.6).
 
 const FILLER = new Set("the of in for and is to india indian state legislative assembly current present incumbent today now".split(" "));
 const SHORT: Record<string, string> = {
@@ -140,9 +140,14 @@ export function officeWords(phrase: string, places: Record<string, string> = {})
   return Array.from(new Set(words)).sort().join(" ");
 }
 
-/** The one single-holder Office a phrase names, or null (none, several, or hidden). Seats and multi-holder Offices are not matched. */
-export async function findOfficeByName(phrase: string): Promise<{ id: string; title: string } | null> {
-  if (!officeWords(phrase)) return null;
+type OfficeHit = { id: string; title: string };
+/**
+ * The one single-holder Office a phrase names, else the Offices it may mean, by title. Hidden ones, seats and
+ * multi-holder Offices are not matched. Two Offices with one title are neither: asking again could not tell them apart.
+ */
+export async function findOffice(phrase: string): Promise<{ office: OfficeHit | null; choices: OfficeHit[] }> {
+  const none = { office: null, choices: [] };
+  if (!officeWords(phrase)) return none;
   const s = await loadSuppressions(["Position", "Jurisdiction"]);
   const rows = withSuppression(s, "Position", await prisma.position.findMany({
     where: { seatNo: null, multiHolder: false },
@@ -158,6 +163,12 @@ export async function findOfficeByName(phrase: string): Promise<{ id: string; ti
     for (const a of j.aliases ?? []) text = text.replace(` ${foldName(a.name)} `, ` ${name} `);
   }
   const want = officeWords(text, places);
-  const hits = rows.filter((p) => p.title != null && officeWords(p.title) === want);
-  return want && hits.length === 1 ? { id: hits[0].id, title: hits[0].title } : null;
+  if (!want) return none;
+  const titled = rows.flatMap((p) => (p.title == null ? [] : [{ id: p.id, title: p.title, words: officeWords(p.title) }]));
+  const pick = ({ id, title }: OfficeHit) => ({ id, title });
+  const exact = titled.filter((p) => p.words === want);
+  if (exact.length) return exact.length === 1 ? { office: pick(exact[0]), choices: [] } : none;
+  const asked = want.split(" ");
+  const loose = titled.filter((p) => { const has = new Set(p.words.split(" ")); return asked.every((w) => has.has(w)) && has.has("deputy") === asked.includes("deputy"); });
+  return { office: null, choices: loose.map(pick).sort((a, b) => a.title.localeCompare(b.title)) };
 }

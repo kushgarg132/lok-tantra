@@ -10,6 +10,9 @@ vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: m.takeAskLlmCall }));
 vi.mock("@/lib/rag/knowledge", () => ({ retrieveRelevantChunks: m.retrieveRelevantChunks }));
 vi.mock("@/lib/answer/generate", () => ({ generateAnswerCard: m.generateAnswerCard, templateCard: m.templateCard, isOffline: () => !process.env.ANTHROPIC_API_KEY }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard, isStale: async () => false }));
+// Story 12.6 parts have their own tests (ask-office-holder, classify, relevance).
+vi.mock("@/lib/data/gap", () => ({ writeGap: async () => ({ id: "g" }) }));
+vi.mock("@/lib/answer/relevance", () => ({ isRelevant: () => true }));
 vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: m.enforceRateLimit }));
 vi.mock("@/lib/moderation/service", () => ({ autoCheckResponse: m.autoCheckResponse }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent }));
@@ -80,6 +83,7 @@ describe("POST /api/ask", () => {
         { ref: "Art. 75", label: "Article 75", href: "/constitution?article=75" },
         { ref: "Basic structure", label: "Basic structure", href: "/power-explorer" },
       ],
+      missing: { office: null, layer: "UNION" }, // Story 12.6
     });
     expect(m.saveCard).not.toHaveBeenCalled();
   });

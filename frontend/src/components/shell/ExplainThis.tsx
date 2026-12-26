@@ -10,14 +10,14 @@ import { explainQuestion } from "./explain-model";
 
 interface Props {
   state: AskState;
-  onAsk: (question: string) => void;
+  onAsk: (question: string, pick?: string) => void;
   onRetry: () => void;
 }
 
 // Sheet, cards and blocks load on the first tap of "Explain this", not with the page.
 const Sheet = dynamic(() => import("@/components/ui/Sheet").then((m) => m.Sheet));
 const AnswerCard = dynamic(() => import("@/components/answer/AnswerCard").then((m) => m.AnswerCard));
-const NoSourcedAnswer = dynamic(() => import("@/components/answer/NoSourcedAnswer").then((m) => m.NoSourcedAnswer));
+const AskOutcome = dynamic(() => import("@/components/answer/AskOutcome").then((m) => m.AskOutcome));
 
 const EDITABLE = "input, textarea, [contenteditable=''], [contenteditable='true']";
 
@@ -72,7 +72,7 @@ export function ExplainThis({ state, onAsk, onRetry }: Props) {
         )}
         {state.phase === "done" && (state.result.status === "answered"
           ? <AnswerCard card={state.result.card} onFollowUp={onAsk} />
-          : <NoSourcedAnswer question={state.result.question} nearest={state.result.nearest} />)}
+          : <AskOutcome result={state.result} onAsk={onAsk} />)}
       </Sheet>}
     </>
   );

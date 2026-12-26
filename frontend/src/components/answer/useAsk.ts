@@ -13,25 +13,25 @@ function withTimeout(ctrl: AbortController, ms: number): AbortSignal {
   return ctrl.signal;
 }
 
-export function useAsk(): { state: AskState; ask(question: string, on?: string): void; retry(): void } {
+export function useAsk(): { state: AskState; ask(question: string, on?: string, pick?: string): void; retry(): void } {
   const [state, dispatch] = useReducer(askReducer, { phase: "idle" } as AskState);
   const abort = useRef<AbortController | null>(null);
-  const lastOn = useRef<string | undefined>(undefined);
+  const last = useRef<{ on?: string; pick?: string }>({});
   const stateRef = useRef(state);
   stateRef.current = state;
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  const ask = useCallback((question: string, on?: string) => {
+  const ask = useCallback((question: string, on?: string, pick?: string) => {
     const q = question.trim();
     if (!q) return;
     abort.current?.abort();
     const ctrl = new AbortController();
     abort.current = ctrl;
-    lastOn.current = on;
+    last.current = { on, pick };
     dispatch({ type: "submit", question: q });
     try {
-    const body: AskRequest = on ? { question: q, on } : { question: q };
+    const body: AskRequest = { question: q, on, pick }; // JSON drops the undefined ones
     apiFetch<AskResult>("/api/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -52,7 +52,7 @@ export function useAsk(): { state: AskState; ask(question: string, on?: string):
 
   const retry = useCallback(() => {
     const s = stateRef.current;
-    if (s.phase === "error") ask(s.question, lastOn.current);
+    if (s.phase === "error") ask(s.question, last.current.on, last.current.pick);
   }, [ask]);
 
   return { state, ask, retry };

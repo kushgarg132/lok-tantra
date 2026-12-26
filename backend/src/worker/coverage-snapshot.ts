@@ -2,6 +2,7 @@ import { Queue, Worker } from "bullmq";
 import { redisConnection } from "@/lib/etl/queue";
 import { prisma } from "@/lib/db";
 import { saveCoverageSnapshot } from "@/lib/data/coverage";
+import { purgeGapQuestions } from "@/lib/data/gap";
 import { createLogger } from "@/lib/observability/logger";
 
 // Story 13.1 (D36): one Coverage snapshot a day, read by GET /api/coverage and the /coverage page.
@@ -14,6 +15,9 @@ export const SNAPSHOT_SCHEDULE = { pattern: "30 3 * * *", tz: "Asia/Kolkata" } a
 const log = createLogger("QUEUE:coverage-snapshot");
 
 export async function processCoverageSnapshot(now = new Date()) {
+  // The one daily database job also drops old Ask question texts (Story 12.6); first, so a failed snapshot does not keep them.
+  const purged = await purgeGapQuestions(now);
+  if (purged) log.info("old Gap questions dropped", { purged });
   const r = await saveCoverageSnapshot(now);
   const figures = r.layers.map((l) => `${l.layer} ${l.covered}/${l.positions - l.vacant}`).join(", ");
   log.info("coverage snapshot written", { generatedAt: r.generatedAt, figures });

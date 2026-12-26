@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { personSlug } from "@/lib/data/person";
+import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import type { CriminalCases, DeclaredAssets } from "@/types/power-explorer";
 
 // Stored shapes of Person.assets / Person.criminalCases (Story 2.4), written by the MyNeta feed (Story 5.6).
@@ -30,3 +33,12 @@ export const parseAssets = (raw: unknown, personId: string): DeclaredAssets | nu
 
 /** Valid declared criminal cases, else null; a count of 0 is data, not missing. */
 export const parseCases = (raw: unknown, personId: string): CriminalCases | null => parse(casesSchema, raw, personId, "criminalCases");
+
+/** A Person's declared cases as year, count and link (Story 12.6); `cases` is null without a linked affidavit. Null: unknown or hidden. */
+export async function getDeclaredCases(id: string) {
+  const s = await loadSuppressions(["Person"]);
+  const p = withSuppression(s, "Person", await prisma.person.findUnique({ where: { id }, select: { id: true, name: true, criminalCases: true } }));
+  if (!p || p.name == null) return null;
+  const c = parseCases(p.criminalCases, p.id);
+  return { person: { name: p.name, slug: personSlug(p.id, p.name) }, cases: c?.sourceUrl ? { count: c.count, year: c.affidavitYear, sourceUrl: c.sourceUrl } : null };
+}

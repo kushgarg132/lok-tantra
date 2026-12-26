@@ -40,6 +40,13 @@ const CARDS = [
     external: true,
   },
   {
+    href:  "/admin/gaps",
+    title: "Unanswered questions",
+    desc:  "What Ask could not answer, counted by office and layer.",
+    icon:  "❓",
+    color: "border-teal-700/50 hover:border-teal-600",
+  },
+  {
     href:  "/admin/observability",
     title: "Observability",
     desc:  "Scraper health, ETL runs, queue depths, alerts, logs, and data freshness monitoring.",

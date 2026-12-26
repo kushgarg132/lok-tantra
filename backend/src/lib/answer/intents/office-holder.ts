@@ -1,6 +1,6 @@
 import { followUpsFor } from "@/lib/answer/generate";
-import { findOfficeByName, getOfficeView, officeRefs } from "@/lib/data/office";
-import type { AnswerCard, HolderBlock, NearestLink } from "@/types/answer-card";
+import { findOffice, getOfficeView, officeRefs } from "@/lib/data/office";
+import type { AnswerCard, AskChoice, HolderBlock, Missing, NearestLink } from "@/types/answer-card";
 import type { Provenance } from "@/types/provenance";
 import type { OfficeView } from "@/types/views/office";
 
@@ -15,9 +15,11 @@ const patterns = [
   /^name (.+)$/,
 ];
 
-async function slots(phrase: string): Promise<OfficeHolderSlots | null> {
-  const office = await findOfficeByName(phrase);
-  return office && { positionId: office.id };
+async function slots(phrase: string): Promise<OfficeHolderSlots | { choices: AskChoice[] } | null> {
+  const { office, choices } = await findOffice(phrase);
+  if (office) return { positionId: office.id };
+  // An Office's full title always names it alone, so the choice is just a clearer question.
+  return choices.length ? { choices: choices.map((o) => ({ label: o.title, question: `Who is the ${o.title}?` })) } : null;
 }
 
 /** The Office on `asOf`; null when it is unknown or hidden. */
@@ -30,10 +32,10 @@ const distinct = (ps: Provenance[]) =>
   Array.from(new Map(ps.map((p) => [`${p.source.url}|${p.sourceUpdated}|${p.lastChecked}`, p])).values());
 
 /** The card, or where to look when we hold no sourced holder and no sourced Vacancy for the Office. */
-function template(o: OfficeView, question: string, asOf: string, today: string): Omit<AnswerCard, "slug"> | { nearest: NearestLink[] } {
+function template(o: OfficeView, question: string, asOf: string, today: string): Omit<AnswerCard, "slug"> | { nearest: NearestLink[]; missing: Missing } {
   const held = o.current.flatMap((h) => (h.provenance ? [{ ...h, provenance: h.provenance }] : [])); // unsourced: not shown
   const vacancy = !o.current.length && o.vacancy?.provenance ? { ...o.vacancy, provenance: o.vacancy.provenance } : null;
-  if (!held.length && !vacancy) return { nearest: [{ ref: o.institution.name, label: o.title, href: `/o/${o.id}` }] };
+  if (!held.length && !vacancy) return { nearest: [{ ref: o.institution.name, label: o.title, href: `/o/${o.id}` }], missing: { office: o.title, layer: o.layer } };
 
   const past = asOf < today;
   const names = held.map((h) => h.person.name).join(" and ");

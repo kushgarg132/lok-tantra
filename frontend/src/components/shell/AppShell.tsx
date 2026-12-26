@@ -34,8 +34,8 @@ export function AppShell({ children, coveragePublic = false }: { children: React
   const showAskBar = pathname !== "/" && !pathname.startsWith("/a/");
 
   // The URL's `on` date (spec 5.2), read at submit time so no Suspense boundary is needed.
-  const askOn = useCallback((question: string) => {
-    ask(question, new URLSearchParams(window.location.search).get("on") ?? undefined);
+  const askOn = useCallback((question: string, pick?: string) => {
+    ask(question, new URLSearchParams(window.location.search).get("on") ?? undefined, pick);
   }, [ask]);
 
   useEffect(() => {

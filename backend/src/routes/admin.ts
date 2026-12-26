@@ -6,6 +6,7 @@ import { queryAuditLog, getAuditStats } from "@/lib/audit/service";
 import { getScraperHealth } from "@/lib/observability/scraper-run";
 import { getDataFreshness } from "@/lib/observability/freshness";
 import { getCoverage } from "@/lib/data/coverage";
+import { getGapReport } from "@/lib/data/gap";
 import { evaluateAlerts, getRecentAlerts, ALERT_RULES } from "@/lib/observability/alert-engine";
 import { getMultiCounters } from "@/lib/observability/metrics";
 import type { QueueName } from "@/lib/observability/recovery";
@@ -75,6 +76,14 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
     const report = await getCoverage({ institution: req.query.institution, seatsOnly: req.query.seats === "true" });
     return report ?? reply.code(404).send({ error: "Not found" });
   });
+
+  // What Ask could not answer (Story 12.6): counts by Office and Layer; limit and offset page the latest questions.
+  app.get("/gaps", {
+    schema: { querystring: z.object({
+      limit:  z.coerce.number().int().min(1).max(100).default(50),
+      offset: z.coerce.number().int().min(0).default(0),
+    }) },
+  }, async (req) => getGapReport(req.query.limit, req.query.offset));
 
   app.get("/observability", async () => {
     const { getQueueDepths } = await import("@/lib/observability/recovery");

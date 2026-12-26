@@ -1,4 +1,4 @@
-import type { Provenance } from "./provenance";
+import type { PositionLayer, Provenance } from "./provenance";
 
 /** Questions Ask answers from stored Facts (Story 12.2, P10): one file per intent in backend/src/lib/answer/intents/. */
 export const ASK_INTENTS = ["office_holder"] as const;
@@ -40,8 +40,18 @@ export interface AnswerCard {
 
 export interface NearestLink { ref: string; label: string; href: string }
 
+/** What we lack for an unanswered question (Story 12.6): the Office when it is known, else the Layer its words name. */
+export type Missing = { office: string | null; layer: PositionLayer | null };
+/** Asking `question` (with `pick`, when set) answers this choice. */
+export interface AskChoice { label: string; detail?: string; question: string; pick?: string }
+export type DeclineReason = "opinion" | "prediction" | "judgement";
+
 export type AskResult =
   | { status: "answered"; card: AnswerCard }
-  | { status: "no_sourced_answer"; question: string; nearest: NearestLink[] };
+  | { status: "no_sourced_answer"; question: string; nearest: NearestLink[]; missing?: Missing }
+  | { status: "choices"; question: string; options: AskChoice[] }
+  | { status: "declined"; question: string; reason: DeclineReason; related: string[] }
+  /** "Is X corrupt?": the affidavit declaration, null when we hold none. */
+  | { status: "declared_cases"; question: string; person: { name: string; slug: string }; cases: { count: number; year: number; sourceUrl: string } | null };
 
-export interface AskRequest { question: string; on?: string }
+export interface AskRequest { question: string; on?: string; pick?: string }

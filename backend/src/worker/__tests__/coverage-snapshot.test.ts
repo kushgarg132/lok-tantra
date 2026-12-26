@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const m = vi.hoisted(() => ({ save: vi.fn(), findFirst: vi.fn() }));
+const m = vi.hoisted(() => ({ save: vi.fn(), findFirst: vi.fn(), purge: vi.fn() }));
+vi.mock("@/lib/data/gap", () => ({ purgeGapQuestions: m.purge }));
 vi.mock("@/lib/etl/queue", () => ({ redisConnection: {} }));
 vi.mock("@/lib/db", () => ({ prisma: { coverageSnapshot: { findFirst: m.findFirst } } }));
 vi.mock("@/lib/data/coverage", () => ({ saveCoverageSnapshot: m.save }));
@@ -17,6 +18,7 @@ describe("coverage-snapshot job (Story 13.1, D36)", () => {
     m.save.mockResolvedValue({ generatedAt: now.toISOString(), layers: [{ layer: "PARLIAMENT", positions: 790, vacant: 0, covered: 1 }], tiers: [], states: [] });
     expect(await processCoverageSnapshot(now)).toEqual({ generatedAt: now.toISOString() });
     expect(m.save).toHaveBeenCalledWith(now);
+    expect(m.purge).toHaveBeenCalledWith(now); // Story 12.6
   });
 
   it("a failed write fails the job (BullMQ retries, then the dlq alert)", async () => {

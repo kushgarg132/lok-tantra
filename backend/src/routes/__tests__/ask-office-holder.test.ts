@@ -5,6 +5,7 @@ import type { FastifyInstance } from "fastify";
 const m = vi.hoisted(() => ({
   positions: vi.fn(), getOfficeView: vi.fn(), create: vi.fn(), findByKey: vi.fn(), findBySlug: vi.fn(), saveCard: vi.fn(), replaceCard: vi.fn(), isStale: vi.fn(), officeRefs: vi.fn(),
   takeAskLlmCall: vi.fn(), generateAnswerCard: vi.fn(), auditEvent: vi.fn(),
+  writeGap: vi.fn(), searchPeople: vi.fn(), getDeclaredCases: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ prisma: { position: { findMany: m.positions }, suppression: { findMany: async () => [] } } }));
 vi.mock("@/lib/data/office", async (orig) => ({ ...(await orig<typeof import("@/lib/data/office")>()), getOfficeView: m.getOfficeView, officeRefs: m.officeRefs }));
@@ -12,11 +13,14 @@ vi.mock("@/lib/answer/generate", async (orig) => ({ ...(await orig<typeof import
   generateAnswerCard: m.generateAnswerCard, getClient: () => ({ messages: { create: m.create } }) }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard, replaceCard: m.replaceCard, isStale: m.isStale }));
 vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: m.takeAskLlmCall }));
+vi.mock("@/lib/data/gap", () => ({ writeGap: m.writeGap }));
+vi.mock("@/lib/data/name-search", async (orig) => ({ ...(await orig<typeof import("@/lib/data/name-search")>()), searchPeople: m.searchPeople }));
+vi.mock("@/lib/data/accountability", () => ({ getDeclaredCases: m.getDeclaredCases }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent }));
 vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: async () => ({ blocked: false, headers: {} }) }));
 
 import { sessionCookie, testApp } from "@/routes/__tests__/helpers";
-import { findOfficeByName } from "@/lib/data/office";
+import { findOffice } from "@/lib/data/office";
 import { routeByPattern } from "@/lib/answer/route-intent";
 
 const place = (code: string, name: string, aliases: string[] = []) => ({ id: code, code, name, aliases: aliases.map((a) => ({ name: a })) });
@@ -43,7 +47,7 @@ afterAll(async () => { await app.close(); });
 beforeEach(() => {
   vi.resetAllMocks();
   delete process.env.ANTHROPIC_API_KEY; delete process.env.COVERAGE_PUBLIC;
-  m.positions.mockResolvedValue(POSITIONS); m.getOfficeView.mockResolvedValue(view); m.officeRefs.mockResolvedValue(["cm-br", "t1", "p1"]); m.isStale.mockResolvedValue(false);
+  m.positions.mockResolvedValue(POSITIONS); m.getOfficeView.mockResolvedValue(view); m.officeRefs.mockResolvedValue(["cm-br", "t1", "p1"]); m.isStale.mockResolvedValue(false); m.writeGap.mockResolvedValue({ id: "g" });
   m.findByKey.mockResolvedValue(null); m.takeAskLlmCall.mockResolvedValue(true); m.generateAnswerCard.mockResolvedValue(rag);
   m.saveCard.mockImplementation(async (_k: string, c: unknown) => c); m.replaceCard.mockImplementation(async (_k: string, c: unknown) => c);
 });
@@ -61,13 +65,26 @@ describe("office lookup", () => {
     ["who is the dgp of bihar", "dgp-br"], ["who is chief justice of patna hc", "cj-pat"], ["Who is the governor of Bihar?", "gov-br"],
   ])("%s", async (q, id) => { expect(await routeByPattern(q)).toEqual({ intent: "office_holder", slots: { positionId: id } }); });
 
-  it.each(["Who is the chief minister?", "who was the first prime minister of india", "who is the pm of nepal", "who appoints the prime minister",
+  it.each(["who was the first prime minister of india", "who is the pm of nepal", "who appoints the prime minister",
     "what are the powers of the president", "who is the president of the bjp", "who is the corrupt cm of bihar", "chief minister of bihar", "who is the state of india"])(
     "no match: %s", async (q) => { expect(await routeByPattern(q)).toBeNull(); });
 
+  it.each([["Who is the chief minister?", ["Chief Minister of Bihar", "Chief Minister of Jammu & Kashmir", "Chief Minister of Uttar Pradesh"]],
+    ["who is the vice president", null], ["who is the high court chief justice", ["Chief Justice of the Patna High Court"]], ["who is the deputy speaker", ["Deputy Speaker of the Bihar Legislative Assembly"]]])("choices, never a guess: %s", async (q, labels) => {
+    const r = await routeByPattern(q);
+    if (!labels) return expect(r).toMatchObject({ intent: "office_holder" });
+    expect((r as { choices: { label: string }[] }).choices.map((c) => c.label)).toEqual(labels);
+    // Picking one asks a question that names that Office alone.
+    for (const c of (r as { choices: { question: string }[] }).choices) expect(await routeByPattern(c.question)).toMatchObject({ intent: "office_holder" });
+  });
+
+  it("leaves deputies out unless asked for", async () => {
+    expect((await findOffice("speaker")).choices.map((c) => c.id).sort()).toEqual(["spk", "spk-br"]);
+  });
+
   it("two Offices of one name are not guessed between", async () => {
     m.positions.mockResolvedValue([...POSITIONS, { id: "dup", title: "Prime Minister of India", jurisdiction: IN }]);
-    expect(await findOfficeByName("pm")).toBeNull();
+    expect(await findOffice("pm")).toEqual({ office: null, choices: [] });
   });
 });
 
@@ -164,6 +181,75 @@ describe("GET /api/answers/:slug, stale card (Story 12.7)", () => {
     expect(r.shortAnswer).not.toBe("Old");
     expect(m.replaceCard).toHaveBeenCalledWith("offline:h", r, [], expect.any(Date));
     expect(m.create).not.toHaveBeenCalled(); expect(m.takeAskLlmCall).not.toHaveBeenCalled();
+  });
+});
+
+describe("choices, Gaps and declines (Story 12.6)", () => {
+  const person = (id: string, name: string, matched: string | null = null) => ({ id, slug: `${id}-x`, name, matched, designation: "MP", state: "Bihar" });
+  const people = (...results: object[]) => m.searchPeople.mockResolvedValue({ results });
+  const cases = { person: { name: "Asha Verma", slug: "p1-asha-verma" }, cases: { count: 2, year: 2024, sourceUrl: "https://affidavit.example/1" } };
+  const row = () => m.writeGap.mock.calls[0]?.[0];
+
+  it("an ambiguous Office returns choices and writes no Gap", async () => {
+    const r = await ask({ question: "who is the chief minister" });
+    expect(r).toMatchObject({ status: "choices", options: [{ label: "Chief Minister of Bihar", question: "Who is the Chief Minister of Bihar?" }, {}, {}] });
+    expect(m.writeGap).not.toHaveBeenCalled();
+  });
+
+  it("an Office without a sourced holder is named and logged, without who asked", async () => {
+    m.getOfficeView.mockResolvedValue({ ...view, current: [] });
+    const r = await ask({ question: "who is the cm of bihar" });
+    expect(r).toMatchObject({ status: "no_sourced_answer", missing: { office: "Chief Minister of Bihar", layer: "STATE" } });
+    expect(row()).toEqual({ question: "who is the cm of bihar", intent: "office_holder", slots: { positionId: "cm-br" }, office: "Chief Minister of Bihar", layer: "STATE" });
+  });
+
+  it("an irrelevant nearest text is no answer: the Layer is named, no model is asked", async () => {
+    m.generateAnswerCard.mockImplementation(async (_q: string, _on: string, chunks: unknown[]) => (chunks.length ? rag : null));
+    const r = await ask({ question: "Who is current pm" }, null);
+    expect(r).toEqual({ status: "no_sourced_answer", question: "Who is current pm", nearest: [], missing: { office: null, layer: "UNION" } });
+    expect(row()).toMatchObject({ intent: null, slots: {}, office: null, layer: "UNION" });
+  });
+
+  it("a failed Gap write does not fail the answer", async () => {
+    m.getOfficeView.mockResolvedValue({ ...view, current: [] }); m.writeGap.mockRejectedValue(new Error("db"));
+    expect((await ask({ question: "who is the cm of bihar" })).status).toBe("no_sourced_answer");
+  });
+
+  it("opinion and prediction are declined before the cache, for everyone", async () => {
+    m.findByKey.mockResolvedValue({ ...rag, slug: "old" });
+    for (const [question, reason] of [["Who is the best chief minister?", "opinion"], ["Who will win the next election?", "prediction"]]) {
+      const r = await ask({ question }, null);
+      expect(r).toMatchObject({ status: "declined", reason }); expect(r.related).toHaveLength(3);
+    }
+    expect(m.findByKey).not.toHaveBeenCalled(); expect(m.writeGap).not.toHaveBeenCalled(); expect(m.generateAnswerCard).not.toHaveBeenCalled();
+  });
+
+  it("'Is X corrupt?' gives the declaration for the one Person of that name", async () => {
+    people(person("p1", "Asha Verma"), person("p2", "Asha Vermani")); m.getDeclaredCases.mockResolvedValue(cases);
+    const question = "Is Asha Verma corrupt?";
+    expect(await ask({ question })).toEqual({ status: "declared_cases", question, ...cases });
+    expect(m.getDeclaredCases).toHaveBeenCalledWith("p1");
+  });
+
+  it("asks which Person when several match, or the name is partial; a pick answers, a foreign pick does not", async () => {
+    people(person("p1", "Asha Verma"), person("p2", "Asha Verma")); m.getDeclaredCases.mockResolvedValue({ ...cases, cases: null });
+    const question = "is asha verma a criminal";
+    expect(await ask({ question })).toMatchObject({ status: "choices", options: [{ pick: "p1", question, detail: "MP, Bihar" }, { pick: "p2" }] });
+    expect(await ask({ question, pick: "p2" })).toMatchObject({ status: "declared_cases", cases: null });
+    expect(m.getDeclaredCases).toHaveBeenCalledWith("p2");
+    expect((await ask({ question, pick: "p9" })).status).toBe("choices");
+    people(person("p1", "Asha Verma"));
+    expect((await ask({ question: "is verma corrupt" })).status).toBe("choices");
+    // The search's spelling guesses never put a name next to an accusation.
+    expect((await ask({ question: "is vrma corrupt" })).status).toBe("declined");
+  });
+
+  it("an unknown name is declined; the public is declined without a lookup while the flag is off", async () => {
+    people();
+    expect(await ask({ question: "is john doe corrupt" })).toMatchObject({ status: "declined", reason: "judgement" });
+    m.searchPeople.mockClear();
+    expect(await ask({ question: "is asha verma corrupt" }, null)).toMatchObject({ status: "declined", reason: "judgement" });
+    expect(m.searchPeople).not.toHaveBeenCalled();
   });
 });
 

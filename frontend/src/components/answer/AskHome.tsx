@@ -13,15 +13,15 @@ import { useAsk } from "./useAsk";
 
 // The card and its blocks only matter after an answer arrives; keep them out of the first load (200 KB budget).
 const ShareableCard = dynamic(() => import("./ShareableCard").then((m) => m.ShareableCard));
-const NoSourcedAnswer = dynamic(() => import("./NoSourcedAnswer").then((m) => m.NoSourcedAnswer));
+const AskOutcome = dynamic(() => import("./AskOutcome").then((m) => m.AskOutcome));
 
 export function AskHome() {
   const { state, ask, retry } = useAsk();
   const [q, setQ] = useState("");
 
-  function run(question: string) {
+  function run(question: string, pick?: string) {
     setQ(question);
-    ask(question, new URLSearchParams(window.location.search).get("on") ?? undefined);
+    ask(question, new URLSearchParams(window.location.search).get("on") ?? undefined, pick);
   }
 
   // A follow-up from /a/<slug> arrives as /?q=...
@@ -71,8 +71,8 @@ export function AskHome() {
           </div>
         )}
         {state.phase === "done" && (state.result.status === "answered"
-          ? <ShareableCard key={state.result.card.slug} card={state.result.card} onFollowUp={run} />
-          : <NoSourcedAnswer question={state.result.question} nearest={state.result.nearest} />)}
+          ? <ShareableCard key={state.result.card.slug} card={state.result.card} onFollowUp={(f) => run(f)} />
+          : <AskOutcome result={state.result} onAsk={run} />)}
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { focusRing, motionColors } from "@/components/ui/focus";
 import { AnswerCard, AnswerCardSkeleton } from "@/components/answer/AnswerCard";
-import { NoSourcedAnswer } from "@/components/answer/NoSourcedAnswer";
+import { AskOutcome } from "@/components/answer/AskOutcome";
 import { failMessageKey, type AskState } from "@/components/answer/ask-model";
 import { matchSuggestions } from "./suggest";
 
@@ -16,7 +16,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   state: AskState;
-  onAsk: (question: string) => void;
+  onAsk: (question: string, pick?: string) => void;
   onRetry: () => void;
 }
 
@@ -54,7 +54,7 @@ export function CommandDialog({ open, onOpenChange, state, onAsk, onRetry }: Pro
         )}
         {state.phase === "done" && (state.result.status === "answered"
           ? <AnswerCard card={state.result.card} onFollowUp={(f) => { setQ(f); onAsk(f); }} />
-          : <NoSourcedAnswer question={state.result.question} nearest={state.result.nearest} />)}
+          : <AskOutcome result={state.result} onAsk={(f, pick) => { setQ(f); onAsk(f, pick); }} />)}
       </div>
     </Dialog>
   );

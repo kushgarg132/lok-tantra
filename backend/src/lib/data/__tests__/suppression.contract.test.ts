@@ -63,6 +63,7 @@ const fake = vi.hoisted(() => {
 vi.mock("@/lib/db", () => ({ prisma: fake.prisma }));
 // Ask: no Redis, no audit DB, no stored cards; generation and retrieval are the real offline path.
 vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: async () => ({ blocked: false, headers: {} }) }));
+vi.mock("@/lib/data/gap", () => ({ writeGap: async () => ({ id: "g" }) }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: async () => undefined }));
 vi.mock("@/lib/media/cache", () => ({ getCachedVariants: async () => ({ original: "cached.jpg" }), setCachedVariants: async () => undefined, invalidateMediaCache: async () => undefined }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: async () => null, findBySlug: async () => null, saveCard: async (_k: string, c: unknown) => c }));
@@ -70,6 +71,7 @@ vi.mock("@/lib/answer/store", () => ({ findByKey: async () => null, findBySlug: 
 import { sessionCookie, testApp } from "@/routes/__tests__/helpers";
 import { DiscoveryService } from "@/lib/services/discovery.service";
 import { GraphService } from "@/lib/services/graph.service";
+import * as accountability from "../accountability";
 import * as acts from "../acts";
 import * as bills from "../bills";
 import * as constitution from "../constitution";
@@ -228,8 +230,10 @@ const FACT_READERS: Record<string, Check> = {
   "jurisdiction.getJurisdictionView": { visible: [() => jurisdiction.getJurisdictionView("IN-VJ")], hidden: [() => jurisdiction.getJurisdictionView("IN-HJ")] },
   // Story 9.11: v-pos is held by a visible Person and by a hidden one, and has a hidden Tenure; its basis is field-hidden.
   "office.getOfficeView": { visible: [() => office.getOfficeView("v-pos", new Date(D))], hidden: [() => office.getOfficeView("h-pos", new Date(D))] },
-  // Story 12.2: the phrase of a hidden Office finds nothing.
-  "office.findOfficeByName": { visible: [() => office.findOfficeByName("Visible office")], hidden: [() => office.findOfficeByName("HIDDEN office")] },
+  // Stories 12.2, 12.6: the phrase of a hidden Office finds nothing, neither as the Office nor as a choice.
+  "office.findOffice": { visible: [() => office.findOffice("Visible office"), () => office.findOffice("Visible")],
+    hidden: [async () => { const r = await office.findOffice("HIDDEN office"); return r.office ?? r.choices; }] },
+  "accountability.getDeclaredCases": { visible: [() => accountability.getDeclaredCases("v-person")], hidden: [() => accountability.getDeclaredCases("h-person")] },
   "parties.getAllParties": { visible: [() => parties.getAllParties()] },
   "parties.getPartyByAbbreviation": { visible: [() => parties.getPartyByAbbreviation("V")], hidden: [() => parties.getPartyByAbbreviation("H")] },
   "parties.getPartyWithMembers": { visible: [() => parties.getPartyWithMembers("V")], hidden: [() => parties.getPartyWithMembers("H")] },
@@ -283,6 +287,7 @@ const NOT_FACT: Record<string, string> = {
   "jurisdiction.closeJurisdiction": "a write, not a reader",
   "coverage.saveCoverageSnapshot": "a write (Story 13.1); returns getCoverage's report, which is classified above",
   "judiciary.getCaseSources": "source link and date of case ids the caller already filtered (Story 5.11); returns no Fact",
+  "gap.*": "questions people asked (Story 12.6), read by an ADMIN; the Office named is one Ask could show",
   "elections.listElections": "ADMIN API (Story 10.1): Election is not a suppressible Fact entity; never on a public page",
   "elections.setElectionStatus": "a write (ADMIN, Story 10.1), not a reader",
   "suppression.*": "the suppression layer itself",
@@ -456,7 +461,7 @@ describe("routes", () => {
     const files = [join(SRC, "routes/ask.ts"), ...walk(join(SRC, "lib/answer")), ...walk(join(SRC, "lib/rag"))];
     // Only an intent (Story 12.2) reads Facts, and only through the lib/data readers classified above.
     const offenders = files.filter((f) => factAccess.test(readFileSync(f, "utf8"))
-      || (!f.includes("/intents/") && /lib\/data\//.test(readFileSync(f, "utf8"))));
+      || (!f.includes("/intents/") && /lib\/data\/(?!gap")/.test(readFileSync(f, "utf8"))));
     expect(offenders).toEqual([]);
     // The question names a hidden Person; the answer must add nothing the DB holds about them.
     const res = await app.inject({ method: "POST", url: "/api/ask", payload: { question: "which seat does HIDDEN person represent" } });

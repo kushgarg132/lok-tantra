@@ -35,4 +35,5 @@ export type ModelCard = z.infer<typeof ModelCardSchema>;
 export const AskRequestSchema = z.object({
   question: z.string().trim().min(1).max(500),
   on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  pick: z.string().regex(/^[\w-]{1,64}$/).optional(),
 });

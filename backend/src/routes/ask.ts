@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import type { AnswerCard, AskResult, NearestLink } from "@/types/answer-card";
+import type { AnswerCard, AskResult, Missing, NearestLink } from "@/types/answer-card";
 import { canSeeCoverage } from "@/lib/auth/guard";
 import { getSessionUser } from "@/lib/auth/session";
 import { getRateMultiplier } from "@/lib/auth/permissions";
@@ -14,9 +14,13 @@ import { AskRequestSchema } from "@/lib/answer/schema";
 import { answerKey, answerSlug } from "@/lib/answer/key";
 import { generateAnswerCard, isOffline, templateCard } from "@/lib/answer/generate";
 import { checkCard, chunkFacts } from "@/lib/answer/check";
-import { answerIntent, routeByLlm, routeByPattern, routeOfCard, type RoutedIntent } from "@/lib/answer/route-intent";
+import { declineOf, layerOf, RELATED } from "@/lib/answer/classify";
+import { declaredCases } from "@/lib/answer/intents/declared-cases";
+import { isRelevant } from "@/lib/answer/relevance";
+import { answerIntent, routeByLlm, routeByPattern, routeOfCard, type Choices, type RoutedIntent } from "@/lib/answer/route-intent";
 import { findByKey, findBySlug, isStale, replaceCard, saveCard, type StoredCard } from "@/lib/answer/store";
 import { takeAskLlmCall } from "@/lib/answer/cap";
+import { writeGap } from "@/lib/data/gap";
 
 const cardText = (c: Omit<AnswerCard, "slug">, q: string) => {
   const b = c.block;
@@ -54,7 +58,7 @@ async function rebuildCard(req: FastifyRequest, { key, question, asOf, card }: S
     if (!built || "nearest" in built || !(await isNeutral(req, built.card, question))) return null;
     return replaceCard(key, { ...built.card, slug: card.slug }, built.entityRefs, built.builtAt);
   }
-  const [chunk] = retrieveRelevantChunks(question, 5);
+  const [chunk] = retrieveRelevantChunks(question, 5).filter((c) => isRelevant(question, c));
   const built = chunk && templateCard(question, asOf, chunk);
   if (!built || !(await isNeutral(req, built, question))) return null;
   return replaceCard(key, { ...built, slug: card.slug }, [], new Date());
@@ -83,15 +87,34 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
 
     const neutral = (c: Omit<AnswerCard, "slug">) => isNeutral(req, c, question);
 
+    const mayRead = await canSeeCoverage(req);
+
+    // Not Ask's to judge or forecast (Story 12.6): decided before the cache, so an older stored card is not served either.
+    const decline = declineOf(question);
+    if (decline) {
+      const cases = decline.name && mayRead ? await declaredCases(question, decline.name, req.body.pick) : null;
+      return cases ?? { status: "declined", question, reason: decline.reason, related: RELATED[decline.reason] };
+    }
+
+    /** "No sourced answer found", logged as a Gap; a failed write does not fail the answer. */
+    const gap = async (nearest: NearestLink[], routed?: RoutedIntent, known?: Missing): Promise<AskResult> => {
+      const missing = known ?? { office: null, layer: layerOf(question) };
+      await writeGap({ question, intent: routed?.intent ?? null, slots: routed?.slots ?? {}, ...missing })
+        .catch((e: Error) => req.log.error({ error: e.message }, "ask: gap not written"));
+      return { status: "no_sourced_answer", question, nearest, missing };
+    };
+
     // Structured first (Story 12.2, D23): people and offices from stored Facts, for callers who may see coverage.
     // Rebuilt on every ask, never served from the store, so a change or a hidden Fact shows at once. The text is all
     // template, so the output checker below (for generated text) does not apply.
     const factKey = `fact:${hash}`;
-    const structured = asOf <= today && !Number.isNaN(Date.parse(asOf)) && (await canSeeCoverage(req));
-    const answerFrom = async (routed: RoutedIntent | null): Promise<AskResult | null> => {
-      const built = routed && (await answerIntent(routed, question, asOf, today));
+    const structured = asOf <= today && !Number.isNaN(Date.parse(asOf)) && mayRead;
+    const answerFrom = async (routed: RoutedIntent | Choices | null): Promise<AskResult | null> => {
+      if (!routed) return null;
+      if ("choices" in routed) return { status: "choices", question, options: routed.choices };
+      const built = await answerIntent(routed, question, asOf, today);
       if (!built) return null;
-      if ("nearest" in built) return { status: "no_sourced_answer", question, nearest: built.nearest };
+      if ("nearest" in built) return gap(built.nearest, routed, built.missing);
       if (!(await neutral(built.card))) return { status: "no_sourced_answer", question, nearest: [] };
       const card = { ...built.card, slug: `fact-${answerSlug(question, hash)}` };
       return { status: "answered", card: await replaceCard(factKey, card, built.entityRefs, built.builtAt) };
@@ -109,23 +132,20 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       if (res) return res;
     }
 
-    const chunks = retrieveRelevantChunks(question, 5);
+    const chunks = retrieveRelevantChunks(question, 5).filter((c) => isRelevant(question, c));
     // Story 12.5: past the daily LLM cap (or Redis down) the card is the template one, stored as an offline card.
     if (!offline && chunks.length > 0 && !(await takeAskLlmCall("card"))) {
       offline = true;
       const offlineCached = await findByKey(keyFor(true));
       if (offlineCached) return { status: "answered", card: offlineCached };
     }
-    const none = (): AskResult => ({
-      status: "no_sourced_answer", question,
-      nearest: chunks.slice(0, 3).map((c): NearestLink => {
-        const art = c.articleRefs[0];
-        return { ref: art ? `Art. ${art}` : c.title, label: c.title, href: art && /^\d{1,3}[A-Z]{0,2}$/.test(art) ? `/constitution?article=${art}` : "/power-explorer" };
-      }),
+    const nearest = chunks.slice(0, 3).map((c): NearestLink => {
+      const art = c.articleRefs[0];
+      return { ref: art ? `Art. ${art}` : c.title, label: c.title, href: art && /^\d{1,3}[A-Z]{0,2}$/.test(art) ? `/constitution?article=${art}` : "/power-explorer" };
     });
 
     let generated = await generateAnswerCard(question, asOf, chunks, { offline });
-    if (!generated) return none();
+    if (!generated) return gap(nearest);
 
     // Output checker (D23 step 4): an unsourced name, number or date ships the template card instead.
     if (!offline) {
@@ -141,7 +161,7 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       }
     }
 
-    if (!(await neutral(generated))) return none();
+    if (!(await neutral(generated))) return { status: "no_sourced_answer", question, nearest };
 
     const card = await saveCard(keyFor(offline), { ...generated, slug: slugFor(offline) });
     return { status: "answered", card };
