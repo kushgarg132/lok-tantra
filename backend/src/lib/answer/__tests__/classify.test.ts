@@ -49,7 +49,7 @@ describe("relevance gate", () => {
     "still answered: %s", (q) => { expect(answers(q).length).toBeGreaterThan(0); });
   it.each(["Who is current pm", "Hi", "Who is the sarpanch of Rampur?", "best biryani in Hyderabad", "बिहार का मुख्यमंत्री कौन है", "???"])(
     "nothing to say: %s", (q) => { expect(answers(q)).toEqual([]); });
-  it.each([["Union cabinet", "Prime Minister and Cabinet"], ["who appoints governors", "Article 155"], ["who appoints the chief justice of india", "Article 124"], ["how is the president elected", "Article 54"],
+  it.each([["Union cabinet", "Prime Minister and Cabinet"], ["The Union cabinet of India", "Prime Minister and Cabinet"], ["what does the union cabinet do", "Prime Minister and Cabinet"], ["How do I vote?", "How Elections Work"], ["What does the council of ministers do?", "Article 74"], ["who appoints governors", "Article 155"], ["who appoints the chief justice of india", "Article 124"], ["how is the president elected", "Article 54"],
     ["union budget", "Union Budget"], ["What does Article 21 protect?", "Article 21 "], ["How does a Bill become law?", "How an Ordinary Bill"]])(
     "%s: answered from %s", (q, title) => { expect(answers(q)[0].title).toContain(title); });
 });

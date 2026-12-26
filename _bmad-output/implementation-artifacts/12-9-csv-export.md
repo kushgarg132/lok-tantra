@@ -19,7 +19,7 @@ Implements: CV-FR-15 (export). Acceptance criteria: `epics.md`, Story 12.9.
 
 ## With it: which text answers a public question
 
-"Union cabinet" got the Union Budget text: retrieval ranks by spelling and "Union" is in that title. `relevantChunks` (`lib/answer/relevance.ts`) now ranks the relevant texts by how rare the matched words are, title before keywords, and adds a text whose title holds every word asked. "Governor" no longer counts as the same word as "government". Cards are stored per day, so an old one is served until midnight UTC.
+"Union cabinet" got the Union Budget text: retrieval ranks by spelling and "Union" is in that title. `relevantChunks` (`lib/answer/relevance.ts`) now ranks the relevant texts by how rare the matched words are, title before keywords. A question of two words or more is searched a second time by its own words, without "the" and "of", and a text whose title holds them all is added. "Governor" no longer counts as the same word as "government". Cards are stored per day, so an old one is served until midnight UTC.
 
 ## Open
 

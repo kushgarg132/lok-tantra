@@ -44,8 +44,11 @@ export function relevantChunks(question: string, limit = 5): KnowledgeChunk[] {
   const asked = contentWords(question);
   const weight = new Map(asked.map((w) => [w, Math.log(1 + ALL_CHUNKS.length / (1 + ALL_CHUNKS.filter((c) => has(index(c).about, w)).length))]));
   const score = (c: KnowledgeChunk) => asked.reduce((n, w) => n + weight.get(w)! * (has(index(c).title, w) ? 1.5 : has(index(c).about, w) ? 1 : 0), 0);
-  // Retrieval leaves out "Appointment of Governor" for "who appoints governors": a title with every word asked is added.
-  const titled = asked.length < 2 ? [] : ALL_CHUNKS.filter((c) => asked.every((w) => has(index(c).title, w)));
-  return Array.from(new Set([...retrieveRelevantChunks(question, 20), ...titled])).filter((c) => isRelevant(question, c))
+  const found = retrieveRelevantChunks(question, 20);
+  // Retrieval goes by spelling, so "the" and "of" hide the cabinet text for "The Union cabinet of India", and "Appointment of
+  // Governor" is missing for "who appoints governors": search again by the question's own words, and add a title that holds
+  // them all. Not for one word: "How do I vote?" would get every text about any vote.
+  if (asked.length > 1) found.push(...retrieveRelevantChunks(asked.join(" "), 20), ...ALL_CHUNKS.filter((c) => asked.every((w) => has(index(c).title, w))));
+  return Array.from(new Set(found)).filter((c) => isRelevant(question, c))
     .map((c) => ({ c, n: score(c) })).sort((a, b) => b.n - a.n).slice(0, limit).map((x) => x.c);
 }
