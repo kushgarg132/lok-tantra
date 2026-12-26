@@ -279,7 +279,7 @@
 ## Deferred from: code review of 13-7-legal-pages-and-notices (2026-12-18)
 
 - Launch prerequisite (13.10): on-demand revalidation. A suppression write must clear cached pages (secret-guarded revalidate route on the frontend, called by `suppression-admin.ts`); TTLs alone leave a page nobody opens with one stale render on its next visit.
-- Launch prerequisite (13.10): Story 12.7 (stored Ask answers refreshed on a hide); the takedown text says shared answers are updated separately until then.
+- Launch prerequisite (13.10): the takedown text says shared answers are updated separately; Story 12.7 (done 2026-12-26) refreshes them on a hide, so the text can change.
 - Coverage pages' Cache-Control is chosen at build; a middleware `private, no-store` while `COVERAGE_PUBLIC` is off would make it follow the runtime flag.
 
 ## Deferred from: code review of 9-4-union-council-of-ministers (2026-12-19)

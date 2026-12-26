@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { AnswerCard, AskResult, NearestLink } from "@/types/answer-card";
 import { canSeeCoverage } from "@/lib/auth/guard";
@@ -14,7 +15,7 @@ import { answerKey, answerSlug } from "@/lib/answer/key";
 import { generateAnswerCard, isOffline, templateCard } from "@/lib/answer/generate";
 import { checkCard, chunkFacts } from "@/lib/answer/check";
 import { answerIntent, routeByLlm, routeByPattern, routeOfCard, type RoutedIntent } from "@/lib/answer/route-intent";
-import { findByKey, findBySlug, replaceCard, saveCard } from "@/lib/answer/store";
+import { findByKey, findBySlug, isStale, replaceCard, saveCard, type StoredCard } from "@/lib/answer/store";
 import { takeAskLlmCall } from "@/lib/answer/cap";
 
 const cardText = (c: Omit<AnswerCard, "slug">, q: string) => {
@@ -28,6 +29,36 @@ const cardText = (c: Omit<AnswerCard, "slug">, q: string) => {
     : `${b.unit} ${b.items.map((i) => `${i.label} ${i.value}`).join(" ")}`;
   return `${q}\n${c.shortAnswer}\n${c.why}\n${block}\n${c.followUps.join("\n")}`;
 };
+
+/** Neutrality scan of all card text; a block is audited. */
+async function isNeutral(req: FastifyRequest, c: Omit<AnswerCard, "slug">, question: string): Promise<boolean> {
+  const check = autoCheckResponse(cardText(c, question));
+  if (check.safe) return true;
+  await auditEvent({
+    action: "ask.neutrality_block", userId: (await getSessionUser(req))?.id, ipAddress: req.ip,
+    payload: { issues: check.issues.slice(0, 3), score: check.neutralityScore },
+    result: "blocked", reason: "Neutrality scanner flagged answer card",
+  });
+  return false;
+}
+
+/**
+ * Rebuilds a stale stored card in place, same key, slug and date (Story 12.7). Null when the record no longer answers it
+ * (hidden, gone, unsourced): the old card is not shown. No model call: this runs on an unauthenticated GET without a
+ * rate limit, so a RAG card from before 12.7 becomes the template card.
+ */
+async function rebuildCard(req: FastifyRequest, { key, question, asOf, card }: StoredCard): Promise<AnswerCard | null> {
+  const routed = routeOfCard(card);
+  if (routed) {
+    const built = await answerIntent(routed, question, asOf, new Date().toISOString().slice(0, 10));
+    if (!built || "nearest" in built || !(await isNeutral(req, built.card, question))) return null;
+    return replaceCard(key, { ...built.card, slug: card.slug }, built.entityRefs, built.builtAt);
+  }
+  const [chunk] = retrieveRelevantChunks(question, 5);
+  const built = chunk && templateCard(question, asOf, chunk);
+  if (!built || !(await isNeutral(req, built, question))) return null;
+  return replaceCard(key, { ...built, slug: card.slug }, [], new Date());
+}
 
 export const askRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/ask", { schema: { body: AskRequestSchema } }, async (req, reply): Promise<AskResult | void> => {
@@ -50,16 +81,7 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
     const keyFor = (off: boolean) => (off ? "offline:" : "") + hash;
     const slugFor = (off: boolean) => (off ? "offline-" : "") + answerSlug(question, hash);
 
-    const neutral = async (c: Omit<AnswerCard, "slug">): Promise<boolean> => {
-      const check = autoCheckResponse(cardText(c, question));
-      if (check.safe) return true;
-      await auditEvent({
-        action: "ask.neutrality_block", userId: user?.id, ipAddress: ip,
-        payload: { issues: check.issues.slice(0, 3), score: check.neutralityScore },
-        result: "blocked", reason: "Neutrality scanner flagged answer card",
-      });
-      return false;
-    };
+    const neutral = (c: Omit<AnswerCard, "slug">) => isNeutral(req, c, question);
 
     // Structured first (Story 12.2, D23): people and offices from stored Facts, for callers who may see coverage.
     // Rebuilt on every ask, never served from the store, so a change or a hidden Fact shows at once. The text is all
@@ -70,8 +92,9 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       const built = routed && (await answerIntent(routed, question, asOf, today));
       if (!built) return null;
       if ("nearest" in built) return { status: "no_sourced_answer", question, nearest: built.nearest };
-      if (!(await neutral(built))) return { status: "no_sourced_answer", question, nearest: [] };
-      return { status: "answered", card: await replaceCard(factKey, { ...built, slug: `fact-${answerSlug(question, hash)}` }) };
+      if (!(await neutral(built.card))) return { status: "no_sourced_answer", question, nearest: [] };
+      const card = { ...built.card, slug: `fact-${answerSlug(question, hash)}` };
+      return { status: "answered", card: await replaceCard(factKey, card, built.entityRefs, built.builtAt) };
     };
     if (structured) {
       const res = await answerFrom((await routeByPattern(question)) ?? routeOfCard(await findByKey(factKey)));
@@ -126,9 +149,10 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get("/answers/:slug", { schema: { params: z.object({ slug: z.string().regex(/^[a-z0-9-]{3,80}$/) }) } },
     async (req, reply) => {
-      const card = await findBySlug(req.params.slug);
+      const stored = await findBySlug(req.params.slug);
       // A structured card holds coverage Facts: it stays behind COVERAGE_PUBLIC as the pages do.
-      if (!card || (card.block.type === "holder" && !(await canSeeCoverage(req)))) return reply.code(404).send({ error: "Not found" });
-      return card;
+      const visible = stored && (stored.card.block.type !== "holder" || (await canSeeCoverage(req)));
+      const card = !visible ? null : (await isStale(stored)) ? await rebuildCard(req, stored) : stored.card;
+      return card ?? reply.code(404).send({ error: "Not found" });
     });
 };

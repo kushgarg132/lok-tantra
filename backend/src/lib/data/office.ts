@@ -103,6 +103,21 @@ export async function getOfficeView(id: string, now = new Date()): Promise<Offic
   };
 }
 
+/**
+ * Ids a card about this Office depends on (Story 12.7): the Office, its Institution and place, and its terms on `on` with
+ * who held them. Hidden rows are included on purpose, so an Unhide refreshes the card too; never send these to a client.
+ */
+export async function officeRefs(id: string, on: Date): Promise<string[]> {
+  const p = await prisma.position.findUnique({
+    where: { id },
+    select: {
+      id: true, institutionId: true, jurisdictionId: true,
+      tenures: { where: { startDate: { lte: on }, OR: [{ endDate: null }, { endDate: { gt: on } }] }, select: { id: true, personId: true } },
+    },
+  });
+  return p ? [p.id, p.institutionId, p.jurisdictionId, ...p.tenures.flatMap((t) => [t.id, t.personId])].filter((x): x is string => !!x) : [];
+}
+
 // ── Office by name (Story 12.2) ─────────────────────────────────────────────────
 // A phrase names an Office when both reduce to the same set of words, in any order: "Bihar's CM" and "Chief Minister of
 // Bihar" are {chief, minister, bihar}. A word left over on either side is no match, so "first Prime Minister of India",

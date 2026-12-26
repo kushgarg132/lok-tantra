@@ -1,5 +1,5 @@
 import { followUpsFor } from "@/lib/answer/generate";
-import { findOfficeByName, getOfficeView } from "@/lib/data/office";
+import { findOfficeByName, getOfficeView, officeRefs } from "@/lib/data/office";
 import type { AnswerCard, HolderBlock, NearestLink } from "@/types/answer-card";
 import type { Provenance } from "@/types/provenance";
 import type { OfficeView } from "@/types/views/office";
@@ -22,6 +22,9 @@ async function slots(phrase: string): Promise<OfficeHolderSlots | null> {
 
 /** The Office on `asOf`; null when it is unknown or hidden. */
 const query = ({ positionId }: OfficeHolderSlots, asOf: string) => getOfficeView(positionId, new Date(asOf));
+
+/** Entities whose change makes the card stale (Story 12.7). */
+const refs = ({ positionId }: OfficeHolderSlots, asOf: string) => officeRefs(positionId, new Date(asOf));
 
 const distinct = (ps: Provenance[]) =>
   Array.from(new Map(ps.map((p) => [`${p.source.url}|${p.sourceUpdated}|${p.lastChecked}`, p])).values());
@@ -48,4 +51,4 @@ function template(o: OfficeView, question: string, asOf: string, today: string):
   };
 }
 
-export const officeHolder = { patterns, slots, query, template };
+export const officeHolder = { patterns, slots, query, refs, template };

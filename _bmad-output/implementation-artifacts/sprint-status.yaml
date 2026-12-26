@@ -1,5 +1,5 @@
 # generated: 2026-12-07
-# last_updated: 2026-12-25
+# last_updated: 2026-12-26
 # project: lok-tantra
 # project_key: NOKEY
 # tracking_system: file-system
@@ -46,7 +46,7 @@
 #   Epics 2–4 are then built in the Gazette design through the Power hub plan.
 
 generated: 2026-12-07
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 project: lok-tantra
 project_key: NOKEY
 tracking_system: file-system
@@ -182,7 +182,7 @@ development_status:
   12-4-output-checker: review
   12-5-llm-daily-cap: review
   12-6-disambiguation-gaps-and-declines: backlog
-  12-7-fresh-answer-cards: backlog
+  12-7-fresh-answer-cards: review
   12-8-group-pages-and-table-cards: backlog
   12-9-csv-export: backlog
   12-10-pin-code-helper: backlog

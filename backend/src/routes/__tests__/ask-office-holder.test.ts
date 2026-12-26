@@ -3,14 +3,14 @@ import type { FastifyInstance } from "fastify";
 
 // Story 12.2: Ask answers "who holds this Office" from stored Facts; everything else keeps the RAG path.
 const m = vi.hoisted(() => ({
-  positions: vi.fn(), getOfficeView: vi.fn(), create: vi.fn(), findByKey: vi.fn(), findBySlug: vi.fn(), saveCard: vi.fn(), replaceCard: vi.fn(),
+  positions: vi.fn(), getOfficeView: vi.fn(), create: vi.fn(), findByKey: vi.fn(), findBySlug: vi.fn(), saveCard: vi.fn(), replaceCard: vi.fn(), isStale: vi.fn(), officeRefs: vi.fn(),
   takeAskLlmCall: vi.fn(), generateAnswerCard: vi.fn(), auditEvent: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ prisma: { position: { findMany: m.positions }, suppression: { findMany: async () => [] } } }));
-vi.mock("@/lib/data/office", async (orig) => ({ ...(await orig<typeof import("@/lib/data/office")>()), getOfficeView: m.getOfficeView }));
+vi.mock("@/lib/data/office", async (orig) => ({ ...(await orig<typeof import("@/lib/data/office")>()), getOfficeView: m.getOfficeView, officeRefs: m.officeRefs }));
 vi.mock("@/lib/answer/generate", async (orig) => ({ ...(await orig<typeof import("@/lib/answer/generate")>()),
   generateAnswerCard: m.generateAnswerCard, getClient: () => ({ messages: { create: m.create } }) }));
-vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard, replaceCard: m.replaceCard }));
+vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard, replaceCard: m.replaceCard, isStale: m.isStale }));
 vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: m.takeAskLlmCall }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent }));
 vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: async () => ({ blocked: false, headers: {} }) }));
@@ -43,7 +43,7 @@ afterAll(async () => { await app.close(); });
 beforeEach(() => {
   vi.resetAllMocks();
   delete process.env.ANTHROPIC_API_KEY; delete process.env.COVERAGE_PUBLIC;
-  m.positions.mockResolvedValue(POSITIONS); m.getOfficeView.mockResolvedValue(view);
+  m.positions.mockResolvedValue(POSITIONS); m.getOfficeView.mockResolvedValue(view); m.officeRefs.mockResolvedValue(["cm-br", "t1", "p1"]); m.isStale.mockResolvedValue(false);
   m.findByKey.mockResolvedValue(null); m.takeAskLlmCall.mockResolvedValue(true); m.generateAnswerCard.mockResolvedValue(rag);
   m.saveCard.mockImplementation(async (_k: string, c: unknown) => c); m.replaceCard.mockImplementation(async (_k: string, c: unknown) => c);
 });
@@ -79,6 +79,8 @@ describe("POST /api/ask, office holder", () => {
       block: { type: "holder", office: { id: "cm-br" }, beta: false, vacant: null, holders: [{ name: "Asha Verma", since: "2026-04-15" }] } } });
     expect(r.card.slug).toMatch(/^fact-who-is-the-cm-of-bihar-/);
     expect(m.replaceCard).toHaveBeenCalledTimes(1);
+    expect(m.replaceCard).toHaveBeenCalledWith(expect.stringMatching(/^fact:/), r.card, ["cm-br", "t1", "p1"], expect.any(Date));
+    expect(JSON.stringify(r)).not.toContain("entityRefs");
     expect(m.generateAnswerCard).not.toHaveBeenCalled();
   });
 
@@ -111,10 +113,57 @@ describe("POST /api/ask, office holder", () => {
   });
 
   it("GET /answers/:slug hides a stored holder card while the flag is off", async () => {
-    m.findBySlug.mockResolvedValue({ block: { type: "holder" } });
+    m.findBySlug.mockResolvedValue({ card: { block: { type: "holder" } } });
     const get = (headers = {}) => app.inject({ method: "GET", url: "/api/answers/fact-x", headers });
     expect((await get()).statusCode).toBe(404);
     expect((await get({ cookie })).statusCode).toBe(200);
+  });
+});
+
+describe("GET /api/answers/:slug, stale card (Story 12.7)", () => {
+  const stored = { key: "fact:h", question: "Who is the CM of Bihar?", asOf: "2026-12-20", entityRefs: ["cm-br"], builtAt: new Date(0),
+    card: { slug: "fact-x", shortAnswer: "Old Name is the Chief Minister of Bihar.", block: { type: "holder", office: { id: "cm-br" } } } };
+  const get = (headers: Record<string, string> = { cookie }) => app.inject({ method: "GET", url: "/api/answers/fact-x", headers });
+  beforeEach(() => { m.findBySlug.mockResolvedValue(stored); m.isStale.mockResolvedValue(true); });
+
+  it("a fresh card is served as stored", async () => {
+    m.isStale.mockResolvedValue(false);
+    expect((await get()).json()).toEqual(stored.card);
+    expect(m.replaceCard).not.toHaveBeenCalled();
+  });
+
+  it("a stale card is rebuilt for its own date, under the same key and slug", async () => {
+    const r = (await get()).json();
+    expect(r).toMatchObject({ slug: "fact-x", question: stored.question, shortAnswer: "Asha Verma was the Chief Minister of Bihar.", provenance: { asOf: "2026-12-20" } });
+    expect(m.getOfficeView).toHaveBeenCalledWith("cm-br", new Date("2026-12-20"));
+    expect(m.replaceCard).toHaveBeenCalledWith("fact:h", r, ["cm-br", "t1", "p1"], expect.any(Date));
+  });
+
+  it("404, never the old text, when the holder or the Office is hidden", async () => {
+    for (const v of [{ ...view, current: [] }, null]) {
+      m.getOfficeView.mockResolvedValue(v);
+      const r = await get();
+      expect(r.statusCode).toBe(404);
+      expect(r.body).not.toContain("Old Name");
+    }
+    expect(m.replaceCard).not.toHaveBeenCalled();
+  });
+
+  it("the public gets a 404 without a rebuild while the flag is off", async () => {
+    expect((await get({})).statusCode).toBe(404);
+    expect(m.isStale).not.toHaveBeenCalled();
+    expect(m.getOfficeView).not.toHaveBeenCalled();
+  });
+
+  it("a RAG card from before 12.7 becomes the template card, with no model call", async () => {
+    process.env.ANTHROPIC_API_KEY = "k";
+    m.findBySlug.mockResolvedValue({ key: "offline:h", question: "Who appoints the Prime Minister?", asOf: "2026-12-15", entityRefs: [], builtAt: null,
+      card: { ...rag, slug: "offline-x", shortAnswer: "Old" } });
+    const r = (await get({})).json();
+    expect(r).toMatchObject({ slug: "offline-x", question: "Who appoints the Prime Minister?", block: { type: "article" }, provenance: { asOf: "2026-12-15" } });
+    expect(r.shortAnswer).not.toBe("Old");
+    expect(m.replaceCard).toHaveBeenCalledWith("offline:h", r, [], expect.any(Date));
+    expect(m.create).not.toHaveBeenCalled(); expect(m.takeAskLlmCall).not.toHaveBeenCalled();
   });
 });
 

@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import type { AnswerCard } from "@/types/answer-card";
-import { apiGetOr } from "@/lib/api/server";
+import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
 import { t } from "@/lib/i18n";
 import { provenanceLine } from "@/components/answer/answer-model";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const card = await apiGetOr<AnswerCard | null>(`/api/answers/${encodeURIComponent(slug)}`, null, { revalidate: 3600 });
+  const card = await apiGetOr<AnswerCard | null>(`/api/answers/${encodeURIComponent(slug)}`, null, { revalidate: FACT_REVALIDATE });
   const eyebrow = { display: "flex", fontSize: 28, letterSpacing: 3, textTransform: "uppercase" as const, color: "#5C5A55" };
   return new ImageResponse(
     (

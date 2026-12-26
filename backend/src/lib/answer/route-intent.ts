@@ -64,7 +64,9 @@ export const routeOfCard = (card: AnswerCard | null): RoutedIntent | null =>
 /** Runs the intent's query and template; null when the entity is gone or hidden. */
 export async function answerIntent(
   { intent, slots }: RoutedIntent, question: string, asOf: string, today: string,
-): Promise<Omit<AnswerCard, "slug"> | { nearest: NearestLink[] } | null> {
-  const row = await INTENTS[intent].query(slots, asOf);
-  return row && INTENTS[intent].template(row, question, asOf, today);
+): Promise<{ card: Omit<AnswerCard, "slug">; entityRefs: string[]; builtAt: Date } | { nearest: NearestLink[] } | null> {
+  const builtAt = new Date(); // before the reads: a change during them makes the card stale, not missed
+  const [row, entityRefs] = await Promise.all([INTENTS[intent].query(slots, asOf), INTENTS[intent].refs(slots, asOf)]);
+  const built = row && INTENTS[intent].template(row, question, asOf, today);
+  return built && ("nearest" in built ? built : { card: built, entityRefs, builtAt });
 }

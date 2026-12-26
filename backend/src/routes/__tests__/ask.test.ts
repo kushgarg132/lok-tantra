@@ -9,7 +9,7 @@ const m = vi.hoisted(() => ({
 vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: m.takeAskLlmCall }));
 vi.mock("@/lib/rag/knowledge", () => ({ retrieveRelevantChunks: m.retrieveRelevantChunks }));
 vi.mock("@/lib/answer/generate", () => ({ generateAnswerCard: m.generateAnswerCard, templateCard: m.templateCard, isOffline: () => !process.env.ANTHROPIC_API_KEY }));
-vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard }));
+vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard, isStale: async () => false }));
 vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: m.enforceRateLimit }));
 vi.mock("@/lib/moderation/service", () => ({ autoCheckResponse: m.autoCheckResponse }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent }));
@@ -203,7 +203,7 @@ describe("POST /api/ask", () => {
 
 describe("GET /api/answers/:slug", () => {
   it("200 with the card", async () => {
-    m.findBySlug.mockResolvedValue({ ...gen, slug: "abc-123" });
+    m.findBySlug.mockResolvedValue({ card: { ...gen, slug: "abc-123" } });
     const res = await app.inject({ method: "GET", url: "/api/answers/abc-123" });
     expect(res.statusCode).toBe(200);
     expect(res.json().slug).toBe("abc-123");

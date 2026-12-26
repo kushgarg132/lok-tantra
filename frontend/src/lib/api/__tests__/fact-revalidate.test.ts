@@ -8,8 +8,6 @@ import { FACT_REVALIDATE } from "../server";
 const NOT_FACT: Record<string, string> = {
   "learn/page.tsx": "editorial learning paths",
   "citizen-action/page.tsx": "editorial guides",
-  "a/[slug]/page.tsx": "stored AnswerCard, not a Fact reader (deferred to Story 12.7)",
-  "a/[slug]/opengraph-image.tsx": "stored AnswerCard (as above)",
 };
 const APP = join(__dirname, "../../../app");
 const norm = (f: string) => f.split(/[\\/]/).join("/");

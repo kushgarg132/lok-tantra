@@ -1114,6 +1114,10 @@ model AnswerCard {
   asOf      String
   card      Json
   createdAt DateTime @default(now())
+  /// Ids of the entities the card's Facts came from (Story 12.7, D25), hidden ones included; empty on RAG cards.
+  entityRefs String[] @default([])
+  /// When the Facts were read. Null: stored before Story 12.7, rebuilt on the next request.
+  builtAt   DateTime?
 
   @@map("answer_cards")
 }
