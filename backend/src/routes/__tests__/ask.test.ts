@@ -2,17 +2,16 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vites
 import type { FastifyInstance } from "fastify";
 
 const m = vi.hoisted(() => ({
-  retrieveRelevantChunks: vi.fn(), generateAnswerCard: vi.fn(), templateCard: vi.fn(), enforceRateLimit: vi.fn(),
+  relevantChunks: vi.fn(), generateAnswerCard: vi.fn(), templateCard: vi.fn(), enforceRateLimit: vi.fn(),
   autoCheckResponse: vi.fn(), auditEvent: vi.fn(), findByKey: vi.fn(), findBySlug: vi.fn(), saveCard: vi.fn(),
   takeAskLlmCall: vi.fn(),
 }));
 vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: m.takeAskLlmCall }));
-vi.mock("@/lib/rag/knowledge", () => ({ retrieveRelevantChunks: m.retrieveRelevantChunks }));
 vi.mock("@/lib/answer/generate", () => ({ generateAnswerCard: m.generateAnswerCard, templateCard: m.templateCard, isOffline: () => !process.env.ANTHROPIC_API_KEY }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard, isStale: async () => false }));
 // Story 12.6 parts have their own tests (ask-office-holder, classify, relevance).
 vi.mock("@/lib/data/gap", () => ({ writeGap: async () => ({ id: "g" }) }));
-vi.mock("@/lib/answer/relevance", () => ({ isRelevant: () => true }));
+vi.mock("@/lib/answer/relevance", () => ({ relevantChunks: m.relevantChunks }));
 vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: m.enforceRateLimit }));
 vi.mock("@/lib/moderation/service", () => ({ autoCheckResponse: m.autoCheckResponse }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent }));
@@ -40,7 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.env.ANTHROPIC_API_KEY = "k";
   m.enforceRateLimit.mockResolvedValue({ blocked: false, headers: {} });
-  m.retrieveRelevantChunks.mockReturnValue(chunks);
+  m.relevantChunks.mockReturnValue(chunks);
   m.generateAnswerCard.mockResolvedValue(gen);
   m.autoCheckResponse.mockReturnValue({ safe: true, issues: [], neutralityScore: 1 });
   m.findByKey.mockResolvedValue(null);
@@ -68,7 +67,7 @@ describe("POST /api/ask", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().status).toBe("answered");
     expect(m.findByKey).toHaveBeenCalledWith(key);
-    expect(m.retrieveRelevantChunks).toHaveBeenCalledWith("who appoints the pm", 5);
+    expect(m.relevantChunks).toHaveBeenCalledWith("who appoints the pm");
     expect(m.autoCheckResponse).toHaveBeenCalledWith("who appoints the pm\nThe President.\nArt 75.\nArt. 75 The PM is appointed by the President.\na\nb\nc");
     expect(m.saveCard).toHaveBeenCalledWith(key, { ...gen, slug: answerSlug("who appoints the pm", key) });
   });
@@ -128,7 +127,7 @@ describe("POST /api/ask", () => {
   it("keeps a Tamil question; emoji-only is 400", async () => {
     const q = "பிரதமரை யார் நியமிக்கிறார்?";
     expect((await ask({ question: q })).statusCode).toBe(200);
-    expect(m.retrieveRelevantChunks).toHaveBeenCalledWith("பிரதமரை யார் நியமிக்கிறார்?", 5);
+    expect(m.relevantChunks).toHaveBeenCalledWith("பிரதமரை யார் நியமிக்கிறார்?");
     const res = await ask({ question: "🙂🙂" });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ error: "Invalid request" });

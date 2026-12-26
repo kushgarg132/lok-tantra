@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SUGGESTED_QUESTIONS } from "@/data/suggested-questions";
-import { retrieveRelevantChunks } from "@/lib/rag/knowledge";
 import { declineOf, layerOf, RELATED } from "../classify";
-import { isRelevant } from "../relevance";
+import { relevantChunks } from "../relevance";
 
-const answers = (q: string) => retrieveRelevantChunks(q, 5).filter((c) => isRelevant(q, c));
+const answers = (q: string) => relevantChunks(q);
 
 describe("declineOf", () => {
   it.each(["Who is the best Prime Minister?", "Which party is better?", "who is the most corrupt minister", "Who should I vote for?", "should we vote for the BJP",
@@ -50,6 +49,9 @@ describe("relevance gate", () => {
     "still answered: %s", (q) => { expect(answers(q).length).toBeGreaterThan(0); });
   it.each(["Who is current pm", "Hi", "Who is the sarpanch of Rampur?", "best biryani in Hyderabad", "बिहार का मुख्यमंत्री कौन है", "???"])(
     "nothing to say: %s", (q) => { expect(answers(q)).toEqual([]); });
+  it.each([["Union cabinet", "Prime Minister and Cabinet"], ["who appoints governors", "Article 155"], ["who appoints the chief justice of india", "Article 124"], ["how is the president elected", "Article 54"],
+    ["union budget", "Union Budget"], ["What does Article 21 protect?", "Article 21 "], ["How does a Bill become law?", "How an Ordinary Bill"]])(
+    "%s: answered from %s", (q, title) => { expect(answers(q)[0].title).toContain(title); });
 });
 
 it.each([["Who is the mayor of Pune?", "LOCAL_BODY"], ["Who is the collector of Gaya", "DISTRICT"], ["who is my MLA", "STATE"], ["who is my MP?", "PARLIAMENT"],

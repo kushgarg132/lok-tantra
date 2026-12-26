@@ -1,3 +1,4 @@
+import { ALL_CHUNKS, retrieveRelevantChunks } from "@/lib/rag/knowledge";
 import type { KnowledgeChunk } from "@/types/rag";
 
 // Retrieval is fuzzy and always returns its nearest text: "Who is current pm" got Article 22 (Story 12.6). A chunk may
@@ -12,11 +13,39 @@ const SPLIT = new RegExp("[^\\p{L}\\p{M}\\p{N}]+", "u"); // any script; not a li
 const words = (s: string) => s.toLowerCase().normalize("NFKC").split(SPLIT).filter(Boolean);
 const VOTE = /^vot(?:e|es|ed|er|ers|ing)$/;
 /** Same word, a plural, or for longer words the same first five letters (appoints, appointed). */
-const same = (a: string, b: string) => a === b || `${a}s` === b || a === `${b}s` || (VOTE.test(a) && VOTE.test(b)) || (a.length > 5 && b.length > 5 && a.slice(0, 5) === b.slice(0, 5));
+const GOVERNOR = /^governors?$/; // not the same word as "government"
+const same = (a: string, b: string) => a === b || `${a}s` === b || a === `${b}s` || (VOTE.test(a) && VOTE.test(b)) || (a.length > 5 && b.length > 5 && GOVERNOR.test(a) === GOVERNOR.test(b) && a.slice(0, 5) === b.slice(0, 5));
+
+const contentWords = (q: string) => Array.from(new Set(words(q))).filter((w) => !STOP.has(w));
+const has = (text: string[], w: string) => text.some((x) => same(w, x));
+
+type Indexed = { title: string[]; about: string[]; all: string[] };
+const indexed = new WeakMap<KnowledgeChunk, Indexed>();
+function index(c: KnowledgeChunk): Indexed {
+  let i = indexed.get(c);
+  if (!i) {
+    const about = Array.from(new Set(words([c.title, ...c.keywords].join(" "))));
+    indexed.set(c, i = { title: words(c.title), about, all: Array.from(new Set([...about, ...words([c.content, ...c.articleRefs].join(" "))])) });
+  }
+  return i;
+}
 
 export function isRelevant(question: string, c: KnowledgeChunk): boolean {
-  const asked = Array.from(new Set(words(question))).filter((w) => !STOP.has(w));
-  const held = (parts: string[]) => { const text = Array.from(new Set(words(parts.join(" ")))); return asked.filter((w) => text.some((x) => same(w, x))).length; };
-  const about = [c.title, ...c.keywords];
-  return held(about) > 0 && held([...about, c.content, ...c.articleRefs]) * 2 >= asked.length;
+  const asked = contentWords(question), { about, all } = index(c);
+  return asked.some((w) => has(about, w)) && asked.filter((w) => has(all, w)).length * 2 >= asked.length;
+}
+
+/**
+ * The texts that may answer, best first. Retrieval ranks by spelling alone, so "Union cabinet" got the Union Budget text:
+ * a rare word ("cabinet") now counts more than a common one ("union"), a word in the title more than one in the keywords,
+ * and equal texts keep the order of retrieval.
+ */
+export function relevantChunks(question: string, limit = 5): KnowledgeChunk[] {
+  const asked = contentWords(question);
+  const weight = new Map(asked.map((w) => [w, Math.log(1 + ALL_CHUNKS.length / (1 + ALL_CHUNKS.filter((c) => has(index(c).about, w)).length))]));
+  const score = (c: KnowledgeChunk) => asked.reduce((n, w) => n + weight.get(w)! * (has(index(c).title, w) ? 1.5 : has(index(c).about, w) ? 1 : 0), 0);
+  // Retrieval leaves out "Appointment of Governor" for "who appoints governors": a title with every word asked is added.
+  const titled = asked.length < 2 ? [] : ALL_CHUNKS.filter((c) => asked.every((w) => has(index(c).title, w)));
+  return Array.from(new Set([...retrieveRelevantChunks(question, 20), ...titled])).filter((c) => isRelevant(question, c))
+    .map((c) => ({ c, n: score(c) })).sort((a, b) => b.n - a.n).slice(0, limit).map((x) => x.c);
 }

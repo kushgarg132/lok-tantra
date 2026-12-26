@@ -29,7 +29,7 @@ const DOCTRINE_CHUNKS: KnowledgeChunk[] = DOCTRINES_DATA.map((d) => ({
 }));
 
 // Full corpus
-const ALL_CHUNKS: KnowledgeChunk[] = [
+export const ALL_CHUNKS: KnowledgeChunk[] = [
   ...GOVERNANCE_PROCESSES,
   ...INSTITUTIONS_KNOWLEDGE,
   ...ARTICLE_CHUNKS,

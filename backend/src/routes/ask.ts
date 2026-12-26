@@ -5,7 +5,6 @@ import type { AnswerCard, AskResult, Missing, NearestLink } from "@/types/answer
 import { canSeeCoverage } from "@/lib/auth/guard";
 import { getSessionUser } from "@/lib/auth/session";
 import { getRateMultiplier } from "@/lib/auth/permissions";
-import { retrieveRelevantChunks } from "@/lib/rag/knowledge";
 import { enforceRateLimit } from "@/lib/security/rate-limiter";
 import { sanitizeQuery } from "@/lib/security/sanitizer";
 import { autoCheckResponse } from "@/lib/moderation/service";
@@ -16,7 +15,7 @@ import { generateAnswerCard, isOffline, templateCard } from "@/lib/answer/genera
 import { checkCard, chunkFacts } from "@/lib/answer/check";
 import { declineOf, layerOf, RELATED } from "@/lib/answer/classify";
 import { declaredCases } from "@/lib/answer/intents/declared-cases";
-import { isRelevant } from "@/lib/answer/relevance";
+import { relevantChunks } from "@/lib/answer/relevance";
 import { answerIntent, isFactCard, routeByLlm, routeByPattern, routeOfCard, type Choices, type RoutedIntent } from "@/lib/answer/route-intent";
 import { findByKey, findBySlug, isStale, replaceCard, saveCard, type StoredCard } from "@/lib/answer/store";
 import { takeAskLlmCall } from "@/lib/answer/cap";
@@ -61,7 +60,7 @@ async function rebuildCard(req: FastifyRequest, { key, question, asOf, card }: S
     if (!built || "nearest" in built || !(await isNeutral(req, built.card, question))) return null;
     return replaceCard(key, { ...built.card, slug: card.slug }, built.entityRefs, built.builtAt);
   }
-  const [chunk] = retrieveRelevantChunks(question, 5).filter((c) => isRelevant(question, c));
+  const [chunk] = relevantChunks(question);
   const built = chunk && templateCard(question, asOf, chunk);
   if (!built || !(await isNeutral(req, built, question))) return null;
   return replaceCard(key, { ...built, slug: card.slug }, [], new Date());
@@ -136,7 +135,7 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
       if (res) return res;
     }
 
-    const chunks = retrieveRelevantChunks(question, 5).filter((c) => isRelevant(question, c));
+    const chunks = relevantChunks(question);
     // Story 12.5: past the daily LLM cap (or Redis down) the card is the template one, stored as an offline card.
     if (!offline && chunks.length > 0 && !(await takeAskLlmCall("card"))) {
       offline = true;
