@@ -128,7 +128,8 @@ Row-level provenance (Story 8.4): `Tenure.sourceId`, `sourceUpdatedAt` (the Sour
 | `StateUT` | All 28 states and 8 Union Territories with seat allocations. |
 | `District` | Administrative districts within a state. |
 | `Constituency` | Electoral boundaries (Lok Sabha, Vidhan Sabha, Rajya Sabha, Vidhan Parishad). |
-| `PinCode` | Maps PIN codes to constituencies and districts (used by DiscoveryService). |
+| `PinCode` | A PIN code; `districtId` is empty until Epic 11. |
+| `PinCodeConstituency` | The constituencies a PIN area lies in, with the percent of the area and the Source (Story 12.10). Loaded by `npm run db:seed:pin-codes` from `prisma/data/pin-constituencies.json`. |
 | `ElectionResult` | Constituency-level election results (legacy model — winner, votes, turnout, margin). |
 | `ElectionSummary` | Macro election statistics per election (total seats, winner, turnout). |
 | `PartyElectionResult` | Party-level seat and vote-share data per election year. |

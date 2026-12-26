@@ -195,13 +195,14 @@ model Source {
   permissionStatus String           @default("unknown") // open | granted | pending | unknown (CV-PRD 6.4)
   fallback         String? // what to use if this Source is blocked
   lastFetchedAt    DateTime?
-  status           String           @default("active")
+  status           String           @default("active") // "static": a file loaded once by a seed, never stale (Story 12.10)
   fetchCount       Int              @default(0)
   provenance       DataProvenance[]
   tenures          Tenure[]
   aliases          PersonAlias[]
   activity         ActivityRecord[]
   portfolios       Portfolio[]
+  pinCodes         PinCodeConstituency[]
 
   @@map("DataSource")
 }
@@ -400,6 +401,7 @@ model Jurisdiction {
   stateUT      StateUT?
   constituency Constituency?
   elections    Election[]
+  pinCodes     PinCodeConstituency[]
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 
@@ -639,7 +641,6 @@ model Constituency {
   validFrom       DateTime? // [NEW] Temporal
   validTo         DateTime? // [NEW] Temporal
   // geom         Unsupported("geometry")? // PostGIS — enable in prod with postgis/postgis image
-  pinCodes        PinCode[]
   electionResults ElectionResult[]
   elections       ElectionCandidate[] // [NEW] Candidate Link
   jurisdictionId  String?             @unique
@@ -749,10 +750,24 @@ model PinCode {
   code           String        @unique
   districtId     String?
   district       District?     @relation(fields: [districtId], references: [id])
-  constituencyId String?
-  constituency   Constituency? @relation(fields: [constituencyId], references: [id])
+  constituencies PinCodeConstituency[]
 
   @@index([code])
+}
+
+// Story 12.10: the constituencies a PIN area lies in, by area (approximate). prisma/seed-pin-codes.ts writes it.
+model PinCodeConstituency {
+  pinCodeId      String
+  pinCode        PinCode      @relation(fields: [pinCodeId], references: [id], onDelete: Cascade)
+  jurisdictionId String
+  jurisdiction   Jurisdiction @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
+  share          Int // percent of the PIN area
+  sourceId       String
+  source         Source       @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  lastCheckedAt  DateTime
+
+  @@id([pinCodeId, jurisdictionId])
+  @@index([jurisdictionId])
 }
 
 // [NEW] Comprehensive Election Models

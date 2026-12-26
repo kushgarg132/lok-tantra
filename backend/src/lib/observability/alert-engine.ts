@@ -88,6 +88,7 @@ export const ALERT_RULES: AlertRule[] = [
           where: {
             OR: [{ lastFetchedAt: null }, { lastFetchedAt: { lt: cutoff } }],
             NOT: { name: { in: importOnly } }, // import-only adapters (Story 9.2 hand-entry, 9.6 manual States)
+            status: { not: "static" }, // Story 12.10: a file loaded once (pin-areas)
             permissionStatus: { not: "pending" }, // Story 5.6: locked until permission (myneta), so never fetched
           },
         });

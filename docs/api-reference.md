@@ -421,6 +421,10 @@ Coverage (Story 8.9): Offices with a sourced current holder ÷ (Offices − vaca
 - Returns `{ generatedAt, layers, tiers, states }`. Every row has `positions`, `vacant`, `covered` and `coverage` (0 to 1, not rounded; null when there is nothing to cover). `layers` adds `oldestLastChecked` of the counted holders; `tiers` is per Layer and Tier; `states` is per State, Layer and Tier, with `state: null` for India-wide Offices.
 - Sourced means a Source and a `lastCheckedAt`. A Vacancy without both does not count as vacant. Closed Offices and hidden Facts are left out.
 
+### `GET /api/places/lookup?pin=`
+
+The Lok Sabha constituencies a PIN area lies in (Story 12.10), behind the same gate as `?q=`; the two do not mix. Not 6 digits, or a first digit 0: 400. Returns `PinLookupResult` (`shared/src/types/people-search.ts`): `approximate: true`, `results` with `share` (percent of the area, largest first) and `provenance`. An unknown PIN: 200, no results and a `message`.
+
 ### `GET /api/groups/:kind/:id`
 
 A group as a table (Story 12.8). 404 unless `COVERAGE_PUBLIC` is on or the caller is an ADMIN.

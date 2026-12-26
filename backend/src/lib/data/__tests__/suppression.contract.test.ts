@@ -80,6 +80,7 @@ import * as constitution from "../constitution";
 import * as coverage from "../coverage";
 import * as elections from "../elections";
 import * as group from "../group";
+import * as pin from "../pin";
 import * as institutions from "../institutions";
 import * as judiciary from "../judiciary";
 import * as jurisdiction from "../jurisdiction";
@@ -169,6 +170,8 @@ Object.assign(fake.rows, {
     { entityType: "Position", entityId: "v-pos", field: "constitutionalBasis" },
     { entityType: "Act", entityId: "v-actf", field: "enactedOn" },
   ],
+  // Story 12.10: one PIN area in a visible and a hidden place.
+  pinCodeConstituency: [true, false].map((v) => ({ share: 50, lastCheckedAt: at(2026), source: null, jurisdiction: { id: v ? "v-j" : "h-j", code: "PC-IN-V-1", name: N(v), kind: "PC", validTo: null, parent: null } })),
   politicalParty: [party.v, party.h], institution: [inst.v, inst.h], position: [pos.v, pos.h], person: [person.v, person.h],
   tenure: Object.values(tenures), court: [court.v, court.h], landmarkCase: [lcase.v, lcase.h],
   constitutionArticle: [{ id: "a1", number: "1", title: "Art", text: "t", category: "c", cases: [lcase.v, lcase.h], amendments: [], part: { id: "p1", number: 1 } }],
@@ -274,6 +277,7 @@ const FACT_READERS: Record<string, Check> = {
   "timeline.getTimelineViewEvents": { visible: [() => timeline.getTimelineViewEvents()] },
   "acts.getActsView": { visible: [() => acts.getActsView(10, 0)] },
   "name-search.searchPeople": { visible: [() => nameSearch.searchPeople("Visible", 10, 0)] }, // Story 12.1
+  "pin.lookupPin": { visible: [() => pin.lookupPin("800001")] },
   "name-search.lookupPlaces": { visible: [() => nameSearch.lookupPlaces("Visible", 10, 0)] },
 };
 const EDITORIAL = "editorial explainer written by the project (not a Fact, Open Question 1)";
@@ -491,7 +495,7 @@ describe("routes", () => {
     "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",
     "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person",
     "/api/coverage", // Story 13.1
-    "/api/search?type=people&q=Visible", "/api/places/lookup?q=Visible"]; // Story 12.1
+    "/api/search?type=people&q=Visible", "/api/places/lookup?q=Visible", "/api/places/lookup?pin=800001"]; // Story 12.1
   it.each([...views, ...API])("GET %s leaves out hidden Facts", async (url) => {
     const res = await app.inject({ method: "GET", url, headers: { cookie: await sessionCookie("ADMIN") } });
     expect(res.statusCode, res.body).toBe(200);

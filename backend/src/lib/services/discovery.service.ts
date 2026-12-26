@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import { parseAssets, parseCases } from "@/lib/data/accountability";
+import { lookupPin } from "@/lib/data/pin";
 import { loadSuppressions, withNested, withSuppression } from "@/lib/data/suppression";
 
 // Story 8.5: this service is the reader behind /representatives/discover and /representatives/:id, so it hides
@@ -45,18 +46,16 @@ export class DiscoveryService {
    * Resolve PIN Code to constituencies and fetch reps
    */
   static async findRepresentativesByPinCode(pincode: string) {
-    // Attempt to resolve PIN to constituency using the new PinCode model
-    const pinData = await prisma.pinCode.findUnique({
-      where: { code: pincode },
-      include: {
-        constituency: true,
-        district: { include: { state: true } },
-      },
-    });
-
-    if (pinData?.constituency) {
-      return this.findRepresentativesByConstituency(pinData.constituency.name);
+    const { results } = await lookupPin(pincode);
+    if (results.length) {
+      // With the State: two States can have a constituency of one name.
+      return visible(await prisma.person.findMany({
+        where: { chamber: "lok_sabha", OR: results.map((r) => ({ constituency: r.name, stateCode: r.parent?.code.slice(3) })) },
+        include: { party: true },
+      }));
     }
+
+    const pinData = await prisma.pinCode.findUnique({ where: { code: pincode }, include: { district: { include: { state: true } } } });
 
     // Fallback: If we only know the state from the district
     if (pinData?.district?.state?.code) {

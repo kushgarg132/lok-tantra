@@ -3,8 +3,9 @@ import type { FastifyInstance } from "fastify";
 
 // Story 12.1: the route rules (validation, pagination, COVERAGE_PUBLIC). Ranking runs in SQL:
 // lib/data/__tests__/name-search.integration.test.ts checks it against a real Postgres.
-const m = vi.hoisted(() => ({ searchPeople: vi.fn(), lookupPlaces: vi.fn(), search: vi.fn() }));
+const m = vi.hoisted(() => ({ searchPeople: vi.fn(), lookupPlaces: vi.fn(), search: vi.fn(), lookupPin: vi.fn() }));
 vi.mock("@/lib/data/name-search", () => ({ searchPeople: m.searchPeople, lookupPlaces: m.lookupPlaces }));
+vi.mock("@/lib/data/pin", async (actual) => ({ ...(await actual<typeof import("@/lib/data/pin")>()), lookupPin: m.lookupPin }));
 vi.mock("@/lib/search/retriever", () => ({ search: m.search }));
 
 import { sessionCookie, testApp } from "./helpers";
@@ -71,4 +72,22 @@ it("the ES search keeps its lenient rules without type=people", async () => {
   expect((await get("/api/search?q=a&limit=500")).statusCode).toBe(200);
   expect(m.search).toHaveBeenCalledWith(expect.objectContaining({ q: "a", limit: 30 }));
   expect((await get("/api/search?q=a&type=bogus")).statusCode).toBe(400);
+});
+
+describe("places by PIN code (Story 12.10)", () => {
+  const PINS = "/api/places/lookup?pin=";
+  beforeEach(() => { m.lookupPin.mockImplementation(async (pin: string) => ({ pin, approximate: true, results: [], message: "No constituency on record for this PIN code.", provenance: null })); });
+  it("a PIN goes to the PIN reader; an unknown one is 200 with a message", async () => {
+    const r = await get(`${PINS}800001`);
+    expect([r.statusCode, r.json().approximate, r.json().message]).toEqual([200, true, "No constituency on record for this PIN code."]);
+    expect(m.lookupPin).toHaveBeenCalledWith("800001"); expect(m.lookupPlaces).not.toHaveBeenCalled();
+  });
+  it.each(["", "80000", "8000011", "080001", "80000a", "800%20001", "800001&q=patna", "800001&limit=5"])("malformed: %j is 400", async (pin) => {
+    const r = await get(`${PINS}${pin}`);
+    expect(r.statusCode, r.body).toBe(400); expect(r.json()).toMatchObject({ error: "Invalid query parameters" }); expect(m.lookupPin).not.toHaveBeenCalled();
+  });
+  it("COVERAGE_PUBLIC off: 404 except for an ADMIN", async () => {
+    vi.stubEnv("COVERAGE_PUBLIC", "false");
+    expect((await get(`${PINS}800001`)).statusCode).toBe(404); expect((await get(`${PINS}800001`, await sessionCookie("ADMIN"))).statusCode).toBe(200);
+  });
 });

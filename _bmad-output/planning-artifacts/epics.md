@@ -1564,7 +1564,7 @@ Stories 8.1–8.10 are brownfield foundations the rest of Part II stands on; the
 
 ### Epic 12: Ask about anyone in power
 
-Builds on Epics 8–11. **Prerequisite for 12.10:** spike S3 (PIN source).
+Builds on Epics 8–11. **Prerequisite for 12.10:** spike S3 (PIN source). Decided 2026-12-26: data.gov.in PIN areas laid over constituency maps, see `12-10-pin-code-helper.md`.
 
 #### Story 12.1 — Search People and Places
 **As** Aman, **I want** to find any Person or place by any common spelling, **so that** I reach the right page.

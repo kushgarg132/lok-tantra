@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 type Place = { code: string; name: string };
 const select = `min-h-11 w-full rounded-card border border-line bg-surface px-3 font-body text-base text-ink ${motionColors} ${focusRing}`;
 
-/** UX-DR32: State, then Lok Sabha constituency (Districts and the PIN helper come with Stories 11.6 and 12.10). */
+/** UX-DR32: State, then Lok Sabha constituency (Districts come with Story 11.6; the PIN helper is PinHelper). */
 export function PlacePicker({ states }: { states: Place[] }) {
   const router = useRouter();
   const ids = { state: useId(), pc: useId(), status: useId() };

@@ -1,3 +1,5 @@
+import type { Provenance } from "./provenance";
+
 // Story 12.1: wire shapes of GET /api/search?type=people and GET /api/places/lookup?q=.
 
 export interface PersonHit {
@@ -31,3 +33,13 @@ export interface HitPage<T> {
 
 export type PeopleSearchResult = HitPage<PersonHit> & { type: "people" };
 export type PlaceLookupResult = HitPage<PlaceHit>;
+
+/** GET /api/places/lookup?pin= (Story 12.10): where a PIN area lies, by area; never certain. */
+export interface PinLookupResult {
+  pin: string;
+  approximate: true;
+  /** Largest part first; `share` is a percent of the PIN area. Empty for a PIN not on record, with a `message`. */
+  results: (Omit<PlaceHit, "matched"> & { share: number })[];
+  message: string | null;
+  provenance: Provenance | null;
+}
