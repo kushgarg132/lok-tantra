@@ -30,7 +30,7 @@ docker-compose up -d
 # 4. Initialize and seed database
 npm run db:migrate -w backend
 npm run db:seed -w backend
-npm run db:seed:jurisdictions -w backend && npm run db:seed:offices -w backend   # seats (8.3), Office catalogue (9.1)
+npm run db:seed:jurisdictions -w backend && npm run db:seed:assembly-seats -w backend && npm run db:seed:offices -w backend   # seats (8.3, 10.2), Office catalogue (9.1)
 
 # 5. Start Next.js dev server
 npm run dev

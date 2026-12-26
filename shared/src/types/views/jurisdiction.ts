@@ -13,7 +13,7 @@ export type SeatHolder = {
 };
 
 /**
- * A Lok Sabha or Rajya Sabha seat. `unknown`: no sitting member and no open Vacancy on record (shown as "not available",
+ * A Lok Sabha, Rajya Sabha or Legislative Assembly seat. `unknown`: no sitting member and no open Vacancy on record (shown as "not available",
  * never as vacant). A Rajya Sabha seat number is our own slot, so it is not part of the view.
  */
 export type Seat = { id: string; constituency: { code: string; name: string; reservation: string | null } | null } & (
@@ -36,13 +36,14 @@ export type PlaceOffice = {
 
 /** GET /api/views/jurisdiction/:code?on= (Stories 8.15, 9.12): the props of /place/[code], and of /me for `IN`. */
 export type JurisdictionView = {
-  code: string; // P7: IN, IN-RJ, PC-IN-RJ-<no>
+  code: string; // P7: IN, IN-RJ, PC-IN-RJ-<no>, AC-IN-RJ-<no>
   name: string;
   kind: string; // JurisdictionKind
-  reservation: string | null; // PC only: GEN | SC | ST
+  reservation: string | null; // PC: GEN | SC | ST; AC: also BL | SANGHA (Sikkim)
   parent: { code: string; name: string } | null;
   children: { code: string; name: string; kind: string }[]; // by name
   leadership: PlaceOffice[]; // in the order of `role` above; empty for a place that is not a State or UT
   lokSabha: Seat[]; // a State's seats by constituency name, or a PC's own seat
   rajyaSabha: Seat[]; // members by name, then vacant, then unknown seats
+  assembly: Seat[]; // an Assembly Constituency's own seat (Story 10.2); empty for any other place
 };

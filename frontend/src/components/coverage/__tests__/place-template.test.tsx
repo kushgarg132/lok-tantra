@@ -13,7 +13,7 @@ const held: Seat = { id: "a", constituency: pc(4, "Wayanad"), state: "held", hol
 const vacant: Seat = { id: "b", constituency: pc(9, "Alathur", "SC"), state: "vacant", since: "2026-11-22", stale: false, provenance };
 const unknown: Seat = { id: "c", constituency: pc(2, "Kannur"), state: "unknown" };
 const rs: Seat = { id: "r", constituency: null, state: "held", holder: { ...(held as Extract<Seat, { state: "held" }>).holder, person: { id: "p2", name: "Bina Rao", slug: "p2-bina-rao" }, stale: false } };
-const state: JurisdictionView = { code: "IN-KL", name: "Kerala", kind: "STATE", reservation: null, parent: { code: "IN", name: "India" }, children: [], leadership: [], lokSabha: [vacant, held, unknown], rajyaSabha: [rs] };
+const state: JurisdictionView = { code: "IN-KL", name: "Kerala", kind: "STATE", reservation: null, parent: { code: "IN", name: "India" }, children: [], leadership: [], lokSabha: [vacant, held, unknown], rajyaSabha: [rs], assembly: [] };
 const headings = (html: string) => Array.from(html.matchAll(/<h2[^>]*>([^<]+)/g)).map((m) => m[1]);
 
 describe("PlaceTemplate", () => {
@@ -41,6 +41,15 @@ describe("PlaceTemplate", () => {
     expect(headings(india)).toEqual(["States and Union Territories", "Rajya Sabha: nominated members"]);
     expect(india).toContain('href="/place/IN-KL"');
     expect(india).toContain("No seats"); // seats are seeded: none listed means none exist
+  });
+
+  it("an Assembly Constituency (Story 10.2): its own seat, nothing of Parliament and no tables", () => {
+    const seat: Seat = { id: "m", constituency: { code: "AC-IN-SK-32", name: "Sangha", reservation: "SANGHA" }, state: "unknown" };
+    const html = renderToStaticMarkup(<PlaceTemplate place={{ ...state, code: "AC-IN-SK-32", name: "Sangha", kind: "AC", reservation: "SANGHA", parent: { code: "IN-SK", name: "Sikkim" }, lokSabha: [], rajyaSabha: [], assembly: [seat] }} />);
+    expect(headings(html)).toEqual(["Legislative Assembly"]);
+    expect(html).toContain("Reserved for the Sangha (monasteries)");
+    expect(html).toContain("not available"); // no MLA on record is not a Vacancy
+    expect(html).not.toMatch(/Vacant|\/groups\//);
   });
 
   it("leadership (Story 9.12): holders with Sources and portfolios, a Vacancy, else not available; Office links", () => {

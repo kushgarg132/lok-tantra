@@ -18,7 +18,7 @@ const item = "border-t border-line-soft py-3 first:border-t-0 first:pt-0";
 const link = `underline ${focusRing}`;
 /** A place link keeps the date being looked at (D30). */
 const placeHref = (code: string, on?: string) => `/place/${code}${on ? `?on=${on}` : ""}`;
-const reserved = (r: string | null) => (r && r !== "GEN" ? t("place.reserved", { r }) : null);
+const reserved = (r: string | null) => (r && r !== "GEN" ? t("place.reserved", { r: r === "BL" || r === "SANGHA" ? t(`place.reserved.${r}`) : r }) : null);
 
 // Report an error (Story 13.5): a held seat on its holder's Tenure; a vacant or unknown one on the seat (Position) itself.
 function seatFields(seat: Seat) {
@@ -98,6 +98,7 @@ function DatePicker({ code, on, badDate }: { code: string; on?: string; badDate?
  * `on`: the same layout for every State and party (CV-NFR-1).
  */
 export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionView; on?: string; badDate?: boolean }) {
+  const seatOnly = p.kind === "PC" || p.kind === "AC"; // a constituency has one seat and no tables
   return (
     <article className="mx-auto max-w-3xl px-4 py-8 font-body text-ink md:py-12">
       {p.parent && <p className="m-0 text-sm text-ink-muted"><Link href={placeHref(p.parent.code, on)} className={link}>{p.parent.name}</Link></p>}
@@ -105,7 +106,7 @@ export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionVi
       {reserved(p.reservation) && <p className="m-0 mt-1">{reserved(p.reservation)}</p>}
       <DatePicker key={on ?? "today"} code={p.code} on={on} badDate={badDate} />
       {/* The tables show today only (Story 12.8). */}
-      {!on && p.kind !== "PC" && (
+      {!on && !seatOnly && (
         <p className="m-0 mt-4 flex flex-wrap gap-x-4 gap-y-2">
           {t("group.asTable")}
           {(p.kind === "INDIA" ? INDIA_GROUPS : [...(p.leadership.some((o) => o.role === "chief-minister") ? [["council", p.code, "group.council"] as const] : []), ["mps", p.code, "group.mps"] as const])
@@ -131,8 +132,9 @@ export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionVi
           </ul>
         </Section>
       )}
-      {p.kind !== "INDIA" && <Section id="lok-sabha" heading="place.lokSabha">{seatList(p.lokSabha, p.kind !== "PC", p.name, on)}</Section>}
-      {p.kind !== "PC" && <Section id="rajya-sabha" heading={p.kind === "INDIA" ? "place.nominated" : "place.rajyaSabha"}>{seatList(p.rajyaSabha, false, p.name)}</Section>}
+      {p.kind === "AC" && <Section id="assembly" heading="place.assembly">{seatList(p.assembly, false, p.name, on)}</Section>}
+      {p.kind !== "INDIA" && p.kind !== "AC" && <Section id="lok-sabha" heading="place.lokSabha">{seatList(p.lokSabha, p.kind !== "PC", p.name, on)}</Section>}
+      {!seatOnly && <Section id="rajya-sabha" heading={p.kind === "INDIA" ? "place.nominated" : "place.rajyaSabha"}>{seatList(p.rajyaSabha, false, p.name)}</Section>}
     </article>
   );
 }

@@ -21,7 +21,7 @@ const choice = (p: Place): AskChoice => ({ label: p.kind === "PC" && p.parent ? 
 async function slots(phrase: string): Promise<MyRepsSlots | { choices: AskChoice[] } | null> {
   const rest = phrase.replace(/^(?:my|our|the) /, "");
   const kind = KIND.exec(rest)?.[1] ?? "";
-  // No Assembly seats on record until Story 10.2, so no place would help.
+  // No MLA is on record until the results come (Story 10.7), so no place would help.
   if (/mla|assembly/.test(kind)) return { mla: true };
   const where = /^ (?:in|for|from|of) (.+)$/.exec(rest.slice(kind.length))?.[1];
   if (!where) {

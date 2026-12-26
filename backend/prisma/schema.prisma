@@ -346,7 +346,7 @@ model Position {
   layer               PositionLayer
   tier                PositionTier
   historyFrom         Int? // year; null = history start not yet recorded (Story 8.12)
-  // Seat Positions (Story 8.3) only: 1 per Lok Sabha constituency; 1..n per State for Rajya Sabha (a slot, not a member identity).
+  // Seat Positions (Story 8.3) only: 1 per Lok Sabha or Assembly constituency; 1..n per State for Rajya Sabha (a slot, not a member identity).
   // Null for Offices. NULLs are distinct in Postgres, so Offices are not constrained.
   seatNo              Int?
   // Office catalogue key (Story 9.1, prisma/data/office-catalogue.json); null for seats.
@@ -388,14 +388,14 @@ enum JurisdictionKind {
 model Jurisdiction {
   id           String              @id @default(cuid())
   kind         JurisdictionKind
-  code         String              @unique // P7: IN, IN-RJ, PC-IN-RJ-<no>
+  code         String              @unique // P7: IN, IN-RJ, PC-IN-RJ-<no>, AC-IN-RJ-<no>
   name         String
   parentId     String?
   parent       Jurisdiction?       @relation("JurisdictionTree", fields: [parentId], references: [id], onDelete: Restrict)
   children     Jurisdiction[]      @relation("JurisdictionTree")
   validFrom    DateTime?
   validTo      DateTime? // closing sets validTo; nothing deletes a Jurisdiction
-  reservation  String? // PC only: GEN | SC | ST
+  reservation  String? // PC: GEN | SC | ST; AC: also BL | SANGHA
   aliases      JurisdictionAlias[]
   positions    Position[]
   stateUT      StateUT?

@@ -44,7 +44,7 @@ describe("ReportError on Fact blocks", () => {
         { id: "ls1", constituency: pc("Wayanad"), state: "held", holder: { tenureId: "t1", person: { id: "p1", name: "Asha Verma", slug: "p1-asha-verma" }, party: null, since: "2024-06-04", sinceApproximate: false, stale: false, provenance } },
         { id: "ls2", constituency: pc("Alathur"), state: "vacant", since: "2026-11-22", stale: false, provenance },
       ],
-      rajyaSabha: [{ id: "rs1", constituency: null, state: "unknown" }],
+      rajyaSabha: [{ id: "rs1", constituency: null, state: "unknown" }], assembly: [],
     };
     expect(blocks(renderToStaticMarkup(<PlaceTemplate place={place} />))).toEqual([
       ["Asha Verma", "Tenure.personId#t1 Tenure.partyName#t1 Tenure.startDate#t1"],

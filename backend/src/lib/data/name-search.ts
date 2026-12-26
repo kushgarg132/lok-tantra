@@ -9,7 +9,7 @@ import type { HitPage, PersonHit, PlaceHit } from "@/types/people-search";
 // dropped, lowercase, punctuation as spaces. Ranks: 0 exact, 1 prefix, 2 every word starts a word (any order),
 // 3 substring, 4 every word's consonant skeleton starts a skeleton word (spelling variants: Narender/Narendra,
 // Chowdhury/Chaudhary, Laxmi/Lakshmi). Ties go to the shorter name, then the name.
-// shortcut: each query scans the name tables (~10^4 rows today, a few ms); add pg_trgm GIN indexes when it grows.
+// shortcut: each query scans the name tables (~10^4 rows today, tens of ms); add pg_trgm GIN indexes when it grows.
 
 const MARKS = `[${String.fromCharCode(0x300)}-${String.fromCharCode(0x36f)}${String.fromCharCode(0x93c)}]`;
 // Dots and apostrophes join ("J.P." is "jp", "O'Brien" is "obrien"); other punctuation separates words.
@@ -44,10 +44,13 @@ async function rank(names: Prisma.Sql, q: string, hidden: string[], limit: numbe
   const skel = words.map(skeleton);
   const allWords = (col: "f" | "s", ws: string[]) =>
     Prisma.join(ws.map((w) => Prisma.sql`strpos(' ' || ${Prisma.raw(col)}, ${` ${w}`}) > 0`), " AND ");
-  // A skeleton of under 3 letters matches too much to be worth a guess.
-  const skelTier = skel.join("").length >= 3 ? Prisma.sql`WHEN ${allWords("s", skel)} THEN 4` : Prisma.empty;
+  // A skeleton of under 3 letters matches too much to be worth a guess. Its regexes are the slow part, so they run only
+  // for a name whose words start with the right letters: a skeleton keeps each word's first letter.
+  const initials = Prisma.join(skel.map((w) => Prisma.sql`strpos(' ' || translate(f, 'xqzw', 'kkjv'), ${` ${w[0]}`}) > 0`), " AND ");
+  const skelTier = skel.join("").length >= 3
+    ? Prisma.sql`WHEN CASE WHEN ${initials} THEN ${allWords("s", skel)} ELSE false END THEN 4` : Prisma.empty;
   return prisma.$queryRaw<Ranked[]>`
-    WITH n AS (SELECT id, name, ord, ${foldSql(Prisma.sql`name`)} AS f FROM (${names}) x WHERE NOT (id = ANY(${hidden}::text[]))),
+    WITH n AS MATERIALIZED (SELECT id, name, ord, ${foldSql(Prisma.sql`name`)} AS f FROM (${names}) x WHERE NOT (id = ANY(${hidden}::text[]))),
     r AS (
       SELECT id, name, ord, length(f) AS len,
         CASE WHEN f = ${fq} THEN 0
@@ -93,7 +96,7 @@ export async function lookupPlaces(q: string, limit: number, offset: number, now
   const hits = await rank(
     Prisma.sql`SELECT j.id, j.name, ${kind} AS ord FROM "Jurisdiction" j WHERE ${open}
       UNION ALL SELECT j.id, j.code, ${kind} FROM "Jurisdiction" j WHERE ${open}
-      UNION ALL SELECT j.id, a.name, ${kind} FROM "JurisdictionAlias" a JOIN "Jurisdiction" j ON j.id = a."jurisdictionId" WHERE ${open}`,
+      UNION ALL SELECT j.id, a.name, ${kind} FROM "JurisdictionAlias" a JOIN "Jurisdiction" j ON j.id = a."jurisdictionId" WHERE a.name <> j.name AND ${open}`,
     q, s.hidden("Jurisdiction"), limit, offset,
   );
   const rows = hits.length ? await prisma.jurisdiction.findMany({

@@ -24,7 +24,7 @@ export async function getJurisdictionChildren(code: string) {
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "en");
-const HOUSES = ["lok-sabha", "rajya-sabha"];
+const HOUSES = ["lok-sabha", "rajya-sabha", "state-legislative-assembly"];
 const RANK = { held: 0, vacant: 1, unknown: 2 } as const;
 const PROVENANCE_SOURCE = { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true } as const;
 
@@ -49,7 +49,7 @@ async function stateOffices(j: { id: string; code: string }, now: Date) {
 
 /**
  * A Jurisdiction with its children, a State's leadership (Story 9.12) and its Parliament seats (Story 8.15): a State's Lok Sabha seats (those of its PCs)
- * and its Rajya Sabha seats; a PC's own seat; India's nominated Rajya Sabha seats. Null when unknown or hidden.
+ * and its Rajya Sabha seats; a PC's or an Assembly Constituency's own seat; India's nominated Rajya Sabha seats. Null when unknown or hidden.
  * `now` may be a past date (?on=): holders, seats and Vacancies are those of that day. `clock` is the time freshness is
  * measured at, as in getOfficeView.
  */
@@ -106,12 +106,13 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
     };
   }).sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
 
-  const lokSabha: Seat[] = [], rajyaSabha: Seat[] = [];
+  const lokSabha: Seat[] = [], rajyaSabha: Seat[] = [], assembly: Seat[] = [];
   for (const p of seats) {
-    const lok = p.institution.slug === "lok-sabha";
+    const list = p.institution.slug === "lok-sabha" ? lokSabha : p.institution.slug === "rajya-sabha" ? rajyaSabha : assembly;
+    const local = list !== rajyaSabha; // the seat of one constituency
     // A hidden constituency takes its seat with it; a hidden field of it is null, as on its own page.
-    const pc = lok && p.jurisdiction ? withSuppression(s, "Jurisdiction", p.jurisdiction) : null;
-    if (lok && !pc) continue;
+    const pc = local && p.jurisdiction ? withSuppression(s, "Jurisdiction", p.jurisdiction) : null;
+    if (local && !pc) continue;
     const base = { id: p.id, constituency: pc ? { code: pc.code, name: pc.name, reservation: pc.reservation } : null };
     const t = active.get(p.id);
     const age = t && typeof t === "object" ? (t.endDate && t.endDate <= clock ? "fresh" : freshness(p.layer, p.tier, t.lastCheckedAt, clock)) : null;
@@ -125,7 +126,7 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
           provenance: buildProvenance(t.sourceId ? sources.get(t.sourceId) ?? null : null, t.sourceUpdatedAt, t.lastCheckedAt, t.sourceUrl),
         } }
       : vacant ? { ...base, state: "vacant", ...vacant } : { ...base, state: "unknown" };
-    (lok ? lokSabha : rajyaSabha).push(seat);
+    list.push(seat);
   }
   const holderName = (x: Seat) => (x.state === "held" ? x.holder.person.name : "");
   const byId = (a: Seat, b: Seat) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); // ties stay in one order between requests
@@ -137,7 +138,7 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
     code: j.code, name: j.name, kind: j.kind, reservation: j.reservation,
     parent: parent ? { code: parent.code, name: parent.name } : null,
     children: withSuppression(s, "Jurisdiction", j.children ?? []).map(({ code: c, name, kind }) => ({ code: c, name, kind })).sort(byName),
-    leadership, lokSabha, rajyaSabha,
+    leadership, lokSabha, rajyaSabha, assembly,
   };
 }
 

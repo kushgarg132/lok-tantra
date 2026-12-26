@@ -79,6 +79,16 @@ describe("getJurisdictionView", () => {
     expect([v.reservation, v.parent, v.lokSabha, v.rajyaSabha]).toEqual(["SC", { code: "IN-KL", name: "Kerala" }, [expect.objectContaining({ id: "ls-a", constituency: { code: "PC-IN-KL-pc10", name: "Alathur", reservation: "SC" }, state: "vacant", since: "2026-11-22" })], []]);
   });
 
+  it("an Assembly Constituency (Story 10.2): its own seat, unknown until an MLA is on record; hidden with its place", async () => {
+    const ac = { ...KL, id: "ac1", code: "AC-IN-KL-1", name: "Manjeshwar", kind: "AC", reservation: "GEN", children: [], parent: { id: "kl", code: "IN-KL", name: "Kerala" } };
+    db.jurisdiction.mockResolvedValue(ac);
+    db.positions.mockResolvedValue([seat("mla-1", "state-legislative-assembly", { id: "ac1", code: ac.code, name: ac.name, reservation: "GEN" }, [], "STATE")]);
+    const v = (await getJurisdictionView("AC-IN-KL-1", NOW))!;
+    expect([v.lokSabha, v.rajyaSabha, v.assembly]).toEqual([[], [], [{ id: "mla-1", constituency: { code: "AC-IN-KL-1", name: "Manjeshwar", reservation: "GEN" }, state: "unknown" }]]);
+    db.suppressions.mockResolvedValue([{ entityType: "Jurisdiction", entityId: "ac1", field: "*" }]);
+    expect(await getJurisdictionView("AC-IN-KL-1", NOW)).toBeNull();
+  });
+
   it("a hidden field of a PC is null on the State page too; ties keep one order", async () => {
     db.suppressions.mockResolvedValue([{ entityType: "Jurisdiction", entityId: "pc10", field: "reservation" }]);
     db.positions.mockResolvedValue([...SEATS, seat("rs-0", "rajya-sabha", { id: "kl" })].reverse());

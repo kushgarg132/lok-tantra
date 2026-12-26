@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { lokSabhaPcsFile, pcCode, rajyaSabhaFile, statesUtsFile } from "../eci";
+import { acCode, assemblyFile, lokSabhaPcsFile, pcCode, rajyaSabhaFile, statesUtsFile } from "../eci";
 
 // Counts below are literals from the official sources, not computed from the files:
 //  - 543 PCs: 412 general + 84 SC + 47 ST (ECI Delimitation Order 2008; J&K 5, Ladakh 1)
@@ -59,6 +59,23 @@ describe("ECI / Constitution source files", () => {
       const want = seedStates.find((x) => x.code === s.legacyCode)!.rs;
       expect(rs.find((r) => r.stateIso === s.isoCode)?.seats ?? 0, s.name).toBe(want);
     }
+  });
+
+  it("has 4,123 Assembly Constituencies, numbered 1..n in the 28 States and 3 UTs with a Legislature (Story 10.2)", () => {
+    const acs = assemblyFile.rows;
+    expect(acs).toHaveLength(4123);
+    const perState = Object.fromEntries(assemblyFile.states.map((s) => [s.stateIso.slice(3), acs.filter((a) => a.stateIso === s.stateIso).map((a) => a.number)]));
+    expect(Object.fromEntries(Object.entries(perState).map(([k, v]) => [k, v.length]))).toEqual({
+      AP: 175, AR: 60, AS: 126, BR: 243, CG: 90, DL: 70, GA: 40, GJ: 182, HR: 90, HP: 68, JK: 90, JH: 81, KA: 224, KL: 140, MP: 230, MH: 288,
+      MN: 60, ML: 60, MZ: 40, NL: 60, OD: 147, PY: 30, PB: 117, RJ: 200, SK: 32, TN: 234, TS: 119, TR: 60, UP: 403, UK: 70, WB: 294,
+    });
+    for (const [k, v] of Object.entries(perState)) expect(v, k).toEqual(v.map((_, i) => i + 1));
+    const count = (r: string) => acs.filter((a) => a.reservation === r).length;
+    expect([count("SC"), count("ST"), count("BL"), count("SANGHA")]).toEqual([614, 556, 12, 1]);
+    expect(acCode("IN-UP", 403)).toBe("AC-IN-UP-403");
+    for (const s of assemblyFile.states) expect(assemblyFile.sources[s.source], s.stateIso).toBeDefined();
+    // Names are names: nothing of the extent column, no broken words.
+    for (const a of acs) expect(a.name, acCode(a.stateIso, a.number)).toMatch(/^[A-Z][A-Za-z.]*(?:[ -]\(?[A-Z&a-z][A-Za-z.]*\)?|-\d)*$/);
   });
 
   it("records a source with a retrieval date for every file", () => {
