@@ -148,7 +148,7 @@ development_status:
   9-9-high-court-judges: review
   9-10-other-state-office-holders: backlog
   9-11-office-page: review
-  9-12-state-page-and-time-travel: backlog
+  9-12-state-page-and-time-travel: review
   epic-9-retrospective: optional
 
   epic-10: in-progress
@@ -190,7 +190,7 @@ development_status:
 
   epic-13: in-progress
   13-1-coverage-snapshots-and-page: review
-  13-2-monthly-accuracy-audit: backlog
+  13-2-monthly-accuracy-audit: review
   13-3-feed-health-alerts: review
   13-4-error-report-intake: done
   13-5-report-an-error-ui: review
