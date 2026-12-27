@@ -169,10 +169,10 @@ development_status:
   epic-11: in-progress
   11-1-district-import-and-linking: review
   11-2-district-to-constituency-mapping: review
-  11-3-district-audit-gate: backlog
+  11-3-district-audit-gate: review
   11-4-district-officers-engine-and-pilot-states: backlog
   11-5-district-officers-for-remaining-states: backlog
-  11-6-district-page: backlog
+  11-6-district-page: review
   epic-11-retrospective: optional
 
   epic-12: in-progress

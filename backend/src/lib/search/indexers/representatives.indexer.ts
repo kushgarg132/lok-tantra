@@ -4,6 +4,7 @@ import { IDX } from "../indices";
 import { embedTexts } from "../embeddings";
 import type { IndexedDocument } from "../types";
 import { prisma } from "@/lib/db";
+import { gatedPeople } from "@/lib/data/district-gate";
 import { LISTED } from "@/lib/data/representatives";
 import { CONTESTED } from "@/lib/data/affidavit";
 
@@ -26,7 +27,7 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
     // Story 8.5: hidden rows are not indexed.
     const s = await loadSuppressions(["Person", "PoliticalParty", "Institution", "CandidateRecord", "Jurisdiction"]);
     const people = withNested(s, "PoliticalParty", withSuppression(s, "Person", await prisma.person.findMany({
-      where: LISTED,
+      where: { AND: [LISTED, { id: { notIn: await gatedPeople() } }] },
       select: {
         id:          true,
         name:        true,

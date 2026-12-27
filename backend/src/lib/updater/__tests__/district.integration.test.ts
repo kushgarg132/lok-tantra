@@ -40,15 +40,20 @@ describe.skipIf(!url)("District imports against a real Postgres", () => {
     expect((await prisma.source.findUnique({ where: { name: "lgd" } })).lastFetchedAt).toBeInstanceOf(Date);
   });
 
-  it("no public reader returns a District or its Offices", async () => {
-    const [{ getJurisdictionView }, { getOfficeView, findOffice }, { lookupPlaces }, { getInstitutionBySlug }] = await Promise.all([
-      import("@/lib/data/jurisdiction"), import("@/lib/data/office"), import("@/lib/data/name-search"), import("@/lib/data/institutions")]);
+  it("a District has its page and search hit (Story 11.6); no list or graph has its Offices, and nobody is named (Story 11.3)", async () => {
+    // One after the other: vitest never settles when these modules, which share imports, are loaded at once.
+    const { getJurisdictionView } = await import("@/lib/data/jurisdiction");
+    const { getOfficeView, findOffice } = await import("@/lib/data/office");
+    const { lookupPlaces } = await import("@/lib/data/name-search");
+    const { getInstitutionBySlug } = await import("@/lib/data/institutions");
     const d = await place("LGD-9001");
-    expect(await getJurisdictionView("LGD-9001")).toBeNull();
-    expect((await getJurisdictionView("IN-RJ"))!.children.filter((c) => c.kind === "DISTRICT")).toEqual([]);
-    expect(await getOfficeView(d.positions[0].id)).toBeNull();
+    const page = (await getJurisdictionView("LGD-9001"))!;
+    expect(page.leadership.map((o) => [o.role, o.holders, o.vacancy])).toEqual([["collector", [], null], ["district-police", [], null], ["principal-judge", [], null]]);
+    expect(page).toMatchObject({ parent: { code: "IN-RJ" }, assembly: [], lokSabha: [], constituenciesProvenance: null });
+    expect((await getJurisdictionView("IN-RJ"))!.children.filter((c) => c.kind === "DISTRICT").map((c) => c.code)).toEqual(["LGD-9001", "LGD-9002"]);
+    expect(await getOfficeView(d.positions[0].id)).toMatchObject({ layer: "DISTRICT", current: [], past: [], vacancy: null });
     expect(await findOffice("District Magistrate Examplepur")).toEqual({ office: null, choices: [] });
-    expect((await lookupPlaces("Examplepur", 10, 0)).results).toEqual([]);
+    expect((await lookupPlaces("Examplepur", 10, 0)).results.map((p) => [p.code, p.kind])).toEqual([["LGD-9001", "DISTRICT"]]);
     expect((await getInstitutionBySlug("district-collector"))!.positions).toEqual([]);
 
     // The graph sync leaves a District term out.
@@ -96,6 +101,14 @@ describe.skipIf(!url)("District imports against a real Postgres", () => {
     const first = await run("AC-IN-RJ-1,9001\n");
     expect(first).toMatchObject({ status: "applied", counts: { applied: 1 } });
     expect(await districts()).toEqual(one);
+    // Story 11.6: the District's page lists the seat of that constituency.
+    const { getJurisdictionView } = await import("@/lib/data/jurisdiction");
+    const house = await prisma.institution.upsert({ where: { slug: "state-legislative-assembly" }, update: {}, create: { slug: "state-legislative-assembly", name: "Assembly", type: "body", branch: "legislative", level: "state", description: "x" } });
+    await prisma.position.create({ data: { title: "MLA, Example AC", institutionId: house.id, jurisdictionId: ac.id, layer: "STATE", tier: "A", seatNo: 1 } });
+    const page = (await getJurisdictionView("LGD-9001"))!;
+    expect(page.assembly.map((x) => [x.constituency!.code, x.state])).toEqual([["AC-IN-RJ-1", "unknown"]]);
+    expect(page.constituenciesProvenance).not.toBeNull();
+    expect((await getJurisdictionView("LGD-9003"))!.assembly).toEqual([]);
     const second = await run("AC-IN-RJ-1,9001\nAC-IN-RJ-1,LGD-9003\n");
     const id = async (runId: string) => (await prisma.changeProposal.findFirst({ where: { runId } })).id;
     if (second.status === "held") await review.approve(await id(second.runId), "t"); // one of one stored is over the update limit

@@ -1,10 +1,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-const db = vi.hoisted(() => ({ offices: vi.fn(), jurisdiction: vi.fn(), positions: vi.fn(), tenures: vi.fn(), sources: vi.fn(), suppressions: vi.fn(), candidates: vi.fn() }));
+const db = vi.hoisted(() => ({ offices: vi.fn(), jurisdiction: vi.fn(), positions: vi.fn(), tenures: vi.fn(), sources: vi.fn(), suppressions: vi.fn(), candidates: vi.fn(), links: vi.fn(), draws: vi.fn() }));
 vi.mock("@/lib/db", () => ({ prisma: {
   jurisdiction: { findUnique: db.jurisdiction }, position: { findMany: (a: { where: { seatNo?: unknown } }) => (a.where.seatNo ? db.positions(a) : db.offices(a)) }, tenure: { findMany: db.tenures },
   source: { findMany: db.sources }, suppression: { findMany: db.suppressions }, candidateRecord: { findMany: db.candidates },
+  districtConstituency: { findMany: db.links }, auditSample: { groupBy: db.draws },
 } }));
 
 import { SHARED_HIGH_COURT } from "@/lib/data/high-courts";
@@ -65,7 +66,7 @@ describe("getJurisdictionView", () => {
     await getJurisdictionView("IN-KL", NOW);
     const open = { AND: [{ OR: [{ validFrom: null }, { validFrom: { lte: NOW } }] }, { OR: [{ validTo: null }, { validTo: { gt: NOW } }] }] };
     expect(db.positions.mock.calls[0][0].where.jurisdiction).toEqual(open);
-    expect(db.jurisdiction.mock.calls[0][0].select.children.where).toEqual({ ...open, kind: { not: "DISTRICT" } });
+    expect(db.jurisdiction.mock.calls[0][0].select.children.where).toEqual(open);
     expect(db.positions.mock.calls[0][0].where.OR).toEqual([{ jurisdictionId: "kl" }, { institution: { slug: "lok-sabha" }, jurisdiction: { parentId: "kl" } }]);
     db.jurisdiction.mockResolvedValue({ ...KL, id: "pc2", code: "PC-IN-KL-2", kind: "PC", children: [] });
     await getJurisdictionView("PC-IN-KL-2", NOW);
@@ -212,6 +213,78 @@ describe("leadership (Story 9.12)", () => {
       expect(own + shared, code).toBe(1);
     }
     expect(Object.keys(SHARED_HIGH_COURT).every((c) => states.has(c))).toBe(true);
+  });
+});
+
+describe("a District (Story 11.6)", () => {
+  const D = { ...KL, id: "d", code: "LGD-9001", name: "Examplepur", kind: "DISTRICT", children: [], parent: { id: "kl", code: "IN-KL", name: "Kerala" } };
+  const daysAgo = (n: number) => new Date(+NOW - n * 86_400_000);
+  const term = (who: string, start: string, end: string | null, checked: Date) => ({ id: `t.${who}`, positionId: "", startDate: new Date(start), endDate: end && new Date(end), startDateApproximate: false, partyName: null,
+    source: src, sourceUpdatedAt: null, lastCheckedAt: checked, sourceUrl: null, person: { id: who, name: who }, portfolios: [] });
+  const office = (id: string, catalogueKey: string, tenures: object[], o = {}) => ({ id, title: id, layer: "DISTRICT", tier: "B", multiHolder: false, catalogueKey, vacancies: [],
+    tenures: tenures.map((t) => ({ ...t, positionId: id })), institution: { id: "inst", establishedOn: null, abolishedOn: null }, ...o });
+  const vacancy = (n: number) => ({ startsOn: new Date("2026-01-01"), sourceId: "s1", sourceUpdatedAt: null, lastCheckedAt: daysAgo(n), sourceUrl: null });
+  const cm = office("cm", "state.IN-KL.chief-minister", [term("Chief", "2021-05-20", null, daysAgo(1))], { layer: "STATE", tier: "A" });
+  const link = (id: string, n: number) => ({ constituencyId: id, lastCheckedAt: daysAgo(n), sourceUrl: "https://example.org/map", source: src });
+  const mla = (id: string, name: string) => seat(id, "state-legislative-assembly", { id: `j-${id}`, code: `AC-IN-KL-${id}`, name, reservation: "GEN" }, [], "STATE");
+  const passed = [{ jurisdictionId: "kl", drawnAt: NOW, verdict: "CORRECT", _count: { _all: 30 } }];
+  const names = (os: { role: string; holders: { person: { name: string }; stale: boolean }[] }[]) => os.map((o) => [o.role, o.holders.map((h) => [h.person.name, h.stale])]);
+  beforeEach(() => {
+    db.jurisdiction.mockResolvedValue(D); db.draws.mockResolvedValue(passed); db.links.mockResolvedValue([link("j-m1", 9), link("pc2", 2)]);
+    db.positions.mockResolvedValue([mla("m2", "Zeta"), mla("m1", "Alpha"), SEATS[0]]);
+    db.offices.mockResolvedValue([
+      cm, office("pj", "district.LGD-9001.principal-judge", [term("Expired", "2024-01-01", null, daysAgo(181))]),
+      office("sp", "district.LGD-9001.police-head", [term("Stale", "2024-01-01", null, daysAgo(61))]), office("dm", "district.LGD-9001.collector", [term("Fresh", "2024-01-01", null, daysAgo(60))]),
+    ]);
+  });
+
+  it("its officers in order, flagged after 60 days and gone after 180; its MLAs and MP by the mapping; the State government apart", async () => {
+    const v = (await getJurisdictionView("LGD-9001", NOW))!;
+    expect(v).toMatchObject({ kind: "DISTRICT", parent: { code: "IN-KL", name: "Kerala" }, rajyaSabha: [], candidates: null });
+    expect(names(v.leadership)).toEqual([["collector", [["Fresh", false]]], ["district-police", [["Stale", true]]], ["principal-judge", []]]);
+    expect(v.leadership[2].vacancy).toBeNull();
+    expect(names(v.government)).toEqual([["chief-minister", [["Chief", false]]]]);
+    expect(v.assembly.map((x) => x.constituency!.name)).toEqual(["Alpha", "Zeta"]);
+    expect(v.lokSabha.map((x) => [x.constituency!.name, x.state])).toEqual([["Wayanad", "held"]]);
+    expect(v.constituenciesProvenance).toMatchObject({ source: { url: "https://example.org/map" }, lastChecked: daysAgo(9).toISOString() });
+    expect(db.links.mock.calls[0][0]).toMatchObject({ where: { districtId: "d" }, orderBy: { lastCheckedAt: "asc" } });
+    expect(db.positions.mock.calls[0][0].where.OR).toEqual([{ jurisdictionId: "d" }, { jurisdictionId: { in: ["j-m1", "pc2"] } }]);
+  });
+
+  it("before the State's sample passes: Offices without holders or a Vacancy; the rest of the page stays", async () => {
+    db.offices.mockResolvedValue([cm, office("dm", "district.LGD-9001.collector", [term("Fresh", "2024-01-01", null, NOW)]), office("sp", "district.LGD-9001.police-head", [], { vacancies: [vacancy(1)] })]);
+    for (const draws of [[], [{ ...passed[0], jurisdictionId: "other" }], [{ ...passed[0], verdict: null }]]) {
+      db.draws.mockResolvedValue(draws);
+      const v = (await getJurisdictionView("LGD-9001", NOW))!;
+      expect(v.leadership.map((o) => [o.role, o.holders, o.vacancy])).toEqual([["collector", [], null], ["district-police", [], null]]);
+      expect([names(v.government)[0][0], v.assembly.length, v.lokSabha.length]).toEqual(["chief-minister", 2, 1]);
+    }
+    db.draws.mockResolvedValue(passed);
+    expect((await getJurisdictionView("LGD-9001", NOW))!.leadership[1].vacancy).toMatchObject({ since: "2026-01-01", stale: false });
+  });
+
+  it("a Vacancy nobody confirmed for 180 days is not shown", async () => {
+    db.offices.mockResolvedValue([office("a", "district.LGD-9001.collector", [], { vacancies: [vacancy(180)] }), office("b", "district.LGD-9001.police-head", [], { vacancies: [vacancy(181)] })]);
+    expect((await getJurisdictionView("LGD-9001", NOW))!.leadership.map((o) => o.vacancy?.stale ?? null)).toEqual([true, null]);
+  });
+
+  it("?on=: who was in office that day, however long ago an ended term was checked; both ends of a handover day", async () => {
+    db.offices.mockResolvedValue([office("dm", "district.LGD-9001.collector", [term("New", "2025-04-12", null, NOW), term("Old", "2020-01-01", "2025-04-12", new Date("2025-05-01"))])]);
+    const on = async (d: string) => names((await getJurisdictionView("LGD-9001", new Date(d), NOW))!.leadership)[0][1];
+    expect(await on("2025-04-12")).toEqual([["New", false]]);
+    expect(await on("2025-04-11")).toEqual([["Old", false]]);
+    expect(await on("2019-01-01")).toEqual([]);
+  });
+
+  it("hides: a hidden State shows no government, a hidden constituency no seat, a hidden officer nobody; a hidden District is not found", async () => {
+    db.suppressions.mockResolvedValue([["Jurisdiction", "kl"], ["Jurisdiction", "j-m1"], ["Person", "Fresh"]].map(([entityType, entityId]) => ({ entityType, entityId, field: "*" })));
+    const v = (await getJurisdictionView("LGD-9001", NOW))!;
+    expect(v.parent).toBeNull();
+    expect(db.offices.mock.calls[0][0].where.OR[1]).toEqual({ catalogueKey: { in: [] } });
+    expect(v.assembly.map((x) => x.id)).toEqual(["m2"]);
+    expect([v.leadership[0].holders, v.leadership[0].vacancy]).toEqual([[], null]);
+    db.suppressions.mockResolvedValue([{ entityType: "Jurisdiction", entityId: "d", field: "*" }]);
+    expect(await getJurisdictionView("LGD-9001", NOW)).toBeNull();
   });
 });
 

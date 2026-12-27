@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 // cache. One Person with an affidavit is stored; the marks below must not be in any answer to anyone else.
 const db = vi.hoisted(() => ({ person: vi.fn(), people: vi.fn(), records: vi.fn(), searchPeople: vi.fn(), findBySlug: vi.fn() }));
 vi.mock("@/lib/db", () => {
-  const empty = { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 0 };
+  const empty = { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 0, groupBy: async () => [] };
   const models: Record<string, object> = { person: { ...empty, findUnique: db.person, findMany: db.people }, candidateRecord: { ...empty, findMany: db.records } };
   return { prisma: new Proxy({}, { get: (_, k: string) => models[k] ?? empty }) };
 });
@@ -35,7 +35,8 @@ let app: FastifyInstance;
 beforeAll(async () => { app = await testApp(); });
 afterAll(async () => { await app.close(); });
 beforeEach(() => {
-  db.person.mockResolvedValue(PERSON); db.people.mockResolvedValue([PERSON]); db.records.mockResolvedValue([candidacy]);
+  db.person.mockResolvedValue(PERSON); db.people.mockImplementation(async (q) => (q.where?.tenures?.every ? [] : [PERSON])); // nobody known only by a closed District term
+  db.records.mockResolvedValue([candidacy]);
   db.searchPeople.mockResolvedValue({ results: [{ id: "p1", slug: "p1-asha-verma", name: "Asha Verma", matched: null, designation: null, state: null }] });
   db.findBySlug.mockResolvedValue({ key: "k", question: "q", asOf: "2026-12-20", entityRefs: [], builtAt: at,
     card: { slug: "fact-x", block: { type: "table", rows: [{ assets: { total: ASSETS, year: 2025, sourceUrl: FILING } }] } } });

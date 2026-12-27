@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-const db = vi.hoisted(() => ({ position: vi.fn(), tenures: vi.fn(), source: vi.fn(), suppressions: vi.fn() }));
+const db = vi.hoisted(() => ({ position: vi.fn(), tenures: vi.fn(), source: vi.fn(), suppressions: vi.fn(), draws: vi.fn() }));
 vi.mock("@/lib/db", () => ({ prisma: {
-  position: { findUnique: db.position }, tenure: { findMany: db.tenures }, source: { findUnique: db.source }, suppression: { findMany: db.suppressions },
+  position: { findUnique: db.position }, tenure: { findMany: db.tenures }, source: { findUnique: db.source }, suppression: { findMany: db.suppressions }, auditSample: { groupBy: db.draws },
 } }));
 
 import { getOfficeView, officeHolders, PAST_LIMIT } from "@/lib/data/office";
@@ -95,11 +95,32 @@ describe("getOfficeView", () => {
   it("flags a holder not confirmed in time; drops a District officer past 180 days", async () => {
     rows([ten("t", "p", "2020-01-01", null, { lastCheckedAt: new Date("2026-11-01") })]);
     expect((await view()).current[0].stale).toBe(true);
-    // Read directly: District Offices have no page before Stories 11.3 and 11.6.
     const district = { layer: "DISTRICT", tier: "B" } as const, s = suppressionsOf([]);
     expect(officeHolders(s, [ten("t", "p", "2020-01-01", null, { lastCheckedAt: new Date("2026-01-01") })] as never, district, NOW, true)).toEqual([]);
     expect(officeHolders(s, [ten("o", "q", "2015-01-01", "2019-12-31", { lastCheckedAt: null })] as never, district, NOW, false).map((h) => [h.tenureId, h.stale])).toEqual([["o", false]]);
-    expect(await view(district)).toBeNull();
+  });
+
+  it("a District Office (Story 11.3) names nobody and no Vacancy until its State's sample passes; it goes with a hidden District", async () => {
+    const vacancy = { id: "v", startsOn: new Date("2026-12-01"), sourceId: "s1", sourceUpdatedAt: null, lastCheckedAt: new Date("2026-12-19"), sourceUrl: null };
+    const o = { layer: "DISTRICT", tier: "B", jurisdiction: { id: "d", code: "LGD-1", name: "Examplepur", parentId: "state" }, vacancies: [vacancy] };
+    const verdicts = (correct: number, other: object[] = []) => db.draws.mockResolvedValue([{ jurisdictionId: "state", drawnAt: NOW, verdict: "CORRECT", _count: { _all: correct } }, ...other]);
+    const rest = (verdict: string | null, n: number, drawnAt = NOW) => ({ jurisdictionId: "state", drawnAt, verdict, _count: { _all: n } });
+    for (const [correct, other] of [[0, []], [26, [rest("WRONG", 4)]], [26, [rest("UNVERIFIED", 4)]], [29, [rest(null, 1)]]] as [number, object[]][]) {
+      verdicts(correct, other);
+      expect(await view(o)).toMatchObject({ title: "President of India", jurisdiction: { code: "LGD-1", name: "Examplepur" }, current: [], past: [], vacancy: null });
+    }
+    expect(db.tenures).not.toHaveBeenCalled();
+    verdicts(27, [rest("WRONG", 2), rest("UNVERIFIED", 1)]);
+    const shown = await view(o);
+    expect([shown.current.length, shown.past.length]).toEqual([1, 1]);
+    expect(shown.jurisdiction).toEqual({ code: "LGD-1", name: "Examplepur" }); // no internal id
+    rows([]);
+    expect((await view(o)).vacancy).toMatchObject({ since: "2026-12-01" });
+    // A new sample decides nothing until it is checked; the last finished one stands.
+    db.draws.mockResolvedValue([rest(null, 30, new Date("2027-01-01")), rest("CORRECT", 30)]);
+    expect((await view(o)).vacancy).not.toBeNull();
+    db.suppressions.mockResolvedValue([{ entityType: "Jurisdiction", entityId: "d", field: "*" }]);
+    expect(await view(o)).toBeNull();
   });
 
   it("drops hidden Tenures and hidden holders; hidden Office, Institution or seat constituency is not found", async () => {

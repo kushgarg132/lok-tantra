@@ -13,7 +13,7 @@ const held: Seat = { id: "a", constituency: pc(4, "Wayanad"), state: "held", hol
 const vacant: Seat = { id: "b", constituency: pc(9, "Alathur", "SC"), state: "vacant", since: "2026-11-22", stale: false, provenance };
 const unknown: Seat = { id: "c", constituency: pc(2, "Kannur"), state: "unknown" };
 const rs: Seat = { id: "r", constituency: null, state: "held", holder: { ...(held as Extract<Seat, { state: "held" }>).holder, person: { id: "p2", name: "Bina Rao", slug: "p2-bina-rao" }, stale: false } };
-const state: JurisdictionView = { code: "IN-KL", name: "Kerala", kind: "STATE", reservation: null, parent: { code: "IN", name: "India" }, children: [], leadership: [], lokSabha: [vacant, held, unknown], rajyaSabha: [rs], assembly: [], candidates: null };
+const state: JurisdictionView = { code: "IN-KL", name: "Kerala", kind: "STATE", reservation: null, parent: { code: "IN", name: "India" }, children: [], leadership: [], government: [], constituenciesProvenance: null, lokSabha: [vacant, held, unknown], rajyaSabha: [rs], assembly: [], candidates: null };
 const headings = (html: string) => Array.from(html.matchAll(/<h2[^>]*>([^<]+)/g)).map((m) => m[1]);
 
 describe("PlaceTemplate", () => {
@@ -80,6 +80,31 @@ describe("PlaceTemplate", () => {
     expect(past).toContain('href="/place/PC-IN-KL-4?on=2019-06-01"');
     expect(past).toContain('href="/place/IN?on=2019-06-01"');
     expect(renderToStaticMarkup(<PlaceTemplate place={state} badDate />)).toMatch(/role="alert"[^>]*>That date is in the future or does not exist/);
+  });
+
+  it("a District (Story 11.6): officers with the beta label, its MLAs and MPs with their constituencies, the State government; no tables, no Rajya Sabha", () => {
+    const h = (id: string, name: string, o = {}) => ({ tenureId: id, person: { id, name, slug: `${id}-x` }, party: null, startDate: "2025-04-12", startDateApproximate: false, endDate: null, portfolios: [], stale: false, provenance, ...o });
+    const mla: Seat = { ...held, id: "m", constituency: { code: "AC-IN-KL-7", name: "Vidhanpur", reservation: "ST" } } as Seat;
+    const district: JurisdictionView = { ...state, code: "LGD-9001", name: "Examplepur", kind: "DISTRICT", parent: { code: "IN-KL", name: "Kerala" }, lokSabha: [held, vacant], rajyaSabha: [], assembly: [mla], constituenciesProvenance: provenance,
+      leadership: [
+        { id: "o1", title: "District Magistrate / Collector, Examplepur (Kerala)", role: "collector", holders: [h("p1", "Asha Rao", { stale: true })], vacancy: null },
+        { id: "o2", title: "Superintendent / Commissioner of Police, Examplepur (Kerala)", role: "district-police", holders: [], vacancy: null },
+      ],
+      government: [{ id: "o3", title: "Chief Minister of Kerala", role: "chief-minister", holders: [h("p3", "Dev Nair")], vacancy: null }] };
+    const html = renderToStaticMarkup(<PlaceTemplate place={district} on="2026-06-01" />);
+    expect(headings(html)).toEqual(["District officers", "Legislative Assembly", "Lok Sabha", "State government"]);
+    expect(html).toMatch(/href="\/place\/IN-KL\?on=2026-06-01"[^>]*>Kerala<\/a> · District/);
+    expect(html.match(/>beta</g)).toHaveLength(2); // the two District Offices, not the Chief Minister
+    expect(html).toMatch(/Asha Rao<\/a><[^>]*>may be outdated/);
+    expect(html).toMatch(/Commissioner of Police, Examplepur \(Kerala\)<\/a><[^>]*>beta<\/[^>]*><\/h3><p[^>]*>not available</);
+    expect(html).toContain('href="/place/AC-IN-KL-7?on=2026-06-01"');
+    expect(html).toContain("Constituencies that cover all or part of this District.");
+    expect(html).toContain("Ministers and other offices of Kerala");
+    const empty = renderToStaticMarkup(<PlaceTemplate place={{ ...district, assembly: [], lokSabha: [], constituenciesProvenance: null }} />);
+    expect(empty).not.toMatch(/No seats|\/groups\/|Constituencies that/); // no mapping on record is not "no seats"
+    const st = renderToStaticMarkup(<PlaceTemplate place={{ ...state, children: [{ code: "LGD-9001", name: "Examplepur", kind: "DISTRICT" }, { code: "PC-IN-KL-4", name: "Wayanad", kind: "PC" }] }} />);
+    expect(headings(st)).toEqual(["Lok Sabha", "Rajya Sabha", "Districts"]);
+    expect(st).toContain('href="/place/LGD-9001"');
   });
 
   it("one layout for every party", () => {

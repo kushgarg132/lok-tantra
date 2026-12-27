@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { NOT_DISTRICT_OFFICE } from "@/lib/data/district-gate";
+import { districtGate, NOT_DISTRICT_OFFICE } from "@/lib/data/district-gate";
 import { foldName } from "@/lib/data/name-search";
 import { personSlug } from "@/lib/data/person";
 import { parseStatements } from "@/lib/data/power-statements";
@@ -87,7 +87,7 @@ export async function getOfficeView(id: string, now = new Date(), clock = now): 
       id: true, title: true, layer: true, tier: true, seatNo: true, historyFrom: true, multiHolder: true,
       constitutionalBasis: true, powerStatements: true, appointedBy: true, removableBy: true,
       institution: { select: { id: true, slug: true, name: true, constitutionalBasis: true, powerStatements: true } },
-      jurisdiction: { select: { id: true, code: true, name: true } },
+      jurisdiction: { select: { id: true, code: true, name: true, parentId: true } },
       vacancies: {
         where: { startsOn: { lte: now }, OR: [{ endsOn: null }, { endsOn: { gt: now } }] }, orderBy: { startsOn: "desc" }, take: 1,
         select: { id: true, startsOn: true, sourceId: true, sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true },
@@ -95,14 +95,15 @@ export async function getOfficeView(id: string, now = new Date(), clock = now): 
     },
   }));
   if (!position || position.title == null || position.layer == null || position.tier == null) return null;
-  if (position.layer === "DISTRICT") return null; // not public yet, see district-gate.ts
   const inst = withSuppression(s, "Institution", position.institution);
   if (!inst || inst.name == null) return null;
   const place = position.jurisdiction ? withSuppression(s, "Jurisdiction", position.jurisdiction) : null;
-  if (position.seatNo != null && !place) return null; // as on the place page: a hidden constituency takes its seat with it
+  // As on the place page: a hidden constituency takes its seat with it, and a hidden District its Offices.
+  if ((position.seatNo != null || position.layer === "DISTRICT") && !place) return null;
+  const gated = (await districtGate([position]))(position); // Story 11.3: "not available" until the State's sample passes
 
   const order = [{ startDate: "desc" as const }, { id: "asc" as const }];
-  const [currentRows, pastRows] = await Promise.all([
+  const [currentRows, pastRows] = gated ? [[], []] : await Promise.all([
     prisma.tenure.findMany({
       where: { positionId: position.id, startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gt: now } }] },
       orderBy: order,
@@ -116,7 +117,8 @@ export async function getOfficeView(id: string, now = new Date(), clock = now): 
   const layer = position.layer, tier = position.tier;
   const current = officeHolders(s, currentRows, { layer, tier }, clock, true);
 
-  const open = current.length ? undefined : (position.vacancies ?? [])[0];
+  const last = current.length || gated ? undefined : (position.vacancies ?? [])[0];
+  const open = last && freshness(layer, tier, last.lastCheckedAt, clock) !== "hidden" ? last : undefined; // an expired District check shows nothing
   const vacancySource = open?.sourceId
     ? await prisma.source.findUnique({ where: { id: open.sourceId }, select: SOURCE }) : null;
 

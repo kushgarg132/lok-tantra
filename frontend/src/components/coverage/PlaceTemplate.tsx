@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { copy } from "@shared/copy";
-import type { JurisdictionView, Seat } from "@/types/views/jurisdiction";
+import type { JurisdictionView, PlaceOffice, Seat } from "@/types/views/jurisdiction";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { focusRing, labelCaps } from "@/components/ui/focus";
 import { SCRUB_START } from "@/components/power-explorer/scrub-model";
 import { t, type MessageKey } from "@/lib/i18n";
 import { todayInIndia } from "@shared/dates";
-import { StaleFlag } from "./badges";
+import { BetaBadge, StaleFlag } from "./badges";
 import { CandidateTable } from "./elections";
 import { formatDate } from "./format";
 import { OfficeHolders } from "./OfficeTemplate";
@@ -75,6 +75,18 @@ function Section({ id, heading, children }: { id: string; heading: MessageKey; c
 const seatList = (seats: Seat[], place: boolean, placeName: string, on?: string) =>
   seats.length ? <ul className="m-0 list-none p-0">{seats.map((s) => <SeatRow key={s.id} seat={s} place={place} placeName={placeName} on={on} />)}</ul> : <p className="m-0 text-ink-muted">{t("place.noSeats")}</p>;
 
+/** Offices of a State or a District, each with its holders, a Vacancy or "not available". */
+const officeList = (offices: PlaceOffice[], district = false) => (
+  <ul className="m-0 list-none p-0">
+    {offices.map((o) => (
+      <li key={o.id} className={item}>
+        <h3 className="m-0 mb-1 flex flex-wrap items-center gap-2 text-sm font-normal text-ink-muted"><Link href={`/o/${o.id}`} className={link}>{o.title}</Link>{district && <BetaBadge layer="DISTRICT" />}</h3>
+        <OfficeHolders holders={o.holders} vacancy={o.vacancy} />
+      </li>
+    ))}
+  </ul>
+);
+
 const INDIA_GROUPS = [
   ["council", "IN", "group.council"], ["mps", "lok-sabha", "group.lokSabha"], ["mps", "rajya-sabha", "group.rajyaSabha"],
   ["offices", "chief-minister", "group.chiefMinisters"], ["offices", "governor", "group.governors"],
@@ -96,18 +108,21 @@ function DatePicker({ code, on, badDate }: { code: string; on?: string; badDate?
 
 /**
  * A State's leadership (Story 9.12) and a Jurisdiction's Members of Parliament (Story 8.15), today or on the past date
- * `on`: the same layout for every State and party (CV-NFR-1).
+ * `on`: the same layout for every State and party (CV-NFR-1). A District (Story 11.6): its officers, MLAs, MPs and State government.
  */
 export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionView; on?: string; badDate?: boolean }) {
   const seatOnly = p.kind === "PC" || p.kind === "AC"; // a constituency has one seat and no tables
+  const isDistrict = p.kind === "DISTRICT", districts = p.kind === "STATE" ? p.children.filter((c) => c.kind === "DISTRICT") : [];
+  // Its constituencies come from a file (Story 11.2): none listed means none on record, not that there are none.
+  const districtSeats = (seats: Seat[]) => (seats.length ? seatList(seats, true, p.name, on) : <p className="m-0 text-ink-muted">{copy.notAvailable}</p>);
   return (
     <article className="mx-auto max-w-3xl px-4 py-8 font-body text-ink md:py-12">
-      {p.parent && <p className="m-0 text-sm text-ink-muted"><Link href={placeHref(p.parent.code, on)} className={link}>{p.parent.name}</Link></p>}
+      {p.parent && <p className="m-0 text-sm text-ink-muted"><Link href={placeHref(p.parent.code, on)} className={link}>{p.parent.name}</Link>{isDistrict && ` · ${t("search.kind.DISTRICT")}`}</p>}
       <h1 className="m-0 font-display text-3xl font-semibold md:text-4xl">{p.name}</h1>
       {reserved(p.reservation) && <p className="m-0 mt-1">{reserved(p.reservation)}</p>}
       <DatePicker key={on ?? "today"} code={p.code} on={on} badDate={badDate} />
       {/* The tables show today only (Story 12.8). */}
-      {!on && !seatOnly && (
+      {!on && !seatOnly && !isDistrict && (
         <p className="m-0 mt-4 flex flex-wrap gap-x-4 gap-y-2">
           {t("group.asTable")}
           {(p.kind === "INDIA" ? INDIA_GROUPS : [...(p.leadership.some((o) => o.role === "chief-minister") ? [["council", p.code, "group.council"] as const] : []), ["mps", p.code, "group.mps"] as const])
@@ -115,16 +130,22 @@ export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionVi
         </p>
       )}
       {p.leadership.length > 0 && (
-        <Section id="leadership" heading="place.leadership">
-          <ul className="m-0 list-none p-0">
-            {p.leadership.map((o) => (
-              <li key={o.id} className={item}>
-                <h3 className="m-0 mb-1 text-sm font-normal text-ink-muted"><Link href={`/o/${o.id}`} className={link}>{o.title}</Link></h3>
-                <OfficeHolders holders={o.holders} vacancy={o.vacancy} />
-              </li>
-            ))}
-          </ul>
-        </Section>
+        <Section id="leadership" heading={isDistrict ? "place.districtOfficers" : "place.leadership"}>{officeList(p.leadership, isDistrict)}</Section>
+      )}
+      {isDistrict && (
+        <>
+          <Section id="assembly" heading="place.assembly">{districtSeats(p.assembly)}</Section>
+          <Section id="lok-sabha" heading="place.lokSabha">{districtSeats(p.lokSabha)}</Section>
+          {p.constituenciesProvenance && (
+            <div className="mt-4 text-sm"><p className="m-0">{t("place.constituencies")}</p><ProvenanceLine provenance={p.constituenciesProvenance} /></div>
+          )}
+          {p.parent && (
+            <Section id="government" heading="place.government">
+              {officeList(p.government)}
+              <p className="m-0 mt-3"><Link href={placeHref(p.parent.code, on)} className={link}>{t("place.wholeGovernment", { name: p.parent.name })}</Link></p>
+            </Section>
+          )}
+        </>
       )}
       {p.kind === "INDIA" && (
         <Section id="states" heading="place.states">
@@ -139,8 +160,15 @@ export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionVi
           {p.candidates ? <CandidateTable list={p.candidates} /> : <p className="m-0 text-ink-muted">{t("place.candidates.none")}</p>}
         </Section>
       )}
-      {p.kind !== "INDIA" && p.kind !== "AC" && <Section id="lok-sabha" heading="place.lokSabha">{seatList(p.lokSabha, p.kind !== "PC", p.name, on)}</Section>}
-      {!seatOnly && <Section id="rajya-sabha" heading={p.kind === "INDIA" ? "place.nominated" : "place.rajyaSabha"}>{seatList(p.rajyaSabha, false, p.name)}</Section>}
+      {p.kind !== "INDIA" && p.kind !== "AC" && !isDistrict && <Section id="lok-sabha" heading="place.lokSabha">{seatList(p.lokSabha, p.kind !== "PC", p.name, on)}</Section>}
+      {!seatOnly && !isDistrict && <Section id="rajya-sabha" heading={p.kind === "INDIA" ? "place.nominated" : "place.rajyaSabha"}>{seatList(p.rajyaSabha, false, p.name)}</Section>}
+      {districts.length > 0 && (
+        <Section id="districts" heading="place.districts">
+          <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
+            {districts.map((c) => <li key={c.code}><Link href={placeHref(c.code, on)} className={link}>{c.name}</Link></li>)}
+          </ul>
+        </Section>
+      )}
     </article>
   );
 }

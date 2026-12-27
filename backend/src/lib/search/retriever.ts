@@ -2,6 +2,7 @@ import { getESClient } from "./client";
 import { embedText } from "./embeddings";
 import { IDX } from "./indices";
 import { detectIntent, retrieveRelevantChunks } from "@/lib/rag/knowledge";
+import { gatedPeople } from "@/lib/data/district-gate";
 import { loadSuppressions, type FactEntity } from "@/lib/data/suppression";
 import type {
   SearchOptions, SearchResponse, SearchHit, SearchDomain, IndexedDocument,
@@ -166,7 +167,9 @@ export const HIT_ENTITY: [string, FactEntity][] = [
 
 export async function visibleHits(hits: SearchHit[]): Promise<SearchHit[]> {
   const s = await loadSuppressions(HIT_ENTITY.map(([, e]) => e));
+  const gated = new Set((hits.some((h) => h.id.startsWith("person-")) ? await gatedPeople() : []).map((id) => `person-${id}`)); // Story 11.3
   return hits.filter((h) => {
+    if (gated.has(h.id)) return false;
     const m = HIT_ENTITY.find(([prefix]) => h.id.startsWith(prefix));
     return !m || !s.has(m[1], h.id.slice(m[0].length));
   });

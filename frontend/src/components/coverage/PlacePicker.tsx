@@ -13,27 +13,29 @@ import { cn } from "@/lib/utils";
 type Place = { code: string; name: string };
 const select = `min-h-11 w-full rounded-card border border-line bg-surface px-3 font-body text-base text-ink ${motionColors} ${focusRing}`;
 
+const NONE: { districts: Place[]; pcs: Place[]; acs: Place[] } = { districts: [], pcs: [], acs: [] };
+
 /** "Kalol (no. 38)": two seats of one State can share a name (Story 10.2). */
 const seatName = (a: Place) => t("me.assemblySeat", { name: a.name, no: a.code.slice(a.code.lastIndexOf("-") + 1) });
 
-/** UX-DR32: State, then Lok Sabha or Assembly constituency (Districts come with Story 11.6; the PIN helper is PinHelper). */
+/** UX-DR32: State, then District (Story 11.6, once the State has any on record), Lok Sabha or Assembly constituency (the PIN helper is PinHelper). */
 export function PlacePicker({ states }: { states: Place[] }) {
   const router = useRouter();
   const ids = { state: useId(), status: useId() };
   const [state, setState] = useState("");
-  const [seats, setSeats] = useState<{ pcs: Place[]; acs: Place[] }>({ pcs: [], acs: [] });
+  const [seats, setSeats] = useState(NONE);
   const [status, setStatus] = useState<"idle" | "loading" | "loaded" | "error" | "gone">("idle");
   const latest = useRef("");
 
   async function pickState(code: string) {
     latest.current = code;
-    setState(code); setSeats({ pcs: [], acs: [] });
+    setState(code); setSeats(NONE);
     if (!code) return setStatus("idle");
     setStatus("loading");
     try {
       const view = await apiFetch<JurisdictionView>(`/api/views/jurisdiction/${code}`);
       if (latest.current !== code) return; // a later choice won
-      setSeats({ pcs: view.children.filter((c) => c.kind === "PC"), acs: view.children.filter((c) => c.kind === "AC").map((c) => ({ ...c, name: seatName(c) })) });
+      setSeats({ districts: view.children.filter((c) => c.kind === "DISTRICT"), pcs: view.children.filter((c) => c.kind === "PC"), acs: view.children.filter((c) => c.kind === "AC").map((c) => ({ ...c, name: seatName(c) })) });
       setStatus("loaded");
     } catch (err) {
       if (latest.current === code) setStatus(err instanceof ApiError && err.status === 404 ? "gone" : "error");
@@ -52,12 +54,13 @@ export function PlacePicker({ states }: { states: Place[] }) {
         </select>
         {/* Announces loading, the counts, an empty State or a failure; a failed load can be retried. */}
         <p id={ids.status} role="status" aria-live="polite" className="m-0 text-sm">
-          {status === "loading" ? t("me.loading") : status === "loaded" ? (seats.pcs.length || seats.acs.length ? t("me.loaded", { pc: seats.pcs.length, ac: seats.acs.length }) : t("me.none"))
+          {status === "loading" ? t("me.loading") : status === "loaded" ? (seats.pcs.length || seats.acs.length ? t(seats.districts.length ? "me.loadedDistricts" : "me.loaded", { d: seats.districts.length, pc: seats.pcs.length, ac: seats.acs.length }) : t("me.none"))
             : status === "gone" ? t("me.stateGone") : status === "error" ? t("me.loadFailed") : ""}
         </p>
         {status === "error" && <Button onClick={() => pickState(state)} className="self-start">{t("me.retry")}</Button>}
       </div>
       {/* key: another State starts both choices again. */}
+      {seats.districts.length > 0 && <SeatChoice key={`d-${state}`} label={t("me.district")} action={t("me.showDistrict")} seats={seats.districts} loading={false} onOpen={open} />}
       <SeatChoice key={`pc-${state}`} label={t("me.constituency")} action={t("me.show")} seats={seats.pcs} loading={status === "loading"} onOpen={open} />
       <SeatChoice key={`ac-${state}`} label={t("me.assembly")} action={t("me.showMla")} seats={seats.acs} loading={status === "loading"} onOpen={open} />
       {chosen && <p className="m-0"><Link href={`/place/${chosen.code}`} className={`underline ${focusRing}`}>{t("me.wholeState", { name: chosen.name })}</Link></p>}

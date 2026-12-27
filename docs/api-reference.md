@@ -449,10 +449,17 @@ Public Coverage (Story 13.1): the latest daily snapshot of the report above, for
 
 ### `GET /api/admin/audit-samples` · `PATCH /api/admin/audit-samples/:id`
 
-Monthly accuracy audit (Story 13.2). ADMIN only; the screen is `/admin/audit-samples`.
+Monthly accuracy audit (Story 13.2) and District Audit Gate (Story 11.3). ADMIN only; the screen is `/admin/audit-samples`.
 
-- `GET` query: `limit` (1-100, default 30), `offset`. Newest month first, then by Layer: `{ data, total, open, limit, offset }` (`open`: samples without a verdict). A row is `{ id, month, layer, tier, verdict, checkedAt, claim }`; `claim` holds what was shown at the draw plus `secondSourceUrl` and `note`, and is null when the holder, term or Office was hidden or deleted since.
+- `GET` query: `limit` (1-100, default 30), `offset`, and `state` (`IN-RJ`) for the District samples of that State, newest first; without it only the monthly draws, newest month first, then by Layer: `{ data, total, open, limit, offset }` (`open`: samples without a verdict). A row is `{ id, month, drawnAt, layer, tier, verdict, checkedAt, claim }`; `claim` holds what was shown at the draw plus `secondSourceUrl` and `note`, and is null when the holder, term or Office was hidden or deleted since.
 - `PATCH` body `{ verdict, secondSourceUrl?, note? }`, JSON content type (else 415). `verdict` is `CORRECT`, `WRONG` or `UNVERIFIED`; the link (http(s)) is required for the first two. Returns the row. 404 for an unknown sample, 409 when its claim is hidden and the verdict is not `UNVERIFIED`. Writes one `AuditLog` row without the link or note.
+
+### `GET /api/admin/audit-samples/districts` · `POST /api/admin/audit-samples/districts`
+
+District Audit Gate (Story 11.3). ADMIN only.
+
+- `GET`: `{ data }`, one row per State with District holders or a sample: `{ state, holders, open, result }`. `open` is the sample still being checked; `result` is the newest sample with every verdict in: counts, the Wilson 95% interval of correct ÷ total, and `passed` (at least 90% correct; "could not verify" is not correct). District holders of the State are public while `passed` is true.
+- `POST` body `{ state: "IN-RJ" }`, JSON content type (else 415): draws 30 of its current District holders with a Source, all if fewer. 201 `{ drawn }`; 404 for an unknown State; 409 while a sample is open or when nobody can be drawn. Writes one `AuditLog` row (`audit-sample.draw`), refusals too.
 
 ### `POST /api/admin/imports` · `GET /api/admin/imports` · `GET /api/admin/imports/adapters`
 

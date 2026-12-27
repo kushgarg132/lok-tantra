@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { gatedPeople } from "@/lib/data/district-gate";
 import { getActivePositionForPerson } from "@/lib/data/tenure";
 import { CURRENT_LS } from "@/lib/updater/adapters/sansad-ls";
 import { loadSuppressions, notHidden, withSuppression, withNested } from "@/lib/data/suppression";
@@ -26,6 +27,7 @@ export async function getRepresentativeById(id: string) {
   }));
   if (!person) return null;
   const currentPosition = await getActivePositionForPerson(id);
+  if (!currentPosition && (await gatedPeople(id)).length) return null; // Story 11.3
   return { ...withNested(s, "PoliticalParty", [person], "party")[0], currentPosition };
 }
 
@@ -43,7 +45,7 @@ export async function findPartyId(party: string): Promise<string | null | false>
 /** GET /representatives: one page plus the total, hidden Persons left out of both. */
 export async function listRepresentatives(where: Record<string, unknown>, limit: number, offset: number) {
   const s = await loadSuppressions(["Person", "PoliticalParty"]);
-  const w = notHidden(s, "Person", { AND: [where, LISTED] });
+  const w = notHidden(s, "Person", { AND: [where, LISTED, { id: { notIn: await gatedPeople() } }] });
   const [rows, total] = await prisma.$transaction([
     prisma.person.findMany({ where: w, select: LIST_SELECT, orderBy: { name: "asc" }, take: limit, skip: offset }),
     prisma.person.count({ where: w }),

@@ -37,7 +37,7 @@ function template(p: PersonView, question: string, asOf: string, today: string):
     type: "record", kind: "person", id: p.id, title: name, href: `/p/${p.slug}`, more: terms.length - shown.length,
     rows: shown.map((t) => ({ label: t.title, value: null, href: `/o/${t.positionId}`, from: t.startDate, fromApproximate: t.startDateApproximate,
       // A term that ended after `asOf` was still open on that date.
-      to: t.endDate !== null && t.endDate <= asOf ? t.endDate : null, stale: t.stale })),
+      to: t.endDate !== null && t.endDate <= asOf ? t.endDate : null, stale: t.stale, ...(t.layer === "DISTRICT" ? { beta: true } : {}) })),
   };
   const sources = distinct(shown.map((t) => t.provenance));
   return {

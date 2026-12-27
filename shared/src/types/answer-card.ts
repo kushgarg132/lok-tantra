@@ -34,7 +34,7 @@ export type RecordBlock = {
   title: string;
   href: string;
   /** `value` null: the label says it all (a Person's Office). `to` null: still so on the card's date. */
-  rows: { label: string; value: string | null; href: string; from: string | null; fromApproximate: boolean; to: string | null; stale: boolean }[];
+  rows: { label: string; value: string | null; href: string; from: string | null; fromApproximate: boolean; to: string | null; stale: boolean; beta?: boolean }[]; // beta: a District Office (Story 11.6)
   more: number; // rows left out
 };
 

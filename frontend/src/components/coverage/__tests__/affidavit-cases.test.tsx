@@ -61,7 +61,7 @@ describe("PersonTemplate", () => {
 
 const list: CandidateList = { year: 2022, type: "assembly", kind: "bye", declared: false, candidates: [
   { id: "c1", person: { name: "Asha Verma", slug: "p1-asha-verma" }, party: "Party A", votes: 10, voteShare: null, result: "withdrawn", provenance }, { id: "c2", person: null, party: null, votes: null, voteShare: null, result: null, provenance }] };
-const place = (candidates: CandidateList) => renderToStaticMarkup(<PlaceTemplate place={{ code: "AC-IN-KL-1", name: "Manjeshwar", kind: "AC", reservation: null, parent: null, children: [], leadership: [], lokSabha: [], rajyaSabha: [], assembly: [], candidates } as JurisdictionView} />);
+const place = (candidates: CandidateList) => renderToStaticMarkup(<PlaceTemplate place={{ code: "AC-IN-KL-1", name: "Manjeshwar", kind: "AC", reservation: null, parent: null, children: [], leadership: [], government: [], constituenciesProvenance: null, lokSabha: [], rajyaSabha: [], assembly: [], candidates } as JurisdictionView} />);
 
 it("the candidates of a seat: a result we have no word for stays as it is; one Source line, or one per row when they differ", () => {
   const html = place(list);

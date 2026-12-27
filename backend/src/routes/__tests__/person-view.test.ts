@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-const db = vi.hoisted(() => ({ person: vi.fn(), sources: vi.fn(), suppressions: vi.fn(), candidacies: vi.fn() }));
+const db = vi.hoisted(() => ({ person: vi.fn(), sources: vi.fn(), suppressions: vi.fn(), candidacies: vi.fn(), draws: vi.fn(), gated: vi.fn() }));
 vi.mock("@/lib/db", () => ({ prisma: {
-  person: { findUnique: db.person }, source: { findMany: db.sources }, suppression: { findMany: db.suppressions }, candidateRecord: { findMany: db.candidacies },
+  person: { findUnique: db.person, findMany: db.gated }, auditSample: { groupBy: db.draws }, source: { findMany: db.sources }, suppression: { findMany: db.suppressions }, candidateRecord: { findMany: db.candidacies },
 } }));
 
 import { getPersonView, personSlug } from "@/lib/data/person";
@@ -88,8 +88,19 @@ describe("getPersonView", () => {
   });
 
   it("drops a current District officer nobody confirmed for 180 days", async () => {
-    const position = { ...seat, layer: "DISTRICT" };
+    const position = { ...seat, layer: "DISTRICT", jurisdiction: { parentId: "state" } };
+    db.draws.mockResolvedValue([{ jurisdictionId: "state", drawnAt: NOW, verdict: "CORRECT", _count: { _all: 3 } }]);
     expect((await view({ tenures: [ten("a", "2022-01-01", null, { position, lastCheckedAt: new Date("2026-01-01") })] })).tenures).toEqual([]);
+  });
+
+  it("Story 11.3: no District term before the State's sample passes; someone known only by such terms has no page", async () => {
+    const tenures = [ten("d", "2025-01-01", null, { position: { ...seat, layer: "DISTRICT", jurisdiction: { parentId: "state" } } }), ten("a", "2022-01-01", null)];
+    db.draws.mockResolvedValue([]); db.gated.mockResolvedValue([]);
+    expect((await view({ tenures })).tenures.map((t) => t.id)).toEqual(["a"]);
+    db.gated.mockResolvedValue([{ id: "p1" }]);
+    expect(await view({ tenures: tenures.slice(0, 1) })).toBeNull();
+    db.draws.mockResolvedValue([{ jurisdictionId: "state", drawnAt: NOW, verdict: "CORRECT", _count: { _all: 3 } }]);
+    expect((await view({ tenures })).tenures.map((t) => [t.id, t.layer])).toEqual([["d", "DISTRICT"], ["a", "PARLIAMENT"]]);
   });
 
   it("leaves out an Office whose Position or Institution, or a field it needs, is hidden", async () => {

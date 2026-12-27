@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { AnswerCard as Card, HolderBlock } from "@/types/answer-card";
 import { AnswerCard } from "../AnswerCard";
+import { RecordBlock } from "../blocks/RecordBlock";
 
 const block: HolderBlock = { type: "holder", office: { id: "o1", title: "Chief Minister of Bihar" }, vacant: null, beta: false,
   holders: [{ name: "Asha Verma", slug: "p1-asha-verma", since: "2026-04-15", sinceApproximate: true, stale: true }] };
@@ -40,4 +41,10 @@ describe("holder card (Story 12.2)", () => {
     expect(render(old)).toContain("Because.");
     expect(render(old)).not.toContain("we checked");
   });
+});
+
+it("a record row of a District Office has the beta label (Story 11.6)", () => {
+  const row = { label: "Office", value: null, href: "/o/o1", from: null, fromApproximate: false, to: null, stale: false };
+  const html = renderToStaticMarkup(<RecordBlock block={{ type: "record", kind: "person", id: "p", title: "P", href: "/p/p", more: 0, rows: [{ ...row, beta: true }, row] }} />);
+  expect(html.match(/>beta</g)).toHaveLength(1);
 });

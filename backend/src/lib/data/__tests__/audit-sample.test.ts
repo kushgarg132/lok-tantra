@@ -23,12 +23,13 @@ const holder = (id: string, layer = "UNION", o: object = {}) => ({
   source: { id: "src", name: "s", publisher: "P", url: "https://src.in", licence: null, permissionStatus: "open" }, person: { id: `p-${id}`, name: `Name ${id}` },
   position: { id: `o-${id}`, title: `Office ${id} (seat 2)`, layer, tier: "A", institutionId: `i-${id}`, jurisdictionId: `j-${id}` }, ...o,
 });
+const inState = (id: string, o: object = {}) => { const h = holder(id, "DISTRICT", o); return { ...h, position: { ...h.position, jurisdiction: { parentId: "open" } } }; };
 const drawn = () => m.auditSample.createMany.mock.calls[0][0].data as { tenureId: string; layer: string; month: string }[];
 
 beforeEach(() => {
   vi.clearAllMocks();
   m.suppressions.mockResolvedValue([]);
-  m.auditSample.findMany.mockResolvedValue([]);
+  m.auditSample.findMany.mockResolvedValue([]); m.auditSample.groupBy.mockResolvedValue([]);
 });
 
 describe("drawAuditSamples", () => {
@@ -57,13 +58,15 @@ describe("drawAuditSamples", () => {
     m.tenures.mockResolvedValue([
       ...["person", "tenure", "office", "inst", "place", "source"].map((x) => holder(x)),
       holder("nosource", "UNION", { source: null }), holder("nocheck", "UNION", { lastCheckedAt: null }),
-      holder("old", "DISTRICT", { lastCheckedAt: new Date("2026-01-01") }), holder("ok"),
+      inState("old", { lastCheckedAt: new Date("2026-01-01") }), inState("district"), { ...inState("closed"), position: { ...inState("closed").position, jurisdiction: { parentId: "other" } } }, holder("ok"),
     ]);
     m.suppressions.mockResolvedValue([
       hide("Person", "p-person", "name"), hide("Tenure", "t-tenure"), hide("Position", "o-office"), hide("Institution", "i-inst"), hide("Jurisdiction", "j-place"), hide("Tenure", "t-source", "sourceId"),
     ]);
+    m.auditSample.groupBy.mockResolvedValue([{ jurisdictionId: "open", drawnAt: NOW, verdict: "CORRECT", _count: { _all: 9 } }, { jurisdictionId: "open", drawnAt: NOW, verdict: "WRONG", _count: { _all: 1 } }]);
     await drawAuditSamples(NOW);
-    expect(drawn().map((d) => d.tenureId)).toEqual(["t-ok"]);
+    expect(drawn().map((d) => d.tenureId).sort()).toEqual(["t-district", "t-ok"]); // of a State whose gate is open (Story 11.3)
+    expect(drawn()[0]).not.toHaveProperty("state");
   });
 });
 

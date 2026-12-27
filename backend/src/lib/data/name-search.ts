@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { gatedPeople } from "@/lib/data/district-gate";
 import { personSlug } from "@/lib/data/person";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import type { HitPage, PersonHit, PlaceHit } from "@/types/people-search";
@@ -72,7 +73,7 @@ export async function searchPeople(q: string, limit: number, offset: number): Pr
   const s = await loadSuppressions(["Person"]);
   const hits = await rank(
     Prisma.sql`SELECT id, name, 0 AS ord FROM "Person" UNION ALL SELECT "personId" AS id, name, 0 AS ord FROM "PersonAlias"`,
-    q, s.hidden("Person"), limit, offset,
+    q, [...s.hidden("Person"), ...(await gatedPeople())], limit, offset,
   );
   const rows = hits.length ? await prisma.person.findMany({
     where: { id: { in: hits.map((h) => h.id) } },
@@ -92,7 +93,7 @@ export async function lookupPlaces(q: string, limit: number, offset: number, now
   const s = await loadSuppressions(["Jurisdiction"]);
   // Bigger places first among equal ranks: a State before a constituency of the same name.
   const kind = Prisma.sql`array_position(ARRAY['INDIA','STATE','DISTRICT','PC','AC','LOCAL'], j.kind::text)`;
-  const open = Prisma.sql`((j."validTo" IS NULL OR j."validTo" > ${now}) AND j.kind <> 'DISTRICT')`; // Districts: see district-gate.ts
+  const open = Prisma.sql`(j."validTo" IS NULL OR j."validTo" > ${now})`;
   const hits = await rank(
     Prisma.sql`SELECT j.id, j.name, ${kind} AS ord FROM "Jurisdiction" j WHERE ${open}
       UNION ALL SELECT j.id, j.code, ${kind} FROM "Jurisdiction" j WHERE ${open}

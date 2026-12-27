@@ -82,6 +82,12 @@ describe("person", () => {
   const view = (...tenures: object[]) => m.getPersonView.mockResolvedValue({ id: "p1", slug: "p1-x", name: { value: "Asha Verma", provenance: null }, rank: "STATE", tenures });
   const answer = async (on = TODAY) => (await answerIntent({ intent: "person", slots: { personId: "p1" } }, "q", on, TODAY)) as unknown as { card: AnswerCard };
 
+  it("Story 11.6: a District term carries the beta label, others do not", async () => {
+    view(term({ title: "District Magistrate, Examplepur", layer: "DISTRICT" }), term({ layer: "STATE" }));
+    const { block } = (await answer()).card;
+    expect(block.type === "record" && block.rows.map((r) => r.beta)).toEqual([true, undefined]);
+  });
+
   it("lists sourced Offices, current first, with the card's own Sources", async () => {
     view(term({}), term({ title: "Member of Lok Sabha, Gaya (Bihar)", positionId: "o2", startDate: "2019-05-23", endDate: "2024-06-04" }), term({ title: "Unsourced", provenance: null }));
     const { card } = await answer();

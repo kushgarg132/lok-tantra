@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-const m = vi.hoisted(() => ({ list: vi.fn(), set: vi.fn(), auditEvent: vi.fn() }));
-vi.mock("@/lib/data/audit-sample", () => ({ listAuditSamples: m.list, setAuditVerdict: m.set, getAccuracy: vi.fn() }));
+const m = vi.hoisted(() => ({ list: vi.fn(), set: vi.fn(), gates: vi.fn(), draw: vi.fn(), auditEvent: vi.fn() }));
+vi.mock("@/lib/data/audit-sample", () => ({ listAuditSamples: m.list, setAuditVerdict: m.set, listDistrictGates: m.gates, drawDistrictSample: m.draw, getAccuracy: vi.fn() }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent, queryAuditLog: vi.fn(), getAuditStats: vi.fn() }));
 
 import { testApp, sessionCookie } from "./helpers";
@@ -66,4 +66,28 @@ it("404 for an unknown sample, 409 for a hidden one, both audited as failures", 
     expect((await patch(ok)).statusCode).toBe(code);
     expect(m.auditEvent).toHaveBeenLastCalledWith(expect.objectContaining({ resourceId: "a1", result: "failure", payload: { to: "CORRECT" } }));
   }
+});
+
+it("Story 11.3: the gate lists States and draws for one; ADMIN and JSON only; each draw and refusal is in the audit log", async () => {
+  const post = (body: unknown, headers: Record<string, string> = { cookie: admin }) => app.inject({ method: "POST", url: `${URL}/districts`, headers, payload: body as object });
+  m.gates.mockResolvedValue([{ holders: 3 }]);
+  expect((await app.inject({ method: "GET", url: `${URL}/districts`, headers: { cookie: admin } })).json()).toEqual({ data: [{ holders: 3 }] });
+  expect((await app.inject({ method: "GET", url: `${URL}/districts`, headers: { cookie: moderator } })).statusCode).toBe(403);
+  expect((await post({ state: "IN-RJ" }, { cookie: moderator })).statusCode).toBe(403);
+  expect((await post("x", { cookie: admin, "content-type": "text/plain" })).statusCode).toBe(415);
+  for (const bad of [{}, { state: "RJ" }, { state: "LGD-1" }, { state: "IN-RJ", n: 5 }]) expect((await post(bad)).statusCode).toBe(400);
+  expect(m.draw).not.toHaveBeenCalled();
+
+  m.draw.mockResolvedValue({ drawn: 30 });
+  const ok = await post({ state: "IN-RJ" });
+  expect([ok.statusCode, ok.json()]).toEqual([201, { drawn: 30 }]);
+  expect(m.auditEvent).toHaveBeenLastCalledWith(expect.objectContaining({ action: "audit-sample.draw", resourceId: "IN-RJ", userId: "user-admin", payload: { drawn: 30 }, result: "success" }));
+  for (const [r, code] of [["unknown", 404], ["unfinished", 409], ["no-holders", 409]] as const) {
+    m.draw.mockResolvedValue(r);
+    expect((await post({ state: "IN-RJ" })).statusCode).toBe(code);
+    expect(m.auditEvent).toHaveBeenLastCalledWith(expect.objectContaining({ result: "failure" }));
+  }
+  m.list.mockResolvedValue({});
+  await app.inject({ method: "GET", url: `${URL}?state=IN-RJ`, headers: { cookie: admin } });
+  expect(m.list).toHaveBeenCalledWith({ state: "IN-RJ", limit: 30, offset: 0 });
 });

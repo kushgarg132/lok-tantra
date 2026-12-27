@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { copy } from "@shared/copy";
 import type { RecordBlock as Block } from "@/types/answer-card";
-import { StaleFlag } from "@/components/coverage/badges";
+import { BetaBadge, StaleFlag } from "@/components/coverage/badges";
 import { formatDate } from "@/components/coverage/format";
 import { focusRing } from "@/components/ui/focus";
 import { t } from "@/lib/i18n";
@@ -15,7 +15,7 @@ export function RecordBlock({ block }: { block: Block }) {
           <li key={i} className="mt-3 first:mt-0">
             {r.value !== null && <p className="m-0 text-sm text-ink-muted">{r.label}</p>}
             <p className="m-0 flex flex-wrap items-center gap-2 font-display text-lg">
-              <Link href={r.href} className={`underline ${focusRing}`}>{r.value ?? r.label}</Link><StaleFlag stale={r.stale} />
+              <Link href={r.href} className={`underline ${focusRing}`}>{r.value ?? r.label}</Link>{r.beta && <BetaBadge layer="DISTRICT" />}<StaleFlag stale={r.stale} />
             </p>
             {r.from && (
               <p className="m-0 text-sm">

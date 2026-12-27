@@ -430,7 +430,8 @@ Import-only: every download of the Local Government Directory asks for a captcha
 - Later lists: a new code opens a District, a code that is gone closes one, only in the States the file covers. The file has no dates, so both wait in the Review Queue (`district_change`) with the day of the import: set the day of the State's order, then approve. LGD may keep the old code for what is left of a split District; then only the new ones appear. A rename applies at once and the old name stays an alias.
 - Creating a District cannot be undone (no Jurisdiction is deleted): upload a corrected file, which closes it.
 - A file that leaves out more than a fifth of a State's Districts (and more than 3) is refused.
-- Districts are not public yet (`lib/data/district-gate.ts`): no page, search, Ask, Institution page or graph shows them or their Offices, and `hand-entry` takes no holder for them, until Stories 11.3 and 11.6. The Coverage report counts them in the District Layer.
+- Who holds a State's District Offices is public only after its sample check (Story 11.3, `lib/data/district-gate.ts`): once its officers are loaded, draw 30 at `/admin/audit-samples`, "District gate", and check each against a second source. Until 90% are correct the Office page says "not available" and no page, list or search names the officer. Officers added after a pass are shown without a new check, so draw again after a large load.
+- Each District has a page, `/place/LGD-<code>` (Story 11.6), behind `COVERAGE_PUBLIC`. Ask, Institution pages and the graph leave its Offices out, and `hand-entry` takes no holder for them. The Coverage report counts them in the District Layer.
 
 ### `district-constituencies`: Districts of each constituency (Story 11.2) {#district-constituencies}
 

@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   getActivePositionForPerson: vi.fn(),
   byState: vi.fn(), byConstituency: vi.fn(), byPinCode: vi.fn(), byLocation: vi.fn(), profile: vi.fn(),
 }));
+vi.mock("@/lib/data/district-gate", () => ({ gatedPeople: async () => ["gated"] })); // Story 11.3
 vi.mock("@/lib/db", () => ({
   prisma: {
     suppression: { findMany: async () => [] }, // Story 8.5: nothing hidden
@@ -45,7 +46,7 @@ describe("GET /api/representatives", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: rows, total: 7, limit: 50, offset: 0 });
     expect(m.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { AND: [{ state: "Delhi", chamber: "lok_sabha" }, LISTED] }, take: 50, skip: 0, orderBy: { name: "asc" },
+      where: { AND: [{ state: "Delhi", chamber: "lok_sabha" }, LISTED, { id: { notIn: ["gated"] } }] }, take: 50, skip: 0, orderBy: { name: "asc" },
     }));
   });
 

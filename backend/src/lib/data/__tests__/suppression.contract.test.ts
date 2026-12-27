@@ -44,7 +44,7 @@ const fake = vi.hoisted(() => {
       findFirst: async (a: Args = {}) => { const r = t().find((x) => ok(x, a.where)); return r ? project(r, a) : null; },
       findUnique: async (a: Args = {}) => { const r = t().find((x) => ok(x, a.where)); return r ? project(r, a) : null; },
       count: async (a: Args = {}) => t().filter((r) => ok(r, a.where)).length,
-      groupBy: async () => [], // Story 13.2: counts only
+      groupBy: async () => rows[`${name}Groups`] ?? [], // Stories 13.2, 11.3: counts only
     };
   };
   // Name search (Story 12.1) ranks in SQL: every row of the searched table comes back, hidden ones too, so the reader's
@@ -203,7 +203,7 @@ Object.assign(fake.rows, {
     layer: "PARLIAMENT", tier: "A", state: { code: v ? "IN-VJ" : "IN-HJ", name: N(v) }, positions: 1, vacant: 0, covered: 0, coverage: 0 })) } }],
   // Story 13.2: drawn before the hides. The visible row keeps its claim; the hidden Person's, term's and Office's do not.
   auditSample: [["v-as", "v-person", "v-ten", "v-pos"], ["as2", "h-person", "v-ten2", "v-pos"], ["as3", "v-person", "h-ten", "v-pos"], ["as4", "v-person", "v-ten3", "h-pos"]]
-    .map(([id, personId, tenureId, positionId]) => ({ id, personId, tenureId, positionId, month: "2026-12", layer: "UNION", tier: "A", jurisdictionId: null, startDate: at(2020),
+    .map(([id, personId, tenureId, positionId]) => ({ id, personId, tenureId, positionId, month: "2026-12", drawnAt: at(2026), layer: "UNION", tier: "A", jurisdictionId: null, startDate: at(2020),
       startDateApproximate: false, holderName: id === "v-as" ? "Visible person" : "HIDDEN person", office: id === "v-as" ? "Visible office" : "HIDDEN office", sourceUrl: id === "v-as" ? "https://a.in" : "https://a.in/HIDDEN",
       secondSourceUrl: id === "v-as" ? null : "https://b.in/HIDDEN", note: id === "v-as" ? null : "HIDDEN", verdict: null, checkedBy: null, checkedAt: null })),
   bill: pair((v) => ({ title: `${N(v)} Bill, 2026`, type: "bill", introducedIn: "Lok Sabha", introducedOn: at(2026), status: "introduced", summary: null, ministry: N(v) }), "bill"),
@@ -325,6 +325,9 @@ const NOT_FACT: Record<string, string> = {
   "coverage.saveCoverageSnapshot": "a write (Story 13.1); returns getCoverage's report, which is classified above",
   "audit-sample.drawAuditSamples": "a write (Story 13.2) that returns counts; it draws no hidden holder (audit-sample.test.ts)",
   "audit-sample.setAuditVerdict": "a write (ADMIN, Story 13.2); its row goes through the same filter as listAuditSamples (audit-sample.test.ts)",
+  "audit-sample.drawDistrictSample": "a write (ADMIN, Story 11.3) that returns a count; what may be drawn is as in drawAuditSamples (district-gate.integration.test.ts)",
+  "audit-sample.listDistrictGates": "counts per State (ADMIN, Story 11.3), no Fact",
+  "district-gate.*": "which District holders may be shown (Story 11.3): States, counts and ids, no Fact; tested in district-gate.integration.test.ts",
   "audit-sample.getAccuracy": "counts per Layer and month (Story 13.2), no Fact", "audit-sample.wilson": "pure: arithmetic (Story 13.2)",
   "judiciary.getCaseSources": "source link and date of case ids the caller already filtered (Story 5.11); returns no Fact",
   "gap.*": "questions people asked (Story 12.6), read by an ADMIN; the Office named is one Ask could show",
@@ -462,6 +465,39 @@ describe("State leadership (Story 9.12)", () => {
     expect(v!.leadership.map((o) => [o.id, o.holders.map((h) => h.tenureId), o.vacancy])).toEqual([
       ["v-gov", [], null], ["v-cm", ["v-older"], null], ["v-min", ["v-min-1"], null],
     ]);
+  });
+});
+
+describe("a District's page (Story 11.6)", () => {
+  // The State's gate is open, so only the Suppressions keep a holder off the page.
+  const src = { id: "src", name: "s", publisher: "P", url: "https://example.org", licence: null, permissionStatus: "unknown" };
+  const state = { id: "v-dstate", kind: "STATE", code: "IN-VD", name: "Visible State" };
+  const place = { id: "v-district", kind: "DISTRICT", code: "LGD-1", name: "Visible District", reservation: null, parent: state, children: [] };
+  const held = (id: string, p: Linked) => ({ ...ten(id, 2010, p, pos.v), source: src, lastCheckedAt: new Date(), portfolios: [] });
+  const office = (id: string, key: string, t: ReturnType<typeof held>[], o = {}) =>
+    ({ ...pos.v, id, title: id, layer: "DISTRICT", tier: "B", jurisdictionId: place.id, jurisdiction: { ...place, parentId: state.id }, catalogueKey: `district.LGD-1.${key}`, tenures: t.map((x) => ({ ...x, positionId: id })), ...o });
+  const rows = [
+    office("v-dm", "collector", [held("v-dm-1", person.v)]), office("v-sp", "police-head", [held("v-sp-1", person.h)]),
+    office("h-pos", "principal-judge", [held("v-pj-1", person.v)], { title: "HIDDEN office" }),
+  ];
+  beforeAll(() => {
+    fake.rows.position.push(...rows); fake.rows.jurisdiction.push(place);
+    fake.rows.districtConstituency = [];
+    fake.rows.auditSampleGroups = [{ jurisdictionId: state.id, drawnAt: at(2026), verdict: "CORRECT", _count: { _all: 30 } }];
+  });
+  afterAll(() => { fake.rows.position.splice(-rows.length); fake.rows.jurisdiction.pop(); delete fake.rows.auditSampleGroups; });
+  const shown = async () => { const v = await jurisdiction.getJurisdictionView("LGD-1"); noLeak("district", v); return v!.leadership.map((o) => [o.id, o.holders.map((h) => h.tenureId), o.vacancy]); };
+
+  it("a hidden officer, Tenure or Office is absent, and the Office does not read vacant", async () => {
+    expect(await shown()).toEqual([["v-dm", ["v-dm-1"], null], ["v-sp", [], null]]);
+    fake.rows.suppression.push({ entityType: "Tenure", entityId: "v-dm-1", field: "*" });
+    try { expect((await shown())[0]).toEqual(["v-dm", [], null]); } finally { fake.rows.suppression.pop(); }
+  });
+
+  it("nobody is named while the State's sample has not passed (Story 11.3)", async () => {
+    const [draw] = fake.rows.auditSampleGroups;
+    fake.rows.auditSampleGroups = [{ ...draw, verdict: "WRONG" }];
+    try { expect(await shown()).toEqual([["v-dm", [], null], ["v-sp", [], null]]); } finally { fake.rows.auditSampleGroups = [draw]; }
   });
 });
 

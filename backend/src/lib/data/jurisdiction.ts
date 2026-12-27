@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { latestCandidates } from "@/lib/data/candidates";
-import { NOT_DISTRICT_PLACE } from "@/lib/data/district-gate";
+import { districtGate } from "@/lib/data/district-gate";
 import { SHARED_HIGH_COURT } from "@/lib/data/high-courts";
 import { currentHolders, currentOfficeSelect } from "@/lib/data/office";
 import { personSlug } from "@/lib/data/person";
@@ -36,7 +36,21 @@ const ROLES: Record<string, PlaceOffice["role"]> = {
   minister: "minister", speaker: "speaker", "deputy-speaker": "deputy-speaker", "chief-justice": "chief-justice", "chief-secretary": "chief-secretary", "police-head": "dgp",
   "state-election-commissioner": "state-election-commissioner",
 };
-const ROLE_ORDER = Object.values(ROLES);
+/** The three Offices of a District (Story 11.1), in page order. */
+const DISTRICT_ROLES: Record<string, PlaceOffice["role"]> = { collector: "collector", "police-head": "district-police", "principal-judge": "principal-judge" };
+const ROLE_ORDER = [...Object.values(ROLES), ...Object.values(DISTRICT_ROLES)];
+/** The State government a District's page shows (Story 11.6); its ministers and the rest are on the State's page. */
+const GOVERNMENT = ["governor", "lieutenant-governor", "administrator", "chief-minister"];
+
+/** A District's Offices and its State's Governor and Chief Minister with their terms. */
+const districtOffices = (id: string, state: string | null, now: Date) => prisma.position.findMany({
+  where: { OR: [{ jurisdictionId: id, layer: "DISTRICT" }, { catalogueKey: { in: state ? GOVERNMENT.map((k) => `state.${state}.${k}`) : [] } }] },
+  select: currentOfficeSelect(now),
+});
+/** The constituencies that cover all or part of a District (Story 11.2). */
+const districtSeats = (id: string) => prisma.districtConstituency.findMany({
+  where: { districtId: id }, orderBy: { lastCheckedAt: "asc" }, select: { constituencyId: true, lastCheckedAt: true, sourceUrl: true, source: { select: PROVENANCE_SOURCE } },
+});
 
 /** A State's Offices with their terms, in one round of queries. */
 async function stateOffices(j: { id: string; code: string }, now: Date) {
@@ -52,7 +66,8 @@ async function stateOffices(j: { id: string; code: string }, now: Date) {
 
 /**
  * A Jurisdiction with its children, a State's leadership (Story 9.12) and its Parliament seats (Story 8.15): a State's Lok Sabha seats (those of its PCs)
- * and its Rajya Sabha seats; a PC's or an Assembly Constituency's own seat, with the latter's candidates (Story 10.11); India's nominated Rajya Sabha seats. Null when unknown or hidden.
+ * and its Rajya Sabha seats; a PC's or an Assembly Constituency's own seat, with the latter's candidates (Story 10.11); India's nominated Rajya Sabha seats. A District (Story 11.6): its Offices,
+ * the seats of its constituencies and the head of the State government. Null when unknown or hidden.
  * `now` may be a past date (?on=): holders, seats and Vacancies are those of that day. `clock` is the time freshness is
  * measured at, as in getOfficeView.
  */
@@ -64,17 +79,21 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
     select: {
       id: true, code: true, name: true, kind: true, reservation: true,
       parent: { select: { id: true, code: true, name: true } },
-      children: { where: { ...open, ...NOT_DISTRICT_PLACE }, select: { id: true, code: true, name: true, kind: true } },
+      children: { where: open, select: { id: true, code: true, name: true, kind: true } },
     },
   }));
-  if (!j || j.kind === "DISTRICT") return null; // Districts are not public yet, see district-gate.ts
+  if (!j) return null;
+  const parent = j.parent && withSuppression(s, "Jurisdiction", j.parent);
+  const isDistrict = j.kind === "DISTRICT";
+  const links = isDistrict ? await districtSeats(j.id) : [];
 
   const [positions, officeRows] = await Promise.all([prisma.position.findMany({
     where: {
       seatNo: { not: null }, institution: { slug: { in: HOUSES } },
       // A constituency closed by delimitation (validTo passed), or not yet made, has no seat to show.
       jurisdiction: open,
-      OR: [{ jurisdictionId: j.id }, ...(j.kind === "STATE" ? [{ institution: { slug: "lok-sabha" }, jurisdiction: { parentId: j.id } }] : [])],
+      OR: [{ jurisdictionId: j.id }, ...(j.kind === "STATE" ? [{ institution: { slug: "lok-sabha" }, jurisdiction: { parentId: j.id } }] : []),
+        ...(isDistrict ? [{ jurisdictionId: { in: links.map((l) => l.constituencyId) } }] : [])],
     },
     select: {
       id: true, layer: true, tier: true,
@@ -82,7 +101,7 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
       jurisdiction: { select: { id: true, code: true, name: true, reservation: true } },
       vacancies: currentOfficeSelect(now).vacancies,
     },
-  }), j.kind === "STATE" ? stateOffices(j, now) : []]);
+  }), j.kind === "STATE" ? stateOffices(j, now) : isDistrict ? districtOffices(j.id, parent?.code ?? null, now) : []]);
   const offices = withSuppression(s, "Position", officeRows).filter((p) => !s.has("Institution", p.institution.id));
   const seats = withSuppression(s, "Position", positions).filter((p) => !s.has("Institution", p.institution.id));
   const active = await getActiveTenuresForPositions(seats.map((p) => p.id), now);
@@ -97,15 +116,18 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
   type Open = { startsOn: Date; sourceId: string | null; sourceUpdatedAt: Date | null; lastCheckedAt: Date | null; sourceUrl: string | null } | undefined;
   // Only an open Vacancy row makes a seat vacant; it carries its Source and goes stale like a member's term.
   const vacancy = (v: Open, { layer, tier }: { layer: PositionLayer; tier: PositionTier }): PlaceOffice["vacancy"] =>
-    v ? { since: ymd(v.startsOn), stale: freshness(layer, tier, v.lastCheckedAt, clock) !== "fresh",
+    v && freshness(layer, tier, v.lastCheckedAt, clock) !== "hidden" ? { since: ymd(v.startsOn), stale: freshness(layer, tier, v.lastCheckedAt, clock) !== "fresh",
       provenance: buildProvenance(v.sourceId ? sources.get(v.sourceId) ?? null : null, v.sourceUpdatedAt, v.lastCheckedAt, v.sourceUrl) } : null;
 
-  const leadership = offices.map((p): PlaceOffice => {
+  const own = { layer: "DISTRICT", jurisdiction: { parentId: j.parent?.id ?? null } };
+  const gated = isDistrict && (await districtGate([own]))(own); // Story 11.3
+  const placeOffices = offices.map((p): PlaceOffice => {
     const { holders, held } = currentHolders(s, p, now, clock);
+    const closed = gated && p.layer === "DISTRICT";
     return {
-      id: p.id, title: p.title, role: ROLES[p.catalogueKey!.split(".").pop()!],
-      holders,
-      vacancy: held ? null : vacancy(p.vacancies[0], p),
+      id: p.id, title: p.title, role: (p.layer === "DISTRICT" ? DISTRICT_ROLES : ROLES)[p.catalogueKey!.split(".").pop()!],
+      holders: closed ? [] : holders,
+      vacancy: held || closed ? null : vacancy(p.vacancies[0], p),
     };
   }).sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
 
@@ -134,14 +156,17 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
   const holderName = (x: Seat) => (x.state === "held" ? x.holder.person.name : "");
   const byId = (a: Seat, b: Seat) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); // ties stay in one order between requests
   lokSabha.sort((a, b) => (a.constituency?.name ?? "").localeCompare(b.constituency?.name ?? "", "en") || byId(a, b));
+  assembly.sort((a, b) => (a.constituency?.name ?? "").localeCompare(b.constituency?.name ?? "", "en") || byId(a, b));
   rajyaSabha.sort((a, b) => RANK[a.state] - RANK[b.state] || holderName(a).localeCompare(holderName(b), "en") || byId(a, b));
 
-  const parent = j.parent && withSuppression(s, "Jurisdiction", j.parent);
+  const isOwn = (o: PlaceOffice) => !isDistrict || Object.values(DISTRICT_ROLES).includes(o.role);
   return {
     code: j.code, name: j.name, kind: j.kind, reservation: j.reservation,
     parent: parent ? { code: parent.code, name: parent.name } : null,
     children: withSuppression(s, "Jurisdiction", j.children ?? []).map(({ code: c, name, kind }) => ({ code: c, name, kind })).sort(byName),
-    leadership, lokSabha, rajyaSabha, assembly,
+    leadership: placeOffices.filter(isOwn), government: placeOffices.filter((o) => !isOwn(o)), lokSabha, rajyaSabha, assembly,
+    // The link checked longest ago speaks for all of them.
+    constituenciesProvenance: links[0] ? buildProvenance(links[0].source, null, links[0].lastCheckedAt, links[0].sourceUrl) : null,
     candidates: j.kind === "AC" ? await latestCandidates(s, j.id, now) : null,
   };
 }

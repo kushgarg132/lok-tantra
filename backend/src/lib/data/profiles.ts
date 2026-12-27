@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { NOT_DISTRICT_OFFICE } from "@/lib/data/district-gate";
+import { gatedPeople, NOT_DISTRICT_OFFICE } from "@/lib/data/district-gate";
 import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import { articlesOf } from "@/lib/services/temporal-graph";
 import { parseStatements } from "@/lib/data/power-statements";
@@ -107,6 +107,7 @@ export async function getPersonProfile(id: string, date: string, withAffidavits 
       id: true, name: true, photoUrl: true,
       party: { select: { id: true, abbreviation: true } },
       tenures: {
+        where: { position: NOT_DISTRICT_OFFICE }, // as in the graph (Story 11.3)
         orderBy: { startDate: "asc" },
         select: {
           id: true, positionId: true, startDate: true, endDate: true, startDateApproximate: true, mechanism: true,
@@ -122,7 +123,7 @@ export async function getPersonProfile(id: string, date: string, withAffidavits 
   });
   const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution", "PoliticalParty", ...AFFIDAVIT_ENTITIES]);
   const visible = withSuppression(s, "Person", found);
-  if (!visible) return null;
+  if (!visible || (!visible.tenures.length && (await gatedPeople(id)).length)) return null; // known only by a closed District term
   const person = {
     ...visible,
     party: withSuppression(s, "PoliticalParty", visible.party),

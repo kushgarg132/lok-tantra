@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { NOT_DISTRICT_OFFICE } from "@/lib/data/district-gate";
 import type { Tenure, Person, PoliticalParty } from "@prisma/client";
 import { loadSuppressions, withNested, withSuppression, type Suppressions } from "@/lib/data/suppression";
 
@@ -34,13 +35,13 @@ function visibleTenures(s: Suppressions, rows: TenureWithPerson[]): TenureWithPe
 
 /**
  * Get all tenures for a person, ordered by startDate ascending (chronological). Hidden Tenures, and Tenures of a hidden
- * Position or Institution, are left out.
+ * Position or Institution, are left out, and District terms: only the Person and Office pages know their gate and age (11.3).
  */
 export async function getTenuresForPerson(personId: string) {
   const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution"]);
   if (s.has("Person", personId)) return [];
   const rows = await prisma.tenure.findMany({
-    where: { personId },
+    where: { personId, position: NOT_DISTRICT_OFFICE },
     orderBy: { startDate: "asc" },
     include: { position: { include: { institution: true } } },
   });

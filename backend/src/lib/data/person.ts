@@ -2,6 +2,7 @@ import { retirementAgeOf, retirementDate } from "./derived";
 import { prisma } from "@/lib/db";
 import { AFFIDAVIT_ENTITIES } from "@/lib/data/affidavit";
 import { candidaciesOf } from "@/lib/data/candidates";
+import { districtGate, gatedPeople } from "@/lib/data/district-gate";
 import { buildProvenance } from "@/lib/data/provenance";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { freshness } from "@shared/freshness";
@@ -86,7 +87,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
         select: {
           id: true, startDate: true, endDate: true, startDateApproximate: true, partyName: true, termNo: true,
           sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true, source: { select: SOURCE },
-          position: { select: { id: true, title: true, layer: true, tier: true, catalogueKey: true, institution: { select: { id: true, name: true } } } },
+          position: { select: { id: true, title: true, layer: true, tier: true, catalogueKey: true, institution: { select: { id: true, name: true } }, jurisdiction: { select: { parentId: true } } } },
         },
       },
       activity: {
@@ -99,8 +100,13 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
   const person = withSuppression(s, "Person", found);
   if (!person) return null;
 
+  // Story 11.3: District terms of a State whose sample has not passed, and people known only by them.
+  const offices = (found?.tenures ?? []).map((t) => t.position), gated = await districtGate(offices);
+  if (offices.some(gated) && (await gatedPeople(id)).length) return null;
+
   const ageOf = new Map<string, number>(); // Tenure id -> retirement age of its Office (Story 9.8)
   const tenures = withSuppression(s, "Tenure", person.tenures ?? []).flatMap((t): PersonTenure[] => {
+    if (gated(t.position)) return [];
     // A hidden Position or Institution, or a hidden field the row needs, leaves the Office out.
     const p = withSuppression(s, "Position", t.position);
     const inst = p && withSuppression(s, "Institution", p.institution);
