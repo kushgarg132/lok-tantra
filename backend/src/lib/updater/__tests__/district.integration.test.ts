@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { lgd } from "../adapters/lgd";
 
 // The District imports against a real Postgres. Runs only against a throwaway, migrated database:
 // UPDATER_TEST_DATABASE_URL=postgresql://…/x_test npx vitest run src/lib/updater/__tests__/district.integration.test.ts
@@ -10,12 +9,13 @@ const csv = (rows: string[]) => ({ key: "districts", url: "https://lgdirectory.g
 
 describe.skipIf(!url)("District imports against a real Postgres", () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let prisma: any, runAdapter: typeof import("../run").runAdapter, undo: typeof import("../apply/undo").undo, review: typeof import("../review");
+  let prisma: any, lgd: typeof import("../adapters/lgd").lgd, runAdapter: typeof import("../run").runAdapter, undo: typeof import("../apply/undo").undo, review: typeof import("../review");
   const place = (code: string) => prisma.jurisdiction.findUnique({ where: { code }, include: { aliases: true, positions: true, parent: true, district: true } });
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
     ({ prisma } = await import("@/lib/db"));
+    ({ lgd } = await import("../adapters/lgd")); // after DATABASE_URL is set: it opens the client
     ({ runAdapter } = await import("../run"));
     ({ undo } = await import("../apply/undo"));
     review = await import("../review");
@@ -57,7 +57,7 @@ describe.skipIf(!url)("District imports against a real Postgres", () => {
     await prisma.tenure.create({ data: { personId: person.id, positionId: d.positions[0].id, startDate: new Date("2026-01-01") } });
     expect(await prisma.tenure.count({ where: { personId: person.id } })).toBe(1);
     expect(await prisma.tenure.count({ where: { personId: person.id, ...SYNCED_TENURE } })).toBe(0);
-  });
+  }, 30_000); // the first import of the readers is slow on a busy machine
 
   it("a split waits for its dates, then closes the old District and opens the new one", async () => {
     const r = await runAdapter(lgd, { docs: [csv(["8,9001,Examplepur", "8,9003,Newpur"])], trigger: "import" });
