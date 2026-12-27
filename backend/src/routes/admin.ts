@@ -11,6 +11,7 @@ import { evaluateAlerts, getRecentAlerts, ALERT_RULES } from "@/lib/observabilit
 import { getMultiCounters } from "@/lib/observability/metrics";
 import type { QueueName } from "@/lib/observability/recovery";
 import { adminQueuesRoutes } from "@/routes/admin-queues";
+import { duplicateReport } from "@/lib/updater/merge";
 import { adminUpdatesRoutes } from "@/routes/admin-updates";
 import { adminImportsRoutes } from "@/routes/admin-imports";
 import { adminSuppressionsRoutes } from "@/routes/admin-suppressions";
@@ -75,7 +76,10 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   }, async (req, reply) => {
     const report = await getCoverage({ institution: req.query.institution, seatsOnly: req.query.seats === "true" });
-    return report ?? reply.code(404).send({ error: "Not found" });
+    if (!report) return reply.code(404).send({ error: "Not found" });
+    if (req.query.institution || req.query.seats === "true") return report;
+    const { people, duplicates, rate } = await duplicateReport(); // the list is GET /admin/updates/duplicates (Story 10.6)
+    return { ...report, duplicates: { people, duplicates, rate } };
   });
 
   // What Ask could not answer (Story 12.6): counts by Office and Layer; limit and offset page the latest questions.

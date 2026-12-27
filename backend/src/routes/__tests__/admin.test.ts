@@ -34,6 +34,7 @@ vi.mock("@/lib/updater/review", () => ({
 }));
 vi.mock("@/lib/observability/scraper-run", () => ({ getScraperHealth: m.getScraperHealth }));
 vi.mock("@/lib/observability/freshness", () => ({ getDataFreshness: m.getDataFreshness }));
+vi.mock("@/lib/updater/merge", () => ({ duplicateReport: async () => ({ people: 4, duplicates: 1, rate: 0.25, groups: [{}] }) }));
 vi.mock("@/lib/data/coverage", () => ({ getCoverage: m.getCoverage }));
 const getGapReport = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/data/gap", () => ({ getGapReport }));
@@ -402,7 +403,7 @@ describe("GET /api/admin/coverage (Story 8.9)", () => {
     const report = { generatedAt: "2026-12-17T00:00:00.000Z", layers: [], tiers: [], states: [] };
     m.getCoverage.mockResolvedValue(report);
     const all = await get("", admin);
-    expect([all.statusCode, all.json()]).toEqual([200, report]);
+    expect([all.statusCode, all.json()]).toEqual([200, { ...report, duplicates: { people: 4, duplicates: 1, rate: 0.25 } }]);
     await get("?institution=lok-sabha&seats=true", admin);
     expect(m.getCoverage.mock.calls).toEqual([[{ institution: undefined, seatsOnly: false }], [{ institution: "lok-sabha", seatsOnly: true }]]);
   });

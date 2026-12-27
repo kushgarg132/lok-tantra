@@ -4,6 +4,7 @@
 
 import { Prisma } from "@prisma/client";
 import { stableJson } from "../json";
+import { normalizeName, trigramSimilarity } from "../match";
 
 type Row = Record<string, unknown> & { id: string };
 // Prisma writes DbNull as SQL NULL.
@@ -102,6 +103,11 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     "politicalParty"]; // Story 13.6
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.$executeRaw = async () => 0; // raw SQL (advisory locks) is a no-op here
+  // The only raw query is nameIndex() (similar.ts): the names' similarity to every person and alias.
+  client.$queryRaw = async (_sql: TemplateStringsArray, names: string[]) => names.flatMap((key) => t("person").flatMap((p) => {
+    const score = Math.max(...[p, ...t("personAlias").filter((a) => a.personId === p.id)].map((r) => trigramSimilarity(key, String(r.name))));
+    return score >= 0.25 ? [{ key: normalizeName(key), personId: p.id, score }] : [];
+  }));
   client.$transaction = async (arg: unknown) => {
     const saved = structuredClone(db);
     try { return typeof arg === "function" ? await arg(client) : await Promise.all(arg as Promise<unknown>[]); }

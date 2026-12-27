@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { extKey, lookalikes, toCandidates, type PersonRow } from "../match";
+import { nameIndex } from "../similar";
 import type { PersonHint } from "../types";
 import { UNDO_NOTE } from "./types";
 
@@ -22,14 +23,15 @@ export async function flagDuplicates(ids: string[]): Promise<string[]> {
   const taken = new Map<string, Set<string>>();
   for (const e of ext) taken.set(e.system, (taken.get(e.system) ?? new Set()).add(e.entityId));
   const mapped = new Set(ext.map((e) => extKey(e.system, e.value)));
+  const index = await nameIndex(Array.from(hints.values(), (h) => h.name), people);
   const flagged: string[] = [];
   for (const r of rows) {
     const h = hints.get(r.id)!;
     if (mapped.has(extKey(h.system, h.value))) continue; // the applier refuses it with its own reason
-    const same = lookalikes(h, people, taken.get(h.system) ?? new Set());
+    const same = lookalikes(h, index.near(h.name), taken.get(h.system) ?? new Set(), index.score);
     if (!same.length) continue;
     await prisma.changeProposal.updateMany({ where: { id: r.id, appliedAt: null }, data: {
-      status: "NEEDS_REVIEW", failedChecks: [...r.failedChecks, "possible_duplicate"], candidates: toCandidates(h, same) as unknown as Prisma.InputJsonValue,
+      status: "NEEDS_REVIEW", failedChecks: [...r.failedChecks, "possible_duplicate"], candidates: toCandidates(h, same, index.score) as unknown as Prisma.InputJsonValue,
       reviewNote: `may be a person already stored: ${same.slice(0, 3).map((p) => p.name).join(", ")}`,
     } });
     flagged.push(r.id);

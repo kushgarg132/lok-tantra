@@ -13,6 +13,7 @@ import { guardElection, guardRun, shrinkHold, shrunkDocs, type ElectionRun } fro
 import { stableJson } from "./json";
 import { extKey, lookalikes, matchPerson, normalizeName, toCandidates, type PersonRow } from "./match";
 import { prepareRules, validate } from "./rules";
+import { nameIndex, type NameIndex } from "./similar";
 import { reviewFields } from "./rules/policy";
 import type { AiRequest, ElectionRef, MatchCandidate, Proposal, RawDoc, RunStatus, RunTrigger, SourceAdapter } from "./types";
 
@@ -122,27 +123,28 @@ async function turnedDown(source: string, matchKeys: string[]): Promise<Set<stri
 }
 
 /** Resolves the target person, or records why it cannot be (Story 5.1 Decision 1, AC 4). */
-function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>, taken: Map<string, Set<string>>, hintsSeen: Set<string>, namesSeen: Set<string>, claimed: Map<string, Staged>) {
+function matchStage(s: Staged, people: PersonRow[], index: NameIndex, extMap: Map<string, string>, taken: Map<string, Set<string>>, hintsSeen: Set<string>, namesSeen: Set<string>, claimed: Map<string, Staged>) {
   const { p } = s;
   if (p.entityType === "person" && p.op === "create") {
     if (!p.person) { s.failedChecks.push("no_hint"); return; }
     const key = extKey(p.person.system, p.person.value);
-    const m = matchPerson(p.person, people, extMap);
+    const near = index.near(p.person.name);
+    const m = matchPerson(p.person, near, extMap, index.score);
     if (hintsSeen.has(key) || "personId" in m) {
       s.failedChecks.push("exists");
       if ("personId" in m) s.candidates = people.filter((x) => x.id === m.personId).map((x) => ({ personId: x.id, name: x.name, score: 1 }));
     } else {
       // Same or similar name, nothing to tell them apart: a human decides whether it is the same person (Stories 5.4, 8.11).
       const n = normalizeName(p.person.name);
-      const same = lookalikes(p.person, people, taken.get(p.person.system) ?? new Set());
-      if (same.length || namesSeen.has(n)) { s.failedChecks.push("possible_duplicate"); s.candidates = toCandidates(p.person, same); }
+      const same = lookalikes(p.person, near, taken.get(p.person.system) ?? new Set(), index.score);
+      if (same.length || namesSeen.has(n)) { s.failedChecks.push("possible_duplicate"); s.candidates = toCandidates(p.person, same, index.score); }
       if (n) namesSeen.add(n); // two new people with one name in a run: the second waits for a human
     }
     hintsSeen.add(key);
     return;
   }
   if (!p.person || s.entityId) return;
-  const m = matchPerson(p.person, people, extMap);
+  const m = matchPerson(p.person, index.near(p.person.name), extMap, index.score);
   if (p.entityType === "activity") {
     // The adapter matched what it could by seat and Lok Sabha number (AC 2); a name match here has no term, so a human picks.
     s.failedChecks.push("unmatched");
@@ -316,13 +318,14 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     const taken = new Map<string, Set<string>>(); // system -> people who already have an id in it
     for (const e of ext) taken.set(e.system, (taken.get(e.system) ?? new Set()).add(e.entityId));
 
-    const extra = await prepareRules(fresh.filter(isValid), { now, newIdsWait: !!adapter.reviewNewIds });
+    const index = await nameIndex(hints.map((h) => h.name), people);
+    const extra = await prepareRules(fresh.filter(isValid), { now, newIdsWait: !!adapter.reviewNewIds, index });
     const hintsSeen = new Set<string>(), namesSeen = new Set<string>(), claimed = new Map<string, Staged>(); // claimed: person -> the first proposal matched to it
     const staged: Staged[] = [];
     let unchanged = 0;
     for (const p of fresh) {
       const s: Staged = { p, entityId: p.entityId ?? null, failedChecks: validate(p, { now, extra }), candidates: null };
-      if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, extMap, taken, hintsSeen, namesSeen, claimed);
+      if (!s.failedChecks.includes("after_invalid")) matchStage(s, people, index, extMap, taken, hintsSeen, namesSeen, claimed);
       // Story 5.6: a person this Source has no id for yet waits for a human, even when the name match is exact.
       if (adapter.reviewNewIds && p.person && !extMap.has(extKey(p.person.system, p.person.value)) && !s.failedChecks.length) s.failedChecks.push("new_mapping");
       // An update with no fields only saves the person's id (Story 9.4, D-4): not a no-op while that id is new.

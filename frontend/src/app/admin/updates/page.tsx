@@ -1,3 +1,4 @@
+import { PersonMerge } from "@/components/admin/PersonMerge";
 import UpdateReview from "@/components/admin/UpdateReview";
 
 export const metadata = { title: "Data updates — LokTantra Admin" };
@@ -13,6 +14,7 @@ export default function UpdatesPage() {
           </p>
         </div>
         <UpdateReview />
+        <PersonMerge />
       </div>
     </main>
   );

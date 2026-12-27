@@ -15,7 +15,7 @@ function memo<T>(f: (s: string) => T): (s: string) => T {
   return (s) => {
     let v = seen.get(s);
     if (v === undefined) {
-      if (seen.size >= 20_000) seen.clear();
+      if (seen.size >= 100_000) seen.clear();
       seen.set(s, (v = f(s)));
     }
     return v;
@@ -46,6 +46,11 @@ export function trigramSimilarity(a: string, b: string): number {
 }
 
 export interface PersonRow { id: string; name: string; dateOfBirth: Date | null; stateCode: string | null; constituency: string | null }
+
+/** Similarity of a hint's name to a stored person, 0 to 1. A run passes the scores of Postgres (similar.ts); the default is their JS twin. */
+export type Score = (name: string, p: PersonRow) => number;
+const jsScore: Score = (name, p) => trigramSimilarity(name, p.name);
+const round = (n: number) => Math.round(n * 1000) / 1000;
 
 export type MatchResult =
   | { personId: string; saveExternalId: boolean }
@@ -78,22 +83,23 @@ function sharedInitials(a: string, b: string): number {
 }
 
 /** The people a reviewer may pick instead of a new person. */
-export const toCandidates = (hint: PersonHint, people: PersonRow[]): MatchCandidate[] =>
-  people.slice(0, 3).map((p) => ({ personId: p.id, name: p.name, score: Math.round(trigramSimilarity(hint.name, p.name) * 1000) / 1000 }));
+export const toCandidates = (hint: PersonHint, people: PersonRow[], score = jsScore): MatchCandidate[] =>
+  people.slice(0, 3).map((p) => ({ personId: p.id, name: p.name, score: round(score(hint.name, p) || jsScore(hint.name, p)) }));
 
 /**
  * People who may be the same person as a new hint under another spelling (Story 8.11): same birth date, seat or State plus
  * a similar enough name, less similar for the same seat ("Lalan Singh" is Rajiv Ranjan Singh). Not those in `taken`: they already have another id in the hint's system.
  */
-export function lookalikes(hint: PersonHint, people: PersonRow[], taken: ReadonlySet<string>): PersonRow[] {
+export function lookalikes(hint: PersonHint, people: PersonRow[], taken: ReadonlySet<string>, similarity = jsScore): PersonRow[] {
   const name = normalizeName(hint.name), state = norm(hint.stateCode), seat = norm(hint.constituency);
   if (!name) return [];
   return people.filter((p) => {
     if (normalizeName(p.name) === name) return true;
     if (taken.has(p.id)) return false;
     const dob = p.dateOfBirth ? ymd(p.dateOfBirth) : "";
-    const score = trigramSimilarity(hint.name, p.name), sameState = !!state && norm(p.stateCode) === state;
+    const score = similarity(hint.name, p), sameState = !!state && norm(p.stateCode) === state;
     const sameSeat = sameState && !!seat && norm(p.constituency) === seat;
+    if (score > 0.999) return true; // the same words in another order, or the name of an alias
     // Sources disagree on birth dates: a similar name in the same seat still needs a human.
     if (hint.dateOfBirth && dob) return hint.dateOfBirth === dob ? score >= 0.3 : sameSeat && score >= 0.5;
     // Two initials are enough in any State: a Rajya Sabha member often sits for another State than before.
@@ -117,7 +123,7 @@ export function personRefOf(after: Record<string, unknown>): { system: string; v
 }
 
 /** `externalIds` maps extKey(system, value) → personId for the hints of this run. */
-export function matchPerson(hint: PersonHint, people: PersonRow[], externalIds: Map<string, string>): MatchResult {
+export function matchPerson(hint: PersonHint, people: PersonRow[], externalIds: Map<string, string>, score = jsScore): MatchResult {
   const byId = externalIds.get(extKey(hint.system, hint.value));
   if (byId) return { personId: byId, saveExternalId: false };
 
@@ -133,7 +139,7 @@ export function matchPerson(hint: PersonHint, people: PersonRow[], externalIds: 
   if (hits.length === 1) return { personId: hits[0].id, saveExternalId: true };
 
   const candidates = people
-    .map((p) => ({ personId: p.id, name: p.name, score: Math.round(trigramSimilarity(hint.name, p.name) * 1000) / 1000 }))
+    .map((p) => ({ personId: p.id, name: p.name, score: round(score(hint.name, p) || jsScore(hint.name, p)) }))
     .sort((x, y) => y.score - x.score || x.name.localeCompare(y.name))
     .slice(0, 3);
   return { failed: "unmatched", candidates };

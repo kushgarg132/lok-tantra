@@ -1256,6 +1256,23 @@ model PersonAlias {
   @@index([name])
 }
 
+/// Two Person rows found to be one human, merged by an admin (Story 10.6). `payload` holds the dropped row, the ids moved to the kept
+/// person and the rows that existed on both: undo puts everything back. Written and read only by lib/updater/merge.ts.
+model MergeLog {
+  id          String    @id @default(cuid())
+  keptId      String
+  droppedId   String
+  keptName    String
+  droppedName String
+  payload     Json
+  mergedBy    String
+  mergedAt    DateTime  @default(now())
+  undoneBy    String?
+  undoneAt    DateTime?
+
+  @@index([mergedAt])
+}
+
 model ExternalId {
   id         String @id @default(cuid())
   entityType String // "person" | "position" | "bill" | "act" | "case"

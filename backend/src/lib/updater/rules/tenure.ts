@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { extKey, lookalikes, matchPerson, normalizeName, personRefOf, type PersonRow } from "../match";
+import { nameIndex } from "../similar";
 import type { Proposal, Rule, RuleContext } from "../types";
 import { personRules } from "./person";
 
@@ -112,17 +113,18 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
     systems.length ? prisma.externalId.findMany({ where: { entityType: "person", system: { in: systems } }, select: { system: true, value: true, entityId: true } }) : [],
     hinted.length ? prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true } }) as Promise<PersonRow[]> : [],
   ]);
+  const { near, score } = ctx.index ?? await nameIndex(hinted.map((p) => p.person!.name), people);
   const resolvable = new Set(mapped.map((m) => extKey(m.system, m.value)));
   const names = new Set<string>();
   for (const c of ctx.newIdsWait ? [] : creates) { // reviewNewIds: a new person waits for review, so their tenures wait too
     const h = c.person!, key = extKey(h.system, h.value), n = normalizeName(h.name);
     const valid = personRules.every((r) => r(c, ctx) === null); // a person create held for its own checks will not apply this run
     const taken = new Set(mapped.filter((m) => m.system === h.system).map((m) => m.entityId));
-    if (!resolvable.has(key) && n && !names.has(n) && valid && !lookalikes(h, people, taken).length) resolvable.add(key);
+    if (!resolvable.has(key) && n && !names.has(n) && valid && !lookalikes(h, near(h.name), taken, score).length) resolvable.add(key);
     if (n) names.add(n); // a second id with the same name is a possible_duplicate (run.ts)
   }
   // An update that run.ts matches by name saves the id when it applies, before the tenures of the run.
   const ids = new Map(mapped.map((m) => [extKey(m.system, m.value), m.entityId]));
-  for (const u of ctx.newIdsWait ? [] : updates) if ("personId" in matchPerson(u.person!, people, ids) && personRules.every((r) => r(u, ctx) === null)) resolvable.add(extKey(u.person!.system, u.person!.value));
+  for (const u of ctx.newIdsWait ? [] : updates) if ("personId" in matchPerson(u.person!, near(u.person!.name), ids, score) && personRules.every((r) => r(u, ctx) === null)) resolvable.add(extKey(u.person!.system, u.person!.value));
   return { openByPosition, closeStarts, closeEnds, openCreates, latestStart, multi, multiHolders, resolvable };
 }

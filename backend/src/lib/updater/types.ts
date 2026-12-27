@@ -1,3 +1,4 @@
+import type { NameIndex } from "./similar";
 import type { z } from "zod";
 import type { ImportType } from "@/types/import";
 import type { ScraperSource } from "@/types/observability";
@@ -59,8 +60,9 @@ export interface MatchCandidate { personId: string; name: string; score: number 
 
 /** `extra[entityType]`: data a rule set loaded once for the run (rules/index.ts `prepareRules`). */
 /** `newIdsWait`: the adapter has reviewNewIds, so a person with a new id waits for review and cannot resolve this run (Story 9.5). */
-export interface RuleContext { now: Date; extra?: Record<string, unknown>; newIdsWait?: boolean }
+export interface RuleContext { now: Date; extra?: Record<string, unknown>; newIdsWait?: boolean; index?: NameIndex }
 
+/** `index`: the name scores of the run's hints (Story 10.6). */
 /** A pure check: the failed-check code, or null when the proposal passes. */
 export type Rule = (proposal: Proposal, ctx: RuleContext) => string | null;
 

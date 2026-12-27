@@ -7,6 +7,7 @@ import {
 } from "@/lib/updater/review";
 import { approveBatch, listBatches, undoBatch } from "@/lib/updater/bulk";
 import { drawSpotCheck } from "@/lib/updater/spot-check";
+import { duplicateReport, listMerges, mergePeople, previewMerge, undoMerge } from "@/lib/updater/merge";
 import { reportCountsByParty } from "@/lib/updater/report";
 import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected, ReviewStale } from "@/lib/updater/review-errors";
 
@@ -32,7 +33,7 @@ function outcome(e: unknown): [number, { error: string; reason?: string }] | nul
 /** Runs one review action and writes its AuditLog row, success or failure (AC 5). */
 async function act<T>(
   req: FastifyRequest, reply: FastifyReply,
-  audit: { action: string; resource: "ChangeProposal" | "UpdateRun" | "ReviewBatch"; resourceId: string; payload?: Record<string, unknown> },
+  audit: { action: string; resource: "ChangeProposal" | "UpdateRun" | "ReviewBatch" | "Person" | "MergeLog"; resourceId: string; payload?: Record<string, unknown> },
   fn: () => Promise<T>,
 ) {
   const base = { ...audit, userId: req.user!.id, ipAddress: req.ip };
@@ -72,6 +73,28 @@ export const adminUpdatesRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/report-counts", async () => reportCountsByParty());
 
   app.get("/runs", { schema: { querystring: z.object(Page) } }, async (req) => listHeldRuns(req.query));
+
+  // Two Person rows for one human (Story 10.6): the pairs that look alike, both side by side, the merge and its undo.
+  app.get("/duplicates", async () => duplicateReport());
+
+  app.get("/merges", { schema: { querystring: z.object(Page) } }, async (req) => listMerges(req.query));
+
+  const Pair = z.object({ keepId: Id, dropId: Id });
+  app.get("/merges/preview", { schema: { querystring: Pair } }, async (req, reply) => {
+    try { return await previewMerge(req.query.keepId, req.query.dropId); } catch (e) {
+      const mapped = outcome(e);
+      if (!mapped) throw e;
+      return reply.code(mapped[0]).send(mapped[1]);
+    }
+  });
+
+  app.post("/merges", { schema: { body: Pair } }, async (req, reply) => act(req, reply, {
+    action: "updates.merge_people", resource: "Person", resourceId: req.body.keepId, payload: { droppedId: req.body.dropId },
+  }, () => mergePeople(req.body.keepId, req.body.dropId, req.user!.id)));
+
+  app.post("/merges/:id/undo", { schema: { params: z.object({ id: Id }) } }, async (req, reply) => act(req, reply, {
+    action: "updates.merge_undo", resource: "MergeLog", resourceId: req.params.id,
+  }, () => undoMerge(req.params.id, req.user!.id)));
 
   app.post("/:id/approve", {
     schema: {
