@@ -34,7 +34,7 @@ const EMPTY: ReadonlySet<string> = new Set();
 const WHOLE_ROW_ANY = new Set(["id", "name", "title"]);
 const WHOLE_ROW_FIELDS: Partial<Record<FactEntity, ReadonlySet<string>>> = {
   Tenure: new Set(["startDate", "endDate", "personId", "positionId"]),
-  CandidateRecord: new Set(["personId", "electionId", "jurisdictionId", "result"]), // Story 10.3: who stood where, and whether they won
+  CandidateRecord: new Set(["personId", "electionId", "jurisdictionId", "result", "status"]), // Story 10.3: who stood where, and whether they won
   Affidavit: new Set(["candidateRecordId"]), AffidavitCase: new Set(["affidavitId", "position", "text"]), // Story 10.4
   Act: new Set(["enactedOn", "year", "title"]), // Story 5.9: the acts view formats and sorts by them
 };

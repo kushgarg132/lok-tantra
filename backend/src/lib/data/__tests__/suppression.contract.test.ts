@@ -146,7 +146,7 @@ const cand = (id: string, j: string, name: string, year: number, affidavit: unkn
 person.v.candidacies = [cand("h-cand", "v-j", "HIDDEN candidacy", 2026, aff("v-aff1", 1)), cand("v-cand2", "h-j", "HIDDEN seat", 2025, aff("v-aff2", 2)), cand("v-cand3", "v-j", "Visible seat", 2024, aff("h-aff", 3)),
   cand("v-cand", "v-j", "Visible seat", 2019, aff("v-aff", 500, [{ id: "v-affcase", text: "Visible text", sections: "Visible sections", status: "Visible status" }, { id: "h-affcase", text: "HIDDEN text" }]))];
 // Story 10.11: the same rows as the table the place and Person pages read, plus one of a hidden Person.
-const candidateRows = [...(person.v.candidacies as Linked[]).map((c) => ({ ...c, personId: "v-person", person: person.v })), { ...cand("v-cand4", "v-j", "Visible seat", 2026, null), partyName: "HIDDEN holder", personId: "h-person", person: person.h }];
+const candidateRows = [...(person.v.candidacies as Linked[]).map((c) => ({ ...c, personId: "v-person", person: person.v })), { ...cand("v-cand4", "v-j", "Visible seat", 2026, null), partyName: "HIDDEN holder", personId: "h-person", person: person.h }].map((c) => ({ ...c, status: "contested" }));
 person.h.tenures = [tenures.hiddenPerson];
 pos.v.tenures = [tenures.v, tenures.hiddenPerson, tenures.h];
 inst.v.children = [inst.h];
@@ -329,6 +329,7 @@ const NOT_FACT: Record<string, string> = {
   "judiciary.getCaseSources": "source link and date of case ids the caller already filtered (Story 5.11); returns no Fact",
   "gap.*": "questions people asked (Story 12.6), read by an ADMIN; the Office named is one Ask could show",
   "elections.listElections": "ADMIN API (Story 10.1): Election is not a suppressible Fact entity; never on a public page",
+  "elections.createElection": "a write (ADMIN, Story 10.7), not a reader",
   "elections.setElectionStatus": "a write (ADMIN, Story 10.1), not a reader",
   "suppression.*": "the suppression layer itself",
   "suppression-admin.*": "writer / admin API (Story 8.6): returns Suppression rows and an entityFound flag, no Fact",

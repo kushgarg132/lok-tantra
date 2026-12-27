@@ -39,6 +39,16 @@ describe("processSourceSync", () => {
     expect(r).toMatchObject({ runId: "r1", recordsProcessed: 4 });
   });
 
+  it("Story 10.7: a scheduled run with nothing due is skipped; one queued by hand runs", async () => {
+    const run = vi.fn().mockResolvedValue(result), due = vi.fn().mockResolvedValue(false), deps = { adapters: [{ ...a, due }], runAdapter: run as never };
+    expect(await processSourceSync({ id: "j1", data: { adapterId: "alpha", scheduled: true } }, deps)).toEqual({ status: "idle" });
+    expect(run).not.toHaveBeenCalled();
+    await processSourceSync({ id: "j2", data: { adapterId: "alpha" } }, deps);
+    due.mockResolvedValue(true);
+    await processSourceSync({ id: "j3", data: { adapterId: "alpha", scheduled: true } }, deps);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
   it("fails an unknown or missing adapter without retry and without running anything", async () => {
     const run = vi.fn();
     for (const data of [{ adapterId: "nope" }, {}, undefined]) {

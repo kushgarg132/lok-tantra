@@ -82,7 +82,7 @@ export const ALERT_RULES: AlertRule[] = [
       try {
         const { prisma } = await import("@/lib/db");
         const { ADAPTERS } = await import("@/lib/updater/adapters");
-        const importOnly = ADAPTERS.filter((a) => a.importOnly).map((a) => a.id); // nothing to refresh (hand-entry, manual State rosters)
+        const importOnly = ADAPTERS.filter((a) => a.importOnly || a.due).map((a) => a.id); // nothing to refresh (hand-entry, manual State rosters), or only at times (eci-results)
         const cutoff = new Date(Date.now() - 7 * 24 * 3600000);
         const stale = await prisma.source.findMany({
           where: {

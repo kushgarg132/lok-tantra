@@ -2,6 +2,7 @@ import { activityApplier } from "./activity";
 import { affidavitApplier } from "./affidavit";
 import { actApplier } from "./act";
 import { billApplier } from "./bill";
+import { candidateRecordApplier } from "./candidate-record";
 import { districtApplier } from "./district";
 import { districtConstituencyApplier } from "./district-constituency";
 import { personApplier } from "./person";
@@ -18,6 +19,7 @@ APPLIERS.case = caseApplier; // Story 5.11
 APPLIERS.bill = billApplier; // Story 5.8
 APPLIERS.portfolio = portfolioApplier; // Story 9.4
 APPLIERS.affidavit = affidavitApplier; // Story 10.4
+APPLIERS.candidateRecord = candidateRecordApplier; // Story 10.7
 APPLIERS.district = districtApplier; // Story 11.1
 APPLIERS.district_constituency = districtConstituencyApplier; // Story 11.2
 

@@ -134,3 +134,21 @@ export async function setElectionStatus(id: string, status: ElectionStatusValue)
   const election = await prisma.election.update({ where: { id }, data: { status }, select: ADMIN_ELECTION_SELECT });
   return { from: before.status, election };
 }
+
+export interface NewElection { jurisdiction: string; type: "assembly" | "lok_sabha"; year: number; kind: "general" | "bye"; totalSeats: number }
+
+/**
+ * Adds an Election as `scheduled` (Story 10.7): a general one on its State (`IN-BR`) or `IN`, a bye-election on its seat
+ * (Story 10.1, D-9). "unfit": no such Jurisdiction, or not one for this type and kind. "exists": already on record.
+ */
+export async function createElection({ jurisdiction, totalSeats, ...e }: NewElection) {
+  const j = await prisma.jurisdiction.findUnique({ where: { code: jurisdiction }, select: { id: true } });
+  const fits = e.kind === "bye" ? jurisdiction.startsWith(e.type === "assembly" ? "AC-" : "PC-") : e.type === "lok_sabha" ? jurisdiction === "IN" : /^IN-[A-Z]{2}$/.test(jurisdiction);
+  if (!j || !fits) return "unfit" as const;
+  try {
+    return await prisma.election.create({ data: { jurisdictionId: j.id, ...e, totalSeats: e.kind === "bye" ? 1 : totalSeats }, select: ADMIN_ELECTION_SELECT });
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") return "exists" as const;
+    throw err;
+  }
+}

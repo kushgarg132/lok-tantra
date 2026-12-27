@@ -5,6 +5,7 @@ import { embedTexts } from "../embeddings";
 import type { IndexedDocument } from "../types";
 import { prisma } from "@/lib/db";
 import { LISTED } from "@/lib/data/representatives";
+import { CONTESTED } from "@/lib/data/affidavit";
 
 async function bulkIndex(client: Client, docs: IndexedDocument[], vectors: (number[] | null)[]): Promise<number> {
   if (docs.length === 0) return 0;
@@ -47,6 +48,7 @@ export async function indexRepresentatives(client: Client): Promise<{ indexed: n
         },
         // Most recent election candidacy
         candidacies: {
+          where: CONTESTED,
           select: {
             id:      true,
             votes:   true,

@@ -97,6 +97,7 @@ export async function silentFeeds(now = new Date(), adapters: readonly SourceAda
     const run = latest.get(a.id);
     const gap = cronMaxGapMs(a.cadence);
     if (!run || gap == null || now.getTime() - run.startedAt.getTime() <= 2 * gap) continue;
+    if (a.due && !(await a.due())) continue; // Story 10.7: no Election is counting
     if (a.requiresPermission && (await permissionLock(a.id))) continue;
     out.push({ adapterId: a.id, lastRunAt: run.startedAt.toISOString(), cadence: a.cadence });
   }

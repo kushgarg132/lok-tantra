@@ -22,6 +22,8 @@ export const candidacySelect = {
     cases: { orderBy: { position: "asc" }, select: { id: true, text: true } },
   } },
 } satisfies Prisma.CandidateRecordSelect;
+/** On Person.candidacies: a withdrawn or rejected nomination is not a candidacy (Story 10.7), as in the GroupCandidate view. */
+export const CONTESTED = { status: "contested" } as const satisfies Prisma.CandidateRecordWhereInput;
 type Candidacy = Prisma.CandidateRecordGetPayload<{ select: typeof candidacySelect }>;
 
 /** Declared assets and cases of the latest visible affidavit; null: not available. A count of 0 is data. */
@@ -63,7 +65,7 @@ export function affidavitView(s: Suppressions, row: Prisma.AffidavitGetPayload<{
 export async function getDeclaredCases(id: string) {
   const s = await loadSuppressions(["Person", ...AFFIDAVIT_ENTITIES]);
   const p = withSuppression(s, "Person", await prisma.person.findUnique({
-    where: { id }, select: { id: true, name: true, candidacies: { orderBy: { election: { year: "desc" } }, select: candidacySelect } },
+    where: { id }, select: { id: true, name: true, candidacies: { where: CONTESTED, orderBy: { election: { year: "desc" } }, select: candidacySelect } },
   }));
   if (!p || p.name == null) return null;
   const c = latestAffidavit(s, p.candidacies).criminalCases;

@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/db";
-import { affidavitSelect, affidavitView } from "@/lib/data/affidavit";
+import { affidavitSelect, affidavitView, CONTESTED } from "@/lib/data/affidavit";
 import { personSlug } from "@/lib/data/person";
 import { buildProvenance } from "@/lib/data/provenance";
 import { withSuppression, type Suppressions } from "@/lib/data/suppression";
 import type { CandidateFigures, CandidateList, PersonCandidacy } from "@/types/views/candidacy";
 
-// Candidacies on the place and Person pages (Story 10.11). Declared cases are read in affidavit.ts only (P6).
+// Candidacies on the place and Person pages (Story 10.11): contested ones, so no NOTA row and no withdrawn or rejected nomination (Story 10.7). Declared cases are read in affidavit.ts only (P6).
 
 const SOURCE = { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true } as const;
 const FIGURES = { id: true, partyName: true, votes: true, voteShare: true, result: true, sourceUpdatedAt: true, lastCheckedAt: true, sourceUrl: true, source: { select: SOURCE } } as const;
@@ -26,7 +26,7 @@ const figures = (r: Row): CandidateFigures => ({
  */
 export async function latestCandidates(s: Suppressions, jurisdictionId: string, on: Date): Promise<CandidateList | null> {
   const rows = await prisma.candidateRecord.findMany({
-    where: { jurisdictionId, election: { year: { lte: on.getUTCFullYear() } } },
+    where: { ...CONTESTED, jurisdictionId, election: { year: { lte: on.getUTCFullYear() } } },
     // A bye-election fills a seat won at a general one, so it is the later of the two in a year.
     orderBy: [{ election: { year: "desc" } }, { election: { kind: "desc" } }, { id: "asc" }],
     select: { ...FIGURES, election: { select: { id: true, year: true, type: true, kind: true, status: true } }, person: { select: { id: true, name: true } } },
@@ -48,7 +48,7 @@ export async function latestCandidates(s: Suppressions, jurisdictionId: string, 
 /** A Person's candidacies with their affidavits, latest first. `s` must hold AFFIDAVIT_ENTITIES. */
 export async function candidaciesOf(s: Suppressions, personId: string): Promise<PersonCandidacy[]> {
   const rows = await prisma.candidateRecord.findMany({
-    where: { personId }, orderBy: [{ election: { year: "desc" } }, { election: { kind: "desc" } }, { id: "asc" }],
+    where: { ...CONTESTED, personId }, orderBy: [{ election: { year: "desc" } }, { election: { kind: "desc" } }, { id: "asc" }],
     select: { ...FIGURES, election: { select: { year: true, type: true, kind: true } }, jurisdiction: { select: { id: true, code: true, name: true } }, affidavit: { select: affidavitSelect } },
   });
   return withSuppression(s, "CandidateRecord", rows).flatMap((r) => {

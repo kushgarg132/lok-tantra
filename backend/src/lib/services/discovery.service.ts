@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
-import { AFFIDAVIT_ENTITIES, candidacySelect, latestAffidavit } from "@/lib/data/affidavit";
+import { AFFIDAVIT_ENTITIES, CONTESTED, candidacySelect, latestAffidavit } from "@/lib/data/affidavit";
 import { lookupPin } from "@/lib/data/pin";
 import { loadSuppressions, withNested, withSuppression } from "@/lib/data/suppression";
 
@@ -106,7 +106,7 @@ export class DiscoveryService {
         partyHistory: { include: { party: true }, orderBy: { validFrom: "desc" } },
         roles: { include: { institution: true, committee: true }, orderBy: { validFrom: "desc" } },
         electionResults: { include: { constituency: true }, orderBy: { year: "desc" } },
-        candidacies: { orderBy: { election: { year: "desc" } }, select: candidacySelect },
+        candidacies: { where: CONTESTED, orderBy: { election: { year: "desc" } }, select: candidacySelect },
       },
     });
 

@@ -11,7 +11,7 @@ import type { AiRequest, PersonHint } from "./types";
 // Review Queue (Story 5.3): human decisions on held proposals. Domain rows are written only through applyProposals.
 
 /** Identity and input keys: an edit cannot point a proposal at another person, office or statement. */
-const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "label", "invalid"]);
+const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "label", "invalid", "electionId", "jurisdictionId"]);
 export const STALE_RULE = "updater.review-stale";
 export const HELD_RULE = "updater.held";
 const STALE_DAYS = 7;

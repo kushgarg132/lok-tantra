@@ -357,6 +357,42 @@ One engine (`adapters/judges.ts`), one JSON config per court in `adapters/judges
 
 `appointedOn` is the date of appointment to this court as a judge, `cjSince` (Chief Justice row only) the date as its Chief Justice (without it the Chief Justice term starts on `appointedOn`, marked approximate), `dateOfBirth` only when the official page gives it; titles ("Hon'ble", "Justice", "Sri") are stripped. After approving the new people, upload the same file again so their Tenures apply. A scraped court also takes its saved list page (html) as an import; profiles are not followed then, so dates come only from the list.
 
+### `eci-results`: results, new MLAs and MPs (Story 10.7) {#eci-results}
+
+Reads `results.eci.gov.in` every 15 minutes **while an Election is `counting`** (`due()`; with none counting the scheduled job does nothing). A run queued by hand always runs: `scripts/source-job.ts run eci-results`.
+
+**Results day**
+
+1. Add the Election if it is not on record: `POST /api/admin/elections` with `{"jurisdiction":"IN-BR","type":"assembly","year":2030,"kind":"general","totalSeats":243}`. A Lok Sabha election is on `IN`; a bye-election is on its seat (`AC-IN-BR-1`, `PC-IN-AS-9`), one Election per seat.
+2. Set it to `counting`: `PATCH /api/admin/elections/<id>/status`.
+3. New people wait on the held run's card, one group per Constituency: spot-check and bulk-approve them (§4a). The next run then stores their results, ends the old terms and opens the new ones.
+4. When every seat is done, set it to `declared`. People approved after that need one run by hand.
+
+**What it stores**
+
+- Only a seat with a declared winner. A count in progress is never on record. Any failed request (an outage, a 5xx) fails the run and nothing is applied. Up to 3 seats of an Election may have no page (404): their poll was put off.
+- `candidateRecord` rows: votes, share of all votes with NOTA (as ECI prints it), `won` or `lost` as declared, so a tie follows the draw of lots. NOTA is a row without a Person.
+- The winner's Tenure from the day the result was first seen, the predecessor's end on that day, and the end of an open Vacancy. The predecessor stays until the winner is an approved Person, so the seat never looks empty.
+- A sitting member who stands again in the seat applies without review when the name is the same and no other candidate of the seat has it. Everyone else is a new Person for the reviewer. ECI gives no candidate id: ours is the seat, the Election and the name (`eci:<seat>:<year>:<kind>`). A relative's name in a candidate's name ("S/O ...") is cut off.
+- A re-poll or recount replaces the figures. If it changes the winner, the new term waits as `overlap`: undo the first winner's Tenure, then approve it. No end date is made up for a term that never was.
+- Declared seats are read again once an hour. Rows another Source wrote last (`eci-stats`, Story 10.8) are left alone.
+- A new MP is also in the `sansad-ls` feed, which has its own id for the term. It proposes a second one, held as `overlap`: reject it, or undo ours and approve it if you want that feed to keep the term up to date.
+
+**Manual import** at `/admin/imports`, with the Election as key (`IN-BR:assembly:2030:general`, `AC-IN-BR-1:assembly:2030:bye`): a saved `candidateswise-….htm` page, or JSON. The Election must be `counting` or `declared`. After approving the new people, upload the same file again. Withdrawn and rejected nominations are not on the results site, so they come only this way:
+
+```json
+{ "seats": [ { "seat": "AC-IN-BR-1", "declaredOn": "2030-11-14", "candidates": [
+  { "name": "A. B. Example", "party": "Example Party", "votes": 60000, "status": "won" },
+  { "name": "C. D. Example", "party": "Independent", "votes": 40000, "status": "lost" },
+  { "name": "E. F. Example", "party": null, "votes": null, "status": "rejected" },
+  { "name": "NOTA", "party": null, "votes": 1200, "status": "nota" }
+] } ] }
+```
+
+`status` is `won`, `lost`, `withdrawn`, `rejected` or `nota`. A seat with a result needs exactly one winner and `declaredOn`; a list of nominations only has `"declaredOn": null`.
+
+**Checked against real pages** on 2026-12-27: the Assembly and Lok Sabha bye-elections of October 2026. **Not seen yet**: a general election's site, a seat still counting ("leading", "trailing"), an uncontested seat. Watch the first run on such a day. An unknown status is logged as `no known status on a result page` and the seat counts as not declared.
+
 ### `lgd`: Districts (Story 11.1) {#lgd}
 
 Import-only: every download of the Local Government Directory asks for a captcha, so a person saves the file.

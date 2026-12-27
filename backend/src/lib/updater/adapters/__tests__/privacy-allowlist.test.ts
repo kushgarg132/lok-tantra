@@ -19,6 +19,7 @@ import * as so from "../state-offices";
 import * as sr from "../state-rosters";
 import * as ub from "../union-bodies";
 import * as jd from "../judges";
+import { eciResults } from "../eci-results";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -143,6 +144,13 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
     docs: [{ key: "members", url: c.url, contentType: "application/json", body: JSON.stringify({ ...cm.parseNeva({ ...c, seats: 5 }, readFileSync(join(__dirname, "../__fixtures__/neva/council.html"), "utf8")) }) }],
     seed: { position: Array.from({ length: c.seats }, (_, i) => ({ id: `seat-${i}`, seatNo: i + 1, slug: "state-legislative-council", code: c.state })) },
   }])),
+  // Story 10.7: a saved result page (fictional names); one candidate's name carries a relative's, which is cut off.
+  "eci-results": {
+    docs: [{ key: "AC-IN-PY-9:assembly:2026:bye", url: "https://results.eci.gov.in/ResultAcByeOct2026/candidateswise-U079.htm", contentType: "application/json",
+      body: eciResults.importBody!(readFileSync(join(__dirname, "../__fixtures__/eci-results/seat.html"), "utf8")) as string }],
+    seed: { election: [{ id: "e1", type: "assembly", year: 2026, kind: "bye", status: "declared", code: "AC-IN-PY-9" }],
+      position: [{ id: "pos-9", seatNo: 1, code: "AC-IN-PY-9", jurisdictionId: "j9", jurisdiction: { code: "AC-IN-PY-9", name: "Examplepur", parent: { name: "Puducherry", stateUT: { code: "PY" } } } }] },
+  },
   // Story 9.5: names and portfolios only; the pages put phones, addresses and emails next to them (not selected).
   ...Object.fromEntries(sr.STATE_CONFIGS.map((raw) => {
     const c = sr.configSchema.parse(raw);

@@ -100,7 +100,7 @@ describe("getJurisdictionView", () => {
     expect(v.candidates).toMatchObject({ year: 2026, type: "assembly", kind: "general", declared: false });
     expect(v.candidates!.candidates.map((c) => [c.id, c.person?.name ?? null, c.votes, c.result])).toEqual([["4", null, 25, "lost"], ["2", "Bina", 10, "withdrawn"], ["3", "Asha", null, "lost"], ["1", "Zoya", null, "lost"]]);
     expect(v.candidates!.candidates[1]).toMatchObject({ voteShare: 41.5, person: { slug: "p2-bina" }, provenance: { source: { publisher: "Lok Sabha Secretariat" } } });
-    expect(db.candidates.mock.calls[0][0].where).toEqual({ jurisdictionId: "ac1", election: { year: { lte: 2021 } } });
+    expect(db.candidates.mock.calls[0][0].where).toEqual({ status: "contested", jurisdictionId: "ac1", election: { year: { lte: 2021 } } });
     db.candidates.mockClear(); db.jurisdiction.mockResolvedValue(KL);
     expect((await getJurisdictionView("IN-KL", NOW))!.candidates).toBeNull();
     expect(db.candidates).not.toHaveBeenCalled();

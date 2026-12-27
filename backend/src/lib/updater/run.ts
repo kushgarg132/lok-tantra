@@ -229,6 +229,7 @@ async function markChecked(adapter: SourceAdapter, runId: string, docs: RawDoc[]
     // Activity scopes are Person ids: their stored figures are confirmed (Story 8.16).
     const { count } = entityType === "activity"
       ? await prisma.activityRecord.updateMany({ where: { personId: { in: confirmed }, legislature: LEGISLATURE, session: SESSION }, data })
+      : entityType === "candidateRecord" ? await prisma.candidateRecord.updateMany({ where: { id: { in: confirmed }, OR: [{ sourceId: null }, { sourceId: source.id }] }, data }) // Story 10.7
       : entityType === "affidavit" ? await confirmAffidavits(confirmed, source.id, data)
       // Story 9.2: a row another Source wrote last (a hand-entered end) keeps its provenance; this Source does not confirm it.
       : await prisma.tenure.updateMany({ where: { id: { in: confirmed }, OR: [{ sourceId: null }, { sourceId: source.id }] }, data });
@@ -319,7 +320,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     for (const e of ext) taken.set(e.system, (taken.get(e.system) ?? new Set()).add(e.entityId));
 
     const index = await nameIndex(hints.map((h) => h.name), people);
-    const extra = await prepareRules(fresh.filter(isValid), { now, newIdsWait: !!adapter.reviewNewIds, index });
+    const extra = await prepareRules(fresh.filter(isValid), { now, newIdsWait: !!(adapter.reviewNewIds || adapter.reviewNewPeople), index });
     const hintsSeen = new Set<string>(), namesSeen = new Set<string>(), claimed = new Map<string, Staged>(); // claimed: person -> the first proposal matched to it
     const staged: Staged[] = [];
     let unchanged = 0;
@@ -333,7 +334,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
       const current = await stored(s);
       if (!maps && isNoOp(s, current)) { unchanged++; continue; }
       // Story 10.5: held without a failed check, so its group can be spot-checked and approved together.
-      s.review = !s.failedChecks.length && reviewFields(p, current).length > 0;
+      s.review = !s.failedChecks.length && (reviewFields(p, current).length > 0 || (!!adapter.reviewNewPeople && p.entityType === "person" && p.op === "create")); // Story 10.7
       staged.push(s);
     }
 

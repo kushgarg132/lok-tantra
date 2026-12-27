@@ -33,6 +33,7 @@ const matches = (r: Row, where: Where = {}): boolean => Object.entries(where).ev
     if ("hasSome" in v) return Array.isArray(r[k]) && (v as { hasSome: unknown[] }).hasSome.some((x) => (r[k] as unknown[]).includes(x));
     if ("in" in v) return (v as { in: unknown[] }).in.includes(r[k]);
     if ("endsWith" in v) return typeof r[k] === "string" && (r[k] as string).endsWith((v as { endsWith: string }).endsWith); // Story 5.9
+    if ("startsWith" in v) return typeof r[k] === "string" && (r[k] as string).startsWith((v as { startsWith: string }).startsWith); // Story 10.7
     if ("not" in v) return r[k] !== (v as { not: unknown }).not && !(r[k] == null && (v as { not: unknown }).not == null);
     // compound unique key, e.g. { source_key: { source, key } }
     return matches(r, v as Where);
@@ -50,6 +51,7 @@ const DEFAULTS: Record<string, () => Record<string, unknown>> = {
   source: () => ({ lastFetchedAt: null, fetchCount: 0, status: "active", permissionStatus: "unknown" }),
   vacancy: () => ({ endsOn: null, sourceId: null, lastCheckedAt: null }),
   portfolio: () => ({ endDate: null, startDateApproximate: false, sourceId: null, sourceUpdatedAt: null, lastCheckedAt: null, sourceUrl: null }),
+  candidateRecord: () => ({ sourceId: null, lastCheckedAt: null, sourceUrl: null }),
   tenure: () => ({ partyName: null, termNo: null, sourceId: null, sourceUpdatedAt: null, lastCheckedAt: null }),
 };
 
@@ -103,6 +105,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     "politicalParty", // Story 13.6
     "jurisdiction", "districtConstituency"]; // Epic 11
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
+  client.jurisdiction = model("jurisdiction"); // Story 10.7
   client.$executeRaw = async () => 0; // raw SQL (advisory locks) is a no-op here
   // The only raw query is nameIndex() (similar.ts): the names' similarity to every person and alias.
   client.$queryRaw = async (_sql: TemplateStringsArray, names: string[]) => names.flatMap((key) => t("person").flatMap((p) => {

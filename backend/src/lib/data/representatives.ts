@@ -5,9 +5,9 @@ import { loadSuppressions, notHidden, withSuppression, withNested } from "@/lib/
 
 /**
  * People the lists and search show: not the former members imported only with the Lok Sabhas they sat in (Story 8.12),
- * who have no Office, State or party on record yet.
+ * who have no Office, State or party on record yet, nor people known only as election candidates (Story 10.7).
  */
-export const LISTED = { OR: [{ lokSabhaTerms: { isEmpty: true } }, { lokSabhaTerms: { has: CURRENT_LS } }, { chamber: { not: null } }, { designation: { not: null } }, { tenures: { some: {} } }] };
+export const LISTED = { OR: [{ lokSabhaTerms: { isEmpty: true }, candidacies: { none: {} } }, { lokSabhaTerms: { has: CURRENT_LS } }, { chamber: { not: null } }, { designation: { not: null } }, { tenures: { some: {} } }] };
 
 const LIST_SELECT = {
   id: true, name: true, designation: true, state: true, constituency: true,

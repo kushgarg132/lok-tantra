@@ -14,7 +14,7 @@ const RUNS = 20;
 const BATCHES = 100;
 const ENTITY_TYPES = ["person", "tenure", "vacancy", "portfolio", "district", "district_constituency"];
 /** Identity and input keys: the API refuses edits to them. */
-const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "label", "invalid"]);
+const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "label", "invalid", "electionId", "jurisdictionId"]);
 
 const CHECK_LABELS: Record<string, string> = {
   no_start: "No start date", start_future: "Start in the future", close_without_end: "Close without end date",
@@ -24,6 +24,7 @@ const CHECK_LABELS: Record<string, string> = {
   unmatched: "No matching person", no_hint: "No source id for person", name_empty: "Empty name", dob_invalid: "Invalid date of birth",
   assets_invalid: "Assets data invalid", cases_invalid: "Criminal cases data invalid", cases_mismatch: "Case list does not match the declared count", filing_url_invalid: "Affidavit link invalid", after_invalid: "Unreadable source record",
   op_not_allowed: "Operation not allowed", apply_failed: "Could not apply (reason in the note)",
+  candidate_invalid: "Result does not fit the kind of row (NOTA, withdrawn, rejected)", votes_invalid: "Votes invalid", share_invalid: "Vote share is not 0 to 100",
   ai_review: "AI output: check it against the source",
   district_change: "District added, closed or moved: set the date of the official order, then approve",
   bench_below_five: "Bench under 5 judges", date_future: "Decision date in the future", year_mismatch: "Year differs from the decision date",

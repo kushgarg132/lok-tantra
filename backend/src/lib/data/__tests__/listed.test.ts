@@ -16,6 +16,7 @@ describe("LISTED", () => {
     await indexRepresentatives({} as never);
     await batchIngestPersonMedia();
     expect(m.findMany.mock.calls[0][0].where).toEqual(LISTED);
+    expect(m.findMany.mock.calls[0][0].select.candidacies.where).toEqual({ status: "contested" }); // Story 10.7: not a withdrawn nomination
     expect(m.findMany.mock.calls[1][0].where).toEqual({ photoUrl: null, ...LISTED });
   });
 });

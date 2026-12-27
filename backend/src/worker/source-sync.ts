@@ -67,6 +67,9 @@ export async function processSourceSync(
   const adapter = deps.adapters.find((a) => a.id === id);
   if (!adapter) throw new UnrecoverableError(`unknown adapter: ${String(id)}`);
 
+  // Story 10.7: a scheduled run with nothing to do leaves no trace; one queued by hand always runs.
+  if (adapter.due && (job.data as { scheduled?: boolean }).scheduled && !(await adapter.due())) return { status: "idle" as const };
+
   try {
     if (job.name === "import") return await processImport(job, adapter, deps);
     if (adapter.expansion) {
@@ -187,7 +190,7 @@ export async function registerSourceSchedules(
   adapters = adapters.filter((a) => !a.importOnly && !a.manualOnly); // a scheduler left from before is removed below
   for (const a of adapters) {
     const key = `${SCHEDULER_PREFIX}${a.id}`;
-    await attempt(key, () => queue.upsertJobScheduler(key, { pattern: a.cadence }, { name: "run", data: { adapterId: a.id } }));
+    await attempt(key, () => queue.upsertJobScheduler(key, { pattern: a.cadence }, { name: "run", data: { adapterId: a.id, ...(a.due ? { scheduled: true } : {}) } }));
   }
   const wanted = new Set(adapters.map((a) => `${SCHEDULER_PREFIX}${a.id}`));
   await attempt("list", async () => {

@@ -825,16 +825,17 @@ model Election {
 /// One person's candidacy in one seat of one Election (Story 10.3, D12): a later election adds a row and changes none.
 model CandidateRecord {
   id              String           @id @default(cuid())
-  personId        String
-  person          Person           @relation(fields: [personId], references: [id], onDelete: Restrict)
+  personId        String? // null for NOTA only (CHECK in the migration, Story 10.7)
+  person          Person?          @relation(fields: [personId], references: [id], onDelete: Restrict)
   electionId      String
   election        Election         @relation(fields: [electionId], references: [id], onDelete: Restrict)
   jurisdictionId  String // the constituency: a PC or an AC
   jurisdiction    Jurisdiction     @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
+  status          CandidateStatus  @default(contested)
   partyName       String? // as the Source writes it, like Tenure.partyName
   votes           Int?
-  voteShare       Decimal?         @db.Decimal(5, 2) // percent of the valid votes
-  result          CandidateResult? // null: not declared yet
+  voteShare       Decimal?         @db.Decimal(5, 2) // percent of the votes counted in the seat, NOTA included, as ECI prints it
+  result          CandidateResult? // null: not declared yet, or not contested
   // Provenance (D11)
   sourceId        String?
   source          Source?          @relation(fields: [sourceId], references: [id], onDelete: SetNull)
@@ -898,6 +899,14 @@ model AffidavitCase {
 enum CandidateResult {
   won
   lost
+}
+
+/// What a result row is about (Story 10.7). Only `contested` rows are candidates; `nota` has no person.
+enum CandidateStatus {
+  contested
+  withdrawn
+  rejected
+  nota
 }
 
 // ─── JUDICIARY ───────────────────────────────────────────────

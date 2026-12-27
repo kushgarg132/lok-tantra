@@ -3,7 +3,7 @@ import { NOT_DISTRICT_OFFICE } from "@/lib/data/district-gate";
 import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import { articlesOf } from "@/lib/services/temporal-graph";
 import { parseStatements } from "@/lib/data/power-statements";
-import { AFFIDAVIT_ENTITIES, candidacySelect, latestAffidavit } from "@/lib/data/affidavit";
+import { AFFIDAVIT_ENTITIES, CONTESTED, candidacySelect, latestAffidavit } from "@/lib/data/affidavit";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import type { OfficeProfile, PersonProfile, PowerStatement } from "@/types/power-explorer";
 
@@ -111,6 +111,7 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
         },
       },
       candidacies: {
+        where: CONTESTED,
         orderBy: { election: { year: "desc" } },
         select: { ...candidacySelect, result: true, updatedAt: true, jurisdiction: { select: { id: true, name: true } } },
       },

@@ -58,6 +58,13 @@ describe("feed health (Story 13.3)", () => {
     expect((await silentFeeds(now, list)).map((s) => s.adapterId)).toEqual(["granted"]);
   });
 
+  it("Story 10.7: a feed with nothing due is not silent", async () => {
+    fake.current = fakePrisma({ updateRun: [run("daily", "applied", ago(30 * D))] } as never);
+    const eci = (due: boolean) => ad("daily", "*/15 * * * *", { due: async () => due });
+    expect(await silentFeeds(now, [eci(false)])).toEqual([]);
+    expect(await silentFeeds(now, [eci(true)])).toHaveLength(1);
+  });
+
   it("failed: the latest run of each adapter only; held: any held run", async () => {
     fake.current = fakePrisma({ updateRun: [
       run("daily", "failed", ago(D)), run("daily", "applied", ago(H)), // recovered

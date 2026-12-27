@@ -119,7 +119,7 @@ describe("getPersonProfile", () => {
     const p = await getPersonProfile("p1", "2020-01-01");
     const select = prisma.person.findUnique.mock.calls[0][0].select;
     expect(select.tenures.orderBy).toEqual({ startDate: "asc" });
-    expect(select.candidacies).toMatchObject({ orderBy: { election: { year: "desc" } } });
+    expect(select.candidacies).toMatchObject({ where: { status: "contested" }, orderBy: { election: { year: "desc" } } });
     expect(select.updatedAt).toBeUndefined();
     expect(p?.tenures).toEqual([
       { positionId: "pos-mp", positionTitle: "MP", institutionName: "Lok Sabha", startDate: "2009-05-16", endDate: "2014-05-25", startDateApproximate: true, mechanism: "elected" },

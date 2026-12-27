@@ -104,8 +104,13 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   // A statement without start or end is not an open term, just missing data (no_start). Counted at the latest start only (overlap).
   for (const p of tenures) if (p.op === "create" && p.after.endDate == null && day(p.after.startDate) && String(p.after.startDate) === latestStart.get(pos(p))) openCreates.set(pos(p), (openCreates.get(pos(p)) ?? 0) + 1);
 
+  return { openByPosition, closeStarts, closeEnds, openCreates, latestStart, multi, multiHolders, resolvable: await resolvableRefs(tenures, all, ctx) };
+}
+
+/** extKey() of the people named by the `personRef`s of `rows` that the applier can resolve (also candidate records, Story 10.7). */
+export async function resolvableRefs(rows: Proposal[], all: Proposal[], ctx: RuleContext): Promise<Set<string>> {
   // A person create applies only when its id is unmapped and no existing person may be the same one (run.ts `possible_duplicate`).
-  const refs = tenures.flatMap((p) => personRefOf(p.after) ?? []);
+  const refs = rows.flatMap((p) => personRefOf(p.after) ?? []);
   const systems = Array.from(new Set(refs.map((r) => r.system)));
   const hinted = all.filter((p) => p.entityType === "person" && p.person && systems.includes(p.person.system));
   const creates = hinted.filter((p) => p.op === "create"), updates = hinted.filter((p) => p.op === "update");
@@ -126,5 +131,5 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   // An update that run.ts matches by name saves the id when it applies, before the tenures of the run.
   const ids = new Map(mapped.map((m) => [extKey(m.system, m.value), m.entityId]));
   for (const u of ctx.newIdsWait ? [] : updates) if ("personId" in matchPerson(u.person!, near(u.person!.name), ids, score) && personRules.every((r) => r(u, ctx) === null)) resolvable.add(extKey(u.person!.system, u.person!.value));
-  return { openByPosition, closeStarts, closeEnds, openCreates, latestStart, multi, multiHolders, resolvable };
+  return resolvable;
 }
