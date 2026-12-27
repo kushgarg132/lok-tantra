@@ -6,7 +6,10 @@ import type { PositionLayer } from "@/types/provenance";
 import type { PersonView } from "@/types/views/person";
 import { focusRing, labelCaps } from "@/components/ui/focus";
 import { t, type MessageKey } from "@/lib/i18n";
+import { formatRupees } from "@/components/power-explorer/accountability-model";
+import { AffidavitCases } from "./AffidavitCases";
 import { BetaBadge, StaleFlag } from "./badges";
+import { candidateFields, electionName, FIGURES } from "./elections";
 import { formatDate, ordinal, safeHref } from "./format";
 import { ProvenanceLine } from "./ProvenanceLine";
 import { ReportError } from "./ReportError";
@@ -38,6 +41,13 @@ const tenureFields = (id: string) => [
   f("Tenure", "personId", id, "report.field.holder"), f("Tenure", "startDate", id, "report.field.startDate"),
   f("Tenure", "endDate", id, "report.field.endDate"), f("Tenure", "partyName", id, "report.field.party"), f("Tenure", "*", id, "report.field.other"),
 ];
+
+const affidavitFields = (id: string) => [
+  f("Affidavit", "totalAssets", id, "affidavit.assets"), f("Affidavit", "totalLiabilities", id, "affidavit.liabilities"),
+  f("Affidavit", "education", id, "affidavit.education"), f("Affidavit", "caseCount", id, "affidavit.caseCount"), f("Affidavit", "*", id, "report.field.other"),
+];
+const orNa = (v: string | null) => <dd className={`m-0 min-w-0 break-words ${v === null ? "text-ink-muted" : ""}`}>{v ?? copy.notAvailable}</dd>;
+const facts = "m-0 mt-1 grid grid-cols-[auto_1fr] gap-x-4 tabular-nums";
 
 const item = "border-t border-line-soft py-3 first:border-t-0 first:pt-0";
 const list = "m-0 list-none p-0";
@@ -73,6 +83,43 @@ function content(section: Section, p: PersonView): ReactNode {
       </li>
     ))}</ul>
   );
+  if (section === "candidates") {
+    if (!p.candidacies.length) return <p className="m-0 text-ink-muted">{t("person.candidates.none")}</p>;
+    return (
+      <ul className={list}>{p.candidacies.map((c) => (
+        <li key={c.id} className={item}>
+          <p className="m-0 font-semibold">{electionName(c.election)}, <Link href={`/place/${c.constituency.code}`} className={`underline ${focusRing}`}>{c.constituency.name}</Link></p>
+          <dl className={facts}>{FIGURES.map((x) => <Fragment key={x.id}><dt>{x.label}</dt>{orNa(x.text(c))}</Fragment>)}</dl>
+          <ProvenanceLine provenance={c.provenance} />
+          <ReportError fact={`${electionName(c.election)}, ${c.constituency.name}`} fields={candidateFields(c.id)} />
+        </li>
+      ))}</ul>
+    );
+  }
+  if (section === "affidavits") {
+    if (!p.candidacies.length) return <p className="m-0 text-ink-muted">{t("person.affidavits.none")}</p>;
+    return (
+      <ul className={list}>{p.candidacies.map(({ id, election, constituency, affidavit: a }) => (
+        <li key={id} className={item}>
+          <h3 className="m-0 text-base font-semibold">{electionName(election)}, {constituency.name}</h3>
+          {!a ? <p className="m-0 text-ink-muted">{t("person.affidavits.missing")}</p> : (
+            <>
+              <dl className={facts}>
+                <dt>{t("affidavit.assets")}</dt>{orNa(a.totalAssets === null ? null : formatRupees(a.totalAssets))}
+                <dt>{t("affidavit.liabilities")}</dt>{orNa(a.totalLiabilities === null ? null : formatRupees(a.totalLiabilities))}
+                <dt>{t("affidavit.education")}</dt>{orNa(a.education)}
+              </dl>
+              {a.filingUrl && <p className="m-0"><a href={safeHref(a.filingUrl)} className={`underline ${focusRing}`}>{t("ask.cases.source")}</a></p>}
+              <ProvenanceLine provenance={a.provenance} />
+              <ReportError fact={`${t("person.affidavits")}, ${electionName(election)}`} fields={affidavitFields(a.id)} />
+              <h4 className="m-0 mt-2 text-base font-semibold">{t("affidavit.cases")}</h4>
+              <AffidavitCases declared={a.declaredCases} year={election.year} filingUrl={a.filingUrl} />
+            </>
+          )}
+        </li>
+      ))}</ul>
+    );
+  }
   if (section === "activity") {
     if (!p.activity.length) {
       // Only the 18th Lok Sabha has a feed (PRS MP Track); anyone else's House publishes nothing we can read.

@@ -1,4 +1,5 @@
 import type { PositionLayer, Provenance } from "../provenance";
+import type { PersonCandidacy } from "./candidacy";
 
 /** A Person field with its own Source; provenance is null for a seeded value nobody has checked. */
 export type SourcedField<T> = { value: T; provenance: Provenance | null };
@@ -48,5 +49,6 @@ export type PersonView = {
   rank: PositionLayer | null; // Layer of the latest Office; null without one
   tenures: PersonTenure[];
   partyHistory: PersonPartySpell[];
+  candidacies: PersonCandidacy[]; // Story 10.11
   activity: PersonActivity[]; // empty: none stored (the page tells a House without a feed from a missing import)
 };

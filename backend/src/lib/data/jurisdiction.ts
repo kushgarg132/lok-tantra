@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { latestCandidates } from "@/lib/data/candidates";
 import { SHARED_HIGH_COURT } from "@/lib/data/high-courts";
 import { currentHolders, currentOfficeSelect } from "@/lib/data/office";
 import { personSlug } from "@/lib/data/person";
@@ -49,12 +50,12 @@ async function stateOffices(j: { id: string; code: string }, now: Date) {
 
 /**
  * A Jurisdiction with its children, a State's leadership (Story 9.12) and its Parliament seats (Story 8.15): a State's Lok Sabha seats (those of its PCs)
- * and its Rajya Sabha seats; a PC's or an Assembly Constituency's own seat; India's nominated Rajya Sabha seats. Null when unknown or hidden.
+ * and its Rajya Sabha seats; a PC's or an Assembly Constituency's own seat, with the latter's candidates (Story 10.11); India's nominated Rajya Sabha seats. Null when unknown or hidden.
  * `now` may be a past date (?on=): holders, seats and Vacancies are those of that day. `clock` is the time freshness is
  * measured at, as in getOfficeView.
  */
 export async function getJurisdictionView(code: string, now = new Date(), clock = now): Promise<JurisdictionView | null> {
-  const s = await loadSuppressions(["Jurisdiction", "Position", "Institution", "Tenure", "Person"]);
+  const s = await loadSuppressions(["Jurisdiction", "Position", "Institution", "Tenure", "Person", "CandidateRecord"]);
   const open = { AND: [{ OR: [{ validFrom: null }, { validFrom: { lte: now } }] }, { OR: [{ validTo: null }, { validTo: { gt: now } }] }] };
   const j = withSuppression(s, "Jurisdiction", await prisma.jurisdiction.findUnique({
     where: { code },
@@ -139,6 +140,7 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
     parent: parent ? { code: parent.code, name: parent.name } : null,
     children: withSuppression(s, "Jurisdiction", j.children ?? []).map(({ code: c, name, kind }) => ({ code: c, name, kind })).sort(byName),
     leadership, lokSabha, rajyaSabha, assembly,
+    candidates: j.kind === "AC" ? await latestCandidates(s, j.id, now) : null,
   };
 }
 

@@ -1,3 +1,4 @@
+import { caseDisclaimer, resultText } from "@/components/coverage/format";
 import { t, type MessageKey } from "@/lib/i18n";
 import type { PersonProfile } from "@/types/power-explorer";
 
@@ -46,8 +47,8 @@ export function accountabilityGroups(d: AccountabilityData): AccountabilityGroup
       a && { figure: formatRupees(a.total), text: t("profile.affidavitYear", { year: a.affidavitYear }) }, []),
     group("cases", "profile.criminalCases", c !== null, d.source, c?.fetchedAt ?? null,
       c && { figure: String(c.count), text: t("profile.affidavitYear", { year: c.affidavitYear }) },
-      (c?.cases ?? []).map((x) => ({ figure: "", text: x.summary }))),
+      (c?.cases ?? []).map((x) => ({ figure: "", text: `${x.summary}${t("profile.separator")}${caseDisclaimer(c!.affidavitYear)}` }))),
     group("elections", "profile.elections", d.elections.length > 0, d.electionsSource, d.electionsUpdatedAt, null,
-      d.elections.map((e) => ({ figure: String(e.year), text: `${e.constituency}${t("profile.separator")}${t(e.result === "won" ? "profile.result.won" : "profile.result.lost")}` }))),
+      d.elections.map((e) => ({ figure: String(e.year), text: `${e.constituency}${t("profile.separator")}${resultText(e.result)}` }))),
   ];
 }

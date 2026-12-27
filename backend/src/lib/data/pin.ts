@@ -7,7 +7,7 @@ export const PIN = /^[1-9]\d{5}$/;
 
 /**
  * The Lok Sabha constituencies a PIN area lies in, largest part first (Story 12.10). Approximate: the user picks the right
- * one. An unknown PIN gives no results. Assembly Constituencies and Districts join when they are on record (Epics 10 and 11).
+ * one. An unknown PIN gives no results. Lok Sabha only: no PIN map of Assembly Constituencies, and Districts come with Epic 11.
  */
 export async function lookupPin(pin: string, now = new Date()): Promise<PinLookupResult> {
   const s = await loadSuppressions(["Jurisdiction"]);

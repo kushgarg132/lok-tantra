@@ -1,10 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-const db = vi.hoisted(() => ({ offices: vi.fn(), jurisdiction: vi.fn(), positions: vi.fn(), tenures: vi.fn(), sources: vi.fn(), suppressions: vi.fn() }));
+const db = vi.hoisted(() => ({ offices: vi.fn(), jurisdiction: vi.fn(), positions: vi.fn(), tenures: vi.fn(), sources: vi.fn(), suppressions: vi.fn(), candidates: vi.fn() }));
 vi.mock("@/lib/db", () => ({ prisma: {
   jurisdiction: { findUnique: db.jurisdiction }, position: { findMany: (a: { where: { seatNo?: unknown } }) => (a.where.seatNo ? db.positions(a) : db.offices(a)) }, tenure: { findMany: db.tenures },
-  source: { findMany: db.sources }, suppression: { findMany: db.suppressions },
+  source: { findMany: db.sources }, suppression: { findMany: db.suppressions }, candidateRecord: { findMany: db.candidates },
 } }));
 
 import { SHARED_HIGH_COURT } from "@/lib/data/high-courts";
@@ -40,7 +40,7 @@ const TENURES = [
 beforeEach(() => {
   vi.clearAllMocks();
   db.jurisdiction.mockResolvedValue(KL); db.positions.mockResolvedValue(SEATS); db.offices.mockResolvedValue([]); db.tenures.mockResolvedValue(TENURES);
-  db.sources.mockResolvedValue([src]); db.suppressions.mockResolvedValue([]);
+  db.sources.mockResolvedValue([src]); db.suppressions.mockResolvedValue([]); db.candidates.mockResolvedValue([]);
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -87,6 +87,23 @@ describe("getJurisdictionView", () => {
     expect([v.lokSabha, v.rajyaSabha, v.assembly]).toEqual([[], [], [{ id: "mla-1", constituency: { code: "AC-IN-KL-1", name: "Manjeshwar", reservation: "GEN" }, state: "unknown" }]]);
     db.suppressions.mockResolvedValue([{ entityType: "Jurisdiction", entityId: "ac1", field: "*" }]);
     expect(await getJurisdictionView("AC-IN-KL-1", NOW)).toBeNull();
+  });
+
+  it("the candidates of an Assembly Constituency (Story 10.11): the latest election only, by votes then name", async () => {
+    db.jurisdiction.mockResolvedValue({ ...KL, id: "ac1", code: "AC-IN-KL-1", name: "Manjeshwar", kind: "AC", children: [] });
+    db.positions.mockResolvedValue([]);
+    const e = (id: string, year: number, status = "declared") => ({ id, year, type: "assembly", kind: "general", status });
+    const row = (id: string, name: string | null, votes: number | null, election: object, o = {}) => ({ id, partyName: "Party A", votes, voteShare: "41.50", result: "lost", sourceUpdatedAt: null, lastCheckedAt: NOW, sourceUrl: null, source: src, election, person: name && { id: `p${id}`, name }, ...o });
+    const now = e("e2", 2026, "counting");
+    db.candidates.mockResolvedValue([row("1", "Zoya", null, now), row("2", "Bina", 10, now, { result: "withdrawn" }), row("3", "Asha", null, now), row("4", null, 25, now), row("5", "Old", 99, e("e1", 2021))]);
+    const v = (await getJurisdictionView("AC-IN-KL-1", new Date("2021-12-31")))!;
+    expect(v.candidates).toMatchObject({ year: 2026, type: "assembly", kind: "general", declared: false });
+    expect(v.candidates!.candidates.map((c) => [c.id, c.person?.name ?? null, c.votes, c.result])).toEqual([["4", null, 25, "lost"], ["2", "Bina", 10, "withdrawn"], ["3", "Asha", null, "lost"], ["1", "Zoya", null, "lost"]]);
+    expect(v.candidates!.candidates[1]).toMatchObject({ voteShare: 41.5, person: { slug: "p2-bina" }, provenance: { source: { publisher: "Lok Sabha Secretariat" } } });
+    expect(db.candidates.mock.calls[0][0].where).toEqual({ jurisdictionId: "ac1", election: { year: { lte: 2021 } } });
+    db.candidates.mockClear(); db.jurisdiction.mockResolvedValue(KL);
+    expect((await getJurisdictionView("IN-KL", NOW))!.candidates).toBeNull();
+    expect(db.candidates).not.toHaveBeenCalled();
   });
 
   it("a hidden field of a PC is null on the State page too; ties keep one order", async () => {

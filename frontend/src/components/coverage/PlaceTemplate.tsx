@@ -8,6 +8,7 @@ import { SCRUB_START } from "@/components/power-explorer/scrub-model";
 import { t, type MessageKey } from "@/lib/i18n";
 import { todayInIndia } from "@shared/dates";
 import { StaleFlag } from "./badges";
+import { CandidateTable } from "./elections";
 import { formatDate } from "./format";
 import { OfficeHolders } from "./OfficeTemplate";
 import { ProvenanceLine } from "./ProvenanceLine";
@@ -133,6 +134,11 @@ export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionVi
         </Section>
       )}
       {p.kind === "AC" && <Section id="assembly" heading="place.assembly">{seatList(p.assembly, false, p.name, on)}</Section>}
+      {p.kind === "AC" && (
+        <Section id="candidates" heading="place.candidates">
+          {p.candidates ? <CandidateTable list={p.candidates} /> : <p className="m-0 text-ink-muted">{t("place.candidates.none")}</p>}
+        </Section>
+      )}
       {p.kind !== "INDIA" && p.kind !== "AC" && <Section id="lok-sabha" heading="place.lokSabha">{seatList(p.lokSabha, p.kind !== "PC", p.name, on)}</Section>}
       {!seatOnly && <Section id="rajya-sabha" heading={p.kind === "INDIA" ? "place.nominated" : "place.rajyaSabha"}>{seatList(p.rajyaSabha, false, p.name)}</Section>}
     </article>

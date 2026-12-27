@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-const db = vi.hoisted(() => ({ person: vi.fn(), sources: vi.fn(), suppressions: vi.fn() }));
+const db = vi.hoisted(() => ({ person: vi.fn(), sources: vi.fn(), suppressions: vi.fn(), candidacies: vi.fn() }));
 vi.mock("@/lib/db", () => ({ prisma: {
-  person: { findUnique: db.person }, source: { findMany: db.sources }, suppression: { findMany: db.suppressions },
+  person: { findUnique: db.person }, source: { findMany: db.sources }, suppression: { findMany: db.suppressions }, candidateRecord: { findMany: db.candidacies },
 } }));
 
 import { getPersonView, personSlug } from "@/lib/data/person";
@@ -23,7 +23,7 @@ const row = (o = {}) => ({
   aliases: [{ name: "आशा वर्मा", lang: "hi" }, { name: "Asha Verma", lang: "en" }], ...o,
 });
 const view = async (o = {}) => { db.person.mockResolvedValue(row(o)); return (await getPersonView("p1", NOW))!; };
-beforeEach(() => { vi.clearAllMocks(); db.person.mockResolvedValue(row()); db.sources.mockResolvedValue([src]); db.suppressions.mockResolvedValue([]); });
+beforeEach(() => { vi.clearAllMocks(); db.person.mockResolvedValue(row()); db.sources.mockResolvedValue([src]); db.suppressions.mockResolvedValue([]); db.candidacies.mockResolvedValue([]); });
 afterEach(() => { vi.unstubAllEnvs(); setRoleLookup(async (u) => u.role); });
 
 it.each([["Dr. José Núñez-Rao", "p1-dr-jose-nunez-rao"], ["आशा", "p1"], ["-- A --", "p1-a"]])("personSlug %s", (name, slug) => expect(personSlug("p1", name)).toBe(slug));
@@ -51,6 +51,18 @@ describe("getPersonView", () => {
     const hc = await view({ tenures: [ten("t3", "2023-01-01", null, { position: { ...bench, catalogueKey: "hc.delhi.judges" } })], fieldProvenance: { dateOfBirth: f } });
     expect(hc.tenures.map((t) => [t.retiresOn, t.retirementAge])).toEqual([["2022-02-02", 62]]); // Story 9.9: the 62-year rule
     expect((await view({ tenures })).tenures.map((t) => t.retiresOn)).toEqual([null, null, null]); // the DOB has no Source
+  });
+
+  it("Story 10.11: candidacies with their affidavits; 0 declared cases, an unknown count and no affidavit differ", async () => {
+    const aff = (id: string, o = {}) => ({ id, totalAssets: BigInt(12345678), totalLiabilities: null, education: "Graduate", caseCount: 0, filingUrl: `https://f.example/${id}`, sourceUpdatedAt: null, lastCheckedAt: NOW, source: src, cases: [], ...o });
+    const cand = (id: string, year: number, affidavit: object | null) => ({ id, partyName: "Party A", votes: 52310, voteShare: "48.25", result: "won", sourceUpdatedAt: null, lastCheckedAt: NOW, sourceUrl: null, source: src,
+      election: { year, type: "assembly", kind: "general" }, jurisdiction: { id: "ac", code: "AC-IN-KL-1", name: "Manjeshwar" }, affidavit });
+    db.candidacies.mockResolvedValue([cand("c3", 2026, null), cand("c2", 2021, aff("a2")), cand("c1", 2016, aff("a1", { caseCount: null }))]);
+    const { candidacies: [none, zero, unknown] } = await view();
+    expect(none).toEqual({ id: "c3", election: { year: 2026, type: "assembly", kind: "general" }, constituency: { code: "AC-IN-KL-1", name: "Manjeshwar" }, party: "Party A", votes: 52310, voteShare: 48.25, result: "won",
+      provenance: expect.objectContaining({ lastChecked: NOW.toISOString() }), affidavit: null });
+    expect(zero.affidavit).toMatchObject({ totalAssets: 12345678, totalLiabilities: null, education: "Graduate", declaredCases: { count: 0, cases: [] }, provenance: { source: { url: "https://f.example/a2" } } });
+    expect(unknown.affidavit!.declaredCases).toBeNull();
   });
 
   it("an unreadable date in fieldProvenance means no provenance, not a 500", async () => {

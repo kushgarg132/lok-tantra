@@ -1,5 +1,7 @@
 import { retirementAgeOf, retirementDate } from "./derived";
 import { prisma } from "@/lib/db";
+import { AFFIDAVIT_ENTITIES } from "@/lib/data/affidavit";
+import { candidaciesOf } from "@/lib/data/candidates";
 import { buildProvenance } from "@/lib/data/provenance";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { freshness } from "@shared/freshness";
@@ -93,7 +95,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
       },
     },
   });
-  const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution", "PoliticalParty", "ActivityRecord"]);
+  const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution", "PoliticalParty", "ActivityRecord", ...AFFIDAVIT_ENTITIES]);
   const person = withSuppression(s, "Person", found);
   if (!person) return null;
 
@@ -149,6 +151,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
     tenures,
     // The party table has no Source: only for someone without a party on any Tenure.
     partyHistory: spells.length ? spells : stored,
+    candidacies: await candidaciesOf(s, person.id),
     activity: activityOf(withSuppression(s, "ActivityRecord", person.activity ?? [])),
   };
 }

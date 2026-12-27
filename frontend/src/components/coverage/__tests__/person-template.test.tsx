@@ -7,7 +7,7 @@ import { PersonTemplate } from "../PersonTemplate";
 const provenance = { source: { id: "s", publisher: "Lok Sabha Secretariat", url: "https://sansad.in", licence: "licence not stated" }, sourceUpdated: null, lastChecked: "2026-12-16T00:00:00.000Z" };
 const base: PersonView = {
   id: "p1", slug: "p1-asha-verma", name: { value: "Asha Verma", provenance }, aliases: [{ name: "आशा वर्मा", lang: "hi" }],
-  dateOfBirth: null, lokSabhaTerms: null, photo: null, rank: null, tenures: [], partyHistory: [], activity: [],
+  dateOfBirth: null, lokSabhaTerms: null, photo: null, rank: null, tenures: [], partyHistory: [], candidacies: [], activity: [],
 };
 const tenure: PersonView["tenures"][number] = { id: "t", positionId: "pos1", title: "Member of Lok Sabha, Wayanad (Kerala)", institution: "Lok Sabha", layer: "PARLIAMENT", party: "Party A", termNo: 18,
   startDate: "2024-06-04", startDateApproximate: true, retiresOn: null, retirementAge: null, endDate: null, stale: true, provenance };

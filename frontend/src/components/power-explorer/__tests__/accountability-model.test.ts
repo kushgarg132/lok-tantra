@@ -14,7 +14,7 @@ describe("accountabilityGroups", () => {
     const [a, c, e] = accountabilityGroups(FULL);
     expect(a.figure).toEqual({ figure: "₹1,23,45,678", text: "Affidavit 2024" });
     expect(c.figure?.figure).toBe("2");
-    expect(c.rows.map((r) => r.text)).toEqual(["IPC 147, 148", "IPC 506"]);
+    expect(c.rows.map((r) => r.text)).toEqual(["IPC 147, 148", "IPC 506"].map((x) => `${x} · Declared in affidavit of 2024; later outcome not tracked by LokTantra`));
     expect(e.rows).toEqual([{ figure: "2024", text: "Varanasi · Won" }, { figure: "2009", text: "Vadodara · Lost" }]);
     expect(a.footer).toBe("Source: ADR/MyNeta · Last updated 2026-12-01");
     expect(e.footer).toBe("Source: Election Commission of India · Last updated 2026-11-05");

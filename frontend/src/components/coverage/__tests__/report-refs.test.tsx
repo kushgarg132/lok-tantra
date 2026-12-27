@@ -24,6 +24,8 @@ describe("ReportError on Fact blocks", () => {
       lokSabhaTerms: { value: [18], provenance }, tenures: [tenure],
       partyHistory: [{ id: "t1", party: "Party A", from: "2024-06-04", fromApproximate: false, to: null, sources: [provenance] },
         { id: "h9", party: "Party B", from: "2010-01-01", fromApproximate: false, to: "2020-01-01", sources: [] }],
+      candidacies: [{ id: "c1", election: { year: 2022, type: "assembly", kind: "general" }, constituency: { code: "AC-IN-KL-1", name: "Seat" }, party: null, votes: null, voteShare: null, result: null, provenance,
+        affidavit: { id: "a1", totalAssets: null, totalLiabilities: null, education: null, filingUrl: "https://f.example", declaredCases: { count: 1, cases: [{ id: "k1", text: "x", sections: null, status: null }] }, provenance } }],
       activity: [{ legislature: "LS-18", session: "term", periodFrom: null, periodTo: null, provenance,
         figures: [{ id: "a1", kind: "ATTENDANCE_PCT", value: 80, note: null }, { id: "a2", kind: "QUESTIONS", value: null, note: "MINISTER" }] }],
     }} />);
@@ -33,6 +35,9 @@ describe("ReportError on Fact blocks", () => {
       ["Lok Sabhas sat in", "Person.lokSabhaTerms#p1"],
       ["Party A", "Tenure.partyName#t1"], // a spell joined from Tenures
       ["Party B", "Person.*#p1"], // the party table is not a Fact entity
+      ["Assembly election 2022, Seat", "CandidateRecord.partyName#c1 CandidateRecord.votes#c1 CandidateRecord.voteShare#c1 CandidateRecord.result#c1 CandidateRecord.*#c1"],
+      ["Affidavits, Assembly election 2022", "Affidavit.totalAssets#a1 Affidavit.totalLiabilities#a1 Affidavit.education#a1 Affidavit.caseCount#a1 Affidavit.*#a1"],
+      ["A case declared in 2022", "AffidavitCase.text#k1 AffidavitCase.sections#k1 AffidavitCase.status#k1 AffidavitCase.*#k1"],
       ["Activity in the House", "ActivityRecord.value#a1 ActivityRecord.value#a2"],
     ]);
   });
@@ -44,7 +49,7 @@ describe("ReportError on Fact blocks", () => {
         { id: "ls1", constituency: pc("Wayanad"), state: "held", holder: { tenureId: "t1", person: { id: "p1", name: "Asha Verma", slug: "p1-asha-verma" }, party: null, since: "2024-06-04", sinceApproximate: false, stale: false, provenance } },
         { id: "ls2", constituency: pc("Alathur"), state: "vacant", since: "2026-11-22", stale: false, provenance },
       ],
-      rajyaSabha: [{ id: "rs1", constituency: null, state: "unknown" }], assembly: [],
+      rajyaSabha: [{ id: "rs1", constituency: null, state: "unknown" }], assembly: [], candidates: null,
     };
     expect(blocks(renderToStaticMarkup(<PlaceTemplate place={place} />))).toEqual([
       ["Asha Verma", "Tenure.personId#t1 Tenure.partyName#t1 Tenure.startDate#t1"],

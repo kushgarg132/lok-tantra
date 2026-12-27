@@ -16,7 +16,7 @@ export function generateMetadata(): Metadata {
   return { title: t("me.title"), robots: coveragePublic() ? undefined : { index: false } };
 }
 
-/** Find your MP (Story 8.15): name search (Story 12.1), the PIN helper (Story 12.10), the picker, and every State as a plain link for when scripts do not run. */
+/** Find your MP and MLA (Stories 8.15, 10.11): name search (Story 12.1), the PIN helper (Story 12.10), the picker, and every State as a plain link for when scripts do not run. */
 export default async function MePage() {
   const india = await coverageGet<JurisdictionView>("/api/views/jurisdiction/IN");
   if (!india) notFound();

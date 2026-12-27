@@ -44,7 +44,7 @@ const query = async (s: MyRepsSlots, asOf: string) => ("mla" in s ? s : getOffic
 const refs = async (s: MyRepsSlots, asOf: string) => ("mla" in s ? [] : officeRefs(s.positionId, new Date(asOf)));
 
 function template(row: OfficeView | { mla: true }, question: string, asOf: string, today: string): Omit<AnswerCard, "slug"> | { nearest: NearestLink[]; missing: Missing } {
-  if ("mla" in row) return { nearest: [{ ref: "", label: "Find your MP", href: "/me" }], missing: { office: "Member of the Legislative Assembly", layer: "STATE" } };
+  if ("mla" in row) return { nearest: [{ ref: "", label: "Find your MP and MLA", href: "/me" }], missing: { office: "Member of the Legislative Assembly", layer: "STATE" } };
   return officeHolder.template(row, question, asOf, today);
 }
 

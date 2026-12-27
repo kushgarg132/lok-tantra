@@ -142,9 +142,11 @@ Object.assign(person.v, { activity: [act("v-act", "LS-18"), act("h-act", "HIDDEN
 // Story 10.3: a visible candidacy, a hidden one, and one in a hidden constituency.
 // Story 10.4: their affidavits, latest first; one of them hidden itself, and a hidden case in the visible one.
 const aff = (id: string, totalAssets: number, cases: unknown[] = []) => ({ id, totalAssets: BigInt(totalAssets), caseCount: 2, filingUrl: "https://example.org/a", lastCheckedAt: at(2026), updatedAt: at(2026), cases });
-const cand = (id: string, j: string, name: string, year: number, affidavit: unknown) => ({ id, result: "won", votes: 1, updatedAt: at(2024), election: { year, type: "lok_sabha" }, jurisdictionId: j, jurisdiction: { id: j, name }, affidavit });
+const cand = (id: string, j: string, name: string, year: number, affidavit: unknown) => ({ id, result: "won", votes: 1, updatedAt: at(2024), election: { id: `e-${year}`, year, type: "lok_sabha" }, jurisdictionId: j, jurisdiction: { id: j, name }, affidavit });
 person.v.candidacies = [cand("h-cand", "v-j", "HIDDEN candidacy", 2026, aff("v-aff1", 1)), cand("v-cand2", "h-j", "HIDDEN seat", 2025, aff("v-aff2", 2)), cand("v-cand3", "v-j", "Visible seat", 2024, aff("h-aff", 3)),
-  cand("v-cand", "v-j", "Visible seat", 2019, aff("v-aff", 500, [{ id: "v-affcase", text: "Visible text" }, { id: "h-affcase", text: "HIDDEN text" }]))];
+  cand("v-cand", "v-j", "Visible seat", 2019, aff("v-aff", 500, [{ id: "v-affcase", text: "Visible text", sections: "Visible sections", status: "Visible status" }, { id: "h-affcase", text: "HIDDEN text" }]))];
+// Story 10.11: the same rows as the table the place and Person pages read, plus one of a hidden Person.
+const candidateRows = [...(person.v.candidacies as Linked[]).map((c) => ({ ...c, personId: "v-person", person: person.v })), { ...cand("v-cand4", "v-j", "Visible seat", 2026, null), partyName: "HIDDEN holder", personId: "h-person", person: person.h }];
 person.h.tenures = [tenures.hiddenPerson];
 pos.v.tenures = [tenures.v, tenures.hiddenPerson, tenures.h];
 inst.v.children = [inst.h];
@@ -172,6 +174,7 @@ const HIDDEN_WHOLE: [string, string][] = [
   ["Affidavit", "h-aff"], ["AffidavitCase", "h-affcase"], // Story 10.4
 ];
 Object.assign(fake.rows, {
+  candidateRecord: candidateRows,
   suppression: [
     ...HIDDEN_WHOLE.map(([entityType, entityId]) => ({ entityType, entityId, field: "*" })),
     { entityType: "Person", entityId: "v-person", field: "photoUrl" },
@@ -296,6 +299,9 @@ const NOT_FACT: Record<string, string> = {
   "constitution.getConstitutionParts": EDITORIAL, "constitution.getAmendments": EDITORIAL,
   "constitution.searchAmendments": EDITORIAL, "constitution.getWrits": EDITORIAL,
   "parties.getIdeologySpectrum": EDITORIAL,
+  "affidavit.affidavitView": "takes the caller's suppressions; tested through getPersonView (Story 10.11)",
+  "candidates.latestCandidates": "takes the caller's suppressions; tested through getJurisdictionView (Story 10.11)",
+  "candidates.candidaciesOf": "takes the caller's suppressions; tested through getPersonView (Story 10.11)",
   "affidavit.latestAffidavit": "takes the caller's suppressions; tested through getPersonProfile and the discovery service (Story 10.4)",
   "affidavit.latestAssets": "takes the caller's suppressions; tested in routes/__tests__/groups.test.ts",
   "power-statements.parseStatements": "parser of raw JSON; profiles.getOfficeProfile applies Position field suppression first",
@@ -330,7 +336,7 @@ const NOT_FACT: Record<string, string> = {
 
 const DATA_DIR = join(__dirname, "..");
 const SRC = join(__dirname, "../../..");
-const FACT_MODELS = ["person", "tenure", "position", "institution", "politicalParty", "electionSummary", "partyElectionResult",
+const FACT_MODELS = ["candidateRecord", "affidavit", "affidavitCase", "person", "tenure", "position", "institution", "politicalParty", "electionSummary", "partyElectionResult",
   "stateElectionResult", "stateAssemblyElection", "stateUT", "court", "landmarkCase", "timelineEvent", "ministry",
   "bureaucraticLevel", "civilService", "jurisdiction", "act",
   "bill"]; // Story 5.8
@@ -383,6 +389,41 @@ describe("field suppression", () => {
     expect(rep).toMatchObject(latest);
     expect(JSON.stringify(rep)).not.toMatch(/HIDDEN|candidacies/); // and it has no BigInt left
     expect(await affidavit.getDeclaredCases("v-person")).toMatchObject({ cases: { count: 2, year: 2019 } });
+  });
+
+  const hiding = async (rows: [string, string, string][], check: () => Promise<void>) => {
+    fake.rows.suppression.push(...rows.map(([entityType, entityId, field]) => ({ entityType, entityId, field })));
+    try { await check(); } finally { fake.rows.suppression.splice(-rows.length); }
+  };
+
+  it("Story 10.11: the Person page leaves out a hidden candidacy, seat, affidavit or case, and each hidden field of them", async () => {
+    const shown = async () => (await person_.getPersonView("v-person"))!.candidacies;
+    noLeak("candidacies", await shown());
+    expect((await shown()).map((c) => [c.id, c.affidavit?.id ?? null])).toEqual([["v-cand3", null], ["v-cand", "v-aff"]]);
+    expect((await shown())[1].affidavit).toMatchObject({ totalAssets: 500, declaredCases: { count: 2, cases: [{ id: "v-affcase", text: "Visible text", sections: "Visible sections", status: "Visible status" }] } });
+    await hiding([["CandidateRecord", "v-cand", "votes"], ["CandidateRecord", "v-cand", "voteShare"], ["Affidavit", "v-aff", "totalAssets"], ["Affidavit", "v-aff", "totalLiabilities"], ["Affidavit", "v-aff", "education"],
+      ["AffidavitCase", "v-affcase", "sections"], ["AffidavitCase", "v-affcase", "status"]], async () => {
+      expect((await shown())[1]).toMatchObject({ votes: null, voteShare: null, affidavit: { totalAssets: null, totalLiabilities: null, education: null, declaredCases: { count: 2, cases: [{ sections: null, status: null }] } } });
+    });
+    await hiding([["AffidavitCase", "v-affcase", "text"]], async () => { expect((await shown())[1].affidavit!.declaredCases).toEqual({ count: 2, cases: [] }); });
+  });
+
+  it.each(["caseCount", "filingUrl"])("Story 10.11: a hidden Affidavit.%s takes the declared cases off the page and out of Ask", async (field) => {
+    await hiding([["Affidavit", "v-aff", field]], async () => {
+      expect((await person_.getPersonView("v-person"))!.candidacies[1].affidavit!.declaredCases).toBeNull();
+      expect((await affidavit.getDeclaredCases("v-person"))!.cases).toBeNull();
+    });
+  });
+
+  it("Story 10.11: the place page leaves out a hidden candidacy and a hidden candidate", async () => {
+    const ac = { id: "v-j", kind: "AC", code: "AC-IN-V-1", name: "Visible seat", reservation: null, parent: null, children: [] };
+    fake.rows.jurisdiction.push(ac);
+    try {
+      const list = async () => (await jurisdiction.getJurisdictionView("AC-IN-V-1"))!.candidates;
+      noLeak("candidates", await list());
+      expect(await list()).toMatchObject({ year: 2024, candidates: [{ id: "v-cand3", votes: 1, person: { name: "Visible person" } }] });
+      await hiding([["CandidateRecord", "v-cand3", "votes"]], async () => { expect((await list())!.candidates[0].votes).toBeNull(); });
+    } finally { fake.rows.jurisdiction.pop(); }
   });
 
   it("a hidden photo is null with its thumbnail; a hidden basis is null", async () => {

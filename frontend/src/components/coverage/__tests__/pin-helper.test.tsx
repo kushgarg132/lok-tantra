@@ -17,7 +17,7 @@ describe("PinHelper (Story 12.10)", () => {
   it("candidates to pick from, called approximate, with the Source", () => {
     const h = html();
     expect(h).toContain("PIN code 800001, approximate"); expect(h).toContain('href="/place/PC-IN-BR-30"'); expect(h).toContain("Nalanda, Bihar"); expect(h).toContain("About 14% of the PIN area");
-    expect(h).toContain("Department of Posts</a> (GODL)"); expect(h).toContain("Assembly constituencies: not available yet.");
+    expect(h).toContain("Department of Posts</a> (GODL)"); expect(h).toContain("A PIN code does not give the Assembly constituency yet");
   });
   it("one candidate is still a choice, without a share", () => { const h = html({ results: [seat(30, "Patna Sahib", 100)] }); expect(h).toContain("approximate"); expect(h).not.toContain("% of the PIN area"); });
   it("unknown, malformed and failed each say so", () => {

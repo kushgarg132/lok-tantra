@@ -1,4 +1,5 @@
 import type { Provenance } from "../provenance";
+import type { CandidateList } from "./candidacy";
 import type { OfficeHolder, OfficeView } from "./office";
 
 /** The sitting member of a seat, with the Source of their Tenure. */
@@ -46,4 +47,5 @@ export type JurisdictionView = {
   lokSabha: Seat[]; // a State's seats by constituency name, or a PC's own seat
   rajyaSabha: Seat[]; // members by name, then vacant, then unknown seats
   assembly: Seat[]; // an Assembly Constituency's own seat (Story 10.2); empty for any other place
+  candidates: CandidateList | null; // an Assembly Constituency's (Story 10.11); null: none on record, or another kind of place
 };

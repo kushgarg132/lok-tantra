@@ -1,8 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { personSlug } from "@/lib/data/person";
+import { buildProvenance } from "@/lib/data/provenance";
 import { loadSuppressions, withSuppression, type FactEntity, type Suppressions } from "@/lib/data/suppression";
 import type { CriminalCases, DeclaredAssets } from "@/types/power-explorer";
+import type { PersonAffidavit } from "@/types/views/candidacy";
 
 // Affidavits (Story 10.4, D12). The only reader of declared cases (P6): group tables get latestAssets(), which reads a view
 // without any column about them. The updater writes the rows (lib/updater/apply/affidavit.ts).
@@ -35,6 +37,26 @@ export function latestAffidavit(s: Suppressions, candidacies: Candidacy[]): { as
     };
   }
   return { assets: null, criminalCases: null };
+}
+
+/** Select on CandidateRecord.affidavit for the Person page (Story 10.11). */
+export const affidavitSelect = {
+  id: true, totalAssets: true, totalLiabilities: true, education: true, caseCount: true, filingUrl: true, sourceUpdatedAt: true, lastCheckedAt: true,
+  source: { select: { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true } },
+  cases: { orderBy: { position: "asc" }, select: { id: true, text: true, sections: true, status: true } },
+} satisfies Prisma.AffidavitSelect;
+
+/** One affidavit as the Person page shows it. Cases need a filing to link to, as in getDeclaredCases. */
+export function affidavitView(s: Suppressions, row: Prisma.AffidavitGetPayload<{ select: typeof affidavitSelect }> | null): PersonAffidavit | null {
+  const a = withSuppression(s, "Affidavit", row);
+  if (!a) return null;
+  const rupees = (n: bigint | null) => (n == null ? null : Number(n));
+  return {
+    id: a.id, totalAssets: rupees(a.totalAssets), totalLiabilities: rupees(a.totalLiabilities), education: a.education, filingUrl: a.filingUrl,
+    declaredCases: a.caseCount == null || !a.filingUrl ? null
+      : { count: a.caseCount, cases: withSuppression(s, "AffidavitCase", a.cases).map(({ id, text, sections, status }) => ({ id, text, sections, status })) },
+    provenance: buildProvenance(a.source, a.sourceUpdatedAt, a.lastCheckedAt, a.filingUrl),
+  };
 }
 
 /** A Person's declared cases as year, count and link (Story 12.6); `cases` is null without a linked affidavit. Null: unknown or hidden. */
