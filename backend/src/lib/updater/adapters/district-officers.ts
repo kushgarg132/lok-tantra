@@ -64,7 +64,7 @@ export function officerName(raw: string): string | null {
   let s = flat(raw.replace(/[‘’`]/g, "'")).replace(/\b[swdc]\/o\b.*$/i, "")
     .replace(/[\s.,]+([MB]\.\s?(A|L|Sc|Com)|LL\.?\s?[BM])\.?\s*,.*$/i, "") // degrees
     .replace(/\s*[,(–].*$/, "").replace(/\s+-\s+.*$/, "")
-    .replace(/[\s.]+[Il]\.?\s?[APFR]\.?\s?S\b\.?.*$/, "") // the service
+    .replace(/[\s.-]+[Il]\.?\s?[APFR]\.?\s?S\b\.?.*$/, "") // the service
     .replace(/\s*(-|\bno\.?\s*)\s*(I{1,3}|IV|V)$/i, ""); // "Garg-II": the court's own number for namesakes
   while (PREFIX.test(s)) s = s.replace(PREFIX, "");
   s = s.replace(/([A-Za-z]{2})[\s.]+$/, "$1").trim();

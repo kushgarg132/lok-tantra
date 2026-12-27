@@ -448,9 +448,9 @@ PC-IN-RJ-1,<LGD District code>
 - The rows of a constituency replace what is stored for it; constituencies the file does not name stay as they are. Unknown or closed codes, and pairs across two States, are refused. Pairs are stored in `DistrictConstituency` with Source, date and URL.
 - `npm run report:districts -w backend` lists every current AC and PC without a current District and exits with 1 while there is one. Sikkim's Sangha seat (AC-IN-SK-32) has no area and is left out. Run it again after a District was closed.
 
-### `district-officers-<in-xx>`: Collector, head of police, Principal District Judge (Story 11.4) {#district-officers}
+### `district-officers-<in-xx>`: Collector, head of police, Principal District Judge (Stories 11.4, 11.5) {#district-officers}
 
-One engine (`adapters/district-officers.ts`), one adapter per State, one entry per State in `adapters/district-officers/sites.json`: per District its names, its official site and its court's site. Matching, dates and closes are those of `union-bodies` (`holderProposals`), with one id system per Office of a District (`district-office-lgd-<code>-<office>`). Pilot States: Bihar, Karnataka, Tamil Nadu.
+One engine (`adapters/district-officers.ts`), one adapter per State, one entry per State in `adapters/district-officers/sites.json`: per District its names, its official site and its court's site. Matching, dates and closes are those of `union-bodies` (`holderProposals`), with one id system per Office of a District (`district-office-lgd-<code>-<office>`). All 36 States and UTs have an entry. No official District administration site could be read for Assam, Rajasthan or Chandigarh: their Collector and head of police come by import only. Partial gaps and the Offices filled per State in a test run: story file 11-5.
 
 - **Needs `lgd` first.** It never creates a District. While a State has none on record, its scheduled run is skipped (`due`): no run, no request, no alert.
 - **Finding the District.** The site's names are compared with the District's name and aliases in that State. No match, or two, and the District is left out and named in the `districts not read` log line. A page whose title names another State is refused (some Districts share a name).

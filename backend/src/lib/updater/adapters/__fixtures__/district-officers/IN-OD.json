@@ -1,0 +1,13 @@
+{
+ "district": "Jharsuguda",
+ "read": "2026-12-27",
+ "officers": {
+  "collector": "Kunal Motiram Chavan",
+  "police-head": "Sonali Singh Parmar",
+  "principal-judge": "Prasanta Kumar Nayak"
+ },
+ "pages": {
+  "https://jharsuguda.odisha.gov.in/en": "<title>Homepage | Jharsuguda</title>\n<a href=\"/en/about-district/who-s-who\">Who's Who</a>\n<div><span class=\"district-head-designation\">Mr. Kunal Motiram Chavan, IAS</span><span class=\"district-head-name\">Collector &amp; District Magistrate</span></div>\n<div><span class=\"district-head-designation\">Sonali Singh Parmar, IPS</span><span class=\"district-head-name\">Superintendent of Police</span></div>\n<div>Last Updated <time datetime=\"2026-12-24T13:21:26+05:30\">24-Dec-2026</time></div>",
+  "https://jharsuguda.dcourts.gov.in/": "<title>Distrtict and Sessions Court, Jharsuguda | Distrtict and Sessions Court, Jharsuguda | India</title>\n<div><span class=\"Pname\">Acting Chief Justice, High Court of Orissa</span><span class=\"Pdesg\">Hon'ble Mr. Justice Bibhu Prasad Routray</span></div>\n<div><span class=\"Pname\">Administrative Judge</span><span class=\"Pdesg\">Hon'ble Mr. Justice Murahari Sri Raman</span></div>\n<div><span class=\"Pname\">District and Sessions Judge</span><span class=\"Pdesg\">Sri Prasanta Kumar Nayak</span></div>\n<p>Last Updated: <strong>26.12.2026</strong></p>"
+ }
+}
