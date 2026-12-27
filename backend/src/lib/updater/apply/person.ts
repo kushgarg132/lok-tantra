@@ -1,11 +1,10 @@
-import { Prisma } from "@prisma/client";
-import { assetsSchema, casesSchema } from "@/lib/data/accountability";
+import type { Prisma } from "@prisma/client";
 import type { FieldProvenance } from "@/types/provenance";
 import { normalizeName } from "../match";
 import type { ApplyMeta, EntityApplier, Fields, Tx } from "./types";
 
 // Fields an updater may write on a Person (Story 5.1); anything else in `after` is refused.
-const FIELDS = ["name", "dateOfBirth", "photoUrl", "stateCode", "constituency", "assets", "criminalCases", "lokSabhaTerms"] as const;
+const FIELDS = ["name", "dateOfBirth", "photoUrl", "stateCode", "constituency", "lokSabhaTerms"] as const;
 const SELECT = Object.fromEntries(FIELDS.map((f) => [f, true])) as Record<(typeof FIELDS)[number], true>;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -14,26 +13,7 @@ function toData(after: Fields): Prisma.PersonUncheckedUpdateInput {
   if (unknown.length) throw new Error(`person: fields not writable by the updater: ${unknown.join(", ")}`);
   const data: Record<string, unknown> = { ...after };
   if (typeof after.dateOfBirth === "string") data.dateOfBirth = new Date(`${after.dateOfBirth}T00:00:00Z`);
-  for (const k of ["assets", "criminalCases"] as const) if (k in after && after[k] === null) data[k] = Prisma.DbNull;
   return data as Prisma.PersonUncheckedUpdateInput;
-}
-
-/**
- * Story 5.6: an approval cannot store a malformed figure (approving skips the rules). An undo (no checkedAt) may restore
- * whatever was stored before, legacy shapes included.
- */
-async function checkAccountability(tx: Tx, personId: string | null, after: Fields, meta: ApplyMeta) {
-  if (meta.checkedAt === null) return;
-  if (after.assets != null && !assetsSchema.safeParse(after.assets).success) throw new Error("person: assets are not a valid declared-assets record");
-  if (after.criminalCases != null && !casesSchema.safeParse(after.criminalCases).success) throw new Error("person: criminalCases are not a valid declared-cases record");
-  // AC 3 after matching: the rule sees only proposals that named their person; this holds whoever matched it.
-  if (!personId || (after.assets == null && after.criminalCases == null)) return;
-  const stored = await tx.person.findUnique({ where: { id: personId }, select: { assets: true, criminalCases: true } });
-  const year = (v: unknown) => (v as { affidavitYear?: unknown } | null)?.affidavitYear;
-  for (const k of ["assets", "criminalCases"] as const) {
-    const was = year(stored?.[k]), now = year(after[k]);
-    if (typeof was === "number" && typeof now === "number" && now < was) throw new Error(`person: ${k} affidavit ${now} is older than the stored ${was}`);
-  }
 }
 
 // `aliases` is an input, not a Person column (Story 8.4): written to PersonAlias, ignored by undo's change check.
@@ -107,7 +87,6 @@ export const personApplier: EntityApplier = {
     const aliases = readAliases(p.after as Fields);
     const after = { ...(p.after as Fields) };
     delete after.aliases;
-    await checkAccountability(tx, p.entityId, after, meta);
     if (p.op === "create") {
       if (typeof after.name !== "string") throw new Error("person: create needs a name");
       const fp = await fieldProvenance(tx, null, after, meta);

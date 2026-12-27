@@ -51,7 +51,7 @@ const rows = (t: string) => fake.current.rows(t);
 const open = (pos: string) => rows("tenure").filter((t) => t.positionId === pos && t.endDate === null);
 const nameOf = (personId: unknown) => rows("person").find((p) => p.id === personId)!.name;
 const approvePeople = async () => { for (const p of rows("changeProposal").filter((x) => x.status === "NEEDS_REVIEW" && x.entityType === "person")) await approve(p.id, "admin-1"); };
-const person = (id: string, name: string, dob: string | null = null) => ({ id, name, dateOfBirth: dob ? d(dob) : null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+const person = (id: string, name: string, dob: string | null = null) => ({ id, name, dateOfBirth: dob ? d(dob) : null, photoUrl: null, stateCode: null, constituency: null });
 
 beforeEach(() => { vi.clearAllMocks(); vi.useFakeTimers({ now: TODAY, toFake: ["Date"] }); seed("meghalaya"); });
 afterEach(() => { vi.useRealTimers(); });

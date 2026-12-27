@@ -28,7 +28,7 @@ const withList = (list: CouncilList) => ({ ...unionMinisters, fetch: async (): P
 const list0 = () => parseList(PAGE_HTML);
 const find = (l: CouncilList, name: string) => l.ministers.find((m) => m.name === name)!;
 
-const person = (id: string, name: string) => ({ id, name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+const person = (id: string, name: string) => ({ id, name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null });
 const tenure = (id: string, personId: string, positionId: string, start: string) => ({ id, personId, positionId, startDate: d(start), endDate: null, startDateApproximate: false, mechanism: null });
 /** Every minister sits in a House (as in prod); a few get short ids for the tests. Modi holds the PM Tenure (wikidata-offices'). */
 const IDS: Record<string, string> = {

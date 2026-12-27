@@ -299,14 +299,10 @@ function RepDetailPanel({ rep, isLoading }: { rep: RepDTO; isLoading: boolean })
             </h4>
             <div className="grid grid-cols-2 gap-3">
               {rep.assets && (
-                <StatBox label="Declared Assets" value={formatMoney(rep.assets.total)} color="green" />
+                <StatBox label="Declared Assets" value={formatMoney(rep.assets.total)} />
               )}
               {rep.criminalCases && (
-                <StatBox 
-                  label="Criminal Cases" 
-                  value={rep.criminalCases.count.toString()} 
-                  color={rep.criminalCases.count > 0 ? "red" : "green"} 
-                />
+                <StatBox label={`Declared cases, ${rep.criminalCases.affidavitYear}`} value={rep.criminalCases.count.toString()} />
               )}
             </div>
           </div>
@@ -356,11 +352,10 @@ function RepDetailPanel({ rep, isLoading }: { rep: RepDTO; isLoading: boolean })
   );
 }
 
-function StatBox({ label, value, color }: { label: string; value: string; color?: "red"|"green" }) {
-  const colorClass = color === "red" ? "text-red-600 dark:text-red-400" : color === "green" ? "text-emerald-600 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100";
+function StatBox({ label, value }: { label: string; value: string }) {
   return (
     <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-center border border-slate-100 dark:border-slate-800">
-      <div className={`text-lg font-bold ${colorClass}`}>{value}</div>
+      <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{value}</div>
       <div className="text-[10px] uppercase tracking-wide text-slate-500 mt-1">{label}</div>
     </div>
   );

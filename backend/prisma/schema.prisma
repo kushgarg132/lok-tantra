@@ -204,6 +204,8 @@ model Source {
   portfolios       Portfolio[]
   pinCodes         PinCodeConstituency[]
   candidates       CandidateRecord[]
+  affidavits       Affidavit[]
+  affidavitCases   AffidavitCase[]
 
   @@map("DataSource")
 }
@@ -517,8 +519,6 @@ model Person {
   level           String?
   profile         Json?
   socialLinks     Json? // [NEW] Facebook, Twitter, Instagram, Website
-  assets          Json? // [NEW] Declared assets, liabilities
-  criminalCases   Json? // [NEW] Declared criminal cases
   fieldProvenance Json? // Story 8.4: FieldProvenance (shared/src/types/provenance.ts), set by the updater applier only
   aliases         PersonAlias[]
   activity        ActivityRecord[]
@@ -823,9 +823,54 @@ model CandidateRecord {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
+  affidavit       Affidavit?
+
   @@unique([electionId, jurisdictionId, personId])
   @@index([personId])
   @@index([jurisdictionId])
+  @@index([sourceId])
+}
+
+/// What one candidate declared for one election (Story 10.4, D12). Read only in lib/data/affidavit.ts (P6); group tables read the
+/// view "GroupCandidate" (its migration), which has no column about cases.
+model Affidavit {
+  id                String          @id @default(cuid())
+  candidateRecordId String          @unique
+  candidateRecord   CandidateRecord @relation(fields: [candidateRecordId], references: [id], onDelete: Restrict)
+  totalAssets       BigInt? // rupees, as declared
+  totalLiabilities  BigInt? // rupees, as declared
+  education         String?
+  caseCount         Int? // declared; 0 is data, null is not known
+  filingUrl         String // the filing, or the Source's page of it
+  cases             AffidavitCase[]
+  // Provenance (D11)
+  sourceId          String?
+  source            Source?         @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourceUpdatedAt   DateTime?
+  lastCheckedAt     DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([sourceId])
+}
+
+/// One case as declared in the affidavit: an allegation, not a finding.
+model AffidavitCase {
+  id              String    @id @default(cuid())
+  affidavitId     String
+  affidavit       Affidavit @relation(fields: [affidavitId], references: [id], onDelete: Cascade)
+  position        Int // order in the affidavit, from 1
+  text            String // as filed, without names of other people
+  sections        String?
+  status          String? // as filed
+  sourceId        String?
+  source          Source?   @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourceUpdatedAt DateTime?
+  lastCheckedAt   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([affidavitId, position])
   @@index([sourceId])
 }
 

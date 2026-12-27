@@ -19,7 +19,7 @@ const rows = (n: string) => fake.current.rows(n);
 
 beforeEach(() => {
   fake.current = fakePrisma({
-    person: [{ id: "p1", name: "A Person", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: "X", assets: null, criminalCases: null }],
+    person: [{ id: "p1", name: "A Person", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: "X" }],
   } as never);
 });
 

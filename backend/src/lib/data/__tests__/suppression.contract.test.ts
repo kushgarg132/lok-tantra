@@ -72,7 +72,7 @@ vi.mock("@/lib/answer/store", () => ({ findByKey: async () => null, findBySlug: 
 import { sessionCookie, testApp } from "@/routes/__tests__/helpers";
 import { DiscoveryService } from "@/lib/services/discovery.service";
 import { GraphService } from "@/lib/services/graph.service";
-import * as accountability from "../accountability";
+import * as affidavit from "../affidavit";
 import * as acts from "../acts";
 import * as auditSample from "../audit-sample";
 import * as bills from "../bills";
@@ -116,7 +116,7 @@ const pos = {
     constitutionalBasis: null, powerStatements: null, appointedBy: null, removableBy: null, tenures: [] },
 };
 const personBase = { designation: "MP", state: "S", stateCode: "S", constituency: "C", chamber: "lok_sabha", thumbnailUrl: null,
-  assets: null, criminalCases: null, socialLinks: null, profile: null, level: "central",
+  socialLinks: null, profile: null, level: "central",
   candidacies: [] as unknown[], partyHistory: [], roles: [], electionResults: [] };
 const person = {
   // photoUrl is field-suppressed on the visible Person.
@@ -140,8 +140,11 @@ const act = (id: string, legislature: string) => ({ id, personId: "v-person", le
   periodFrom: null, periodTo: null, sourceId: null, source: null, sourceUpdatedAt: null, lastCheckedAt: null });
 Object.assign(person.v, { activity: [act("v-act", "LS-18"), act("h-act", "HIDDEN")] }); // Story 8.16
 // Story 10.3: a visible candidacy, a hidden one, and one in a hidden constituency.
-const cand = (id: string, j: string, name: string) => ({ id, result: "won", votes: 1, updatedAt: at(2024), election: { year: 2024, type: "lok_sabha" }, jurisdiction: { id: j, name } });
-person.v.candidacies = [cand("v-cand", "v-j", "Visible seat"), cand("h-cand", "v-j", "HIDDEN candidacy"), cand("v-cand2", "h-j", "HIDDEN seat")];
+// Story 10.4: their affidavits, latest first; one of them hidden itself, and a hidden case in the visible one.
+const aff = (id: string, totalAssets: number, cases: unknown[] = []) => ({ id, totalAssets: BigInt(totalAssets), caseCount: 2, filingUrl: "https://example.org/a", lastCheckedAt: at(2026), updatedAt: at(2026), cases });
+const cand = (id: string, j: string, name: string, year: number, affidavit: unknown) => ({ id, result: "won", votes: 1, updatedAt: at(2024), election: { year, type: "lok_sabha" }, jurisdictionId: j, jurisdiction: { id: j, name }, affidavit });
+person.v.candidacies = [cand("h-cand", "v-j", "HIDDEN candidacy", 2026, aff("v-aff1", 1)), cand("v-cand2", "h-j", "HIDDEN seat", 2025, aff("v-aff2", 2)), cand("v-cand3", "v-j", "Visible seat", 2024, aff("h-aff", 3)),
+  cand("v-cand", "v-j", "Visible seat", 2019, aff("v-aff", 500, [{ id: "v-affcase", text: "Visible text" }, { id: "h-affcase", text: "HIDDEN text" }]))];
 person.h.tenures = [tenures.hiddenPerson];
 pos.v.tenures = [tenures.v, tenures.hiddenPerson, tenures.h];
 inst.v.children = [inst.h];
@@ -166,6 +169,7 @@ const HIDDEN_WHOLE: [string, string][] = [
   ["ActivityRecord", "h-act"], ["Act", "h-actx"],
   ["Bill", "h-bill"], // Story 5.8
   ["CandidateRecord", "h-cand"], // Story 10.3
+  ["Affidavit", "h-aff"], ["AffidavitCase", "h-affcase"], // Story 10.4
 ];
 Object.assign(fake.rows, {
   suppression: [
@@ -253,7 +257,7 @@ const FACT_READERS: Record<string, Check> = {
   // Stories 12.2, 12.6: the phrase of a hidden Office finds nothing, neither as the Office nor as a choice.
   "office.findOffice": { visible: [() => office.findOffice("Visible office"), () => office.findOffice("office")],
     hidden: [async () => { const r = await office.findOffice("HIDDEN office"); return r.office ?? r.choices; }] },
-  "accountability.getDeclaredCases": { visible: [() => accountability.getDeclaredCases("v-person")], hidden: [() => accountability.getDeclaredCases("h-person")] },
+  "affidavit.getDeclaredCases": { visible: [() => affidavit.getDeclaredCases("v-person")], hidden: [() => affidavit.getDeclaredCases("h-person")] },
   "parties.getAllParties": { visible: [() => parties.getAllParties()] },
   "parties.getPartyByAbbreviation": { visible: [() => parties.getPartyByAbbreviation("V")], hidden: [() => parties.getPartyByAbbreviation("H")] },
   "parties.getPartyWithMembers": { visible: [() => parties.getPartyWithMembers("V")], hidden: [() => parties.getPartyWithMembers("H")] },
@@ -292,8 +296,8 @@ const NOT_FACT: Record<string, string> = {
   "constitution.getConstitutionParts": EDITORIAL, "constitution.getAmendments": EDITORIAL,
   "constitution.searchAmendments": EDITORIAL, "constitution.getWrits": EDITORIAL,
   "parties.getIdeologySpectrum": EDITORIAL,
-  "accountability.parseAssets": "parser of raw JSON; its callers (profiles.getPersonProfile, DiscoveryService) apply Person field suppression first",
-  "accountability.parseCases": "parser of raw JSON; same callers as parseAssets",
+  "affidavit.latestAffidavit": "takes the caller's suppressions; tested through getPersonProfile and the discovery service (Story 10.4)",
+  "affidavit.latestAssets": "takes the caller's suppressions; tested in routes/__tests__/groups.test.ts",
   "power-statements.parseStatements": "parser of raw JSON; profiles.getOfficeProfile applies Position field suppression first",
   "tenure-rules.isActiveOn": "pure date rule", "tenure-rules.resolvePersonActiveTenure": "pure date rule",
   "tenure-rules.resolveActiveTenure": "pure date rule", "tenure-rules.windowState": "pure date rule",
@@ -372,8 +376,13 @@ describe("field suppression", () => {
     expect(rows.map((a) => a.id)).toEqual(["v-actx"]);
   });
 
-  it("Story 10.3: a hidden candidacy, and one in a hidden constituency, is not on the profile", async () => {
-    expect((await profiles.getPersonProfile("v-person", D))?.accountability.elections).toEqual([{ constituency: "Visible seat", year: 2024, result: "won" }]);
+  it("Stories 10.3, 10.4: a hidden candidacy, seat, affidavit or case is not on the profile", async () => {
+    const latest = { assets: { total: 500, affidavitYear: 2019 }, criminalCases: { count: 2, cases: [{ summary: "Visible text" }], affidavitYear: 2019 } };
+    expect((await profiles.getPersonProfile("v-person", D))?.accountability).toMatchObject({ ...latest, elections: [2024, 2019].map((year) => ({ constituency: "Visible seat", year, result: "won" })) });
+    const rep = await DiscoveryService.getRepresentativeProfile("v-person");
+    expect(rep).toMatchObject(latest);
+    expect(JSON.stringify(rep)).not.toMatch(/HIDDEN|candidacies/); // and it has no BigInt left
+    expect(await affidavit.getDeclaredCases("v-person")).toMatchObject({ cases: { count: 2, year: 2019 } });
   });
 
   it("a hidden photo is null with its thumbnail; a hidden basis is null", async () => {

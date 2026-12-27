@@ -90,13 +90,18 @@ export async function reportCountsByParty(): Promise<ReportCounts> {
   // shortcut: reads every open report (at most 500 a day are filed); move to SQL GROUP BY if the open queue grows past ~10k.
   const open = await prisma.changeProposal.findMany({ where: { kind: "error_report", status: "NEEDS_REVIEW" }, select: { entityType: true, entityId: true } });
   const ids = (t: string) => Array.from(new Set(open.filter((r) => r.entityType === t && r.entityId).map((r) => r.entityId!)));
-  // The Fact entities that name one Person (FACT_ENTITIES): the Person itself, a Tenure, an ActivityRecord, a CandidateRecord.
-  const [tenures, activity, candidacies] = await Promise.all([
+  // The Fact entities that name one Person (FACT_ENTITIES): the Person itself, a Tenure, an ActivityRecord, a CandidateRecord, an Affidavit, an AffidavitCase.
+  const [tenures, activity, candidacies, affidavits, cases] = await Promise.all([
     prisma.tenure.findMany({ where: { id: { in: ids("Tenure") } }, select: { id: true, personId: true } }),
     prisma.activityRecord.findMany({ where: { id: { in: ids("ActivityRecord") } }, select: { id: true, personId: true } }),
     prisma.candidateRecord.findMany({ where: { id: { in: ids("CandidateRecord") } }, select: { id: true, personId: true } }),
+    prisma.affidavit.findMany({ where: { id: { in: ids("Affidavit") } }, select: { id: true, candidateRecord: { select: { personId: true } } } }),
+    prisma.affidavitCase.findMany({ where: { id: { in: ids("AffidavitCase") } }, select: { id: true, affidavit: { select: { candidateRecord: { select: { personId: true } } } } } }),
   ]);
-  const via = new Map([...tenures, ...activity, ...candidacies].map((r) => [r.id, r.personId]));
+  const via = new Map([
+    ...[...tenures, ...activity, ...candidacies].map((r) => [r.id, r.personId] as const),
+    ...affidavits.map((r) => [r.id, r.candidateRecord.personId] as const), ...cases.map((r) => [r.id, r.affidavit.candidateRecord.personId] as const),
+  ]);
   const personOf = (r: { entityType: string; entityId: string | null }) => (r.entityType === "Person" ? r.entityId : r.entityId ? via.get(r.entityId) : undefined) ?? null;
   const personIds = Array.from(new Set(open.map(personOf).filter((x): x is string => !!x)));
   const people = await prisma.person.findMany({ where: { id: { in: personIds } }, select: { id: true, partyId: true } });

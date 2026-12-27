@@ -15,7 +15,7 @@ vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.fin
 vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: m.takeAskLlmCall }));
 vi.mock("@/lib/data/gap", () => ({ writeGap: m.writeGap }));
 vi.mock("@/lib/data/name-search", async (orig) => ({ ...(await orig<typeof import("@/lib/data/name-search")>()), searchPeople: m.searchPeople }));
-vi.mock("@/lib/data/accountability", () => ({ getDeclaredCases: m.getDeclaredCases }));
+vi.mock("@/lib/data/affidavit", () => ({ getDeclaredCases: m.getDeclaredCases }));
 vi.mock("@/lib/audit/service", () => ({ auditEvent: m.auditEvent }));
 vi.mock("@/lib/security/rate-limiter", () => ({ enforceRateLimit: async () => ({ blocked: false, headers: {} }) }));
 

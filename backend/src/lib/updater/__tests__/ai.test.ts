@@ -218,10 +218,10 @@ describe("runAdapter AI fields", () => {
   });
 
   it("an AI proposal in a held run is never part of the run's bulk group", async () => {
-    const people = ["p1", "p2"].map((id) => ({ id, name: id, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }));
+    const people = ["p1", "p2"].map((id) => ({ id, name: id, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null }));
     fake.current = fakePrisma({ person: people });
     const upd = (id: string, ai?: Proposal["ai"]): Proposal =>
-      ({ entityType: "person", op: "update", matchKey: `x:${id}`, entityId: id, after: { assets: { total: 1, affidavitYear: 2024, sourceUrl: null, fetchedAt: "2026-12-01" } }, sourceUrl: URL, ...(ai ? { ai } : {}) });
+      ({ entityType: "person", op: "update", matchKey: `x:${id}`, entityId: id, after: { constituency: "Varanasi" }, sourceUrl: URL, ...(ai ? { ai } : {}) });
     const r = await runAdapter(testAdapter([doc("a", [upd("p1"), upd("p2", [{ kind: "bill", field: "summary", text: "t" }])])], { active: 1, total: 1 }));
     expect(r.status).toBe("held");
     const held = await prisma.changeProposal.findMany({ where: { runId: r.runId, ...HELD_ROW } });
@@ -233,10 +233,10 @@ describe("runAdapter AI fields", () => {
 });
 
 describe("approving an AI proposal", () => {
-  const people = [{ id: "p1", name: "p1", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }];
+  const people = [{ id: "p1", name: "p1", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null }];
   const upd = (): Proposal => ({
     entityType: "person", op: "update", matchKey: "x:p1", entityId: "p1", sourceUrl: URL,
-    after: { assets: { total: 1, affidavitYear: 2024, sourceUrl: null, fetchedAt: "2026-12-01" } }, ai: [{ kind: "bill", field: "summary", text: "t" }],
+    after: { constituency: "Varanasi" }, ai: [{ kind: "bill", field: "summary", text: "t" }],
   });
 
   it("refuses a pending one unless allowPending, then clears aiPending", async () => {

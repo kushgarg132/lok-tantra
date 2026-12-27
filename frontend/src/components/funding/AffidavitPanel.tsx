@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MP_AFFIDAVITS, FUNDING_STATS } from "@/data/funding";
 import type { MPAffidavit } from "@/data/funding";
 
-type SortKey = "totalAssetsCr" | "netAssetsCr" | "liabilitiesCr" | "assetGrowthPct" | "criminalCases";
+type SortKey = "totalAssetsCr" | "netAssetsCr" | "liabilitiesCr" | "assetGrowthPct";
 type Tab = "assets" | "criminal" | "growth";
 
 const PARTY_COLORS: Record<string, string> = {
@@ -69,8 +69,8 @@ export function AffidavitPanel() {
         ))}
       </div>
 
-      {/* Party filter */}
-      <div className="flex gap-1.5 flex-wrap items-center">
+      {/* Party filter (declared cases are totals only, never by person or party: P6) */}
+      {tab !== "criminal" && <div className="flex gap-1.5 flex-wrap items-center">
         <span className="text-[10px] text-slate-400">Party:</span>
         {["All", ...parties].map((p) => {
           const color = PARTY_COLORS[p];
@@ -82,7 +82,7 @@ export function AffidavitPanel() {
             </button>
           );
         })}
-      </div>
+      </div>}
 
       {/* ── Asset Rankings ── */}
       {tab === "assets" && (
@@ -129,7 +129,7 @@ export function AffidavitPanel() {
 
                   {/* Expanded detail */}
                   {selectedMP?.id === mp.id && (
-                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid sm:grid-cols-3 gap-3 text-xs">
+                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid sm:grid-cols-2 gap-3 text-xs">
                       <div>
                         <div className="text-slate-400 mb-1">Assets breakdown</div>
                         <div className="space-y-0.5">
@@ -144,15 +144,6 @@ export function AffidavitPanel() {
                           <div className="flex justify-between"><span>Education</span><strong>{mp.education}</strong></div>
                           <div className="flex justify-between"><span>Age</span><strong>{mp.age} yrs</strong></div>
                           <div className="flex justify-between"><span>MP since</span><strong>{mp.termsSince}</strong></div>
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-slate-400 mb-1">Legal</div>
-                        <div className="space-y-0.5">
-                          <div className="flex justify-between"><span>Criminal cases</span>
-                            <strong className={mp.criminalCases > 0 ? "text-amber-600" : "text-emerald-600"}>{mp.criminalCases}</strong></div>
-                          <div className="flex justify-between"><span>Serious cases</span>
-                            <strong className={mp.seriousCriminalCases > 0 ? "text-red-600" : "text-emerald-600"}>{mp.seriousCriminalCases}</strong></div>
                         </div>
                       </div>
                     </div>
@@ -192,33 +183,6 @@ export function AffidavitPanel() {
                 );
               })}
             </div>
-          </div>
-
-          {/* MPs with cases in data */}
-          <div className="text-xs font-semibold text-slate-500 uppercase">Illustrative entries with declared cases</div>
-          <div className="space-y-2">
-            {filtered.filter((m) => m.criminalCases > 0).sort((a, b) => b.criminalCases - a.criminalCases).map((mp) => {
-              const partyColor = PARTY_COLORS[mp.party] ?? "#94a3b8";
-              return (
-                <div key={mp.id} className={`card p-4 border-l-4 ${mp.seriousCriminalCases > 0 ? "border-red-400" : "border-amber-400"}`}>
-                  <div className="flex items-center gap-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{mp.name}</div>
-                      <div className="text-[10px] text-slate-400">{mp.constituency}</div>
-                    </div>
-                    <span className="text-[9px] px-2 py-0.5 rounded-full text-white font-bold shrink-0" style={{ backgroundColor: partyColor }}>{mp.party}</span>
-                    <div className="text-right shrink-0 space-y-0.5">
-                      <div className={`px-2.5 py-1 rounded-lg text-xs font-bold text-white ${mp.seriousCriminalCases > 0 ? "bg-red-500" : "bg-amber-500"}`}>
-                        {mp.criminalCases} cases
-                      </div>
-                      {mp.seriousCriminalCases > 0 && (
-                        <div className="text-[9px] text-red-500 font-bold">{mp.seriousCriminalCases} serious</div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
           </div>
 
           {/* Legal note */}

@@ -158,7 +158,7 @@ export interface ProfileElection {
   result: "won" | "lost";
 }
 
-/** Declared assets from the latest affidavit (Story 2.4), as stored in `Person.assets`. */
+/** Declared assets from the latest affidavit on record (Stories 2.4, 10.4). */
 export interface DeclaredAssets {
   /** Rupees, integer, as declared. */
   total: number;
@@ -168,7 +168,7 @@ export interface DeclaredAssets {
   fetchedAt: string;
 }
 
-/** Declared criminal cases from the latest affidavit (Story 2.4), as stored in `Person.criminalCases`. */
+/** Declared criminal cases from the latest affidavit on record (Stories 2.4, 10.4). */
 export interface CriminalCases {
   count: number;
   /** One short line per case as declared (charges, sections); at most `count`. */

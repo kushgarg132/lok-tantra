@@ -127,7 +127,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
     f ? buildProvenance(sources.get(f.sourceId) ?? null, date(f.sourceUpdated), date(f.lastChecked)) : null;
   const sourced = <T>(value: T, f: FieldProvenance["name"]): SourcedField<T> => ({ value, provenance: provenanceOf(f) });
 
-  // A date of birth only with its Source: the seeded ones have none (as with the seeded assets and cases).
+  // A date of birth only with its Source: the seeded ones have none.
   const dateOfBirth = person.dateOfBirth && provenanceOf(fp.dateOfBirth) ? sourced(ymd(person.dateOfBirth), fp.dateOfBirth) : null;
   // A judge's last day in an open term, computed from that sourced date of birth only (Story 9.8 D-4).
   for (const t of tenures) { const a = ageOf.get(t.id); if (a && dateOfBirth) { t.retiresOn = retirementDate(dateOfBirth.value, a); t.retirementAge = a; } }

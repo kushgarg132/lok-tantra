@@ -35,7 +35,7 @@ function seed(cmName = "Prem Singh Tamang", state = "IN-SK") {
       { id: "pos-cm", catalogueKey: `state.${state}.chief-minister`, multiHolder: false, institutionId: "inst-sk" },
       { id: "pos-min", catalogueKey: `state.${state}.minister`, multiHolder: true, institutionId: "inst-sk" },
     ],
-    person: [{ id: "p-cm", name: cmName, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }],
+    person: [{ id: "p-cm", name: cmName, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null }],
     tenure: [{ id: "t-cm", personId: "p-cm", positionId: "pos-cm", startDate: d("2019-05-27"), endDate: null, startDateApproximate: false, mechanism: null }],
   } as never);
 }
@@ -251,7 +251,7 @@ describe("9.6 review fixes", () => {
   it("a minister's portfolios never start before their open Tenure from another source", async () => {
     seed();
     const r = roster("IN-SK");
-    fake.current.rows("person").push({ id: "p-x", name: r.rows[1].name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+    fake.current.rows("person").push({ id: "p-x", name: r.rows[1].name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null });
     fake.current.rows("tenure").push({ id: "t-x", personId: "p-x", positionId: "pos-min", startDate: d("2025-01-01"), endDate: null, startDateApproximate: false, mechanism: null });
     await load(r);
     const mine = rows("portfolio").filter((p) => p.tenureId === "t-x");

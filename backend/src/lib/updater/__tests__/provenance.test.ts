@@ -20,7 +20,7 @@ const tenure = (id: string, extra: Record<string, unknown> = {}) => ({
   sourceId: null, sourceUpdatedAt: null, lastCheckedAt: OLD, ...extra,
 });
 const person = (id: string, extra: Record<string, unknown> = {}) =>
-  ({ id, name: "Narendra Modi", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null, fieldProvenance: null, ...extra });
+  ({ id, name: "Narendra Modi", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, fieldProvenance: null, ...extra });
 const upd = (after: Record<string, unknown>): Proposal =>
   ({ entityType: "person", op: "update", matchKey: "m:1", entityId: "p1", after, sourceUrl: "https://example.org/item/1" });
 

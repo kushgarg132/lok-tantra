@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
-import { parseAssets, parseCases } from "@/lib/data/accountability";
+import { AFFIDAVIT_ENTITIES, candidacySelect, latestAffidavit } from "@/lib/data/affidavit";
 import { lookupPin } from "@/lib/data/pin";
 import { loadSuppressions, withNested, withSuppression } from "@/lib/data/suppression";
 
@@ -106,13 +106,15 @@ export class DiscoveryService {
         partyHistory: { include: { party: true }, orderBy: { validFrom: "desc" } },
         roles: { include: { institution: true, committee: true }, orderBy: { validFrom: "desc" } },
         electionResults: { include: { constituency: true }, orderBy: { year: "desc" } },
+        candidacies: { orderBy: { election: { year: "desc" } }, select: candidacySelect },
       },
     });
 
     if (!found) return null;
-    const s = await loadSuppressions(["Person", "PoliticalParty", "Institution"]);
-    const p = withSuppression(s, "Person", found);
-    if (!p) return null;
+    const s = await loadSuppressions(["Person", "PoliticalParty", "Institution", ...AFFIDAVIT_ENTITIES]);
+    const shown = withSuppression(s, "Person", found);
+    if (!shown) return null;
+    const { candidacies, ...p } = shown;
     const person = {
       ...p,
       party: withSuppression(s, "PoliticalParty", p.party),
@@ -125,8 +127,7 @@ export class DiscoveryService {
       ...person,
       // Ensure these JSON fields are parsed cleanly
       socialLinks: person.socialLinks as Record<string, string> || {},
-      assets: parseAssets(person.assets, person.id),
-      criminalCases: parseCases(person.criminalCases, person.id),
+      ...latestAffidavit(s, candidacies),
       performance: person.profile as Record<string, any> || {},
     };
   }

@@ -16,7 +16,7 @@ const prop = (after: Record<string, unknown>): Proposal =>
   ({ entityType: "person", op: "update", matchKey: "t:1", person: { system: "t", value: "1", name: "Narendra Modi" }, after, sourceUrl: "https://example.org/x" });
 const strictAdapter = (proposals: Proposal[], extra = {}) => ({ ...testAdapter([doc("a", proposals)]), schema, ...extra });
 
-beforeEach(() => { fake.current = fakePrisma({ person: [{ id: "p1", name: "Narendra Modi", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }] }); });
+beforeEach(() => { fake.current = fakePrisma({ person: [{ id: "p1", name: "Narendra Modi", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null }] }); });
 
 describe("schema enforcement", () => {
   it("fails the run on an unknown key, stores nothing, and does not echo the value", async () => {

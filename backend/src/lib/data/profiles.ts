@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import { articlesOf } from "@/lib/services/temporal-graph";
 import { parseStatements } from "@/lib/data/power-statements";
-import { parseAssets, parseCases } from "@/lib/data/accountability";
+import { AFFIDAVIT_ENTITIES, candidacySelect, latestAffidavit } from "@/lib/data/affidavit";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import type { OfficeProfile, PersonProfile, PowerStatement } from "@/types/power-explorer";
 
@@ -100,7 +100,7 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
   const found = await prisma.person.findUnique({
     where: { id },
     select: {
-      id: true, name: true, photoUrl: true, assets: true, criminalCases: true,
+      id: true, name: true, photoUrl: true,
       party: { select: { id: true, abbreviation: true } },
       tenures: {
         orderBy: { startDate: "asc" },
@@ -110,13 +110,12 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
         },
       },
       candidacies: {
-        where: { result: { not: null } }, // not declared yet: neither won nor lost
         orderBy: { election: { year: "desc" } },
-        select: { id: true, result: true, updatedAt: true, jurisdiction: { select: { id: true, name: true } }, election: { select: { year: true } } },
+        select: { ...candidacySelect, result: true, updatedAt: true, jurisdiction: { select: { id: true, name: true } } },
       },
     },
   });
-  const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution", "PoliticalParty", "CandidateRecord", "Jurisdiction"]);
+  const s = await loadSuppressions(["Person", "Tenure", "Position", "Institution", "PoliticalParty", ...AFFIDAVIT_ENTITIES]);
   const visible = withSuppression(s, "Person", found);
   if (!visible) return null;
   const person = {
@@ -131,7 +130,8 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
       })),
   };
 
-  const candidacies = withSuppression(s, "CandidateRecord", visible.candidacies).filter((c) => !s.has("Jurisdiction", c.jurisdiction.id));
+  // No result yet: neither won nor lost, so not listed.
+  const candidacies = withSuppression(s, "CandidateRecord", visible.candidacies).filter((c) => c.result && !s.has("Jurisdiction", c.jurisdiction.id));
 
   const at = new Date(date);
   // Built per Office so holder and Institution window match the Office route; drop where they disagree.
@@ -150,7 +150,7 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
     })),
     currentOffices: offices.filter((o): o is OfficeProfile => typeof o === "object" && o?.holder?.personId === person.id),
     accountability: {
-      assets: parseAssets(person.assets, person.id), criminalCases: parseCases(person.criminalCases, person.id),
+      ...latestAffidavit(s, visible.candidacies),
       elections: candidacies.map((c) => ({ constituency: c.jurisdiction.name, year: c.election.year, result: c.result! })),
       electionsUpdatedAt: candidacies.length > 0
         ? ymd(new Date(Math.max(...candidacies.map((c) => c.updatedAt.getTime()))))

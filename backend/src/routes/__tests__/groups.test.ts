@@ -1,11 +1,14 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ positions: vi.fn(), place: vi.fn(), suppressions: vi.fn(), sources: vi.fn(), parties: vi.fn(), terms: vi.fn() }));
-vi.mock("@/lib/db", () => ({ prisma: {
+const db = vi.hoisted(() => ({ positions: vi.fn(), place: vi.fn(), suppressions: vi.fn(), sources: vi.fn(), parties: vi.fn(), terms: vi.fn(), raw: vi.fn() }));
+vi.mock("@/lib/db", () => ({ prisma: { $queryRaw: db.raw,
   position: { findMany: db.positions }, jurisdiction: { findUnique: db.place }, suppression: { findMany: db.suppressions }, source: { findMany: db.sources },
   politicalParty: { findMany: db.parties }, tenure: { findMany: db.terms },
 } }));
 
+import { MP_AFFIDAVITS } from "@/data/funding";
 import { findParties, getGroup } from "@/lib/data/group";
 import { csvCell, groupCsv } from "@/lib/data/group-csv";
 import { GROUP_SORT_KEYS, type GroupKind, type GroupSort } from "@/types/views/group";
@@ -15,10 +18,9 @@ import { sessionCookie, testApp } from "./helpers";
 const NOW = new Date("2026-12-26T12:00:00Z");
 const src = { id: "s1", name: "x", publisher: "Digital Sansad", url: "https://sansad.in", licence: "open", permissionStatus: "open" };
 const window = { establishedOn: null, abolishedOn: null };
-const CASES = { count: 7, cases: [{ summary: "SECRET-CASE" }], affidavitYear: 2024, sourceUrl: "https://affidavit.example" };
 const ten = (id: string, name: string, start: string, o: object = {}, person: object = {}) => ({
   id, positionId: "", startDate: new Date(start), endDate: null, startDateApproximate: false, partyName: null, portfolios: [], sourceUpdatedAt: null, lastCheckedAt: new Date("2026-12-25"), sourceUrl: null, source: src,
-  person: { id: `p-${id}`, name, assets: null, activity: [], criminalCases: CASES, ...person }, ...o,
+  person: { id: `p-${id}`, name, activity: [], ...person }, ...o,
 });
 const BR = { id: "j-br", code: "IN-BR", name: "Bihar", parent: { id: "in", name: "India" } };
 const pos = (id: string, key: string | null, title: string, tenures: ReturnType<typeof ten>[], o: object = {}) => ({
@@ -31,7 +33,7 @@ const council = () => [
 ];
 const get = (sort?: GroupSort, kind: GroupKind = "council", id = "IN-BR", limit = 50, offset = 0) => getGroup(kind, id, { sort, limit, offset }, NOW);
 const names = async (...a: Parameters<typeof get>) => (await get(...a))!.data.map((r) => r.holder?.person.name ?? null);
-beforeEach(() => { vi.resetAllMocks(); db.place.mockResolvedValue(BR); db.positions.mockResolvedValue(council()); for (const f of [db.suppressions, db.sources, db.parties, db.terms]) f.mockResolvedValue([]); });
+beforeEach(() => { vi.resetAllMocks(); db.place.mockResolvedValue(BR); db.positions.mockResolvedValue(council()); for (const f of [db.suppressions, db.sources, db.parties, db.terms, db.raw]) f.mockResolvedValue([]); });
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("getGroup", () => {
@@ -49,13 +51,17 @@ describe("getGroup", () => {
     expect([...(await names("name", "council", "IN-BR", 2, 0)), ...(await names("name", "council", "IN-BR", 2, 2))]).toEqual(["Anu Das", "Mina Roy", "Zed Rai"]);
   });
   it("declared assets and attendance with their own Sources; a hidden field is not available", async () => {
-    const person = { assets: { total: 500, affidavitYear: 2024, sourceUrl: "https://affidavit.example/1", fetchedAt: "2026-12-01" }, activity: [{ id: "a1", legislature: "LS-18", value: "87.5", sourceUpdatedAt: null, lastCheckedAt: NOW, source: src }] };
+    const aff = (year: number, totalAssets: number | null) => ({ personId: "p-t1", candidateRecordId: `c${year}`, jurisdictionId: "pc", year, affidavitId: `a${year}`, totalAssets: totalAssets === null ? null : BigInt(totalAssets), filingUrl: "https://affidavit.example/1" });
+    db.raw.mockResolvedValue([aff(2024, 500), aff(2019, 300)]);
+    const person = { activity: [{ id: "a1", legislature: "LS-18", value: "87.5", sourceUpdatedAt: null, lastCheckedAt: NOW, source: src }] };
     db.positions.mockResolvedValue([pos("s1", null, "Member of Lok Sabha, Gaya (Bihar)", [ten("t1", "Mina Roy", "2024-06-04", {}, person)], { seatNo: 1 }), pos("s2", null, "Member of Lok Sabha, Arrah (Bihar)", [], { seatNo: 1 })]);
     const g = (await get("-assets", "mps"))!;
     expect(g).toMatchObject({ held: 1, total: 2, order: "name", data: [{ assets: { total: 500, year: 2024 }, attendance: { percent: 87.5, legislature: "LS-18" } }, { holder: null, vacancy: null }] });
     expect(g.sortKeys).toEqual(expect.arrayContaining(["assets", "attendance"]));
-    db.suppressions.mockResolvedValue([{ entityType: "Person", entityId: "p-t1", field: "assets" }, { entityType: "ActivityRecord", entityId: "a1", field: "*" }]);
-    expect((await get(undefined, "mps"))!.data[0]).toMatchObject({ assets: null, attendance: null });
+    db.suppressions.mockResolvedValue([{ entityType: "Affidavit", entityId: "a2024", field: "totalAssets" }, { entityType: "ActivityRecord", entityId: "a1", field: "*" }]);
+    expect((await get(undefined, "mps"))!.data[0]).toMatchObject({ assets: null, attendance: null }); // not the older figure
+    db.suppressions.mockResolvedValue([{ entityType: "CandidateRecord", entityId: "c2024", field: "*" }]);
+    expect((await get(undefined, "mps"))!.data[0].assets).toMatchObject({ total: 300, year: 2019 });
   });
   it("only an open Vacancy row makes an Office vacant", async () => {
     const v = { startsOn: new Date("2026-10-01"), sourceId: "s1", sourceUpdatedAt: null, lastCheckedAt: NOW, sourceUrl: null };
@@ -85,9 +91,21 @@ describe("getGroup", () => {
   });
   it("P6: no declared case in a row, a column or a sort key", async () => {
     const g = await get();
-    expect(JSON.stringify(g)).not.toMatch(/case|criminal|SECRET/i);
+    expect(JSON.stringify(g)).not.toMatch(/case|criminal/i);
     expect(GROUP_SORT_KEYS.join()).not.toMatch(/case|criminal/i);
-    expect(JSON.stringify(db.positions.mock.calls)).not.toMatch(/criminal/i); // not even read
+    expect(JSON.stringify([db.positions.mock.calls, db.raw.mock.calls])).not.toMatch(/case|criminal/i); // not even read
+    expect(Object.keys(MP_AFFIDAVITS[0]).join()).not.toMatch(/case|criminal/i); // the funding page's illustrative table
+  });
+  it("P6: the group view has no column about cases, and only lib/data/affidavit.ts reads them (Story 10.4)", () => {
+    const root = join(__dirname, "../../..");
+    const sql = readdirSync(join(root, "prisma/migrations")).filter((d) => !d.includes(".")).map((d) => readFileSync(join(root, "prisma/migrations", d, "migration.sql"), "utf8")).join("\n");
+    const views = sql.match(/CREATE (OR REPLACE )?VIEW "GroupCandidate"[^;]*;/g);
+    expect(views).not.toBeNull();
+    for (const v of views!) expect(v).not.toMatch(/case|criminal/i);
+    const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === "__tests__" ? [] : e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith(".ts") ? [join(d, e.name)] : []));
+    const readers = walk(join(root, "src")).filter((f) => /caseCount|affidavitCase\b/.test(readFileSync(f, "utf8"))).map((f) => f.slice(root.length + 5));
+    // The updater writes them and counts error reports about them; it serves no page.
+    expect(readers.sort()).toEqual(["lib/data/affidavit.ts", "lib/updater/adapters/myneta.ts", "lib/updater/apply/affidavit.ts", "lib/updater/report.ts", "lib/updater/rules/affidavit.ts"]);
   });
 });
 

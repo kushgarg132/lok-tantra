@@ -1,4 +1,4 @@
-import { getDeclaredCases } from "@/lib/data/accountability";
+import { getDeclaredCases } from "@/lib/data/affidavit";
 import type { AskResult } from "@/types/answer-card";
 import { matchPeople, personChoices } from "./people";
 

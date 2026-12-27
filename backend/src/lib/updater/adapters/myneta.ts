@@ -4,7 +4,6 @@ import { prisma } from "@/lib/db";
 import { proposalSchema } from "../contract";
 import { createLogger } from "@/lib/observability/logger";
 import { httpGet, RobotsDisallowedError } from "../fetch";
-import { stableJson } from "../json";
 import { permissionLock } from "../permission";
 import type { PersonHint, Proposal, RawDoc, SourceAdapter } from "../types";
 import { stateKey } from "./sansad-ls";
@@ -103,29 +102,26 @@ export function summary(c: CaseRow): string {
   return `${c.convicted ? "Convicted: " : ""}${parts.join("; ") || "sections not stated"}`.slice(0, 300);
 }
 
-const affidavit = { affidavitYear: z.number().int(), sourceUrl: z.string().nullable(), fetchedAt: z.string() };
 const record = z.object({
-  assets: z.object({ total: z.number().nullable(), ...affidavit }).strict(),
-  criminalCases: z.object({ count: z.number().nullable(), cases: z.array(z.object({ summary: z.string() }).strict()), ...affidavit }).strict(),
+  totalAssets: z.number().nullable(), caseCount: z.number().nullable(), cases: z.array(z.object({ text: z.string() }).strict()), filingUrl: z.string(),
 }).strict();
 
 const listOf = (slug: string) => { const l = LISTS.find((x) => x.slug === slug); if (!l) throw new Error(`myneta: unknown list ${slug}`); return l; };
-const today = () => new Date().toISOString().slice(0, 10);
-
-function toRecord(total: number | null, count: number | null, cases: string[], year: number, url: string) {
-  const a = { affidavitYear: year, sourceUrl: url, fetchedAt: today() };
-  return { assets: { total, ...a }, criminalCases: { count, cases: cases.map((s) => ({ summary: s })), ...a } };
-}
-
-/** The same record apart from the date LokTantra read it: not proposed again, so "Last updated" means the data changed. */
-const sameRecord = (a: unknown, b: unknown) => {
-  const strip = (v: unknown) => (v && typeof v === "object" ? { ...(v as object), fetchedAt: null } : v);
-  return stableJson(strip(a)) === stableJson(strip(b));
-};
 
 async function mappedIds(): Promise<Map<string, string>> {
   const rows = await prisma.externalId.findMany({ where: { system: SYSTEM, entityType: "person" }, select: { value: true, entityId: true } });
   return new Map(rows.map((r) => [r.value, r.entityId]));
+}
+
+/**
+ * The candidacy an affidavit of this list belongs to (Story 10.4): the person's win in that election. Null without exactly
+ * one on record: the page is not read then, so no snapshot hides it from the run after the results are loaded.
+ */
+async function candidacyOf(personId: string, l: List): Promise<string | null> {
+  const won = await prisma.candidateRecord.findMany({
+    where: { personId, result: "won", election: { type: l.house === "LS" ? "lok_sabha" : "rajya_sabha", year: l.year, kind: "general" } }, select: { id: true },
+  });
+  return won.length === 1 ? won[0].id : null;
 }
 
 export const myneta: SourceAdapter = {
@@ -134,7 +130,7 @@ export const myneta: SourceAdapter = {
   cadence: "30 5 * * 3", // Wednesdays
   requiresPermission: true, // CV-NFR-13: ADR's permission first; the Source row starts "pending"
   // A list row maps only (empty after); a candidate page carries the record.
-  schema: z.union([proposalSchema("person", "update", z.object({}).strict(), true), proposalSchema("person", "update", record, true)]),
+  schema: z.union([proposalSchema("person", "update", z.object({}).strict(), true), proposalSchema("affidavit", "update", record, true)]),
   reviewNewIds: true,
   expectsItems: true,
 
@@ -151,7 +147,9 @@ export const myneta: SourceAdapter = {
       const url = listUrl(l), rows = winnersOf((await httpGet(url, "text/html")).body);
       docs.push({ key: `winners:${l.slug}`, url, body: JSON.stringify({ rows }), contentType: "application/json" });
       for (const r of rows) {
-        if (!mapped.has(`${l.slug}:${r.id}`)) continue;
+        const personId = mapped.get(`${l.slug}:${r.id}`);
+        if (!personId) continue;
+        if (!(await candidacyOf(personId, l))) { log.warn("affidavit skipped: no single candidacy on record", { list: l.slug, id: r.id }); continue; }
         if (++pages % 50 === 0 && await revoked()) return [];
         const key = `candidate:${l.slug}:${r.id}`, page = candidateUrl(l.slug, r.id);
         let body: string;
@@ -190,10 +188,10 @@ export const myneta: SourceAdapter = {
     const personId = (await mappedIds()).get(value);
     if (!personId) return []; // unmapped after the page was read (an undo): no one to update
     const page = JSON.parse(doc.body) as Page;
-    const next = toRecord(rupees(page.assets), caseCount(page.count), page.cases.map(summary), list.year, doc.url);
-    const stored = await prisma.person.findUnique({ where: { id: personId }, select: { assets: true, criminalCases: true } });
-    if (stored && sameRecord(stored.assets, next.assets) && sameRecord(stored.criminalCases, next.criminalCases)) return [];
-    return [{ entityType: "person", op: "update", matchKey: `${SYSTEM}:${value}`, entityId: personId, person: { system: SYSTEM, value, name: page.name }, sourceUrl: doc.url, group: slug, after: next }];
+    const entityId = await candidacyOf(personId, list);
+    if (!entityId) return [];
+    const after = { totalAssets: rupees(page.assets), caseCount: caseCount(page.count), cases: page.cases.map((c) => ({ text: summary(c) })), filingUrl: doc.url };
+    return [{ entityType: "affidavit", op: "update", matchKey: `${SYSTEM}:${value}`, entityId, person: { system: SYSTEM, value, name: page.name }, sourceUrl: doc.url, group: slug, after }];
   },
 
   /** Winners on a list; 1 for a readable candidate page (a page with no figure is a changed layout). */

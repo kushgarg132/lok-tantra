@@ -107,8 +107,8 @@ What it does once unlocked:
 - **Winners lists** (`LISTS` in the adapter: Lok Sabha 2024, Rajya Sabha 2024). A winner without a `myneta` id becomes a **mapping-only** proposal: a person hint (Lok Sabha: Constituency, `(SC)`/`(ST)` dropped; Rajya Sabha: State code; a State that does not resolve gives a name-only hint, which stays unmatched) and an empty `after`. `run.ts` matches it by the exact rules. Every new mapping waits for review (`reviewNewIds`: `new_mapping` when matched, `unmatched` with candidates otherwise), never auto-applied. Approving saves the id (`<site>:<candidate_id>`, e.g. `LokSabha2024:101`) and writes nothing else: a list row never writes or erases a record.
 - **Candidate pages**, from the next run on, for every person with a `myneta` id: assets total, case count and one line per declared case built from structured columns only: IPC/BNS section numbers, "charges framed: Yes/No", "Convicted:" for the convicted table. The free-text "other details" column is never read (it can name complainants, victims or co-accused). `fetch()` reduces each page to these fields, so snapshots and `parse()` never see the page, a relative's name, age, address, education, PAN or ADR's "serious" tag.
 - A failing candidate page (404, 5xx, over the size limit) is skipped and logged by key; a 429/503 with `Retry-After` or a robots refusal stops the run (queue retry). Permission is checked again between lists and every 50 pages: if withdrawn, the run stops and uses nothing.
-- Stored as the Story 2.4 shapes (`Person.assets`, `Person.criminalCases`, with `affidavitYear`, `sourceUrl` and `fetchedAt`). A page equal to the stored record apart from `fetchedAt` is not proposed again, and proposal identity (duplicates, rejected changes) ignores `fetchedAt`.
-- Rules: `assets_invalid` / `cases_invalid` (a figure that is not a whole rupee amount or count, e.g. "Rs 12,3x,000"), `cases_mismatch` (case lines ≠ declared count), `affidavit_older` (a year below the stored one). The person applier also refuses, on any non-undo write, a malformed record or an older affidavit than the stored one, whoever matched the person.
+- Stored as `Affidavit` and `AffidavitCase` on the person's candidacy in that election (Story 10.4): the proposal is `affidavit.update` and its entity id is a `CandidateRecord` id, so each election keeps its own affidavit. A mapped winner without exactly one won candidacy on record for that election is skipped with a warning and its page is not read; it is read on the first run after the results are loaded.
+- Rules: `assets_invalid` / `cases_invalid` (a figure that is not a whole rupee amount or count, e.g. "Rs 12,3x,000"), `cases_mismatch` (case lines ≠ declared count), `filing_url_invalid`. The affidavit applier also refuses, on an approval, a malformed figure or link.
 - While locked, the Source (`permissionStatus: "pending"`) is left out of the stale-data alert and the freshness view, and the admin manual-sync probe refuses `ADR_MYNETA`.
 - Limits: one `myneta` id per person, so the next election needs re-mapping (Epic 10); only one Rajya Sabha election site is listed.
 
@@ -116,7 +116,8 @@ What it does once unlocked:
 
 1. `UPDATE "DataSource" SET "permissionStatus" = 'granted', "licence" = '<terms>', "attributionText" = '<ADR wording>' WHERE "name" = 'myneta';`
 2. The parser was written from the known page layout without fetching myneta.info (fixtures in `adapters/__fixtures__/myneta/` are hand-written). Before the first run, fetch one winners list and one candidate page by hand, compare them with the fixtures and fix `winnersOf` / `pageOf` and the site names in `LISTS` (each Rajya Sabha election still in office).
-3. Queue a run (`scripts/source-job.ts run myneta`) and approve the held run by group.
+3. Load the results of the elections in `LISTS` first (Stories 10.7, 10.8): affidavits attach to candidacies.
+4. Queue a run (`scripts/source-job.ts run myneta`) and approve the held run by group.
 
 ### `sci-judgments`: Constitution Bench judgments (Story 5.11) {#sci-judgments}
 

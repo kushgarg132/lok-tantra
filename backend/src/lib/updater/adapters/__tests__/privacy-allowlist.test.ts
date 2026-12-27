@@ -71,7 +71,7 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       { key: "winners:LokSabha2024", url: "https://myneta.info/LokSabha2024/", contentType: "application/json", body: JSON.stringify({ rows: winnersOf(readFileSync(join(__dirname, "../__fixtures__/myneta/winners-ls.html"), "utf8")) }) },
       { key: "candidate:LokSabha2024:101", url: candidateUrl("LokSabha2024", "101"), contentType: "application/json", body: JSON.stringify(pageOf(readFileSync(join(__dirname, "../__fixtures__/myneta/candidate-full.html"), "utf8"))) },
     ],
-    seed: { externalId: [ext("person", "p1", "myneta", "LokSabha2024:101")], person: [{ id: "p1", name: "Asha Verma", assets: null, criminalCases: null }] },
+    seed: { externalId: [ext("person", "p1", "myneta", "LokSabha2024:101")], person: [{ id: "p1", name: "Asha Verma" }], candidateRecord: [{ id: "c1", personId: "p1", result: "won", type: "lok_sabha", year: 2024, kind: "general" }] },
   },
   // Story 5.9: hand-written India Code pages (robots.txt answered 500), reduced as fetch() does.
   "india-code": {

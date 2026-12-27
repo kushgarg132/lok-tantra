@@ -61,7 +61,7 @@ describe("parseHolder (pages saved 2026-12-20)", () => {
 describe("union-bodies runs", () => {
   it("AC 2: the first load gives CAG and Cabinet Secretary sourced holders from the page's date, after review of the new people", async () => {
     // The CEC is wikidata-offices': this feed never touches it.
-    rows("person").push({ id: "p-cec", name: "Gyanesh Kumar", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+    rows("person").push({ id: "p-cec", name: "Gyanesh Kumar", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null });
     rows("tenure").push({ id: "t-cec", personId: "p-cec", positionId: "pos-cec", startDate: d("2025-02-19"), endDate: null, startDateApproximate: false, mechanism: "appointed" });
     const first = await runAdapter(unionBodies, { now: TODAY });
     expect(first.status).toBe("applied");
@@ -81,7 +81,7 @@ describe("union-bodies runs", () => {
 
   it("a new holder closes the old Tenure on the new start date, once the new person is known", async () => {
     seed({
-      person: [{ id: "p-old", name: "Girish Chandra Murmu", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }],
+      person: [{ id: "p-old", name: "Girish Chandra Murmu", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null }],
       tenure: [{ id: "t-old", personId: "p-old", positionId: "pos-cag", startDate: d("2020-08-08"), endDate: null, startDateApproximate: false, mechanism: "appointed" }],
     });
     await runAdapter(unionBodies, { now: TODAY });
@@ -94,7 +94,7 @@ describe("union-bodies runs", () => {
 
   it("the stored holder under the page's name is kept and only gets the id", async () => {
     seed({
-      person: [{ id: "p-tv", name: "T. V. Somanathan", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null }],
+      person: [{ id: "p-tv", name: "T. V. Somanathan", dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null }],
       tenure: [{ id: "t-tv", personId: "p-tv", positionId: "pos-cabinet-secretary", startDate: d("2024-08-30"), endDate: null, startDateApproximate: false, mechanism: "appointed" }],
     });
     const run = await runAdapter(unionBodies, { now: TODAY });
@@ -105,7 +105,7 @@ describe("union-bodies runs", () => {
 });
 
 describe("union-bodies review fixes (2026-12-20)", () => {
-  const person = (id: string, name: string) => ({ id, name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+  const person = (id: string, name: string) => ({ id, name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null });
   const tenure = (id: string, personId: string, key: string, start: string, end: string | null = null) =>
     ({ id, personId, positionId: `pos-${key}`, startDate: d(start), endDate: end ? d(end) : null, startDateApproximate: false, mechanism: "appointed" });
 

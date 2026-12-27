@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { parseAssets } from "@/lib/data/accountability";
+import { AFFIDAVIT_ENTITIES, latestAssets } from "@/lib/data/affidavit";
 import { foldName } from "@/lib/data/name-search";
 import { currentHolders, currentOfficeSelect } from "@/lib/data/office";
 import { buildProvenance } from "@/lib/data/provenance";
@@ -7,8 +7,8 @@ import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { freshness } from "@shared/freshness";
 import type { GroupKind, GroupRow, GroupSort, GroupSortKey, GroupView } from "@/types/views/group";
 
-// Group views (Story 12.8, CV-FR-15): a cabinet, one Office of every State, or MPs, as one table. Person.criminalCases is
-// never read here (P6): declared cases appear on Person pages only.
+// Group views (Story 12.8, CV-FR-15): a cabinet, one Office of every State, or MPs, as one table. Declared cases
+// are never read here (P6): latestAssets() reads a view without them.
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const SOURCE = { id: true, name: true, publisher: true, url: true, licence: true, permissionStatus: true } as const;
@@ -53,7 +53,7 @@ type Query = { sort?: GroupSort; limit: number; offset: number };
  * freshness is measured at (as in getOfficeView). A term without a Source is not shown, which does not make a seat vacant.
  */
 export async function getGroup(kind: GroupKind, id: string, { sort, limit, offset }: Query, now = new Date(), clock = now): Promise<GroupView | null> {
-  const s = await loadSuppressions(["Jurisdiction", "Position", "Institution", "Tenure", "Person", "PoliticalParty", "ActivityRecord"]);
+  const s = await loadSuppressions(["Jurisdiction", "Position", "Institution", "Tenure", "Person", "PoliticalParty", "ActivityRecord", ...AFFIDAVIT_ENTITIES]);
   const isState = /^IN-[A-Z]{2}$/.test(id);
   const place = isState && (kind === "council" || kind === "mps")
     ? withSuppression(s, "Jurisdiction", await prisma.jurisdiction.findUnique({ where: { code: id }, select: { id: true, code: true, name: true } })) : null;
@@ -80,7 +80,7 @@ export async function getGroup(kind: GroupKind, id: string, { sort, limit, offse
       institution: { select: { ...base.institution.select, name: true } },
       jurisdiction: { select: { id: true, code: true, name: true, parent: { select: { id: true, name: true } } } },
       tenures: { ...base.tenures, select: { ...base.tenures.select, person: { select: {
-        id: true, name: true, assets: true,
+        id: true, name: true,
         activity: { where: { kind: "ATTENDANCE_PCT" }, orderBy: [{ legislature: "desc" }, { session: "desc" }],
           select: { id: true, legislature: true, value: true, sourceUpdatedAt: true, lastCheckedAt: true, source: { select: SOURCE } } },
       } } } },
@@ -89,6 +89,8 @@ export async function getGroup(kind: GroupKind, id: string, { sort, limit, offse
 
   const vacancySources = positions.flatMap((p) => p.vacancies.flatMap((v) => (v.sourceId ? [v.sourceId] : [])));
   const sources = new Map((vacancySources.length ? await prisma.source.findMany({ where: { id: { in: vacancySources } }, select: SOURCE }) : []).map((x) => [x.id, x]));
+
+  const declared = await latestAssets(s, Array.from(new Set(positions.flatMap((p) => p.tenures.map((t) => t.person.id)))));
 
   const rank = new Map<string, number>(); // row id -> place in protocol order
   let rows = positions.flatMap((p): GroupRow[] => {
@@ -101,12 +103,10 @@ export async function getGroup(kind: GroupKind, id: string, { sort, limit, offse
     const { holders, held } = currentHolders(s, p, now, clock);
     const v = p.vacancies[0];
     const out: GroupRow[] = holders.length ? holders.map((holder) => {
-      // Field hides: a hidden `assets` is null here.
       const person = withSuppression(s, "Person", p.tenures.find((t) => t.person.id === holder.person.id)!.person);
-      const assets = parseAssets(person?.assets, holder.person.id);
       const a = withSuppression(s, "ActivityRecord", person?.activity ?? [])[0];
       return { id: holder.tenureId, ...row, holder, vacancy: null,
-        assets: assets && { total: assets.total, year: assets.affidavitYear, sourceUrl: assets.sourceUrl ?? null },
+        assets: declared.get(holder.person.id) ?? null,
         attendance: a?.value == null ? null : { percent: Number(a.value), legislature: a.legislature, provenance: buildProvenance(a.source, a.sourceUpdatedAt, a.lastCheckedAt) } };
     }) : [{ id: p.id, ...row, holder: null, assets: null, attendance: null,
       vacancy: v && !held ? { since: ymd(v.startsOn), stale: freshness(p.layer, p.tier, v.lastCheckedAt, clock) !== "fresh",

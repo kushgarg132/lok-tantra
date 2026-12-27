@@ -1,5 +1,5 @@
 // In-memory stand-in for the Prisma calls the updater makes, with transaction rollback.
-// Test-only: it supports equality, `in`, `not`, `endsWith`, `hasSome`, `lt`, `lte`, `isEmpty`, JSON `equals` (whole value) and `path`/`equals`, `OR` and `NOT` (same-row only, no relations) filters and
+// Test-only: it supports equality, `in`, `not`, `endsWith`, `hasSome`, `lt`, `lte`, `gt`, `isEmpty`, JSON `equals` (whole value) and `path`/`equals`, `OR` and `NOT` (same-row only, no relations) filters and
 // `select: { field: true }` and `groupBy({ by })`, nothing else (orderBy, take and skip are ignored).
 
 import { Prisma } from "@prisma/client";
@@ -22,6 +22,7 @@ const matches = (r: Row, where: Where = {}): boolean => Object.entries(where).ev
   if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
     if ("isEmpty" in v) return Array.isArray(r[k]) && ((r[k] as unknown[]).length === 0) === (v as { isEmpty: boolean }).isEmpty;
     if ("lt" in v) return r[k] != null && (r[k] as number) < ((v as { lt: unknown }).lt as number);
+    if ("gt" in v) return r[k] != null && (r[k] as number) > ((v as { gt: unknown }).gt as number);
     if ("lte" in v) return r[k] != null && (r[k] as number) <= ((v as { lte: unknown }).lte as number);
     if ("equals" in v && !("path" in v)) return stableJson(r[k]) === stableJson((v as { equals: unknown }).equals); // whole JSON value
     if ("path" in v && "equals" in v) {
@@ -44,7 +45,7 @@ let seq = 0;
 const DEFAULTS: Record<string, () => Record<string, unknown>> = {
   changeProposal: () => ({ aiInput: null, aiKeys: [], before: null, candidates: null, person: null, entityId: null, aiGenerated: false, aiPending: false, reviewGroup: "", batchId: null, reviewedBy: null, reviewNote: null, appliedAt: null, createdAt: new Date(), kind: "source", reportTokenHash: null }),
   alertEvent: () => ({ context: null, resolvedAt: null, createdAt: new Date() }),
-  person: () => ({ dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null, fieldProvenance: null, lokSabhaTerms: [] }),
+  person: () => ({ dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, fieldProvenance: null, lokSabhaTerms: [] }),
   source: () => ({ lastFetchedAt: null, fetchCount: 0, status: "active", permissionStatus: "unknown" }),
   vacancy: () => ({ endsOn: null, sourceId: null, lastCheckedAt: null }),
   portfolio: () => ({ endDate: null, startDateApproximate: false, sourceId: null, sourceUpdatedAt: null, lastCheckedAt: null, sourceUrl: null }),
@@ -95,7 +96,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     deleteMany: async (a: { where: Where }) => { const before = t(name).length; db[name] = t(name).filter((x) => !matches(x, a.where)); return { count: before - t(name).length }; },
   });
 
-  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "candidateRecord", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch", "vacancy", "position", "stateUT", "activityRecord", "suppression",
+  const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "candidateRecord", "affidavit", "affidavitCase", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch", "vacancy", "position", "stateUT", "activityRecord", "suppression",
     "act", "bill", // Story 5.9
     "institution", "portfolio", // Story 9.4
     "politicalParty"]; // Story 13.6

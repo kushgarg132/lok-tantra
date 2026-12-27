@@ -10,8 +10,9 @@ import { getOfficeProfile, getPersonProfile } from "../profiles";
 import type { OfficeProfile } from "@/types/power-explorer";
 
 const d = (s: string) => new Date(s);
-const ASSETS = { total: 12345678, affidavitYear: 2024, sourceUrl: null, fetchedAt: "2026-12-01" };
-const CASES = { count: 0, cases: [], affidavitYear: 2024, sourceUrl: null, fetchedAt: "2026-12-01" };
+const ASSETS = { total: 12345678, affidavitYear: 2014, sourceUrl: "https://example.org/a", fetchedAt: "2026-12-01" };
+const CASES = { count: 0, cases: [], affidavitYear: 2014, sourceUrl: "https://example.org/a", fetchedAt: "2026-12-01" };
+const affidavit = { id: "a1", totalAssets: BigInt(12345678), caseCount: 0, filingUrl: "https://example.org/a", lastCheckedAt: d("2026-12-01"), updatedAt: d("2026-12-02"), cases: [] };
 const heads = { text: "Heads the Council", articles: ["74"], basis: "constitution", source: null };
 const review = { text: "Judicial review", articles: ["13", "32"], basis: "constitution", source: null };
 const inst = { name: "Union Executive", establishedOn: d("1950-01-26"), abolishedOn: null };
@@ -100,15 +101,15 @@ describe("getOfficeProfile", () => {
 describe("getPersonProfile", () => {
   const personRow = (over: Record<string, unknown> = {}) => ({
     id: "p1", name: "A", photoUrl: "https://x/a.jpg", party: { abbreviation: "X" },
-    assets: ASSETS, criminalCases: CASES,
     tenures: [
       { positionId: "pos-mp", startDate: d("2009-05-16"), endDate: d("2014-05-25"), startDateApproximate: true, mechanism: "elected",
         position: { title: "MP", institution: { name: "Lok Sabha" } } },
       { positionId: "pos-pm", startDate: d("2014-05-26"), endDate: null, startDateApproximate: false, mechanism: "appointed",
         position: { title: "Prime Minister", institution: { name: "Union Executive" } } },
     ],
-    candidacies: [{ id: "c1", result: "won", updatedAt: new Date("2026-11-02T10:00:00Z"), jurisdiction: { id: "j1", name: "Varanasi" }, election: { year: 2014 } },
-                { id: "c2", result: "lost", updatedAt: new Date("2026-11-05T10:00:00Z"), jurisdiction: { id: "j2", name: "Vadodara" }, election: { year: 2009 } }],
+    candidacies: [{ id: "c0", result: null, updatedAt: new Date(), jurisdictionId: "j0", jurisdiction: { id: "j0", name: "Undeclared" }, affidavit: null, election: { year: 2024 } },
+                { id: "c1", result: "won", jurisdictionId: "j1", affidavit: { ...affidavit }, updatedAt: new Date("2026-11-02T10:00:00Z"), jurisdiction: { id: "j1", name: "Varanasi" }, election: { year: 2014 } },
+                { id: "c2", result: "lost", jurisdictionId: "j2", affidavit: { ...affidavit, id: "a2", totalAssets: BigInt(1), caseCount: 3 }, updatedAt: new Date("2026-11-05T10:00:00Z"), jurisdiction: { id: "j2", name: "Vadodara" }, election: { year: 2009 } }],
     ...over,
   });
 
@@ -118,7 +119,7 @@ describe("getPersonProfile", () => {
     const p = await getPersonProfile("p1", "2020-01-01");
     const select = prisma.person.findUnique.mock.calls[0][0].select;
     expect(select.tenures.orderBy).toEqual({ startDate: "asc" });
-    expect(select.candidacies).toMatchObject({ where: { result: { not: null } }, orderBy: { election: { year: "desc" } } });
+    expect(select.candidacies).toMatchObject({ orderBy: { election: { year: "desc" } } });
     expect(select.updatedAt).toBeUndefined();
     expect(p?.tenures).toEqual([
       { positionId: "pos-mp", positionTitle: "MP", institutionName: "Lok Sabha", startDate: "2009-05-16", endDate: "2014-05-25", startDateApproximate: true, mechanism: "elected" },
@@ -135,21 +136,12 @@ describe("getPersonProfile", () => {
   });
 
   it("missing accountability gives nulls and [] elections; no active tenure gives currentOffices []", async () => {
-    prisma.person.findUnique.mockResolvedValue(personRow({ party: null, assets: null, criminalCases: null, candidacies: [] }));
+    prisma.person.findUnique.mockResolvedValue(personRow({ party: null, candidacies: [] }));
     const p = await getPersonProfile("p1", "2000-01-01");
     expect(p?.partyAbbreviation).toBeNull();
     expect(p?.accountability).toMatchObject({ assets: null, criminalCases: null, elections: [], electionsUpdatedAt: null });
     expect(p?.currentOffices).toEqual([]);
     expect(prisma.position.findFirst).not.toHaveBeenCalled();
-  });
-
-  it("invalid accountability JSON reads as not available, logged", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    prisma.person.findUnique.mockResolvedValue(personRow({ assets: { totalAssets: 5 }, criminalCases: [{ count: 1 }], tenures: [] }));
-    const p = await getPersonProfile("p1", "2000-01-01");
-    expect(p?.accountability).toMatchObject({ assets: null, criminalCases: null });
-    expect(log).toHaveBeenCalledTimes(2);
-    log.mockRestore();
   });
 
   it("lists every Office held on the date, earliest start first (PM and renewed MP)", async () => {

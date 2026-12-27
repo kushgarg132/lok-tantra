@@ -92,7 +92,7 @@ Row-level provenance (Story 8.4): `Tenure.sourceId`, `sourceUpdatedAt` (the Sour
 
 | Model | Purpose |
 |-------|---------|
-| `Person` | Any politician, judge, or bureaucrat. Carries profile JSON, criminal cases, and declared assets. |
+| `Person` | Any politician, judge, or bureaucrat. Carries profile JSON; declared assets and cases are in `Affidavit`. |
 | `PersonPartyHistory` | Temporal record of party memberships (supports tracking defections). |
 | `PersonRole` | Temporal record of institutional roles a person has held. |
 
@@ -135,6 +135,9 @@ Row-level provenance (Story 8.4): `Tenure.sourceId`, `sourceUpdatedAt` (the Sour
 | `PartyElectionResult` | Party-level seat and vote-share data per election year. |
 | `Election` | Comprehensive election event model (new). |
 | `CandidateRecord` | One person's candidacy in one seat of one Election: party as the Source writes it, votes, vote share, result (`won`, `lost`, empty until declared) and row-level provenance (Story 10.3). Unique per Election, constituency (`Jurisdiction`) and Person, so a later election never replaces an earlier one. |
+| `Affidavit` | What a candidate declared for one Election, 1:1 with `CandidateRecord` (Story 10.4): total assets and liabilities in rupees, education, declared case count, filing URL, row-level provenance. |
+| `AffidavitCase` | One case as declared in an `Affidavit`, in its order. Read only in `lib/data/affidavit.ts` (P6). |
+| `GroupCandidate` (view) | What group tables may read about members and their candidacies: no column about cases. Created by migration `20261227120000_affidavit`; Prisma does not manage it. |
 
 **Key indexes**: `District(stateId)`, `Constituency(stateCode, type)`, `ElectionResult(year, type)`, `ElectionResult(constituencyId)`, `ElectionResult(winnerId)`, `CandidateRecord(electionId, jurisdictionId, personId)` (unique), `CandidateRecord(personId)`, `CandidateRecord(jurisdictionId)`, `CandidateRecord(sourceId)`.
 
@@ -233,6 +236,8 @@ All foreign key columns are indexed (PostgreSQL does not auto-index FKs unlike M
 | `PersonPartyHistory → Person` | Cascade | Party history meaningless without the person |
 | `PersonPartyHistory → Party` | Restrict | Party cannot be deleted while members have history |
 | `CandidateRecord → Person, Election, Jurisdiction` | Restrict | Historical electoral records are immutable |
+| `Affidavit → CandidateRecord` | Restrict | A candidacy with an affidavit cannot be deleted |
+| `AffidavitCase → Affidavit` | Cascade | A declared case is part of its affidavit |
 | `LandmarkCase → Court` | Restrict | Cases cannot be orphaned if court data changes |
 | `Department → Ministry` | Cascade | Departments are sub-units of their ministry |
 | `ProcessStep → GovernanceProcess` | Cascade | Steps are meaningless without the process |

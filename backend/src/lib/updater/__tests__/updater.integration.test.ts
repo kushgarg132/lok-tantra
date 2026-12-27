@@ -4,7 +4,6 @@ import { doc, testAdapter } from "./test-adapter";
 // Runs only against a throwaway Postgres with the schema pushed:
 // UPDATER_TEST_DATABASE_URL=postgresql://…/loktantra_updater_test npm test -w backend
 const url = process.env.UPDATER_TEST_DATABASE_URL;
-const ASSETS = { total: 950000, affidavitYear: 2024, sourceUrl: "https://myneta.info/x", fetchedAt: "2026-12-01" };
 const SRC = "https://example.org/it";
 
 // Wipes updater, provenance and event tables: refuse anything but a database named *_test.
@@ -44,20 +43,20 @@ describe.skipIf(!url)("updater against a real Postgres", () => {
 
     // One good update (matched by ExternalId) and one that throws in the same run.
     const r = await runAdapter(testAdapter([doc("u", [
-      { entityType: "person", op: "update", matchKey: "it:1", person: hint, after: { assets: ASSETS }, sourceUrl: SRC },
+      { entityType: "person", op: "update", matchKey: "it:1", person: hint, after: { constituency: "Varanasi" }, sourceUrl: SRC },
       { entityType: "person", op: "update", matchKey: "it:x", entityId: "no-such-person", after: { photoUrl: "https://img" }, sourceUrl: SRC },
     ])], { active: 0, total: 100 }));
     expect(r.counts).toMatchObject({ applied: 1, failed: 1 });
-    expect((await prisma.person.findUniqueOrThrow({ where: { id: person.id } })).assets).toEqual(ASSETS);
+    expect((await prisma.person.findUniqueOrThrow({ where: { id: person.id } })).constituency).toBe("Varanasi");
 
     const upd = await prisma.changeProposal.findFirstOrThrow({ where: { matchKey: "it:1", op: "update" } });
-    expect(upd).toMatchObject({ status: "AUTO_APPLIED", before: expect.objectContaining({ assets: null }) });
+    expect(upd).toMatchObject({ status: "AUTO_APPLIED", before: expect.objectContaining({ constituency: null }) });
     expect(await prisma.dataProvenance.count({ where: { entityId: person.id } })).toBe(2);
     expect(await prisma.entityEvent.findMany({ where: { entityId: person.id }, orderBy: { timestamp: "asc" } }))
       .toEqual([expect.objectContaining({ eventType: "updater.create" }), expect.objectContaining({ eventType: "updater.update" })]);
 
     await undo(upd.id, "it-admin");
-    expect((await prisma.person.findUniqueOrThrow({ where: { id: person.id } })).assets).toBeNull();
+    expect((await prisma.person.findUniqueOrThrow({ where: { id: person.id } })).constituency).toBeNull();
 
     const created = await prisma.changeProposal.findFirstOrThrow({ where: { matchKey: "it:1", op: "create" } });
     await undo(created.id, "it-admin");

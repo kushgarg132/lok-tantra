@@ -11,7 +11,8 @@ vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.
 vi.mock("../../fetch", async (orig) => ({ ...(await orig<typeof import("../../fetch")>()), httpGet: http.get }));
 
 import { applyProposals } from "../../apply/apply";
-import { prepareRules, validate } from "../../rules";
+import { undo } from "../../apply/undo";
+import { validate } from "../../rules";
 import { runAdapter } from "../../run";
 import { RobotsDisallowedError } from "../../fetch";
 import type { RawDoc } from "../../types";
@@ -25,6 +26,8 @@ const LS = "LokSabha2024";
 const winnersDoc = (f = "winners-ls.html", slug = LS): RawDoc => ({ key: `winners:${slug}`, url: listUrl(LISTS.find((l) => l.slug === slug)!), contentType: "application/json", body: JSON.stringify({ rows: winnersOf(html(f)) }) });
 const pageDoc = (f: string, id: string): RawDoc => ({ key: `candidate:${LS}:${id}`, url: candidateUrl(LS, id), contentType: "application/json", body: JSON.stringify(pageOf(html(f))) });
 const ext = (entityId: string, value: string) => ({ id: `x-${value}`, entityType: "person", entityId, system: "myneta", value });
+// The fake has no relations: the election's fields sit on the candidacy row.
+const won = (n: number) => ({ id: `c${n}`, personId: `p${n}`, result: "won", type: "lok_sabha", year: 2024, kind: "general" });
 const PEOPLE = [
   { id: "p1", name: "Asha Verma", constituency: "Wayanad", stateCode: "KL" },
   { id: "p2", name: "Ravi Kumar", constituency: "Bansgaon", stateCode: "UP" },
@@ -32,10 +35,9 @@ const PEOPLE = [
   { id: "p4", name: "Kiran Rao", constituency: null, stateCode: "KL" },
 ];
 const seed = (o: Record<string, Row[]> = {}) => {
-  fake.current = fakePrisma({ person: PEOPLE, stateUT: [{ id: "kl", name: "Kerala", code: "KL" }], ...o } as never);
+  fake.current = fakePrisma({ person: PEOPLE, stateUT: [{ id: "kl", name: "Kerala", code: "KL" }], candidateRecord: [won(1), won(2), won(3)], ...o } as never);
 };
 const rows = (n: string) => fake.current.rows(n);
-const year = new Date().toISOString().slice(0, 10);
 beforeEach(() => { seed(); http.get.mockReset(); });
 
 describe("page readers", () => {
@@ -156,15 +158,8 @@ describe("winners lists (AC 1, 4)", () => {
     const { applied } = await applyProposals([String(by.get("101")!.id)], { status: "APPROVED" });
     expect(applied).toHaveLength(1);
     expect(rows("externalId")).toEqual([expect.objectContaining({ entityType: "person", entityId: "p1", system: "myneta", value: `${LS}:101` })]);
-    expect(rows("person").find((p) => p.id === "p1")!.assets ?? null).toBeNull();
+    expect(rows("affidavit")).toEqual([]);
     expect((await myneta.parse(winnersDoc())).map((p) => p.matchKey)).not.toContain("myneta:LokSabha2024:101");
-  });
-
-  it("a mapped person's stored record is never touched by a list row", async () => {
-    const stored = { total: 5, affidavitYear: 2024, sourceUrl: null, fetchedAt: "2026-01-01" };
-    seed({ person: PEOPLE.map((p) => (p.id === "p1" ? { ...p, assets: stored } : p)) });
-    const [p] = await myneta.parse(winnersDoc());
-    expect(p.after).toEqual({});
   });
 });
 
@@ -174,13 +169,10 @@ describe("candidate pages (AC 2, 3, 5)", () => {
   it("full record: total, count, one redacted summary per case, affidavit year and source URL", async () => {
     mapped();
     const [p] = await myneta.parse(pageDoc("candidate-full.html", "101"));
-    expect(p).toMatchObject({ entityId: "p1", matchKey: `myneta:${LS}:101`, sourceUrl: candidateUrl(LS, "101") });
+    expect(p).toMatchObject({ entityType: "affidavit", entityId: "c1", matchKey: `myneta:${LS}:101`, sourceUrl: candidateUrl(LS, "101") });
     expect(p.after).toEqual({
-      assets: { total: 12345678, affidavitYear: 2024, sourceUrl: candidateUrl(LS, "101"), fetchedAt: year },
-      criminalCases: {
-        count: 2, affidavitYear: 2024, sourceUrl: candidateUrl(LS, "101"), fetchedAt: year,
-        cases: [{ summary: "IPC 143, 147, 149, 283; charges framed: No" }, { summary: "IPC 420, 120B; charges framed: Yes" }],
-      },
+      totalAssets: 12345678, caseCount: 2, filingUrl: candidateUrl(LS, "101"),
+      cases: [{ text: "IPC 143, 147, 149, 283; charges framed: No" }, { text: "IPC 420, 120B; charges framed: Yes" }],
     });
     expect(validate(p, { now: NOW })).toEqual([]);
   });
@@ -188,8 +180,7 @@ describe("candidate pages (AC 2, 3, 5)", () => {
   it("record with no cases: count 0 and no summaries, which is data, not missing", async () => {
     mapped();
     const [p] = await myneta.parse(pageDoc("candidate-no-cases.html", "102"));
-    expect(p.after.criminalCases).toMatchObject({ count: 0, cases: [] });
-    expect((p.after.assets as Row).total).toBe(4500000);
+    expect(p.after).toMatchObject({ caseCount: 0, cases: [], totalAssets: 4500000 });
     expect(validate(p, { now: NOW })).toEqual([]);
   });
 
@@ -197,11 +188,11 @@ describe("candidate pages (AC 2, 3, 5)", () => {
     mapped();
     const res = await runAdapter(myneta, { now: NOW, docs: [pageDoc("candidate-malformed.html", "103")] });
     const [cp] = rows("changeProposal");
-    expect(cp).toMatchObject({ entityId: "p3", status: "NEEDS_REVIEW", failedChecks: ["assets_invalid"] });
+    expect(cp).toMatchObject({ entityId: "c3", status: "NEEDS_REVIEW", failedChecks: ["assets_invalid"] });
     expect(res.counts.applied).toBe(0);
     const { failed } = await applyProposals([String(cp.id)], { status: "APPROVED" });
     expect(failed).toEqual([cp.id]);
-    expect(rows("person").find((p) => p.id === "p3")!.assets ?? null).toBeNull();
+    expect(rows("affidavit")).toEqual([]);
   });
 
   it("a case list that does not add up to the declared count waits for review (cases_mismatch)", async () => {
@@ -211,14 +202,12 @@ describe("candidate pages (AC 2, 3, 5)", () => {
     expect(validate(p, { now: NOW })).toEqual(["cases_mismatch"]);
   });
 
-  it("a rejected record is not proposed again when only the read date changed; an open one is not repeated", async () => {
+  it("a rejected record is not proposed again; an open one is not repeated", async () => {
     mapped();
     const doc = pageDoc("candidate-no-cases.html", "102");
     await runAdapter(myneta, { now: NOW, docs: [doc] });
     expect(rows("changeProposal")).toHaveLength(1);
     const cp = rows("changeProposal")[0];
-    const lastWeek = (v: unknown) => ({ ...(v as Row), fetchedAt: "2026-12-11" });
-    cp.after = { assets: lastWeek((cp.after as Row).assets), criminalCases: lastWeek((cp.after as Row).criminalCases) }; // proposed a week ago
     cp.status = "NEEDS_REVIEW";
     cp.failedChecks = ["new_mapping"]; // not a re-checkable hold: an open duplicate would show up as a second row
     await runAdapter(myneta, { now: NOW, docs: [{ ...doc, body: `${doc.body} ` }] });
@@ -228,34 +217,41 @@ describe("candidate pages (AC 2, 3, 5)", () => {
     expect(rows("changeProposal")).toHaveLength(1);
   });
 
-  it("the applier refuses an older affidavit than the stored one, whatever matched the person; undo is exempt", async () => {
-    const stored = { total: 1, affidavitYear: 2026, sourceUrl: null, fetchedAt: "2026-12-01" };
-    mapped({ person: PEOPLE.map((p) => (p.id === "p2" ? { ...p, assets: stored } : p)) });
-    await runAdapter(myneta, { now: NOW, docs: [pageDoc("candidate-no-cases.html", "102")] });
-    const [cp] = rows("changeProposal");
-    expect(cp.failedChecks).toEqual(["affidavit_older"]);
-    const { failed } = await applyProposals([String(cp.id)], { status: "APPROVED" });
-    expect(failed).toEqual([cp.id]);
-    expect(rows("person").find((p) => p.id === "p2")!.assets).toEqual(stored);
-  });
-
-  it("an older affidavit than the stored one waits for review", async () => {
-    const stored = { total: 1, affidavitYear: 2026, sourceUrl: null, fetchedAt: "2026-12-01" };
-    mapped({ person: PEOPLE.map((p) => (p.id === "p2" ? { ...p, assets: stored } : p)) });
-    const p = (await myneta.parse(pageDoc("candidate-no-cases.html", "102")))[0];
-    const extra = await prepareRules([p], { now: NOW });
-    expect(validate(p, { now: NOW, extra })).toEqual(["affidavit_older"]);
-  });
-
-  it("a page equal to the stored record apart from the read date is not proposed; a page of an unmapped id neither", async () => {
+  it("Story 10.4: applied to the candidacy, not proposed again, corrected in place, and undone", async () => {
     mapped();
-    const [p] = await myneta.parse(pageDoc("candidate-no-cases.html", "102"));
-    const old = (v: unknown) => ({ ...(v as Row), fetchedAt: "2026-01-01" });
-    mapped({ person: PEOPLE.map((x) => (x.id === "p2" ? { ...x, assets: old(p.after.assets), criminalCases: old(p.after.criminalCases) } : x)) });
-    expect(await myneta.parse(pageDoc("candidate-no-cases.html", "102"))).toEqual([]);
-    expect(myneta.countItems!(pageDoc("candidate-no-cases.html", "102"))).toBe(1); // still an item for the zero-items check
-    expect(await myneta.parse(pageDoc("candidate-full.html", "999"))).toEqual([]);
+    const doc = pageDoc("candidate-full.html", "101");
+    await runAdapter(myneta, { now: NOW, docs: [doc] });
+    const cp = rows("changeProposal")[0];
+    if (cp.status !== "AUTO_APPLIED") expect((await applyProposals([String(cp.id)], { status: "APPROVED" })).applied).toHaveLength(1); // the first run is held
+    expect(rows("affidavit")).toEqual([expect.objectContaining({ candidateRecordId: "c1", totalAssets: BigInt(12345678), caseCount: 2, filingUrl: candidateUrl(LS, "101"), lastCheckedAt: NOW })]);
+    const ids = rows("affidavitCase").map((c) => c.id);
+    expect(rows("affidavitCase").map((c) => [c.position, c.text])).toEqual([[1, "IPC 143, 147, 149, 283; charges framed: No"], [2, "IPC 420, 120B; charges framed: Yes"]]);
+
+    const again = await runAdapter(myneta, { now: NOW, docs: [{ ...doc, body: `${doc.body} ` }] });
+    expect(again.counts).toMatchObject({ unchanged: 1, applied: 0, review: 0 });
+
+    const page = JSON.parse(doc.body);
+    await runAdapter(myneta, { now: NOW, docs: [{ ...doc, body: JSON.stringify({ ...page, count: "1", cases: page.cases.slice(0, 1) }) }] });
+    const fix = rows("changeProposal").at(-1)!;
+    if (fix.status !== "AUTO_APPLIED") expect((await applyProposals([String(fix.id)], { status: "APPROVED" })).applied).toHaveLength(1);
+    expect(rows("affidavitCase").map((c) => c.id)).toEqual(ids.slice(0, 1));
+
+    await undo(String(fix.id), "a");
+    expect(rows("affidavitCase")).toHaveLength(2);
+    await undo(String(cp.id), "a");
+    expect(rows("affidavit")).toEqual([]);
   });
+
+  it("Story 10.4: without exactly one win on record in that election the page is neither read nor proposed", async () => {
+    for (const candidateRecord of [[], [{ ...won(1), year: 2019 }], [{ ...won(1), result: "lost" }], [won(1), { ...won(1), id: "c9" }]]) {
+      mapped({ candidateRecord, source: [{ id: "s", name: "myneta", url: "https://myneta.info", permissionStatus: "granted" }] });
+      http.get.mockImplementation(async (url: string) => ({ body: url.includes("RajyaSabha") ? html("winners-rs.html") : html("winners-ls.html") }));
+      expect((await myneta.fetch()).map((d) => d.key)).toEqual([`winners:${LS}`, "winners:RajyaSabha2024"]);
+      expect(await myneta.parse(pageDoc("candidate-full.html", "101"))).toEqual([]);
+    }
+  });
+
+  it("a page of an unmapped id is not proposed", async () => { mapped(); expect(await myneta.parse(pageDoc("candidate-full.html", "999"))).toEqual([]); });
 
   it("a page with no figure at all counts as no item (layout change)", () => {
     expect(myneta.countItems!({ ...pageDoc("candidate-full.html", "101"), body: JSON.stringify(pageOf("<html><h2>X</h2></html>")) })).toBe(0);

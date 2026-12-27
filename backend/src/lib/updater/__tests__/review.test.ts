@@ -12,7 +12,7 @@ import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from ".
 const SRC = "wikidata-offices";
 const URL = "https://www.wikidata.org/wiki/Q1";
 const NOW = new Date("2026-12-16T12:00:00Z");
-const person = (id: string, name: string) => ({ id, name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+const person = (id: string, name: string) => ({ id, name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null });
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
 const run = (id: string, status = "applied") => ({ id, source: SRC, status, heldReason: status === "held" ? "close 5 > max(3, 10% of 9)" : null, startedAt: NOW, finishedAt: NOW });
 type P = Record<string, unknown>;

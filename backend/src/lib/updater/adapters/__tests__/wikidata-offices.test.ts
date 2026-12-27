@@ -20,7 +20,7 @@ const adapter = (...qids: string[]) => ({ ...wikidataOffices, fetch: async () =>
 
 const KOVIND = "Q16845347-5677c3cd-45d8-6d47-255c-2f77f5444441";
 const MURMU = "Q19901232-6924241A-7C6E-421C-919E-92DE62663898";
-const person = (id: string, name: string) => ({ id, name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null, assets: null, criminalCases: null });
+const person = (id: string, name: string) => ({ id, name, dateOfBirth: null, photoUrl: null, stateCode: null, constituency: null });
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
 const tenure = (id: string, personId: string, positionId: string, start: string, end: string | null = null) =>
   ({ id, personId, positionId, startDate: new Date(`${start}T00:00:00Z`), endDate: end ? new Date(`${end}T00:00:00Z`) : null, startDateApproximate: false, mechanism: null });

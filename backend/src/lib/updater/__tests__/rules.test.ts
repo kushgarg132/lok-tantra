@@ -5,31 +5,32 @@ import type { Proposal } from "../types";
 const now = new Date("2026-12-16T00:00:00Z");
 const prop = (after: Record<string, unknown>, entityType = "person"): Proposal =>
   ({ entityType, op: "update", matchKey: "k", after, sourceUrl: "https://example.org" });
-const assets = { total: 100, affidavitYear: 2024, sourceUrl: null, fetchedAt: "2026-12-01" };
+
+describe("affidavit rules (Stories 5.6, 10.4)", () => {
+  const ok = { totalAssets: 100, caseCount: 1, cases: [{ text: "IPC 420" }], filingUrl: "https://example.org/a" };
+  const check = (o: Record<string, unknown>) => validate(prop({ ...ok, ...o }, "affidavit"), { now });
+  it("passes valid figures; a declared 0 is valid", () => { expect(check({})).toEqual([]); expect(check({ totalAssets: 0, caseCount: 0, cases: [] })).toEqual([]); });
+  it("names each malformed figure", () => {
+    for (const totalAssets of [-1, 1.5, null, "5"]) expect(check({ totalAssets })).toEqual(["assets_invalid"]);
+    expect(check({ caseCount: null })).toEqual(["cases_invalid"]);
+    expect(check({ cases: [{ text: " " }] })).toEqual(["cases_invalid"]);
+    expect(check({ caseCount: 0 })).toEqual(["cases_invalid", "cases_mismatch"]);
+    expect(check({ caseCount: 2 })).toEqual(["cases_mismatch"]);
+    expect(check({ filingUrl: "javascript:alert(1)" })).toEqual(["filing_url_invalid"]);
+  });
+});
 
 describe("person rules", () => {
   it("passes valid fields", () => {
-    expect(validate(prop({ name: "A B", dateOfBirth: "1950-09-17", assets }), { now })).toEqual([]);
+    expect(validate(prop({ name: "A B", dateOfBirth: "1950-09-17" }), { now })).toEqual([]);
   });
 
   it("returns every failed code in rule order", () => {
-    expect(validate(prop({ name: " ", dateOfBirth: "2027-01-01", assets: { total: -1 }, criminalCases: [{ count: 1 }] }), { now }))
-      .toEqual(["name_empty", "dob_invalid", "assets_invalid", "cases_invalid"]);
+    expect(validate(prop({ name: " ", dateOfBirth: "2027-01-01" }), { now }))
+      .toEqual(["name_empty", "dob_invalid"]);
     expect(validate(prop({ dateOfBirth: "1950-02-30" }), { now })).toEqual(["dob_invalid"]);
     expect(validate(prop({ dateOfBirth: "1800-01-01" }), { now })).toEqual(["dob_invalid"]);
     expect(validate(prop({ dateOfBirth: "1889-11-14" }), { now })).toEqual([]);
-  });
-
-  it("affidavit_older: an assets or cases year below the stored one (Story 5.6)", () => {
-    const extra = { person: new Map([["p1", { assets: 2024, criminalCases: 2024 }]]) };
-    const cases = { count: 0, cases: [], affidavitYear: 2019, sourceUrl: null, fetchedAt: "2026-12-01" };
-    const check = (after: Record<string, unknown>, entityId = "p1") => validate({ ...prop(after), entityId }, { now, extra });
-    expect(check({ assets })).toEqual([]);
-    expect(check({ assets: { ...assets, affidavitYear: 2025 } })).toEqual([]);
-    expect(check({ criminalCases: cases })).toEqual(["affidavit_older"]);
-    expect(check({ assets: { ...assets, affidavitYear: 2019 } })).toEqual(["affidavit_older"]);
-    expect(check({ criminalCases: cases }, "p2")).toEqual([]); // nothing stored
-    expect(validate(prop({ criminalCases: cases }), { now, extra })).toEqual([]); // no id yet: run.ts matches it later
   });
 
   it("Lok Sabha numbers are whole, in range, sorted and not repeated", () => {
