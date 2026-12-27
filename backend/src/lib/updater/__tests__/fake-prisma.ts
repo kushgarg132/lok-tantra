@@ -101,7 +101,7 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     "act", "bill", // Story 5.9
     "institution", "portfolio", // Story 9.4
     "politicalParty", // Story 13.6
-    "jurisdiction"]; // Story 11.1
+    "jurisdiction", "districtConstituency"]; // Epic 11
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.$executeRaw = async () => 0; // raw SQL (advisory locks) is a no-op here
   // The only raw query is nameIndex() (similar.ts): the names' similarity to every person and alias.

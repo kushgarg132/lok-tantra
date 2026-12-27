@@ -203,6 +203,7 @@ model Source {
   activity         ActivityRecord[]
   portfolios       Portfolio[]
   pinCodes         PinCodeConstituency[]
+  districtConstituencies DistrictConstituency[]
   candidates       CandidateRecord[]
   affidavits       Affidavit[]
   affidavitCases   AffidavitCase[]
@@ -404,6 +405,8 @@ model Jurisdiction {
   stateUT      StateUT?
   constituency Constituency?
   district     District?
+  districtsOf  DistrictConstituency[] @relation("ConstituencyDistricts")
+  constituenciesOf DistrictConstituency[] @relation("DistrictConstituencies")
   elections    Election[]
   pinCodes     PinCodeConstituency[]
   candidates   CandidateRecord[]
@@ -748,6 +751,21 @@ model StateAssemblyElection {
 }
 
 // [NEW] PIN Code Mapping
+/// Story 11.2: a Constituency (AC or PC) lies in one or more Districts; both ends are Jurisdictions.
+model DistrictConstituency {
+  districtId     String
+  district       Jurisdiction @relation("DistrictConstituencies", fields: [districtId], references: [id], onDelete: Restrict)
+  constituencyId String
+  constituency   Jurisdiction @relation("ConstituencyDistricts", fields: [constituencyId], references: [id], onDelete: Restrict)
+  sourceId       String
+  source         Source       @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  lastCheckedAt  DateTime
+  sourceUrl      String?
+
+  @@id([districtId, constituencyId])
+  @@index([constituencyId])
+}
+
 model PinCode {
   id             String        @id @default(cuid())
   code           String        @unique

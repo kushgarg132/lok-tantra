@@ -115,6 +115,11 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
     docs: [{ key: "districts", url: "https://lgdirectory.gov.in/downloadDirectory.do", contentType: "text/csv", body: readFileSync(join(__dirname, "../__fixtures__/lgd/districts.csv"), "utf8") }],
     seed: {},
   },
+  // Story 11.2: codes only.
+  "district-constituencies": {
+    docs: [{ key: "mapping", url: "https://lgdirectory.gov.in/", contentType: "text/csv", body: "constituency,district\nAC-IN-RJ-1,9001\nPC-IN-RJ-1,9001\n" }],
+    seed: { jurisdiction: [["AC", "AC-IN-RJ-1"], ["PC", "PC-IN-RJ-1"], ["DISTRICT", "LGD-9001"]].map(([kind, code]) => ({ id: code, kind, code, parentId: "rj", validTo: null })) },
+  },
   // Story 9.9: names and dates only; the court pages carry biographies (not selected). Manual courts: a typed bench.
   ...Object.fromEntries(jd.COURT_CONFIGS.map((raw) => {
     const c = jd.configSchema.parse(raw);

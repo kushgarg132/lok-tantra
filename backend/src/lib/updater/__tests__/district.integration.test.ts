@@ -84,6 +84,30 @@ describe.skipIf(!url)("District imports against a real Postgres", () => {
     expect(await place("LGD-9004")).not.toBeNull();
   });
 
+  it("Story 11.2: a mapping applies, a later list replaces it, and both can be undone back to nothing", async () => {
+    const { districtConstituencies } = await import("../adapters/district-constituencies");
+    const rj = await prisma.jurisdiction.findUnique({ where: { code: "IN-RJ" } });
+    const ac = await prisma.jurisdiction.create({ data: { kind: "AC", code: "AC-IN-RJ-1", name: "Example AC", parentId: rj.id } });
+    const run = (rows: string) => runAdapter(districtConstituencies, { docs: [{ ...csv([]), key: "mapping", body: `constituency,district\n${rows}` }], trigger: "import" });
+    const districts = async () => (await prisma.districtConstituency.findMany({ where: { constituencyId: ac.id }, include: { district: true, source: true } }))
+      .map((r: { district: { code: string }; source: { name: string } }) => `${r.district.code} ${r.source.name}`).sort();
+    const one = ["LGD-9001 district-constituencies"], two = [...one, "LGD-9003 district-constituencies"];
+
+    const first = await run("AC-IN-RJ-1,9001\n");
+    expect(first).toMatchObject({ status: "applied", counts: { applied: 1 } });
+    expect(await districts()).toEqual(one);
+    const second = await run("AC-IN-RJ-1,9001\nAC-IN-RJ-1,LGD-9003\n");
+    const id = async (runId: string) => (await prisma.changeProposal.findFirst({ where: { runId } })).id;
+    if (second.status === "held") await review.approve(await id(second.runId), "t"); // one of one stored is over the update limit
+    expect(await districts()).toEqual(two);
+    await undo(await id(second.runId), "t");
+    expect(await districts()).toEqual(one);
+    const back = await undo(await id(first.runId), "t");
+    expect(await districts()).toEqual([]);
+    await undo(back, "t"); // undo of the undo
+    expect(await districts()).toEqual(one);
+  });
+
   it("780 Districts apply in one run", async () => {
     const t0 = Date.now();
     await prisma.jurisdiction.create({ data: { kind: "STATE", code: "IN-UP", name: "Uttar Pradesh" } });
@@ -91,5 +115,15 @@ describe.skipIf(!url)("District imports against a real Postgres", () => {
     expect(r.counts).toMatchObject({ applied: 780, failed: 0 });
     expect(await prisma.position.count({ where: { layer: "DISTRICT", tier: "B", jurisdiction: { parent: { code: "IN-UP" } } } })).toBe(780 * 3);
     console.info(`780 Districts: ${Date.now() - t0} ms`);
+  }, 120_000);
+
+  it("Story 11.2: 500 Constituencies apply in one run", async () => {
+    const { districtConstituencies } = await import("../adapters/district-constituencies");
+    const up = await prisma.jurisdiction.findUnique({ where: { code: "IN-UP" } });
+    await prisma.jurisdiction.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ kind: "AC", code: `AC-IN-UP-${i + 1}`, name: `Bulk AC ${i}`, parentId: up.id })) });
+    const t0 = Date.now();
+    const r = await runAdapter(districtConstituencies, { docs: [{ ...csv([]), key: "bulk", body: `constituency,district\n${Array.from({ length: 500 }, (_, i) => `AC-IN-UP-${i + 1},${5000 + (i % 780)}`).join("\n")}` }], trigger: "import" });
+    console.info(`500 Constituencies: ${Date.now() - t0} ms`);
+    expect(r.counts).toMatchObject({ applied: 500, failed: 0 });
   }, 120_000);
 });

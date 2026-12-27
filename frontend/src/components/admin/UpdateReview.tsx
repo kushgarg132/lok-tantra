@@ -12,7 +12,7 @@ const PAGE = 50;
 /** Held runs shown at once; the rest wait until these are handled (a count is shown). */
 const RUNS = 20;
 const BATCHES = 100;
-const ENTITY_TYPES = ["person", "tenure", "vacancy", "portfolio", "district"];
+const ENTITY_TYPES = ["person", "tenure", "vacancy", "portfolio", "district", "district_constituency"];
 /** Identity and input keys: the API refuses edits to them. */
 const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "label", "invalid"]);
 
