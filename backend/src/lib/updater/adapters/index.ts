@@ -12,6 +12,7 @@ import { prsBills } from "./prs-bills";
 import { rajyaSabha } from "./rajya-sabha";
 import { sansadLs } from "./sansad-ls";
 import { sansadLsHistory } from "./sansad-ls-history";
+import { stateOffices } from "./state-offices";
 import { stateRosters } from "./state-rosters";
 import { unionBodies } from "./union-bodies";
 import { unionMinisters } from "./union-ministers";
@@ -29,6 +30,7 @@ export const ADAPTERS: readonly SourceAdapter[] = [wikidataOffices, sansadLs, sa
   ...judges, // Story 9.9: one per court config
   lgd, // Story 11.1
   districtConstituencies, // Story 11.2
+  ...stateOffices, // Story 9.10: one per State or UT
   ...councilMembers, // Story 10.12: one per State with a Legislative Council
 ];
 

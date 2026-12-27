@@ -30,7 +30,7 @@ export type Seat = { id: string; constituency: { code: string; name: string; res
 export type PlaceOffice = {
   id: string; // Position id: /o/<id>
   title: string;
-  role: "governor" | "chief-minister" | "minister" | "speaker" | "chief-justice" | "chief-secretary" | "dgp";
+  role: "governor" | "chief-minister" | "minister" | "speaker" | "deputy-speaker" | "chief-justice" | "chief-secretary" | "dgp" | "state-election-commissioner";
   holders: OfficeHolder[];
   vacancy: OfficeView["vacancy"];
 };

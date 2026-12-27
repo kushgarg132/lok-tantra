@@ -130,6 +130,12 @@ describe("getCoverage", () => {
     expect(r.states.map((x) => [x.state?.code, x.tier, x.positions, x.covered])).toEqual([["IN-BR", "B", 1, 0], ["IN-RJ", "B", 1, 1]]);
   });
 
+  it("Story 9.10 AC 2: a State Office with neither holder nor Vacancy is a shortfall; a vacant one is not", async () => {
+    const office = (o = {}) => pos({ layer: "STATE", tier: "B", ...o });
+    const r = await run([office({ tenures: [ten()] }), office(), office({ vacancies: [{ sourceId: "s", lastCheckedAt: daysAgo(1) }] })]);
+    expect(r.states).toEqual([expect.objectContaining({ tier: "B", positions: 3, vacant: 1, covered: 1, coverage: 0.5 })]);
+  });
+
   it("Story 10.12 AC 2: MLC Coverage per State with a Council, counted by seat", async () => {
     m.institution.mockResolvedValue({ id: "slc" });
     const council = { id: "slc", establishedOn: null, abolishedOn: null };

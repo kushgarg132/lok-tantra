@@ -50,7 +50,7 @@ describe("parseNeva", () => {
   it("refuses a page that no longer reads: too few or too many members, a name not in English", () => {
     expect(() => parseNeva(C, "<div id='tblDataList'></div>")).toThrow(/0 members, expected 4-5/);
     expect(() => parseNeva({ ...C, seats: 3 }, page)).toThrow(/4 members, expected 3-3/);
-    expect(() => parseNeva(C, page.replace(/Asha Exampleji/g, "आशा"))).toThrow(/without a name in English/);
+    expect(() => parseNeva(C, page.replace(/Asha Exampleji/g, "आशा"))).toThrow(/no name in English/);
   });
 });
 

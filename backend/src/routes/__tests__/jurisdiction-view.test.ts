@@ -152,6 +152,11 @@ describe("leadership (Story 9.12)", () => {
   const at = async (offices: object[], now = NOW) => { db.offices.mockResolvedValue(offices); return (await getJurisdictionView("IN-KL", now))!.leadership; };
   const names = (o: { holders: { person: { name: string } }[] }) => o.holders.map((h) => h.person.name);
 
+  it("Story 9.10: Deputy Speaker and State Election Commissioner are listed too; without a holder they are not vacant", async () => {
+    const v = await at([office("sec", "state.IN-KL.state-election-commissioner"), office("ds", "state.IN-KL.deputy-speaker"), office("sp", "state.IN-KL.speaker", [term("sp.1", "Asha", "2026-05-20", null)])]);
+    expect(v.map((o) => [o.role, names(o), o.vacancy])).toEqual([["speaker", ["Asha"], null], ["deputy-speaker", [], null], ["state-election-commissioner", [], null]]);
+  });
+
   it("lists the Offices in page order; an unheld or unsourced one has no holders, never vacant without a Vacancy", async () => {
     const v = await at([
       office("dgp", "state.IN-KL.police-head"), office("cs", "state.IN-KL.chief-secretary", [], { vacancies: [{ startsOn: new Date("2026-12-01"), sourceId: "s1", sourceUpdatedAt: null, lastCheckedAt: new Date("2026-12-16"), sourceUrl: null }] }),

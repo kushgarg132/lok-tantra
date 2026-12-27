@@ -33,7 +33,8 @@ const PROVENANCE_SOURCE = { id: true, name: true, publisher: true, url: true, li
 /** Last part of the catalogue key (Story 9.1) -> role, in page order. A State has one of the first three. */
 const ROLES: Record<string, PlaceOffice["role"]> = {
   governor: "governor", "lieutenant-governor": "governor", administrator: "governor", "chief-minister": "chief-minister",
-  minister: "minister", speaker: "speaker", "chief-justice": "chief-justice", "chief-secretary": "chief-secretary", "police-head": "dgp",
+  minister: "minister", speaker: "speaker", "deputy-speaker": "deputy-speaker", "chief-justice": "chief-justice", "chief-secretary": "chief-secretary", "police-head": "dgp",
+  "state-election-commissioner": "state-election-commissioner",
 };
 const ROLE_ORDER = Object.values(ROLES);
 

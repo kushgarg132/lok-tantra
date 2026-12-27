@@ -10,15 +10,18 @@ export interface NevaSite { host: string; /** The site's first language when it 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 const TITLES = /^(\((dr|prof)\.?\)|(sri|pu|adv|er|sardar|shri|smt|mr|mrs|dr|prof)\b\.?)\s+/i;
 
-/** The bare name of a member's card: its picture's `alt`, which leaves the title out, else the printed name. */
-export function nevaName(alt: string | undefined, printed: string): string {
-  let s = flat(alt ?? "") || flat(printed);
+/** "Pu A. B. Example, IPS", "Shri C. Example, IAS (Retd.)" -> the name alone. */
+export function bareName(raw: string): string {
+  let s = flat(raw).replace(/[\s,(]+(IAS|IPS|IRS|IFS|ACS|TCS)\b.*$/, "");
   while (TITLES.test(s)) s = s.replace(TITLES, "");
   const { name } = cleanName(s);
   // An English name only: a page that stayed in the State's language must not store its script as English.
-  if (!name || !/^[A-Za-z][A-Za-z .,'\u2019-]*$/.test(name)) throw new Error("neva: a card without a name in English");
+  if (!name || !/^[A-Za-z][A-Za-z .,'\u2019-]*$/.test(name)) throw new Error("no name in English");
   return name;
 }
+
+/** The bare name on a member's card: its picture's `alt`, which mostly leaves the title out, else the printed name. */
+const nevaName = (alt: string | undefined, printed: string) => bareName(flat(alt ?? "") || printed);
 
 /** The home page in English, and `path` in the same session. */
 export async function nevaGet(site: NevaSite, path?: string): Promise<string> {

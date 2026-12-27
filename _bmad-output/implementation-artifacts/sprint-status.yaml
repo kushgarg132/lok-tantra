@@ -146,7 +146,7 @@ development_status:
   9-7-constitutional-bodies-and-union-secretaries: done
   9-8-supreme-court-judges: ready-for-dev
   9-9-high-court-judges: review
-  9-10-other-state-office-holders: backlog
+  9-10-other-state-office-holders: review
   9-11-office-page: review
   9-12-state-page-and-time-travel: review
   epic-9-retrospective: optional
@@ -163,7 +163,7 @@ development_status:
   10-9-assembly-results-history: backlog
   10-10-affidavits-feed: backlog
   10-11-find-your-mla-and-see-affidavits: review
-  10-12-members-of-legislative-councils: backlog
+  10-12-members-of-legislative-councils: review
   epic-10-retrospective: optional
 
   epic-11: in-progress

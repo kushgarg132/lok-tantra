@@ -243,6 +243,35 @@ One engine (`adapters/state-rosters.ts`), one adapter per config in `adapters/st
   Every row is a minister; exactly one has `"cm": true` (its portfolios go on the stored CM Tenure, never earlier than that Tenure's start). Each `portfolios` entry is one portfolio (commas kept). Honorifics, catch-all and contact-shaped lines are cleaned as on a page; the same checks apply. `oathDate` dates the first load only. `oathDate` must be a real date, not in the future. The document includes what is stored for the State, so after approving the new people, upload the same file again: their waiting Tenures and Portfolios then apply (before any review, the same file is refused as already processed). Correcting a roster: upload the corrected file. Manual States are import-only: no schedule and no stale-data alert.
 - **Add a State.** Save the page, write the config, add the trimmed page (roster markup only, contacts removed) under `adapters/__fixtures__/state-rosters/`, list it in `STATE_CONFIGS`, add a `DataSource` row (migration), and the test lists in `import.test.ts` and `admin-imports.test.ts`. A manual State: a config with `"manual": true`, `url` (the official list), `publisher` and `expect` (`[1, max council size]`: 15% of the Assembly, at least 12; Delhi and J&K 10%), listed in `STATE_CONFIGS` and the migration; the shared `roster-import.json` fixture covers it.
 
+### `state-offices-<in-xx>`: Speaker, Deputy Speaker, Chief Secretary, head of police, State Election Commissioner (Story 9.10) {#state-offices}
+
+One engine (`adapters/state-offices.ts`), one adapter per State and UT (36), one id system per Office of a State (`state-office-<in-xx>-<office>`). Matching, dates and closes are those of `union-bodies` (`holderProposals`): one holder per Office, new names wait for review, the former holder is closed only once the new one is a known person.
+
+| Office | Scraped (pages read 2026-12-27) |
+|---|---|
+| Speaker | 27 Assemblies on NeVA (`<house>.neva.gov.in`): all with an Assembly except Goa, Kerala and Telangana (no Speaker on the page) and Karnataka (it still shows the former Chief Minister) |
+| Deputy Speaker | the same pages, where they show one: 15 |
+| Chief Secretary | Arunachal Pradesh, Haryana, Himachal Pradesh, Jharkhand, Manipur, Nagaland, Sikkim, Tripura |
+| Head of police | Haryana, Jharkhand, Madhya Pradesh, Uttar Pradesh |
+| State Election Commissioner | Gujarat, Kerala (with its start date), Odisha, Punjab, Tripura, Uttarakhand |
+
+- **Stale pages.** The NeVA page also shows the Chief Minister. When that is not the stored one, the run fails: the page is behind (or update the CM first). Names are compared by two full words in any order.
+- **Not on the page is not vacant.** An Office without a holder shows "not available" and counts as a Coverage shortfall. A vacancy is a `hand-entry` (`addVacancy` on `state.<IN-xx>.<office>`) with its document; close it (`endVacancy`) when the Office is filled.
+- **Dates.** Only Kerala's page gives one; the others start on the first run that saw the name, approximate.
+- A page that lags behind an import does not bring the former holder back.
+- One page that fails, fails the State's run.
+- Weekly, Friday 05:45. `expansion`: paused while 50 or more items wait in the Review Queue. Imports are not paused.
+
+**Import** (`/admin/imports`, type `json`, every State and UT; the document's URL is stored as the Source link):
+
+```json
+{ "state": "IN-KA", "holders": [
+  { "office": "chief-secretary", "name": "Smt. A. Example, IAS", "since": "2026-08-01" },
+  { "office": "speaker", "name": "Shri B. Example" } ] }
+```
+
+`office` is `speaker`, `deputy-speaker`, `chief-secretary`, `police-head` or `state-election-commissioner`. Only the Offices named are touched. One file per official document. After approving the new people, upload the same file again so their terms apply. The UTs without an Assembly have no Speaker; Andaman & Nicobar, Chandigarh, Dadra & Nagar Haveli and Daman & Diu, Ladakh and Lakshadweep have only the Offices the catalogue lists for them.
+
 ### `council-members-<in-xx>`: Members of Legislative Councils (Story 10.12) {#council-members}
 
 One engine (`adapters/council-members.ts`), one adapter per State with a Council, id system `council-member-<in-xx>`. The seats (`db:seed:council-seats`, 426) are numbered slots under the State, as in the Rajya Sabha: no source says which vacancy a member filled. An adapter refuses to run while its State's seats are not seeded.

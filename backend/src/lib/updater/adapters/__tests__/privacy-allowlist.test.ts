@@ -15,6 +15,7 @@ import { sciJudgments, stripCounsel } from "../sci-judgments";
 import * as prs from "../prs-bills";
 import * as um from "../union-ministers";
 import * as cm from "../council-members";
+import * as so from "../state-offices";
 import * as sr from "../state-rosters";
 import * as ub from "../union-bodies";
 import * as jd from "../judges";
@@ -132,6 +133,11 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       seed: { position: [{ id: "pos-cj", catalogueKey: `hc.${c.court}.chief-justice` }, { id: "pos-j", catalogueKey: `hc.${c.court}.judges` }] },
     }];
   })),
+  // Story 9.10: the holder's name and start date only.
+  ...Object.fromEntries(so.STATE_OFFICES.map((c) => [`state-offices-${c.state.toLowerCase()}`, {
+    docs: [{ key: "holders", url: "https://example.org/", contentType: "application/json", body: JSON.stringify(so.parseHoldersJson(c, JSON.stringify({ state: c.state, holders: [{ office: "state-election-commissioner", name: "Shri A. B. Example, IAS (Retd.)" }] }))) }],
+    seed: { position: [{ id: "pos-sec", catalogueKey: `state.${c.state}.state-election-commissioner` }] },
+  }])),
   // Story 10.12: name, party and electorate; the page's birth dates, addresses, phones and emails are not selected.
   ...Object.fromEntries(cm.COUNCILS.map((c) => [`council-members-${c.state.toLowerCase()}`, {
     docs: [{ key: "members", url: c.url, contentType: "application/json", body: JSON.stringify({ ...cm.parseNeva({ ...c, seats: 5 }, readFileSync(join(__dirname, "../__fixtures__/neva/council.html"), "utf8")) }) }],
