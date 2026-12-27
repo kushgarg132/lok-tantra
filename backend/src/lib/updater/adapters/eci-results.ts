@@ -46,14 +46,14 @@ const seatSchema = z.object({
 });
 const bodySchema = z.object({ seats: z.array(seatSchema).min(1) }).strict();
 export type Seat = z.infer<typeof seatSchema>;
-type Candidate = Seat["candidates"][number];
+export type Candidate = Seat["candidates"][number];
 
 // "u" flag via RegExp: tsc targets ES5.
 const WORD_START = new RegExp("(^|[^\\p{L}\\p{M}])(\\p{L})", "gu");
 const squash = (s: string) => s.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
 /** "ASHOK ANAND" as "Ashok Anand"; a mixed-case name stays. A relative named to tell namesakes apart ("S/O ...") is never kept. */
 export function cleanName(raw: string): string {
-  const s = squash(raw.replace(/[\s,(]*\b[SDWC]\s*\/\s*O\b.*$/i, ""));
+  const s = squash(raw.replace(/(?:[\s,(]*\b[SDWC]\s*\/\s*O\b|[\s,(]+F\s*-).*$/i, "")); // "F-" is a father, as Odisha's reports write it
   return /[a-z]/.test(s) ? s : s.toLowerCase().replace(WORD_START, (_, a: string, b: string) => a + b.toUpperCase());
 }
 
@@ -111,13 +111,13 @@ const seatsOf = (doc: RawDoc) => bodySchema.parse(JSON.parse(doc.body)).seats;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 /** The stored side of a document's seats. Read only. */
-async function stored(ref: ElectionRef, seats: string[]) {
+export async function stored(ref: ElectionRef, seats: string[], source = ID) {
   const election = await prisma.election.findFirst({
     where: { type: ref.type, year: ref.year, kind: ref.kind, status: { in: ["counting", "declared"] }, jurisdiction: { code: ref.jurisdiction } }, select: { id: true },
   });
   if (!election) throw new ImportInvalid(`${label(ref)}: no such Election is counting or declared. Add it or set its status first (POST and PATCH /api/admin/elections)`);
   const positions = await prisma.position.findMany({
-    where: { seatNo: 1, jurisdiction: { code: { in: seats } } },
+    where: { seatNo: { not: null }, jurisdiction: { code: { in: seats } } }, orderBy: { seatNo: "asc" }, // 2 or 3 seats in 1951 and 1957
     select: { id: true, jurisdictionId: true, jurisdiction: { select: { code: true, name: true, parent: { select: { name: true, stateUT: { select: { code: true } } } } } } },
   });
   const ids = positions.map((p) => p.id), places = positions.map((p) => p.jurisdictionId!);
@@ -126,14 +126,14 @@ async function stored(ref: ElectionRef, seats: string[]) {
     prisma.externalId.findMany({ where: { entityType: "tenure", system: TERM_SYSTEM, value: { in: seats.map((s) => termOf(ref, s)) } }, select: { value: true, entityId: true } }),
     prisma.tenure.findMany({
       where: { positionId: { in: ids } },
-      select: { id: true, positionId: true, personId: true, startDate: true, startDateApproximate: true, endDate: true, person: { select: { name: true, aliases: { select: { name: true } } } } },
+      select: { id: true, positionId: true, personId: true, startDate: true, startDateApproximate: true, endDate: true, termNo: true, person: { select: { name: true, aliases: { select: { name: true } } } } },
     }),
     prisma.vacancy.findMany({ where: { positionId: { in: ids }, endsOn: null }, select: { id: true, positionId: true, startsOn: true } }),
     prisma.candidateRecord.findMany({
       where: { electionId: election.id, jurisdictionId: { in: places } },
       select: { id: true, jurisdictionId: true, personId: true, status: true, partyName: true, votes: true, voteShare: true, result: true, source: { select: { name: true } } },
     }),
-    prisma.changeProposal.findMany({ where: { source: ID, entityType: "tenure", op: "create", status: "NEEDS_REVIEW" }, select: { matchKey: true, after: true } }),
+    prisma.changeProposal.findMany({ where: { source, entityType: "tenure", op: "create", status: "NEEDS_REVIEW" }, select: { matchKey: true, after: true } }),
   ]);
   return {
     electionId: election.id,
@@ -141,22 +141,38 @@ async function stored(ref: ElectionRef, seats: string[]) {
     waiting: new Map(waiting.map((w) => [w.matchKey, (w.after as { startDate?: string }).startDate])),
     people: new Map(ext.map((e) => [extKey(e.system, e.value), e.entityId])),
     seat(code: string) {
-      const p = positions.find((x) => x.jurisdiction!.code === code);
+      const all = positions.filter((x) => x.jurisdiction!.code === code), p = all[0];
       if (!p) throw new Error(`eci-results: unknown constituency ${code}`);
       const { name, parent } = p.jurisdiction!;
       return {
-        positionId: p.id, jurisdictionId: p.jurisdictionId!, name, state: parent!.name, stateCode: parent!.stateUT?.code,
-        tenures: tenures.filter((t) => t.positionId === p.id), term: terms.find((t) => t.value === termOf(ref, code))?.entityId, vacancy: vacancies.find((v) => v.positionId === p.id),
+        positionId: p.id, seatIds: all.map((x) => x.id), jurisdictionId: p.jurisdictionId!, name, state: parent!.name, stateCode: parent!.stateUT?.code,
+        tenures: tenures.filter((t) => all.some((x) => x.id === t.positionId)), term: terms.find((t) => t.value === termOf(ref, code))?.entityId, vacancy: vacancies.find((v) => v.positionId === p.id),
         records: records.filter((r) => r.jurisdictionId === p.jurisdictionId),
       };
     },
   };
 }
-type Db = Awaited<ReturnType<typeof stored>>;
+export type Db = Awaited<ReturnType<typeof stored>>;
 
 /** Id of the term an Election began in a seat: there is one, whoever the declared winner is. */
-const TERM_SYSTEM = "eci-term";
-const termOf = (ref: ElectionRef, seat: string) => `${seat}:${ref.year}:${ref.kind}`;
+export const TERM_SYSTEM = "eci-term";
+export const termOf = (ref: ElectionRef, seat: string) => `${seat}:${ref.year}:${ref.kind}`;
+/**
+ * What the statistical reports do differently (Story 10.8). `source`: the adapter, whose final figures replace this feed's rows.
+ * `known`: the stored person a row is, or the id of one who still waits for review. `terms`: the winner's terms, in place of ours.
+ */
+export interface Final {
+  source: string;
+  group: string;
+  known(row: Candidate & { name: string }): { personId: string } | { ref: { system: string; value: string } } | undefined;
+  terms?(winners: Row[]): Proposal[];
+  lokSabhaTerm?: number;
+}
+export interface Row {
+  c: Candidate; system: string; value: string; matchKey: string;
+  known: string | undefined; personId: string | undefined; pending: { system: string; value: string } | undefined;
+}
+
 /** One id system per seat and Election: two rows of one result are two people, and the same person stands again in later ones. */
 export const systemOf = (ref: ElectionRef, seat: string) => `eci:${termOf(ref, seat)}`;
 
@@ -164,7 +180,7 @@ export const systemOf = (ref: ElectionRef, seat: string) => `eci:${termOf(ref, s
  * The seat's rows with their ids and the stored person, if known: the one this row was matched to before, or the sitting
  * member when the name is the same and no other candidate of the seat has it. Anyone else is a new person for the reviewer.
  */
-function rowsOf(ref: ElectionRef, s: Seat, db: Db) {
+export function rowsOf(ref: ElectionRef, s: Seat, db: Db, final?: Final): Row[] {
   const at = db.seat(s.seat), system = systemOf(ref, s.seat), holder = at.tenures.find((t) => !t.endDate);
   const people = s.candidates.filter((c) => c.status !== "nota").map((c) => ({ ...c, name: cleanName(c.name) }));
   const refused = (c: Candidate) => c.status === "withdrawn" || c.status === "rejected";
@@ -184,7 +200,8 @@ function rowsOf(ref: ElectionRef, s: Seat, db: Db) {
     const known = db.people.get(extKey(system, value));
     const names = holder ? [holder.person.name, ...holder.person.aliases.map((a) => a.name)] : [];
     const sitting = !known && same.length === 1 && names.some((n) => normalizeName(n) === name) ? holder!.personId : undefined;
-    return [{ c, system, value, known, personId: known ?? sitting, matchKey: `${system}:${value}` }];
+    const found = known ? undefined : final?.known(c), pending = found && "ref" in found ? found.ref : undefined;
+    return [{ c, system, value, known, pending, personId: known ?? (found && "personId" in found ? found.personId : pending ? undefined : sitting), matchKey: `${system}:${value}` }];
   });
 }
 
@@ -336,9 +353,9 @@ async function readElection(r: ElectionRef, electionId: string, folders: string[
 }
 
 /** People first, then the terms that end, the results and the winner's new term: the later ones need the earlier. */
-function seatProposals(r: ElectionRef, s: Seat, db: Db, sourceUrl: string): Proposal[] {
-  const at = db.seat(s.seat), system = systemOf(r, s.seat), rows = rowsOf(r, s, db);
-  const place = `${at.name} (${at.state})`, group = `${place}, ${r.kind === "bye" ? "bye-election " : ""}${r.year}`.slice(0, 100);
+export function seatProposals(r: ElectionRef, s: Seat, db: Db, sourceUrl: string, final?: Final): Proposal[] {
+  const at = db.seat(s.seat), system = systemOf(r, s.seat), rows = rowsOf(r, s, db, final);
+  const place = `${at.name} (${at.state})`, group = (final?.group ?? `${place}, ${r.kind === "bye" ? "bye-election " : ""}${r.year}`).slice(0, 100);
   const base = { sourceUrl, group };
   const people: Proposal[] = [], records: Proposal[] = [];
 
@@ -357,14 +374,15 @@ function seatProposals(r: ElectionRef, s: Seat, db: Db, sourceUrl: string): Prop
       records.push({ ...base, entityType: "candidateRecord", op: "create", matchKey, after: { label: `${name}, ${place}`, electionId: db.electionId, jurisdictionId: at.jurisdictionId, ...who, ...after } });
       return;
     }
-    if (old.source && old.source.name !== ID) return; // the statistical report's final figures stand (Story 10.8)
+    if (old.source && old.source.name !== ID && old.source.name !== final?.source) return; // the statistical report's final figures stand (Story 10.8)
     const was: Record<string, unknown> = { ...old, voteShare: old.voteShare === null ? null : Number(old.voteShare) };
     const changed = Object.fromEntries(Object.entries(after).filter(([k, v]) => was[k] !== v));
     if (Object.keys(changed).length) records.push({ ...base, entityType: "candidateRecord", op: "update", matchKey, entityId: old.id, after: changed });
   };
 
   for (const x of rows) {
-    const hint = { system, value: x.value, name: x.c.name, ...(at.stateCode ? { stateCode: at.stateCode } : {}), constituency: at.name };
+    const hint = { system, value: x.value, name: x.c.name, ...(at.stateCode ? { stateCode: at.stateCode } : {}), constituency: at.name, ...(final?.lokSabhaTerm && x.c.status === "won" ? { lokSabhaTerm: final.lokSabhaTerm } : {}) };
+    if (x.pending) { record(x.c, x.matchKey, { personRef: x.pending }, x.c.name); continue; }
     if (!x.personId) people.push({ ...base, entityType: "person", op: "create", matchKey: `person:${x.matchKey}`, person: hint, after: {
       // Only a member's Constituency is a fact about the Person; where a candidate stood is on the CandidateRecord.
       name: x.c.name, ...(at.stateCode ? { stateCode: at.stateCode } : {}), ...(x.c.status === "won" ? { constituency: at.name } : {}),
@@ -374,6 +392,7 @@ function seatProposals(r: ElectionRef, s: Seat, db: Db, sourceUrl: string): Prop
   }
   if (nota) record(nota, `${system}:nota`, {}, "NOTA");
 
+  if (final?.terms) return [...people, ...records, ...final.terms(rows.filter((x) => x.c.status === "won"))];
   const winner = rows.find((x) => x.c.status === "won");
   const closes: Proposal[] = [], terms: Proposal[] = [];
   if (winner && s.declaredOn) {

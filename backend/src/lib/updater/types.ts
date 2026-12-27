@@ -22,6 +22,8 @@ export interface PersonHint {
   dateOfBirth?: string;
   stateCode?: string;
   constituency?: string;
+  /** Number of the Lok Sabha the person was elected to (Story 10.8): former members have no State or seat on record, but their Houses. */
+  lokSabhaTerm?: number;
 }
 
 /** What an adapter's parse() returns. `after` is plain JSON (dates as YYYY-MM-DD). */

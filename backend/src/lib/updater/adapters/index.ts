@@ -4,6 +4,7 @@ import { activity } from "./activity";
 import { affidavits } from "./affidavits";
 import { districtOfficers } from "./district-officers";
 import { eciResults } from "./eci-results";
+import { eciStats } from "./eci-stats";
 import { districtConstituencies } from "./district-constituencies";
 import { councilMembers } from "./council-members";
 import { handEntry } from "./hand-entry";
@@ -33,6 +34,7 @@ export const ADAPTERS: readonly SourceAdapter[] = [wikidataOffices, sansadLs, sa
   ...judges, // Story 9.9: one per court config
   eciResults, // Story 10.7
   affidavits, // Story 10.10
+  eciStats, // Stories 10.8, 10.9
   lgd, // Story 11.1
   districtConstituencies, // Story 11.2
   ...stateOffices, // Story 9.10: one per State or UT

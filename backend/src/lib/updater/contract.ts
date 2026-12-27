@@ -22,7 +22,7 @@ export const aliasSchema = z.object({ name: z.string(), lang: z.string(), script
 
 export const personHintSchema = z.object({
   system: z.string(), value: z.string(), name: z.string(),
-  dateOfBirth: z.string().optional(), stateCode: z.string().optional(), constituency: z.string().optional(),
+  dateOfBirth: z.string().optional(), stateCode: z.string().optional(), constituency: z.string().optional(), lokSabhaTerm: z.number().optional(),
 }).strict();
 
 /** A proposal's AI requests (Story 5.7, `AiRequest`): a feed marks fields, the runner fills them. */

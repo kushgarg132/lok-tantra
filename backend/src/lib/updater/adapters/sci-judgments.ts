@@ -1,4 +1,3 @@
-import { Worker } from "node:worker_threads";
 import { load, type CheerioAPI } from "cheerio";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -8,6 +7,7 @@ import { ImportInvalid, proposalSchema } from "../contract";
 import { httpGet } from "../fetch";
 import { redactPII } from "../redact";
 import type { AiRequest, Proposal, RawDoc, SourceAdapter } from "../types";
+import { inPdfWorker } from "./pdf-worker";
 
 // Constitution Bench judgments from the Supreme Court's judgments-by-date results (Story 5.11). Only benches of 5 or more
 // become LandmarkCase proposals, always reviewed (every one carries an AI summary request). sci.gov.in refuses this VM and
@@ -159,30 +159,18 @@ export function stripCounsel(text: string): string {
   return redactPII(clean(out.join("\n"))).slice(0, AI_TEXT_LIMIT.summary);
 }
 
-// Run in a Worker: pdf-parse 1.1.1 bundles pdf.js 1.10 (2017), which has no size or time limit of its own. The Worker has a
-// heap cap and is terminated on timeout, so a hostile or huge PDF cannot stall or exhaust the worker process.
 const PDF_WORKER = `
 const { parentPort, workerData } = require("node:worker_threads");
 const pdf = require("pdf-parse/lib/pdf-parse.js");
 pdf(workerData.bytes, { max: workerData.max }).then(
-  (r) => parentPort.postMessage({ text: r.text }),
+  (r) => parentPort.postMessage({ value: r.text }),
   (e) => parentPort.postMessage({ error: String((e && e.message) || e) }));
 `;
 
 /** Text of a judgment PDF's first pages, counsel stripped and PII redacted. Throws on a PDF over 10 MB, a timeout or a parse error. */
 export async function pdfText(bytes: Uint8Array, timeoutMs = PDF_TIMEOUT_MS): Promise<string> {
   if (bytes.length > MAX_PDF_BYTES) throw new Error(`PDF over ${MAX_PDF_BYTES} bytes`);
-  const raw = await new Promise<string>((resolve, reject) => {
-    // A fresh copy: pdf.js reads the whole underlying ArrayBuffer, and Node's small Buffers share a pool.
-    const w = new Worker(PDF_WORKER, { eval: true, workerData: { bytes: new Uint8Array(bytes), max: PDF_PAGES }, stdout: true, stderr: true,
-      resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 } });
-    const done = (f: () => void) => { clearTimeout(timer); void w.terminate(); f(); };
-    const timer = setTimeout(() => done(() => reject(new Error("PDF text timed out"))), timeoutMs);
-    w.once("message", (m: { text?: string; error?: string }) => done(() => (m.error !== undefined ? reject(new Error(m.error)) : resolve(m.text ?? ""))));
-    w.once("error", (e) => done(() => reject(e)));
-    w.once("exit", (code) => done(() => reject(new Error(`PDF worker exited ${code}`)))); // no-op once settled
-  });
-  return stripCounsel(raw);
+  return stripCounsel((await inPdfWorker<string>(PDF_WORKER, bytes, { max: PDF_PAGES }, timeoutMs)) ?? "");
 }
 
 const yearOf = (r: Row) => (r.dateDecided ? Number(r.dateDecided.slice(0, 4)) : r.citation ? Number(r.citation.slice(0, 4)) : null);

@@ -45,7 +45,7 @@ export function trigramSimilarity(a: string, b: string): number {
   return common / (A.size + B.size - common);
 }
 
-export interface PersonRow { id: string; name: string; dateOfBirth: Date | null; stateCode: string | null; constituency: string | null }
+export interface PersonRow { id: string; name: string; dateOfBirth: Date | null; stateCode: string | null; constituency: string | null; lokSabhaTerms?: number[] }
 
 /** Similarity of a hint's name to a stored person, 0 to 1. A run passes the scores of Postgres (similar.ts); the default is their JS twin. */
 export type Score = (name: string, p: PersonRow) => number;
@@ -104,6 +104,7 @@ export function lookalikes(hint: PersonHint, people: PersonRow[], taken: Readonl
     if (hint.dateOfBirth && dob) return hint.dateOfBirth === dob ? score >= 0.3 : sameSeat && score >= 0.5;
     // Two initials are enough in any State: a Rajya Sabha member often sits for another State than before.
     const initials = sharedInitials(hint.name, p.name);
+    if (hint.lokSabhaTerm && p.lokSabhaTerms?.includes(hint.lokSabhaTerm) && (initials > 0 || score >= 0.4)) return true; // both sat in that House (Story 10.8)
     return initials > 1 || (sameState && (initials > 0 || score >= (sameSeat ? 0.25 : 0.5)));
   });
 }

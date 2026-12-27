@@ -163,6 +163,7 @@ describe("GET", () => {
       ...COURT_CONFIGS.map((c) => ({ id: `judges-${c.court}`, importTypes: "manual" in c ? ["json"] : ["html"], needsKey: false, keyHint: null })),
       { id: "eci-results", importTypes: ["html", "json"], needsKey: true, keyHint: expect.stringContaining("the Election") },
       { id: "affidavits", importTypes: ["json"], needsKey: true, keyHint: expect.stringContaining("the Election") },
+      { id: "eci-stats", importTypes: ["xlsx", "pdf"], needsKey: true, keyHint: expect.stringContaining("Lok Sabha") },
       { id: "lgd", importTypes: ["csv"], needsKey: false, keyHint: null },
       { id: "district-constituencies", importTypes: ["csv"], needsKey: false, keyHint: null },
       ...STATE_OFFICES.map((c) => ({ id: `state-offices-${c.state.toLowerCase()}`, importTypes: ["json"], needsKey: false, keyHint: null })),

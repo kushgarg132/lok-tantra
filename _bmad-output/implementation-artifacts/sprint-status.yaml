@@ -159,8 +159,8 @@ development_status:
   10-5-per-field-policy-and-election-mode: review
   10-6-identity-matching-at-scale: review
   10-7-election-results-feed: review
-  10-8-lok-sabha-results-history: backlog
-  10-9-assembly-results-history: backlog
+  10-8-lok-sabha-results-history: in-progress  # code done; only the 2024 report in hand, nothing loaded on live (owner uploads)
+  10-9-assembly-results-history: in-progress  # code done; 20 latest reports in hand, nothing loaded on live (owner uploads)
   10-10-affidavits-feed: review
   10-11-find-your-mla-and-see-affidavits: review
   10-12-members-of-legislative-councils: review
@@ -170,8 +170,8 @@ development_status:
   11-1-district-import-and-linking: review
   11-2-district-to-constituency-mapping: review
   11-3-district-audit-gate: review
-  11-4-district-officers-engine-and-pilot-states: backlog
-  11-5-district-officers-for-remaining-states: backlog
+  11-4-district-officers-engine-and-pilot-states: review
+  11-5-district-officers-for-remaining-states: review
   11-6-district-page: review
   epic-11-retrospective: optional
 
@@ -198,5 +198,5 @@ development_status:
   13-7-legal-pages-and-notices: done  # legal text draft until owner sign-off (13.10); NEXT_PUBLIC_GRIEVANCE_EMAIL to set
   13-8-map-boundary-check: review
   13-9-off-vm-backup-and-restore-drill: review  # AC 2 first restore waits for OCI credentials (owner)
-  13-10-launch-gate-go-public: backlog
+  13-10-launch-gate-go-public: in-progress  # code ready, launch gates not met
   epic-13-retrospective: optional

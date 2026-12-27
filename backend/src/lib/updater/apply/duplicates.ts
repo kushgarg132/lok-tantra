@@ -17,7 +17,7 @@ export async function flagDuplicates(ids: string[]): Promise<string[]> {
   if (!rows.length) return [];
   const hints = new Map(rows.map((r) => [r.id, r.person as unknown as PersonHint]));
   const [people, ext] = await Promise.all([
-    prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true } }) as Promise<PersonRow[]>,
+    prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true, lokSabhaTerms: true } }) as Promise<PersonRow[]>,
     prisma.externalId.findMany({ where: { entityType: "person", system: { in: Array.from(new Set(Array.from(hints.values(), (h) => h.system))) } }, select: { system: true, value: true, entityId: true } }),
   ]);
   const taken = new Map<string, Set<string>>();

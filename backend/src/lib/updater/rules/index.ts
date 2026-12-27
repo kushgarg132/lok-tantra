@@ -4,8 +4,9 @@ import { affidavitRules } from "./affidavit";
 import { actRules } from "./act";
 import { billRules, prepareBillRules } from "./bill";
 import { candidateRecordRules, prepareCandidateRecordRules } from "./candidate-record";
+import { constituencyRules } from "./constituency";
 import { districtRules } from "./district";
-import { personRules } from "./person";
+import { personRules, preparePersonRules } from "./person";
 import { portfolioRules, preparePortfolioRules } from "./portfolio";
 import { prepareTenureRules, tenureRules } from "./tenure";
 import { prepareVacancyRules, vacancyRules } from "./vacancy";
@@ -20,6 +21,8 @@ RULES.bill = billRules; PREPARE.bill = prepareBillRules; // Story 5.8
 RULES.portfolio = portfolioRules; PREPARE.portfolio = preparePortfolioRules; // Story 9.4
 RULES.affidavit = affidavitRules; // Story 10.4
 RULES.candidateRecord = candidateRecordRules; PREPARE.candidateRecord = prepareCandidateRecordRules; // Story 10.7
+PREPARE.person = preparePersonRules; // Story 10.8
+RULES.constituency = constituencyRules; // Story 10.8
 RULES.district = districtRules; // Story 11.1
 
 export const rulesFor = (entityType: string): Rule[] => RULES[entityType] ?? [];

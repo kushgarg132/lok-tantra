@@ -100,7 +100,7 @@ async function fillPending(source: string, breaker: AiBreaker, now: Date): Promi
 }
 
 /** Checks that can clear without a human (a seat freed later, a person approved later): such held proposals are re-checked. */
-const RECHECK = new Set(["overlap", "person_pending", "later_holder", "tenure_pending"]); // later_holder clears when the Source adds the end (9.3)
+const RECHECK = new Set(["overlap", "person_pending", "later_holder", "tenure_pending", "former_member_waiting", "two_seats"]); // later_holder clears when the Source adds the end (9.3)
 
 /**
  * Keys of proposals a human turned down: the last decision on that matchKey and op was a rejection or an undo. The Source
@@ -311,7 +311,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
 
     const hints = fresh.flatMap((p) => (p?.person ? [p.person] : []));
     const [people, ext] = hints.length ? await Promise.all([
-      prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true } }) as Promise<PersonRow[]>,
+      prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true, lokSabhaTerms: true } }) as Promise<PersonRow[]>,
       prisma.externalId.findMany({
         where: { entityType: "person", system: { in: Array.from(new Set(hints.map((h) => h.system))) } },
         select: { system: true, value: true, entityId: true },

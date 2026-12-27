@@ -22,6 +22,7 @@ import * as ub from "../union-bodies";
 import * as jd from "../judges";
 import { affidavits } from "../affidavits";
 import { eciResults } from "../eci-results";
+import { HEADINGS, line, xlsx } from "./eci-report";
 import type { Proposal, RawDoc } from "../../types";
 
 const ext = (entityType: string, entityId: string, system: string, value: string) => ({ id: `x-${value}`, entityType, entityId, system, value });
@@ -165,6 +166,13 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       body: affidavits.importBody!(readFileSync(join(__dirname, "../__fixtures__/affidavits/pii.json"), "utf8")) as string }],
     seed: { election: [{ id: "e1", type: "assembly", year: 2025, kind: "general", code: "IN-BR" }],
       candidateRecord: [{ id: "c1", personId: "p1", electionId: "e1", status: "contested", partyName: null, code: "AC-IN-BR-1", jurisdiction: { code: "AC-IN-BR-1", name: "Alphapur" }, person: { name: "Asha Verma", aliases: [] } }] },
+  },
+  // Stories 10.8, 10.9: the report has sex, age and category beside each name (not read). A former seat, so no stored rows.
+  "eci-stats": {
+    docs: [{ key: "IN:lok_sabha:1999:general:IN-UP", url: "https://www.eci.gov.in/report.xlsx", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", body: "",
+      bytes: xlsx([HEADINGS, line("Uttar Pradesh", 4, "Examplepur", 1, "Asha Devi S/O Ram Lal", "IND", 700)]) }],
+    seed: { election: [{ id: "e1", type: "lok_sabha", year: 1999, kind: "general", status: "declared", code: "IN" }],
+      jurisdiction: [{ id: "j-up", code: "IN-UP", name: "Uttar Pradesh", kind: "STATE", stateUT: { code: "UP" } }] },
   },
   // Story 9.5: names and portfolios only; the pages put phones, addresses and emails next to them (not selected).
   ...Object.fromEntries(sr.STATE_CONFIGS.map((raw) => {

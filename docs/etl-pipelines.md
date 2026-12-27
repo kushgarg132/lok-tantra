@@ -416,6 +416,33 @@ Manual import only. On 2026-12-27 a candidate page of `affidavit.eci.gov.in` sho
 - **Review:** every first import waits. The spot-check is **30** random affidavits (other types: 10); the rest is approved together (§4a). Later, a changed amount or case follows the per-field policy.
 - **Pause:** an upload is refused while the Review Queue has `REVIEW_QUEUE_PAUSE_AT` (default 50) open items or more. Two uploads sent before the first is processed can both pass.
 
+### `eci-stats`: final results from the statistical reports (Stories 10.8, 10.9) {#eci-stats}
+
+**Import-only**, at `/admin/imports`. Upload the "Detailed Results" table of an ECI statistical report (report 33 for a Lok Sabha, 10 for an Assembly), **xlsx or PDF**. Prefer the xlsx: in PDFs some names that wrap at a hyphen differ from the xlsx by a space. The old `.xls` format is not read. Columns are found by their headings (candidate, party, total votes, constituency; number, State, `SEATS` and `RESULT` when present), so an older report can be typed into the same columns. Sex, age, category, symbol and electors are never read. Relative names ("S/O ...", "F-...") are cut off.
+
+**Before the upload**, the Election must be on record and `declared` (`POST /api/admin/elections`, then `PATCH .../status`, see `eci-results`). No history Elections are seeded.
+
+| Election | Key |
+|---|---|
+| Latest Assembly | `IN-RJ:assembly:2023:general:2023-12-03` (day of the result) |
+| Ended Assembly | `IN-RJ:assembly:2018:general:2018-12-11/2023-12-03` (result day / day the term ended) |
+| Bye-election (one seat in the file) | `AC-IN-RJ-193:assembly:2025:bye:2025-11-14` |
+| Lok Sabha, **one State per upload** | `IN:lok_sabha:2024:general:IN-UP` |
+
+**The same file again** is refused as already processed. Add `:r2`, `:r3` to the key. This is needed after approving new people, and after the first load of a past House: seats that no longer exist are only created by the first load, and their results come with the second.
+
+**What it stores**
+
+- `candidateRecord` rows with the same ids as `eci-results`. These figures replace that feed's, and it never writes over them.
+- Winners' Tenures. Ended Lok Sabha: start and end of the House (`houses.json`, start marked approximate), `termNo`. Current Lok Sabha: none (`sansad-ls` keeps them). Latest Assembly: open term from the result day. Ended Assembly: closed on the day in the key.
+- A constituency that no longer exists: a closed `PC-…-X-…` or `AC-…-X-…` Jurisdiction with its seat Positions (2 or 3 for multi-member seats). A seat with the name of one on record is taken to be that seat. `historyFrom` on each seat is the earliest election loaded for it. A new constituency cannot be undone from the queue.
+
+**Matching and review.** A new person is always reviewed, grouped "State, Lok Sabha/Assembly year, part N" (up to 1500 people a group). A winner of an ended House is also matched to a former member from `sansad-ls-history` who still waits for review (same name and House): the term then waits for that approval and no second person is proposed. Holds: `former_member_waiting` (a close name waits), `term_not_listed` (sansad.in does not list this person in that House), `two_seats` (won two seats of one House: keep the seat they kept), `former_state` (the report's State was divided or renamed), `possible_duplicate`, `exists`, `person_pending`. **Approve the `sansad-ls-history` people first** where you can: loading a Lok Sabha before that leaves every losing former member to be matched by hand.
+
+**Limits.** The reports do not list bye-elections of the term, so a closed Tenure runs to the end of the House or Assembly even if the member left earlier. Lok Sabha 1985 and 1992 State polls take the House's start date. Scanned PDFs cannot be read.
+
+**Checked** on 2026-12-27 against the detailed results of 20 Assemblies of 2023 to 2026 (xlsx and PDF) and, for three States, of Lok Sabha 2024 (PDF). **No report before 2023 has been read.** Party abbreviations are written out only for 2023 and later (`parties.json`, from the "List of Political Parties Participated" reports).
+
 ### `lgd`: Districts (Story 11.1) {#lgd}
 
 Import-only: every download of the Local Government Directory asks for a captcha, so a person saves the file.

@@ -21,6 +21,10 @@ export interface TenureRuleData {
   multi: Set<string>;
   /** `${personId}|${positionId}` of open tenures (not closed in this run) and open creates by person id on multi-holder Positions. */
   multiHolders: Map<string, number>;
+  /** Who has a term with this House number, by person or person id of the Source: the seats of it, stored and in this run (Story 10.8, `two_seats`). */
+  houseSeats: Map<string, Set<string>>;
+  /** Stored `lokSabhaTerms` of the people named by id, where on record (Story 10.8, `term_not_listed`). */
+  listedTerms: Map<string, number[]>;
   /** extKey() of the people the applier can resolve: already mapped, or a create in this run that will apply. */
   resolvable: Set<string>;
 }
@@ -33,8 +37,17 @@ export const day = (s: unknown) => {
 };
 const data = (ctx: { extra?: Record<string, unknown> }) => ctx.extra?.tenure as TenureRuleData | undefined;
 const pos = (p: Proposal) => String(p.after.positionId ?? "");
+/** One person and one House: `personId`, or the Source's id of someone not stored yet. */
+const houseKey = (after: Record<string, unknown>) => `${typeof after.personId === "string" ? after.personId : JSON.stringify(personRefOf(after))}|${after.termNo}`;
 
 export const tenureRules: Rule[] = [
+  // Story 10.8: elected from two seats of one House, a member gives one up. The report does not say which.
+  (p, ctx) => (p.op === "create" && typeof p.after.termNo === "number" && p.after.endDate != null && (data(ctx)?.houseSeats?.get(houseKey(p.after))?.size ?? 0) > 1 ? "two_seats" : null),
+  // Story 10.8: the report names a House that sansad.in does not list for this person: probably a namesake.
+  (p, ctx) => {
+    const terms = p.op === "create" && p.after.endDate != null && typeof p.after.personId === "string" ? data(ctx)?.listedTerms.get(p.after.personId) : undefined;
+    return terms && typeof p.after.termNo === "number" && !terms.includes(p.after.termNo) ? "term_not_listed" : null;
+  },
   (p) => (p.op === "create" || "startDate" in p.after ? (day(p.after.startDate) ? null : "no_start") : null),
   (p, { now }) => { const s = day(p.after.startDate); return s && s > now ? "start_future" : null; },
   (p, ctx) => endCheck(p, ctx.now, data(ctx)),
@@ -104,7 +117,17 @@ export async function prepareTenureRules(all: Proposal[], ctx: RuleContext): Pro
   // A statement without start or end is not an open term, just missing data (no_start). Counted at the latest start only (overlap).
   for (const p of tenures) if (p.op === "create" && p.after.endDate == null && day(p.after.startDate) && String(p.after.startDate) === latestStart.get(pos(p))) openCreates.set(pos(p), (openCreates.get(pos(p)) ?? 0) + 1);
 
-  return { openByPosition, closeStarts, closeEnds, openCreates, latestStart, multi, multiHolders, resolvable: await resolvableRefs(tenures, all, ctx) };
+  const houseSeats = new Map<string, Set<string>>();
+  const sat = (k: string, position: string) => houseSeats.set(k, (houseSeats.get(k) ?? new Set()).add(position));
+  const members = tenures.filter((p) => p.op === "create" && typeof p.after.termNo === "number" && p.after.endDate != null);
+  for (const p of members) sat(houseKey(p.after), pos(p));
+  const ids = members.flatMap((p) => (typeof p.after.personId === "string" ? [p.after.personId] : []));
+  if (ids.length) for (const t of await prisma.tenure.findMany({ where: { personId: { in: ids }, termNo: { not: null }, position: { institution: { slug: "lok-sabha" } } }, select: { personId: true, termNo: true, positionId: true } })) sat(houseKey(t), t.positionId);
+
+  const listed = ids.length ? await prisma.person.findMany({ where: { id: { in: ids } }, select: { id: true, lokSabhaTerms: true } }) : [];
+  const listedTerms = new Map(listed.flatMap((x) => (x.lokSabhaTerms?.length ? [[x.id, x.lokSabhaTerms] as [string, number[]]] : [])));
+
+  return { openByPosition, listedTerms, houseSeats, closeStarts, closeEnds, openCreates, latestStart, multi, multiHolders, resolvable: await resolvableRefs(tenures, all, ctx) };
 }
 
 /** extKey() of the people named by the `personRef`s of `rows` that the applier can resolve (also candidate records, Story 10.7). */
@@ -116,7 +139,7 @@ export async function resolvableRefs(rows: Proposal[], all: Proposal[], ctx: Rul
   const creates = hinted.filter((p) => p.op === "create"), updates = hinted.filter((p) => p.op === "update");
   const [mapped, people] = await Promise.all([
     systems.length ? prisma.externalId.findMany({ where: { entityType: "person", system: { in: systems } }, select: { system: true, value: true, entityId: true } }) : [],
-    hinted.length ? prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true } }) as Promise<PersonRow[]> : [],
+    hinted.length ? prisma.person.findMany({ select: { id: true, name: true, dateOfBirth: true, stateCode: true, constituency: true, lokSabhaTerms: true } }) as Promise<PersonRow[]> : [],
   ]);
   const { near, score } = ctx.index ?? await nameIndex(hinted.map((p) => p.person!.name), people);
   const resolvable = new Set(mapped.map((m) => extKey(m.system, m.value)));

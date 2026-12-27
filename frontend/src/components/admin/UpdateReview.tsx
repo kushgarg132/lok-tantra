@@ -12,7 +12,7 @@ const PAGE = 50;
 /** Held runs shown at once; the rest wait until these are handled (a count is shown). */
 const RUNS = 20;
 const BATCHES = 100;
-const ENTITY_TYPES = ["person", "tenure", "vacancy", "portfolio", "district", "district_constituency"];
+const ENTITY_TYPES = ["person", "tenure", "vacancy", "portfolio", "district", "district_constituency", "constituency"];
 /** Identity and input keys: the API refuses edits to them. */
 const LOCKED = new Set(["personQid", "personId", "positionId", "statementId", "label", "invalid", "electionId", "jurisdictionId"]);
 
@@ -20,7 +20,7 @@ const CHECK_LABELS: Record<string, string> = {
   no_start: "No start date", start_future: "Start in the future", close_without_end: "Close without end date",
   end_invalid: "Invalid end date", end_before_start: "Ends before it starts", overlap: "Office already has an open holder",
   later_holder: "A later holder of this Office is known (add the end date, or reject)",
-  person_pending: "Person not yet approved", tenure_pending: "Minister not yet matched to an approved person", start_before_tenure: "Portfolio starts before the minister's term", exists: "Person already exists", possible_duplicate: "Same name as an existing person",
+  person_pending: "Person not yet approved", term_not_listed: "Not listed as a member of this Lok Sabha", two_seats: "Elected from two seats of this House", former_member_waiting: "A former member with a close name waits for review", former_state: "State has been divided or renamed: check it", tenure_pending: "Minister not yet matched to an approved person", start_before_tenure: "Portfolio starts before the minister's term", exists: "Person already exists", possible_duplicate: "Same name as an existing person",
   unmatched: "No matching person", no_hint: "No source id for person", name_empty: "Empty name", dob_invalid: "Invalid date of birth",
   assets_invalid: "Assets data invalid", cases_invalid: "Criminal cases data invalid", cases_mismatch: "Case list does not match the declared count", filing_url_invalid: "Affidavit link invalid", liabilities_invalid: "Liabilities data invalid", education_invalid: "Education text invalid", after_invalid: "Unreadable source record",
   op_not_allowed: "Operation not allowed", apply_failed: "Could not apply (reason in the note)",
