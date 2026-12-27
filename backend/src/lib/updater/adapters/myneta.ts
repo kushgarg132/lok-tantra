@@ -4,6 +4,9 @@ import { prisma } from "@/lib/db";
 import { proposalSchema } from "../contract";
 import { createLogger } from "@/lib/observability/logger";
 import { httpGet, RobotsDisallowedError } from "../fetch";
+import { affidavitApplier } from "../apply/affidavit";
+import type { Tx } from "../apply/types";
+import { stableJson } from "../json";
 import { permissionLock } from "../permission";
 import type { PersonHint, Proposal, RawDoc, SourceAdapter } from "../types";
 import { stateKey } from "./sansad-ls";
@@ -192,6 +195,14 @@ export const myneta: SourceAdapter = {
     if (!entityId) return [];
     const after = { totalAssets: rupees(page.assets), caseCount: caseCount(page.count), cases: page.cases.map((c) => ({ text: summary(c) })), filingUrl: doc.url };
     return [{ entityType: "affidavit", op: "update", matchKey: `${SYSTEM}:${value}`, entityId, person: { system: SYSTEM, value, name: page.name }, sourceUrl: doc.url, group: slug, after }];
+  },
+
+  /** Story 10.5: a page equal to the stored affidavit confirms it. */
+  async checkedScope(doc) {
+    const [p] = doc.key.startsWith("candidate:") ? await myneta.parse(doc) : [];
+    const now = p && await affidavitApplier.load(prisma as unknown as Tx, p.entityId!);
+    const same = !!now && Object.keys(p.after).every((k) => stableJson(now[k]) === stableJson(p.after[k]));
+    return { entityType: "affidavit", rows: same ? [{ id: p.entityId!, matchKey: p.matchKey }] : [] };
   },
 
   /** Winners on a list; 1 for a readable candidate page (a page with no figure is a changed layout). */

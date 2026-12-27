@@ -109,6 +109,7 @@ What it does once unlocked:
 - A failing candidate page (404, 5xx, over the size limit) is skipped and logged by key; a 429/503 with `Retry-After` or a robots refusal stops the run (queue retry). Permission is checked again between lists and every 50 pages: if withdrawn, the run stops and uses nothing.
 - Stored as `Affidavit` and `AffidavitCase` on the person's candidacy in that election (Story 10.4): the proposal is `affidavit.update` and its entity id is a `CandidateRecord` id, so each election keeps its own affidavit. A mapped winner without exactly one won candidacy on record for that election is skipped with a warning and its page is not read; it is read on the first run after the results are loaded.
 - Rules: `assets_invalid` / `cases_invalid` (a figure that is not a whole rupee amount or count, e.g. "Rs 12,3x,000"), `cases_mismatch` (case lines ≠ declared count), `filing_url_invalid`. The affidavit applier also refuses, on an approval, a malformed figure or link.
+- Every first import waits for review (per-field policy, below); a page equal to the stored affidavit moves only its `lastCheckedAt`.
 - While locked, the Source (`permissionStatus: "pending"`) is left out of the stale-data alert and the freshness view, and the admin manual-sync probe refuses `ADR_MYNETA`.
 - Limits: one `myneta` id per person, so the next election needs re-mapping (Epic 10); only one Rajya Sabha election site is listed.
 
@@ -331,6 +332,8 @@ Default job options: 3 attempts, exponential backoff from 5 s, keep the last 100
 | URL is a listed API exception (`ROBOTS_API_EXCEPTIONS` in `fetch.ts`; today only `query.wikidata.org/sparql`, owner decision 2026-12-16: no robots-allowed Wikidata route answers "who held office X") | fetched despite robots.txt (also when robots.txt cannot be read), still 1 req/s and identified; add an exception only with the owner's sign-off |
 | OmniRoute unset, down, or the daily AI cap reached (Story 5.7) | the proposal is created `NEEDS_REVIEW` with `aiPending = true` and the field empty; the next run of that adapter fills it (section 4c) |
 | A rule fails, a person is unmatched, or the run guard holds the run | proposals go to the Review Queue (`NEEDS_REVIEW`, Story 5.3) |
+| A field marked `review` in `rules/policy.ts` gets its first value (`AffidavitCase.*`, the affidavit's assets, liabilities and case count; Story 10.5) | that proposal waits on the run's card without a failed check, so its group can be spot-checked and approved together; the run is `held` with reason `first import: <n> to review`; its other clean proposals apply. A later change of a stored value applies on its own; a case not stored before waits |
+| A results Source (`electionOf` on the adapter) reads an Election that is `counting` or `declared` (election mode, Story 10.5) | the run is held only for zero items, or for more Tenures opened, closed or changed than the Election has seats, per Election; the ratios and the 80% row count do not apply to its docs. A document that had items and now has none still fails the run. Every other feed keeps the normal guard |
 
 Every attempt writes a `ScraperRun` under the adapter's `scraperSource`; the admin observability dashboard
 (`/admin/observability`) shows source health, alerts and queue depths.

@@ -9,11 +9,12 @@ import { UNDO_NOTE, type Tx } from "./apply/types";
 import { AI_TEXT_LIMIT, aiFields, fillAi, type AiBreaker } from "./ai";
 import { assertProposals, redactFreeText } from "./contract";
 import { changedDocs, saveSnapshots } from "./fetch";
-import { guardRun, shrinkHold, shrunkDocs } from "./guard";
+import { guardElection, guardRun, shrinkHold, shrunkDocs, type ElectionRun } from "./guard";
 import { stableJson } from "./json";
 import { extKey, lookalikes, matchPerson, normalizeName, toCandidates, type PersonRow } from "./match";
 import { prepareRules, validate } from "./rules";
-import type { AiRequest, MatchCandidate, Proposal, RawDoc, RunStatus, RunTrigger, SourceAdapter } from "./types";
+import { reviewFields } from "./rules/policy";
+import type { AiRequest, ElectionRef, MatchCandidate, Proposal, RawDoc, RunStatus, RunTrigger, SourceAdapter } from "./types";
 
 export { stableJson };
 
@@ -29,7 +30,7 @@ export class ZeroItemsError extends Error {
 
 const isValid = (p: Proposal) => !!p && typeof p.after === "object" && p.after !== null;
 
-interface Staged { p: Proposal; entityId: string | null; failedChecks: string[]; candidates: MatchCandidate[] | null; ai?: { requests: AiRequest[]; generated: boolean }; closed?: string }
+interface Staged { p: Proposal; entityId: string | null; failedChecks: string[]; candidates: MatchCandidate[] | null; ai?: { requests: AiRequest[]; generated: boolean }; closed?: string; review?: boolean }
 
 /** `after` without the date the Source was read (`fetchedAt` of nested records, Story 5.6): a new read date alone is not new data. */
 const identity = (after: Record<string, unknown>) => Object.fromEntries(Object.entries(after ?? {}).map(([k, v]) =>
@@ -161,14 +162,36 @@ function matchStage(s: Staged, people: PersonRow[], extMap: Map<string, string>,
   } else { s.failedChecks.push(m.failed); s.candidates = m.candidates; }
 }
 
+/** The stored values a passing update would change; null for anything else (or when they cannot be read: the applier then says why). */
+async function stored(s: Staged): Promise<Record<string, unknown> | null> {
+  if (s.p.op !== "update" || !s.entityId || s.failedChecks.length) return null;
+  try { return await applierFor(s.p.entityType).load(prisma as unknown as Tx, s.entityId); } catch { return null; }
+}
+
 /** True when an update would write the values already stored (dropped before the guard). */
-async function isNoOp(s: Staged): Promise<boolean> {
-  if (s.p.op !== "update" || !s.entityId || s.failedChecks.length) return false;
-  let current: Record<string, unknown> | null;
-  try { current = await applierFor(s.p.entityType).load(prisma as unknown as Tx, s.entityId); } catch { return false; }
+function isNoOp(s: Staged, current: Record<string, unknown> | null): boolean {
   // Activity's only input is the label the reviewer reads (load() cannot return it); a tenure's inputs name its person.
   const inputs = s.p.entityType === "activity" ? ["label"] : [];
-  return !!current && Object.keys(s.p.after).filter((k) => !inputs.includes(k)).every((k) => stableJson(current![k] ?? null) === stableJson(s.p.after[k] ?? null));
+  return !!current && Object.keys(s.p.after).filter((k) => !inputs.includes(k)).every((k) => stableJson(current[k] ?? null) === stableJson(s.p.after[k] ?? null));
+}
+
+/** The Elections of the run's docs that are counting or declared, by doc key (Story 10.5). A doc of any other Election is guarded as usual. */
+async function electionDocs(adapter: SourceAdapter, docs: RawDoc[]): Promise<Map<string, { label: string; seats: number }>> {
+  const byKey = new Map<string, { label: string; seats: number } | null>(), out = new Map<string, { label: string; seats: number }>();
+  for (const d of adapter.electionOf ? docs : []) {
+    const ref: ElectionRef | null = adapter.electionOf!(d);
+    if (!ref) continue;
+    const label = `${ref.jurisdiction} ${ref.type} ${ref.year}${ref.kind === "bye" ? " bye" : ""}`;
+    if (!byKey.has(label)) {
+      const e = await prisma.election.findFirst({
+        where: { type: ref.type, year: ref.year, kind: ref.kind, status: { in: ["counting", "declared"] }, jurisdiction: { code: ref.jurisdiction } }, select: { totalSeats: true },
+      });
+      byKey.set(label, e && { label, seats: e.totalSeats });
+    }
+    const e = byKey.get(label);
+    if (e) out.set(d.key, e);
+  }
+  return out;
 }
 
 /**
@@ -204,6 +227,7 @@ async function markChecked(adapter: SourceAdapter, runId: string, docs: RawDoc[]
     // Activity scopes are Person ids: their stored figures are confirmed (Story 8.16).
     const { count } = entityType === "activity"
       ? await prisma.activityRecord.updateMany({ where: { personId: { in: confirmed }, legislature: LEGISLATURE, session: SESSION }, data })
+      : entityType === "affidavit" ? await confirmAffidavits(confirmed, source.id, data)
       // Story 9.2: a row another Source wrote last (a hand-entered end) keeps its provenance; this Source does not confirm it.
       : await prisma.tenure.updateMany({ where: { id: { in: confirmed }, OR: [{ sourceId: null }, { sourceId: source.id }] }, data });
     return count;
@@ -211,6 +235,15 @@ async function markChecked(adapter: SourceAdapter, runId: string, docs: RawDoc[]
     log.error("lastCheckedAt update failed", { source: adapter.id, runId, error: e instanceof Error ? e.message : String(e) });
     return 0;
   }
+}
+
+/** Story 10.5 (AC 1): an identical re-fetch of an affidavit moves its date and its cases', and nothing else. */
+async function confirmAffidavits(candidateRecordIds: string[], sourceId: string, data: { lastCheckedAt: Date; sourceId: string }) {
+  // As for a Tenure: a row another Source wrote last keeps its provenance.
+  const rows = await prisma.affidavit.findMany({ where: { candidateRecordId: { in: candidateRecordIds }, OR: [{ sourceId: null }, { sourceId }] }, select: { id: true } });
+  const ids = rows.map((r) => r.id);
+  await prisma.affidavitCase.updateMany({ where: { affidavitId: { in: ids } }, data });
+  return prisma.affidavit.updateMany({ where: { id: { in: ids } }, data });
 }
 
 /**
@@ -236,18 +269,22 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     const docs = opts.docs ?? await adapter.fetch();
     const changed = await changedDocs(adapter.id, docs);
     const parsed: Proposal[] = [];
+    const docOf = new Map<Proposal, string>();
     const items = new Map<string, number>();
     for (const d of changed) {
       const ps = await adapter.parse(d);
       assertProposals(adapter, d.key, ps);
       redactFreeText(adapter, ps);
       parsed.push(...ps);
+      for (const p of ps) docOf.set(p, d.key);
       items.set(d.key, adapter.countItems ? adapter.countItems(d) : ps.filter(isValid).length);
     }
     const emptied = changed.filter((d) => items.get(d.key) === 0 && (d.prevItems ?? 0) > 0);
     if (adapter.expectsItems && emptied.length) throw new ZeroItemsError(adapter.id, run.id, emptied.map((d) => ({ key: d.key, previousItems: d.prevItems! })));
     const sizes = changed.map((d) => ({ key: d.key, items: items.get(d.key)!, prevItems: d.prevItems }));
-    const shrunk = shrunkDocs(sizes);
+    const elections = await electionDocs(adapter, changed);
+    const sized = sizes.filter((d) => !elections.has(d.key)); // election mode has no row-count hold
+    const shrunk = shrunkDocs(sized);
 
     // Skip repeats inside this run and proposals identical to one still open (Decision 7).
     const valid = parsed.filter(isValid);
@@ -290,7 +327,10 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
       if (adapter.reviewNewIds && p.person && !extMap.has(extKey(p.person.system, p.person.value)) && !s.failedChecks.length) s.failedChecks.push("new_mapping");
       // An update with no fields only saves the person's id (Story 9.4, D-4): not a no-op while that id is new.
       const maps = !Object.keys(p.after ?? {}).length && !!p.person && !extMap.has(extKey(p.person.system, p.person.value));
-      if (!maps && await isNoOp(s)) { unchanged++; continue; }
+      const current = await stored(s);
+      if (!maps && isNoOp(s, current)) { unchanged++; continue; }
+      // Story 10.5: held without a failed check, so its group can be spot-checked and approved together.
+      s.review = !s.failedChecks.length && reviewFields(p, current).length > 0;
       staged.push(s);
     }
 
@@ -322,7 +362,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
       runId: run.id, source: adapter.id, entityType: String(s.p.entityType), op: String(s.p.op), matchKey: String(s.p.matchKey), entityId: s.entityId,
       after: (s.failedChecks.includes("after_invalid") ? { invalid: stableJson(s.p.after) ?? null } : s.p.after) as Prisma.InputJsonValue,
       person: (s.p.person ?? undefined) as Prisma.InputJsonValue | undefined,
-      status: s.closed ? "FAILED" : s.failedChecks.length ? "NEEDS_REVIEW" : "PENDING", failedChecks: s.failedChecks, ...(s.closed ? { reviewNote: s.closed } : {}),
+      status: s.closed ? "FAILED" : s.failedChecks.length || s.review ? "NEEDS_REVIEW" : "PENDING", failedChecks: s.failedChecks, ...(s.closed ? { reviewNote: s.closed } : {}),
       ...(s.ai ? {
         aiInput: s.ai.requests as unknown as Prisma.InputJsonValue, aiKeys: keysOfAi(s.p),
         aiGenerated: s.ai.generated, aiPending: s.ai.requests.some((q) => !q.done),
@@ -333,15 +373,27 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
 
     const clean = rows.filter((r) => r.status === "PENDING");
     // The row-count hold does not depend on proposals: a page that lost rows may propose nothing at all.
-    const heldReason = [clean.length ? guardRun(clean, await adapter.recordCounts(), adapter.maxUpdateRatio) : null, shrinkHold(sizes)].filter(Boolean).join("; ") || null;
-    let status: RunStatus = "applied", applied: string[] = [], failed: string[] = [];
-    if (heldReason) {
-      status = "held";
+    const usual: typeof clean = [], runs = new Map<string, ElectionRun>();
+    for (const d of changed) {
+      const e = elections.get(d.key);
+      if (e) runs.set(e.label, { ...e, proposals: runs.get(e.label)?.proposals ?? [], items: (runs.get(e.label)?.items ?? 0) + items.get(d.key)! });
+    }
+    rows.forEach((r, i) => { // rows are in the order of `staged`
+      if (r.status !== "PENDING") return;
+      const e = elections.get(docOf.get(staged[i].p) ?? "");
+      if (e) runs.get(e.label)!.proposals.push({ entityType: staged[i].p.entityType, op: r.op }); else usual.push(r);
+    });
+    const guardReason = [usual.length ? guardRun(usual, await adapter.recordCounts(), adapter.maxUpdateRatio) : null, ...Array.from(runs.values(), guardElection), shrinkHold(sized)].filter(Boolean).join("; ") || null;
+    // A first import that waits for review holds itself, not the rest of the run.
+    const waiting = staged.filter((s) => s.review && !s.failedChecks.length && !s.closed).length;
+    const heldReason = [guardReason, waiting ? `first import: ${waiting} to review` : null].filter(Boolean).join("; ") || null;
+    let status: RunStatus = heldReason ? "held" : "applied", applied: string[] = [], failed: string[] = [];
+    if (guardReason) {
       await prisma.changeProposal.updateMany({ where: { id: { in: clean.map((r) => r.id) } }, data: { status: "NEEDS_REVIEW" } });
-      log.warn("run held", { source: adapter.id, runId: run.id, heldReason });
     } else {
       ({ applied, failed } = await applyProposals(clean.map((r) => r.id), { status: "AUTO_APPLIED" }));
     }
+    if (heldReason) log.warn("run held", { source: adapter.id, runId: run.id, heldReason });
 
     // A shrunken doc keeps its old snapshot: the next run checks it again (its open proposals are not repeated).
     await saveSnapshots(adapter.id, changed.filter((d) => !shrunk.some((x) => x.key === d.key)), now, items);
@@ -349,7 +401,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
     await prisma.updateRun.update({ where: { id: run.id }, data: { status, heldReason, finishedAt: new Date(), ...(shrunk.length ? { shrunk: shrunk as unknown as Prisma.InputJsonValue } : {}) } });
     const counts = {
       docs: docs.length, skipped: docs.length - changed.length, proposals: parsed.length, duplicates: parsed.length - fresh.length, unchanged,
-      applied: applied.length, review: rows.filter((r) => r.status === "NEEDS_REVIEW").length + (heldReason ? clean.length : 0), failed: failed.length, checked, aiFilled,
+      applied: applied.length, review: rows.filter((r) => r.status === "NEEDS_REVIEW").length + (guardReason ? clean.length : 0), failed: failed.length, checked, aiFilled,
     };
     log.info("run finished", { source: adapter.id, runId: run.id, status, ...counts });
     return { runId: run.id, status, heldReason, counts };

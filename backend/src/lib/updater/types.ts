@@ -64,6 +64,9 @@ export interface RuleContext { now: Date; extra?: Record<string, unknown>; newId
 /** A pure check: the failed-check code, or null when the proposal passes. */
 export type Rule = (proposal: Proposal, ctx: RuleContext) => string | null;
 
+/** Unique key of an Election row; `jurisdiction` is a code, e.g. "IN-BR", or "IN" for the Lok Sabha. */
+export interface ElectionRef { jurisdiction: string; type: string; year: number; kind: "general" | "bye" }
+
 export interface SourceAdapter {
   id: string;
   scraperSource: ScraperSource;
@@ -89,6 +92,11 @@ export interface SourceAdapter {
   expansion?: boolean;
   /** Updates allowed in one run, as a share of `recordCounts().total` (default MAX_UPDATE_RATIO in guard.ts). */
   maxUpdateRatio?: number;
+  /**
+   * The Election a doc brings the results of (Story 10.5): while it is `counting` or `declared`, the doc's proposals are limited by
+   * its seats instead of the ratios above. Only for a results Source: any other feed keeps the normal guard, whatever was declared.
+   */
+  electionOf?(doc: RawDoc): ElectionRef | null;
   /** File types a manual import of this source may have; without it the adapter takes no imports (Story 8.8). */
   importTypes?: readonly ImportType[];
   /** An import's text before it is parsed or stored: keeps only what parse() may read. Throws when the file is not this Source's. */
@@ -111,5 +119,5 @@ export interface SourceAdapter {
    * Story 8.4 (AC 7): the stored rows a fetched doc confirms, with the matchKey a proposal about each would carry.
    * After a run, rows of checked docs get lastCheckedAt = run start, unless a proposal about them is still open.
    */
-  checkedScope?(doc: RawDoc): Promise<{ entityType: "tenure" | "activity"; rows: { id: string; matchKey: string }[] }>; // activity: Person ids
+  checkedScope?(doc: RawDoc): Promise<{ entityType: "tenure" | "activity" | "affidavit"; rows: { id: string; matchKey: string }[] }>; // activity: Person ids; affidavit: CandidateRecord ids
 }
