@@ -19,6 +19,9 @@ export function apiBaseUrl(): string {
  */
 export const FACT_REVALIDATE = 360;
 
+/** On every cached read, so app/internal/revalidate can drop them all after a hide or unhide (Story 13.10). */
+export const API_CACHE_TAG = "api";
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly path: string) {
     super(`GET ${path} answered ${status}`);
@@ -39,7 +42,7 @@ async function fetchJson<T>(path: string): Promise<T> {
 export function apiGet<T>(path: string, { revalidate }: { revalidate: number }): Promise<T> {
   // The deploy commit is in the key: Vercel's data cache outlives deploys, and a view's shape can change.
   const build = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GIT_SHA ?? "";
-  return unstable_cache(() => fetchJson<T>(path), ["api", build, path], { revalidate, tags: [`api:${path}`] })();
+  return unstable_cache(() => fetchJson<T>(path), ["api", build, path], { revalidate, tags: [API_CACHE_TAG, `api:${path}`] })();
 }
 
 /** apiGet that answers `fallback` (and logs) when the backend is unreachable or answers an error. */

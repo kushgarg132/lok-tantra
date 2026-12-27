@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 const m = vi.hoisted(() => {
   const tx = { suppression: { create: vi.fn(), deleteMany: vi.fn() }, entityEvent: { create: vi.fn() } };
   return {
-    tx, drop: vi.fn(),
+    tx, drop: vi.fn(), revalidate: vi.fn(),
     prisma: {
       $transaction: vi.fn(async (arg: unknown) => (typeof arg === "function" ? (arg as (t: typeof tx) => unknown)(tx) : Promise.all(arg as unknown[]))),
       suppression: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn() },
@@ -14,6 +14,7 @@ const m = vi.hoisted(() => {
   };
 });
 vi.mock("@/lib/db", () => ({ prisma: m.prisma }));
+vi.mock("@/lib/frontend-revalidate", () => ({ revalidateFrontend: m.revalidate }));
 vi.mock("@/lib/search/drop", () => ({ dropSearchDocs: m.drop }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
@@ -119,5 +120,23 @@ describe("listSuppressions", () => {
     m.prisma.suppression.count.mockResolvedValue(1);
     expect(await listSuppressions({ entityType: "Person", limit: 10, offset: 0 })).toMatchObject({ data: [{ ref: "Person.photoUrl#c1" }], total: 1, limit: 10, offset: 0 });
     expect(m.prisma.suppression.findMany).toHaveBeenCalledWith({ where: { entityType: "Person" }, orderBy: { createdAt: "desc" }, take: 10, skip: 0 });
+  });
+});
+
+describe("frontend revalidation (Story 13.10)", () => {
+  it("a hide and an unhide call it, without waiting for it", async () => {
+    m.revalidate.mockReturnValue(new Promise(() => {})); // never settles
+    await createSuppression({ ref: "Person.photoUrl#c1", reason: "notice", userId: "u1" });
+    m.prisma.suppression.findUnique.mockResolvedValue(row());
+    m.tx.suppression.deleteMany.mockResolvedValue({ count: 1 });
+    await deleteSuppression("s1", "u1");
+    expect(m.revalidate).toHaveBeenCalledTimes(2);
+  });
+
+  it("a refused hide does not", async () => {
+    await expect(createSuppression({ ref: "nope", reason: "x", userId: "u1" })).rejects.toThrow(SuppressionInvalid);
+    m.prisma.suppression.findUnique.mockResolvedValue(null);
+    await expect(deleteSuppression("missing", "u1")).rejects.toThrow(SuppressionNotFound);
+    expect(m.revalidate).not.toHaveBeenCalled();
   });
 });

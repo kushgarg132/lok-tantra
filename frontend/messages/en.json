@@ -353,7 +353,7 @@
   "legal.takedown.send.li5": "A way to reply to you.",
   "legal.takedown.next.h": "What happens next",
   "legal.takedown.next.p1": "A legal notice or court order is acknowledged within 72 hours. The disputed field is hidden when the notice is received, while it is reviewed.",
-  "legal.takedown.next.p2": "A hidden field leaves LokTantra's data at once. Pages already cached clear within 10 minutes. Answers already shared from Ask that quote it are updated separately.",
+  "legal.takedown.next.p2": "A hidden field leaves LokTantra's data at once. Pages already cached clear within 10 minutes. An answer already shared from Ask that shows it is rebuilt without it when it is next opened (in some cases this can take up to a day). A link preview a chat app already made may stay.",
   "legal.takedown.next.p3": "After review the field is restored, corrected with a Source, or kept hidden, and you are told which.",
   "legal.takedown.contact.h": "Where to send it",
   "office.notFound": "We could not find this office.",

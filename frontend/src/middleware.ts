@@ -122,7 +122,8 @@ export async function middleware(req: NextRequest) {
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
-    pathname.includes(".")
+    // A coverage address with a "." is still a coverage page: it needs the headers below.
+    (pathname.includes(".") && !isCoveragePage(pathname))
   ) {
     return NextResponse.next();
   }
@@ -188,7 +189,11 @@ export async function middleware(req: NextRequest) {
   res.headers.set("X-RateLimit-Remaining", String(rl.remaining));
   applySecurityHeaders(res);
   // The page itself answers 404 to non-admins (lib/api/coverage.ts).
-  if (!coveragePublic() && isCoveragePage(pathname)) res.headers.set("X-Robots-Tag", "noindex");
+  if (!coveragePublic() && isCoveragePage(pathname)) {
+    res.headers.set("X-Robots-Tag", "noindex");
+    // next.config's rule is chosen at build; this follows the running flag and overrides it (Story 13.10).
+    res.headers.set("Cache-Control", "private, no-store");
+  }
   return res;
 }
 

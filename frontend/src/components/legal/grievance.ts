@@ -5,4 +5,4 @@ export function grievanceEmail(): string | null {
 }
 
 /** Date shown at the top of the legal pages; change it with the text. */
-export const LEGAL_UPDATED = "18 December 2026";
+export const LEGAL_UPDATED = "27 December 2026";

@@ -207,8 +207,32 @@ A real disaster restore follows the same steps into a new database, then points 
 When a legal notice or court order arrives:
 
 1. Acknowledge it within 72 hours (the Takedown page promises this).
-2. Hide the disputed field at once in `/admin/suppressions`: the Fact reference, a reason, and the notice's reference (sender, date, number) in **Notice reference** (`noticeRef`, Story 8.6). The API drops it at once; cached pages clear within 10 minutes (data cache `FACT_REVALIDATE` 360 s, served once stale, + CDN `s-maxage=60, stale-while-revalidate=60` twice: 600 s, `next.config.mjs`). A shared Ask answer (`/a/<slug>`) about it is rebuilt on its next request, or answers 404 when nothing sourced is left (Story 12.7), within the same 10 minutes; link previews already stored by chat apps stay. A page nobody opens keeps its old data entry until its next visit, which then gets one stale render; Story 13.10 needs on-demand revalidation for a hard bound.
+2. Hide the disputed field at once in `/admin/suppressions`: the Fact reference, a reason, and the notice's reference (sender, date, number) in **Notice reference** (`noticeRef`, Story 8.6). The API drops it at once; cached pages clear within 10 minutes (data cache `FACT_REVALIDATE` 360 s, served once stale, + CDN `s-maxage=60, stale-while-revalidate=60` twice: 600 s, `next.config.mjs`). A shared Ask answer (`/a/<slug>`) about it is rebuilt on its next request, or answers 404 when nothing sourced is left (Story 12.7), within the same 10 minutes; link previews already stored by chat apps stay. With on-demand revalidation set up (below) a hide or unhide clears the data cache at once; without it, or if the call fails (`frontend-revalidate` error in the backend log), a page nobody opens keeps its old data entry until its next visit, which then gets one stale render.
 3. Review it against the Source. Then Unhide (restore), correct it through a hand entry with a Source, or keep it hidden, and reply to the sender.
+
+---
+
+### On-demand revalidation (Story 13.10)
+
+After a hide or unhide the backend POSTs to the frontend route `/internal/revalidate`, which drops every cached API read. It does not wait for the answer (3 s timeout).
+
+| Where | Variable | Value |
+|---|---|---|
+| Vercel project (Production) | `REVALIDATE_SECRET` | `openssl rand -base64 32`; redeploy after setting it |
+| `backend/.env` in the deploy clone | `REVALIDATE_SECRET` | the same value |
+| `backend/.env` in the deploy clone | `REVALIDATE_URL` | `https://lok-tantra-iota.vercel.app/internal/revalidate` |
+
+Then `docker compose -f docker-compose.vm.yml up -d backend`. Check (the secret stays out of the URL): `curl -s -X POST -H "x-revalidate-secret: $REVALIDATE_SECRET" https://lok-tantra-iota.vercel.app/internal/revalidate` answers `{"revalidated":true}`, and 401 without the header.
+
+### Going public (Story 13.10)
+
+Only after every gate in `_bmad-output/implementation-artifacts/13-10-launch-gate-go-public.md` is met.
+
+1. `backend/.env` in the deploy clone: `COVERAGE_PUBLIC="true"`, then `docker compose -f docker-compose.vm.yml up -d backend worker`.
+2. Vercel project: `COVERAGE_PUBLIC=true`, then redeploy (static pages bake the navigation, and `next.config.mjs` picks the cache rule, at build).
+3. Check: `/me` answers 200 signed out with no `x-robots-tag`; `/representatives` redirects to `/me`; the navigation's Me link goes to `/me`.
+
+To go back: set both to `false`, restart the backend and worker, redeploy Vercel.
 
 ---
 

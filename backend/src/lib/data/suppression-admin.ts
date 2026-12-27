@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { revalidateFrontend } from "@/lib/frontend-revalidate";
 import { createLogger } from "@/lib/observability/logger";
 import { dropSearchDocs } from "@/lib/search/drop";
 import { FACT_ENTITIES, type FactEntity, wholeRow } from "./suppression";
@@ -66,6 +67,7 @@ export async function createSuppression(input: { ref: string; reason: string; no
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new SuppressionConflict(`${refOf({ entityType, field, entityId })} is already hidden`);
     throw e;
   }
+  void revalidateFrontend(); // not awaited: the hide never waits for Vercel
   // Open Question 2: a Suppression may predate its row; the screen warns instead of refusing. null: lookup failed.
   const entityFound = await delegate(entityType).findUnique({ where: { id: entityId }, select: { id: true } }).then((r) => !!r, () => null);
   // After the commit and outside it: the hide already holds in the API, the index drop only clears stale text.
@@ -86,6 +88,7 @@ export async function deleteSuppression(id: string, userId: string) {
       payload: { ref: refOf(s), field: s.field, reason: s.reason, noticeRef: s.noticeRef, suppressionId: s.id, deletedBy: userId },
     } });
   });
+  void revalidateFrontend();
   return { ...s, ref: refOf(s) };
 }
 
