@@ -8,7 +8,7 @@ import { createLogger } from "@/lib/observability/logger";
 import { ADAPTERS } from "@/lib/updater/adapters";
 import { buildDoc, removeUpload, sweepUploads, uploadPath, type ImportJob } from "@/lib/updater/import";
 import { permissionLock } from "@/lib/updater/permission";
-import { HELD_RULE, openReviewCount, raiseReviewAlerts } from "@/lib/updater/review";
+import { HELD_RULE, openReviewCount, raiseReviewAlerts, reviewQueuePauseAt } from "@/lib/updater/review";
 import { runAdapter, ZeroItemsError } from "@/lib/updater/run";
 import { AdapterSchemaError } from "@/lib/updater/contract";
 import { RobotsDisallowedError } from "@/lib/updater/fetch";
@@ -49,12 +49,6 @@ async function alertHeld(adapterId: string, runId: string, heldReason: string | 
   } catch (err) {
     log.error("held-run alert not written", { adapterId, error: (err as Error).message });
   }
-}
-
-/** Open review items at which expansion adapters pause (CV-NFR-14): REVIEW_QUEUE_PAUSE_AT, else 50. */
-export function reviewQueuePauseAt(): number {
-  const v = process.env.REVIEW_QUEUE_PAUSE_AT?.trim() ?? "";
-  return /^\d+$/.test(v) && Number(v) >= 1 ? Number(v) : 50;
 }
 
 type SyncJob = Pick<Job, "id" | "data"> & { name?: string };

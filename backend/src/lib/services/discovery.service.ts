@@ -96,9 +96,10 @@ export class DiscoveryService {
   }
 
   /**
-   * Fetch a highly detailed profile of a single representative
+   * Fetch a highly detailed profile of a single representative. Declared assets and cases only `withAffidavits`: the route
+   * asks canSeeAffidavits() (Story 10.10).
    */
-  static async getRepresentativeProfile(id: string) {
+  static async getRepresentativeProfile(id: string, withAffidavits = false) {
     const found = await prisma.person.findUnique({
       where: { id },
       include: {
@@ -123,11 +124,12 @@ export class DiscoveryService {
       roles: withNested(s, "Institution", p.roles.filter((r) => !(r.institutionId && s.has("Institution", r.institutionId))), "institution"),
     };
 
+    const { assets, criminalCases } = withAffidavits ? latestAffidavit(s, candidacies) : { assets: null, criminalCases: null };
     return {
       ...person,
       // Ensure these JSON fields are parsed cleanly
       socialLinks: person.socialLinks as Record<string, string> || {},
-      ...latestAffidavit(s, candidacies),
+      assets, criminalCases,
       performance: person.profile as Record<string, any> || {},
     };
   }

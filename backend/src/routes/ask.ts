@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { AnswerCard, AskResult, Missing, NearestLink } from "@/types/answer-card";
-import { canSeeCoverage } from "@/lib/auth/guard";
+import { canSeeAffidavits, canSeeCoverage } from "@/lib/auth/guard";
 import { getSessionUser } from "@/lib/auth/session";
 import { getRateMultiplier } from "@/lib/auth/permissions";
 import { enforceRateLimit } from "@/lib/security/rate-limiter";
@@ -173,8 +173,9 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/answers/:slug", { schema: { params: z.object({ slug: z.string().regex(/^[a-z0-9-]{3,80}$/) }) } },
     async (req, reply) => {
       const stored = await findBySlug(req.params.slug);
-      // A structured card holds coverage Facts: it stays behind COVERAGE_PUBLIC as the pages do.
-      const visible = stored && (!isFactCard(stored.card) || (await canSeeCoverage(req)));
+      // A structured card holds coverage Facts, a group table also declared assets: it stays behind COVERAGE_PUBLIC as the
+      // pages do, and out of every cache until then.
+      const visible = stored && (!isFactCard(stored.card) || (await canSeeAffidavits(req, reply)));
       const card = !visible ? null : (await isStale(stored)) ? await rebuildCard(req, stored) : stored.card;
       return card ?? reply.code(404).send({ error: "Not found" });
     });

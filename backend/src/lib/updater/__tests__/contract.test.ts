@@ -85,6 +85,9 @@ describe("checkAdapter", () => {
     expect(() => checkAdapter({ ...base, schema: proposalSchema("person", "update", z.object({ a: z.record(z.string()) }).strict()) })).toThrow(/loose at after\.a/);
     const arr = proposalSchema("person", "update", z.object({ notes: z.array(z.string()) }).strict());
     expect(() => checkAdapter({ ...base, schema: arr, freeTextFields: ["notes"] })).toThrow(/must be a string/);
+    const list = (value: z.ZodTypeAny) => ({ ...base, schema: proposalSchema("person", "update", z.object({ notes: z.array(z.object({ text: value }).strict()) }).strict()), freeTextFields: ["notes"] });
+    expect(() => checkAdapter(list(z.string().optional()))).not.toThrow(); // rows of strings (Story 10.10)
+    expect(() => checkAdapter(list(z.number()))).toThrow(/must be a string/);
   });
 
   it("no adapter reaches the network except through httpGet", async () => {

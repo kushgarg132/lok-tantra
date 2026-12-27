@@ -73,7 +73,7 @@ describe("GET /api/graph/person/:id", () => {
     const res = await get("/api/graph/person/p1?date=2020-01-01");
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: person });
-    expect(getPersonProfile).toHaveBeenCalledWith("p1", "2020-01-01");
+    expect(getPersonProfile).toHaveBeenCalledWith("p1", "2020-01-01", false); // affidavit-gate.test.ts has the callers
   });
   it("404s an unknown id", async () => {
     getPersonProfile.mockResolvedValue(null);

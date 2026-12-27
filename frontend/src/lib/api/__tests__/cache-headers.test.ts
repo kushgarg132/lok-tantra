@@ -50,6 +50,11 @@ describe("Fact page Cache-Control", () => {
     for (const path of PEOPLE_AND_PLACES) expect(cacheControl(all, path), path).toBe("private, no-store");
   });
 
+  it("Story 10.10: answers with affidavit data for admins get no shared-cache header here; the backend sends no-store", async () => {
+    const all = await rules("false");
+    for (const path of ["/api/graph/person/p1", "/api/representatives/p1", "/api/ask", "/api/answers/fact-x", "/api/views/person/p1", "/api/groups/council/IN-BR.csv"]) expect(cacheControl(all, path), path).toBeUndefined();
+  });
+
   it("other pages are untouched", async () => {
     const all = await rules("true");
     for (const path of ["/", "/pa", "/terms", "/takedown", "/places"]) expect(cacheControl(all, path), path).toBeUndefined();

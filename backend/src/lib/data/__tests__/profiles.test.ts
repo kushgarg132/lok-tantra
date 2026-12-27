@@ -12,7 +12,7 @@ import type { OfficeProfile } from "@/types/power-explorer";
 const d = (s: string) => new Date(s);
 const ASSETS = { total: 12345678, affidavitYear: 2014, sourceUrl: "https://example.org/a", fetchedAt: "2026-12-01" };
 const CASES = { count: 0, cases: [], affidavitYear: 2014, sourceUrl: "https://example.org/a", fetchedAt: "2026-12-01" };
-const affidavit = { id: "a1", totalAssets: BigInt(12345678), caseCount: 0, filingUrl: "https://example.org/a", lastCheckedAt: d("2026-12-01"), updatedAt: d("2026-12-02"), cases: [] };
+const affidavit = { id: "a1", totalAssets: BigInt(12345678), caseCount: 0, filingUrl: "https://example.org/a", lastCheckedAt: d("2026-12-01"), updatedAt: d("2026-12-02"), cases: [], source: { publisher: "Election Commission of India" } };
 const heads = { text: "Heads the Council", articles: ["74"], basis: "constitution", source: null };
 const review = { text: "Judicial review", articles: ["13", "32"], basis: "constitution", source: null };
 const inst = { name: "Union Executive", establishedOn: d("1950-01-26"), abolishedOn: null };
@@ -116,7 +116,7 @@ describe("getPersonProfile", () => {
   it("maps tenures earliest first, elections, accountability and current office", async () => {
     prisma.person.findUnique.mockResolvedValue(personRow());
     prisma.position.findFirst.mockResolvedValue(position([holderTenure("p1", "A", "2014-05-26", null)]));
-    const p = await getPersonProfile("p1", "2020-01-01");
+    const p = await getPersonProfile("p1", "2020-01-01", true);
     const select = prisma.person.findUnique.mock.calls[0][0].select;
     expect(select.tenures.orderBy).toEqual({ startDate: "asc" });
     expect(select.candidacies).toMatchObject({ where: { status: "contested" }, orderBy: { election: { year: "desc" } } });
@@ -126,7 +126,7 @@ describe("getPersonProfile", () => {
       { positionId: "pos-pm", positionTitle: "Prime Minister", institutionName: "Union Executive", startDate: "2014-05-26", endDate: null, startDateApproximate: false, mechanism: "appointed" },
     ]);
     expect(p?.accountability).toEqual({
-      assets: ASSETS, criminalCases: CASES, source: "ADR/MyNeta",
+      assets: ASSETS, criminalCases: CASES, source: "Election Commission of India",
       electionsSource: "Election Commission of India", electionsUpdatedAt: "2026-11-05",
       elections: [{ constituency: "Varanasi", year: 2014, result: "won" }, { constituency: "Vadodara", year: 2009, result: "lost" }],
     });

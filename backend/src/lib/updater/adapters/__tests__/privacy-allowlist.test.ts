@@ -19,6 +19,7 @@ import * as so from "../state-offices";
 import * as sr from "../state-rosters";
 import * as ub from "../union-bodies";
 import * as jd from "../judges";
+import { affidavits } from "../affidavits";
 import { eciResults } from "../eci-results";
 import type { Proposal, RawDoc } from "../../types";
 
@@ -150,6 +151,13 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       body: eciResults.importBody!(readFileSync(join(__dirname, "../__fixtures__/eci-results/seat.html"), "utf8")) as string }],
     seed: { election: [{ id: "e1", type: "assembly", year: 2026, kind: "bye", status: "declared", code: "AC-IN-PY-9" }],
       position: [{ id: "pos-9", seatNo: 1, code: "AC-IN-PY-9", jurisdictionId: "j9", jurisdiction: { code: "AC-IN-PY-9", name: "Examplepur", parent: { name: "Puducherry", stateUT: { code: "PY" } } } }] },
+  },
+  // Story 10.10: case text with a phone, a PAN, an address and relatives' names; importBody() masks them (affidavits.test.ts).
+  affidavits: {
+    docs: [{ key: "IN-BR:assembly:2025:general", url: "https://affidavit.eci.gov.in/", contentType: "application/json",
+      body: affidavits.importBody!(readFileSync(join(__dirname, "../__fixtures__/affidavits/pii.json"), "utf8")) as string }],
+    seed: { election: [{ id: "e1", type: "assembly", year: 2025, kind: "general", code: "IN-BR" }],
+      candidateRecord: [{ id: "c1", personId: "p1", electionId: "e1", status: "contested", partyName: null, code: "AC-IN-BR-1", jurisdiction: { code: "AC-IN-BR-1", name: "Alphapur" }, person: { name: "Asha Verma", aliases: [] } }] },
   },
   // Story 9.5: names and portfolios only; the pages put phones, addresses and emails next to them (not selected).
   ...Object.fromEntries(sr.STATE_CONFIGS.map((raw) => {

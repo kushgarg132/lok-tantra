@@ -393,6 +393,29 @@ Reads `results.eci.gov.in` every 15 minutes **while an Election is `counting`** 
 
 **Checked against real pages** on 2026-12-27: the Assembly and Lok Sabha bye-elections of October 2026. **Not seen yet**: a general election's site, a seat still counting ("leading", "trailing"), an uncontested seat. Watch the first run on such a day. An unknown status is logged as `no known status on a result page` and the seat counts as not declared.
 
+### `affidavits`: declared assets, liabilities, education and cases (Story 10.10) {#affidavits}
+
+Manual import only. On 2026-12-27 a candidate page of `affidavit.eci.gov.in` showed no declared figure as text: the affidavit is a file to download. So a person reads the affidavit and types the fields; nothing is fetched and no file is OCR'd. MyNeta stays the separate, locked [`myneta`](#myneta) adapter, and its addresses are refused here.
+
+1. The Election and its candidates must be on record first ([`eci-results`](#eci-results)). An affidavit is stored on its `CandidateRecord`.
+2. Put **one Election in one file**. Each file draws its own spot-check, and a second, shorter file under the same key is held for its row count. A correction for a few candidates goes under a key with a suffix (`IN-BR:assembly:2025:general:fix-1`).
+3. Upload it at `/admin/imports` with the Election as key and `https://affidavit.eci.gov.in/` as document URL:
+
+```json
+{ "affidavits": [ {
+  "seat": "AC-IN-BR-1", "name": "A. B. Example", "party": "Example Party",
+  "filingUrl": "https://affidavit.eci.gov.in/...",
+  "totalAssets": 12345678, "totalLiabilities": 250000, "education": "Graduate", "caseCount": 1,
+  "cases": [ { "text": "FIR 12/2020: rioting", "sections": "IPC 147, 149", "status": "Pending" } ]
+} ] }
+```
+
+- Amounts are whole rupees. `party`, `totalLiabilities`, `education`, `sections` and `status` may be left out. Any other key is refused, so ADR's "serious" tag cannot be stored. `filingUrl` and the document URL must be on a `.gov.in` or `.nic.in` site.
+- **Matching:** seat and name (the Person's, an alias, or the name on the results page). Namesakes in one seat need `party`. A row without exactly one candidate who contested refuses the whole file; the reason gives the row number and the seat, never the name.
+- **Privacy:** `cases` and `education` go through `redactPII()` before the file is written to disk and again in the run. It masks phone, PAN, Aadhaar, email, address, and a name given as a relative ("S/o", "wife of", "पुत्र"). **It cannot see any other name**, such as a co-accused or a complainant: do not type them, and look for them in review. A police station with "Nagar" or "Road" in its name can be masked by mistake.
+- **Review:** every first import waits. The spot-check is **30** random affidavits (other types: 10); the rest is approved together (§4a). Later, a changed amount or case follows the per-field policy.
+- **Pause:** an upload is refused while the Review Queue has `REVIEW_QUEUE_PAUSE_AT` (default 50) open items or more. Two uploads sent before the first is processed can both pass.
+
 ### `lgd`: Districts (Story 11.1) {#lgd}
 
 Import-only: every download of the Local Government Directory asks for a captcha, so a person saves the file.
@@ -493,7 +516,7 @@ it learns them.
 - **Runs held for their row count** (`UpdateRun.shrunk`, Story 8.8) may have no changes at all and always need the run-level decision. "Accept run" accepts the lower count (`SourceSnapshot.itemCount`), so the next run re-parses the document and passes; a count saved by a newer run is left alone. Reject all keeps the old count: the next run holds again until the source recovers.
 - **Bulk approval** (Story 8.10, `spot-check.ts` and `bulk.ts`): a group is one run's guard-held proposals of one entity type, one op and one adapter label (`Proposal.group`, e.g. a State or an election).
 - **Same person twice** (Story 10.6, `similar.ts` and `merge.ts`): names are compared in Postgres (`pg_trgm` over `name_key(name)` of `Person` and `PersonAlias`). The section "Same person twice" lists records with one name, compares two side by side, merges them and undoes a merge. Only an admin merges, never a run. A merge moves every row that names the dropped person (`PERSON_REFS`; a new table with a person column must be added there, a test checks it), and `MergeLog` keeps what the undo needs. The duplicate rate is in `GET /api/admin/coverage`.
-  1. Start the spot-check: 10 random proposals, or all when there are fewer. A group is drawn once.
+  1. Start the spot-check: 10 random proposals (30 for affidavits, Story 10.10), or all when there are fewer. A group is drawn once.
   2. Approve each one. A rejection, an edit, a match to another person or an undo fails the check: the rest then appears in the review list one by one, and Reject all still covers it.
   3. Approve the rest. It goes through the applier, 200 per transaction. One that fails to apply moves to the list as `apply_failed`, with its reason in the note. After an interruption, approve again to take up what is left.
   4. The Applied tab lists the batch with Undo batch. It undoes each bulk-approved change (not the spot-checked ones) with the rules of a single undo, and lists what it could not undo. It answers 409 while a run or another undo of the same source is in progress. Undo tenures before the people they belong to.
@@ -570,6 +593,6 @@ Limits and setup:
    Network access is only through `httpGet` (`fetch.ts`): at most 1 request/s per host (a `Crawl-delay` raises it, cap 30 s), `robots.txt` read once per origin and cached 24 h (first 512 KB; our `LokTantraUpdater` group, else `*`, same-agent groups merged), redirects followed by hand (at most 5) with each hop checked against its own robots.txt and host gap, `User-Agent` = project name and URL only. No conditional GET or in-fetch retries: the content hash and the queue retries cover them.
 2. Add rules for any new entity type in `backend/src/lib/updater/rules/` and an applier in `apply/`.
 3. Add it to `ADAPTERS`. The worker registers its schedule at the next start and removes schedules of adapters taken out.
-4. Add the adapter to `FIXTURES` in `adapters/__tests__/privacy-allowlist.test.ts` (the test fails until it has fixtures): `parse()` output must carry no phone, email, address, Aadhaar or PAN outside `freeTextFields`.
+4. Add the adapter to `FIXTURES` in `adapters/__tests__/privacy-allowlist.test.ts` (the test fails until it has fixtures): `parse()` output must carry no phone, email, address, Aadhaar or PAN outside `freeTextFields` (a string, or a list of rows of strings).
 5. Optional (Story 8.8): `importTypes` to allow manual imports (pdf and xlsx arrive as `doc.bytes`, text types as `doc.body`), `importKey` when `parse()` depends on the document key, `expansion: true` for a new State or District config that should pause while the Review Queue is full.
 6. Test `parse` with saved source responses in `adapters/__fixtures__/` (no live network in tests).

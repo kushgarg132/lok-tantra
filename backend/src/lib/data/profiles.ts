@@ -11,7 +11,7 @@ const PERSON_SOURCE = "LokTantra records";
 // An Office cites the Constitution when its basis or any of its powers names an Article; otherwise its powers name their own sources.
 const officeSource = (basisText: string | null, powers: PowerStatement[]) =>
   articlesOf(basisText).length > 0 || powers.some((p) => p.articles.length > 0) ? "Constitution of India; LokTantra records" : PERSON_SOURCE;
-const ACCOUNTABILITY_SOURCE = "ADR/MyNeta";
+const ACCOUNTABILITY_SOURCE = "election affidavits"; // the publisher once there is one: the Election Commission or ADR (Story 10.10)
 const ELECTIONS_SOURCE = "Election Commission of India";
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
@@ -96,8 +96,11 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
   };
 }
 
-/** A Person with every Tenure (earliest first), accountability data and every Office held on `date`. */
-export async function getPersonProfile(id: string, date: string): Promise<PersonProfile | null> {
+/**
+ * A Person with every Tenure (earliest first), accountability data and every Office held on `date`. Declared assets and cases
+ * only `withAffidavits`: the route asks canSeeAffidavits() (Story 10.10).
+ */
+export async function getPersonProfile(id: string, date: string, withAffidavits = false): Promise<PersonProfile | null> {
   const found = await prisma.person.findUnique({
     where: { id },
     select: {
@@ -135,6 +138,8 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
   // No result yet: neither won nor lost, so not listed.
   const candidacies = withSuppression(s, "CandidateRecord", visible.candidacies).filter((c) => c.result && !s.has("Jurisdiction", c.jurisdiction.id));
 
+  const { source, ...declared } = withAffidavits ? latestAffidavit(s, visible.candidacies) : { assets: null, criminalCases: null, source: null };
+
   const at = new Date(date);
   // Built per Office so holder and Institution window match the Office route; drop where they disagree.
   const offices = await Promise.all(
@@ -152,12 +157,12 @@ export async function getPersonProfile(id: string, date: string): Promise<Person
     })),
     currentOffices: offices.filter((o): o is OfficeProfile => typeof o === "object" && o?.holder?.personId === person.id),
     accountability: {
-      ...latestAffidavit(s, visible.candidacies),
+      ...declared,
       elections: candidacies.map((c) => ({ constituency: c.jurisdiction.name, year: c.election.year, result: c.result! })),
       electionsUpdatedAt: candidacies.length > 0
         ? ymd(new Date(Math.max(...candidacies.map((c) => c.updatedAt.getTime()))))
         : null,
-      source: ACCOUNTABILITY_SOURCE, electionsSource: ELECTIONS_SOURCE,
+      source: source ?? ACCOUNTABILITY_SOURCE, electionsSource: ELECTIONS_SOURCE,
     },
     source: PERSON_SOURCE,
   };

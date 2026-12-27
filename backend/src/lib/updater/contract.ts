@@ -55,13 +55,17 @@ function deepestPath(issue: z.ZodIssue): (string | number)[] {
   return best;
 }
 
+/** Every string in a free-text value: a string, or a list of rows such as the declared cases (Story 10.10). */
+export const redactDeep = (v: unknown): unknown =>
+  typeof v === "string" ? redactPII(v) : Array.isArray(v) ? v.map(redactDeep)
+    : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, redactDeep(x)])) : v;
+
 /** Masks PII in the adapter's declared free-text fields (top-level keys of `after`) and in AI input text (Story 5.7), in place. */
 export function redactFreeText(adapter: Pick<SourceAdapter, "freeTextFields">, proposals: Proposal[]): void {
   for (const p of proposals) for (const r of p.ai ?? []) r.text = redactPII(r.text); // sent to the AI gateway
   for (const f of adapter.freeTextFields ?? []) {
     for (const p of proposals) {
-      const v = p.after?.[f];
-      if (typeof v === "string") p.after[f] = redactPII(v);
+      if (p.after?.[f] != null) p.after[f] = redactDeep(p.after[f]);
     }
   }
 }
@@ -86,6 +90,10 @@ function looseAt(t: z.ZodTypeAny, path: string): string | null {
   return null; // scalars, literals, enums
 }
 
+const isText = (t: z.ZodTypeAny) => unwrap(t) instanceof z.ZodString;
+const isTextRows = (t: z.ZodTypeAny) =>
+  t instanceof z.ZodArray && t.element instanceof z.ZodObject && Object.values(t.element.shape as Record<string, z.ZodTypeAny>).every(isText);
+
 /** Proposal branches of the schema (a strict object or a union of them). */
 const branches = (t: z.ZodTypeAny): z.ZodTypeAny[] =>
   t instanceof z.ZodUnion || t instanceof z.ZodDiscriminatedUnion ? (t.options as z.ZodTypeAny[]).flatMap(branches) : [t];
@@ -109,7 +117,7 @@ export function checkAdapter(a: SourceAdapter): void {
   for (const f of a.freeTextFields ?? []) {
     const types = afters.map((o) => o.shape[f] as z.ZodTypeAny | undefined).filter((t): t is z.ZodTypeAny => !!t);
     if (!types.length) throw new Error(`${a.id}: freeTextFields "${f}" is not a key of the schema's after`);
-    // Only strings are redacted: a free-text field of another type would be neither redacted nor scanned.
-    if (!types.every((t) => unwrap(t) instanceof z.ZodString)) throw new Error(`${a.id}: freeTextFields "${f}" must be a string in every branch`);
+    // Only strings, and rows made of strings, are redacted: a free-text field of another type would be neither redacted nor scanned.
+    if (!types.every((t) => isText(t) || isTextRows(unwrap(t)))) throw new Error(`${a.id}: freeTextFields "${f}" must be a string, or a list of rows of strings, in every branch`);
   }
 }

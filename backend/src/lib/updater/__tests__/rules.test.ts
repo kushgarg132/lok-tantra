@@ -16,6 +16,8 @@ describe("affidavit rules (Stories 5.6, 10.4)", () => {
     expect(check({ cases: [{ text: " " }] })).toEqual(["cases_invalid"]);
     expect(check({ caseCount: 0 })).toEqual(["cases_invalid", "cases_mismatch"]);
     expect(check({ caseCount: 2 })).toEqual(["cases_mismatch"]);
+    expect(check({ totalLiabilities: -1, education: " " })).toEqual(["liabilities_invalid", "education_invalid"]);
+    expect(check({ totalLiabilities: null, education: null })).toEqual([]);
     expect(check({ filingUrl: "javascript:alert(1)" })).toEqual(["filing_url_invalid"]);
   });
 });

@@ -100,7 +100,7 @@ describe("GET /api/representatives/:id", () => {
     const res = await get("/api/representatives/p1");
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: { id: "p1", name: "A" } });
-    expect(m.profile).toHaveBeenCalledWith("p1");
+    expect(m.profile).toHaveBeenCalledWith("p1", false); // affidavit-gate.test.ts has the callers
   });
 
   it("404s an unknown id with the old message", async () => {

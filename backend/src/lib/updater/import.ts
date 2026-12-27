@@ -6,6 +6,7 @@ import { IMPORT_TYPES, type ImportMeta, type ImportType } from "@/types/import";
 import { ADAPTERS } from "./adapters";
 import { AdapterSchemaError, assertProposals, ImportInvalid } from "./contract";
 import { changedDocs } from "./fetch";
+import { openReviewCount, reviewQueuePauseAt } from "./review";
 import type { Proposal, RawDoc, SourceAdapter } from "./types";
 
 // Manual import (Story 8.8, D34): an admin uploads a file of a Source we cannot fetch. The API checks it here and queues
@@ -70,6 +71,10 @@ export async function checkUpload(u: Upload, adapters: readonly SourceAdapter[] 
   if (!u.key && adapter.importKey) throw new ImportInvalid(`key is required: ${adapter.importKey}`);
   const key = u.key || name;
   if (!KEY.test(key)) throw new ImportInvalid("key must be 1 to 200 letters, digits or _ . : / - (default: the file name without its extension)");
+  if (adapter.pauseImports) {
+    const open = await openReviewCount(), limit = reviewQueuePauseAt();
+    if (open >= limit) throw new ImportInvalid(`the Review Queue has ${open} open items (${adapter.id} waits at ${limit}): work through them first, then upload this file`);
+  }
   let doc = buildDoc(type, u.file, { key, url, contentType });
 
   let proposals: Proposal[];

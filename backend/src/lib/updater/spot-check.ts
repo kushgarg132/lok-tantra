@@ -10,6 +10,8 @@ import { ReviewConflict, ReviewNotFound } from "./review-errors";
 // (a possible duplicate, an unmatched person, an overlap) are never bulk-approved: each needs its own answer.
 
 export const SAMPLE_SIZE = 10;
+/** Entity types with a larger sample. Affidavits: 30 of an Election's first imports are read one by one (Story 10.10). */
+const SAMPLE_SIZES: Record<string, number> = { affidavit: 30 };
 export const OPEN = { status: "NEEDS_REVIEW", appliedAt: null } as const;
 /** Clean proposals held by the run guard: reviewed on their run's card (Story 5.3, Decision 2). */
 export const HELD_ROW = { ...OPEN, failedChecks: { isEmpty: true } } as const;
@@ -47,7 +49,7 @@ export async function spotChecks(batches: ReviewBatch[]): Promise<Checked[]> {
   });
 }
 
-/** Draws the group's sample, once: SAMPLE_SIZE random proposals, or all when there are fewer. */
+/** Draws the group's sample, once: SAMPLE_SIZE (or its SAMPLE_SIZES entry) random proposals, or all when there are fewer. */
 export async function drawSpotCheck(g: Group, reviewer: string) {
   const run = await prisma.updateRun.findUnique({ where: { id: g.runId }, select: { status: true } });
   if (!run) throw new ReviewNotFound(`run ${g.runId} not found`);
@@ -57,7 +59,7 @@ export async function drawSpotCheck(g: Group, reviewer: string) {
   const duplicates = new Set(await flagDuplicates(group));
   const ids = group.filter((id) => !duplicates.has(id));
   if (!ids.length) throw new ReviewNotFound("the group has no held change");
-  const sampleIds = randomSample(ids, SAMPLE_SIZE);
+  const sampleIds = randomSample(ids, SAMPLE_SIZES[g.entityType] ?? SAMPLE_SIZE);
   const { runId, entityType, op, reviewGroup } = g;
   try {
     const b = await prisma.reviewBatch.create({ data: { runId, entityType, op, reviewGroup, sampleIds, createdBy: reviewer }, select: { id: true } });

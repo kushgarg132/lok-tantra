@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { canSeeAffidavits } from "@/lib/auth/guard";
 import { findPartyId, getRepresentativeById, listRepresentatives } from "@/lib/data/representatives";
 import { DiscoveryService } from "@/lib/services/discovery.service";
 
@@ -102,7 +103,7 @@ export const representativesRoutes: FastifyPluginAsyncZod = async (app) => {
     schema: { params: z.object({ id: z.string().min(1).max(64) }) },
   }, async (req, reply) => {
     try {
-      const profile = await DiscoveryService.getRepresentativeProfile(req.params.id);
+      const profile = await DiscoveryService.getRepresentativeProfile(req.params.id, await canSeeAffidavits(req, reply));
       if (!profile) return reply.code(404).send({ error: "Representative not found" });
       return { data: profile };
     } catch (error) {

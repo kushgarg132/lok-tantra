@@ -18,7 +18,7 @@ export const AFFIDAVIT_ENTITIES = ["CandidateRecord", "Jurisdiction", "Affidavit
 export const candidacySelect = {
   id: true, jurisdictionId: true, election: { select: { year: true } },
   affidavit: { select: {
-    id: true, totalAssets: true, caseCount: true, filingUrl: true, lastCheckedAt: true, updatedAt: true,
+    id: true, totalAssets: true, caseCount: true, filingUrl: true, lastCheckedAt: true, updatedAt: true, source: { select: { publisher: true } },
     cases: { orderBy: { position: "asc" }, select: { id: true, text: true } },
   } },
 } satisfies Prisma.CandidateRecordSelect;
@@ -26,8 +26,8 @@ export const candidacySelect = {
 export const CONTESTED = { status: "contested" } as const satisfies Prisma.CandidateRecordWhereInput;
 type Candidacy = Prisma.CandidateRecordGetPayload<{ select: typeof candidacySelect }>;
 
-/** Declared assets and cases of the latest visible affidavit; null: not available. A count of 0 is data. */
-export function latestAffidavit(s: Suppressions, candidacies: Candidacy[]): { assets: DeclaredAssets | null; criminalCases: CriminalCases | null } {
+/** Declared assets and cases of the latest visible affidavit, with its publisher; null: not available. A count of 0 is data. */
+export function latestAffidavit(s: Suppressions, candidacies: Candidacy[]): { assets: DeclaredAssets | null; criminalCases: CriminalCases | null; source: string | null } {
   for (const c of withSuppression(s, "CandidateRecord", candidacies)) {
     const a = s.has("Jurisdiction", c.jurisdictionId) ? null : withSuppression(s, "Affidavit", c.affidavit);
     if (!a) continue;
@@ -36,9 +36,10 @@ export function latestAffidavit(s: Suppressions, candidacies: Candidacy[]): { as
       assets: a.totalAssets === null ? null : { total: Number(a.totalAssets), ...of },
       criminalCases: a.caseCount === null ? null
         : { count: a.caseCount, cases: withSuppression(s, "AffidavitCase", a.cases).map((x) => ({ summary: x.text })), ...of },
+      source: a.source?.publisher ?? null,
     };
   }
-  return { assets: null, criminalCases: null };
+  return { assets: null, criminalCases: null, source: null };
 }
 
 /** Select on CandidateRecord.affidavit for the Person page (Story 10.11). */

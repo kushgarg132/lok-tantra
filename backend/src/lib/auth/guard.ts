@@ -59,6 +59,15 @@ export async function canSeeCoverage(req: FastifyRequest): Promise<boolean> {
 }
 
 /**
+ * May this caller see affidavit data (declared assets and cases) in an answer that is public otherwise (Story 10.10). While
+ * COVERAGE_PUBLIC is off the answer depends on who asks, so no cache may keep it.
+ */
+export async function canSeeAffidavits(req: FastifyRequest, reply: FastifyReply): Promise<boolean> {
+  if (!coveragePublic()) reply.header("cache-control", "private, no-store");
+  return canSeeCoverage(req);
+}
+
+/**
  * onRequest hook of the coverage surfaces (Story 8.14): while COVERAGE_PUBLIC is off they answer 404 to everyone but an
  * ADMIN (404, not 403: the page does not exist for them yet), and nothing may index or cache the answer.
  */

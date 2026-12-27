@@ -95,7 +95,7 @@ export function pageOf(html: string): Seat | null {
   return s.data;
 }
 
-const label = (r: ElectionRef) => `${r.jurisdiction}:${r.type}:${r.year}:${r.kind}`;
+export const label = (r: ElectionRef) => `${r.jurisdiction}:${r.type}:${r.year}:${r.kind}`;
 /** The Election a document key starts with: `IN-BR:assembly:2025:general`, `IN:lok_sabha:2029:general`, or a bye-election on its seat. */
 export function refOf(key: string): ElectionRef | null {
   const m = /^([A-Z0-9-]+):(assembly|lok_sabha):(\d{4}):(general|bye)(?::|$)/.exec(key);
@@ -104,7 +104,7 @@ export function refOf(key: string): ElectionRef | null {
   const fits = kind === "bye" ? seat?.[1] === (type === "assembly" ? "AC" : "PC") : type === "lok_sabha" ? jurisdiction === "IN" : /^IN-[A-Z]{2}$/.test(jurisdiction);
   return fits ? { jurisdiction, type, year: Number(year), kind: kind as ElectionRef["kind"] } : null;
 }
-const seatIn = (r: ElectionRef, seat: string) =>
+export const seatIn = (r: ElectionRef, seat: string) =>
   r.kind === "bye" ? seat === r.jurisdiction : seat.startsWith(r.type === "assembly" ? `AC-${r.jurisdiction}-` : "PC-IN-");
 
 const seatsOf = (doc: RawDoc) => bodySchema.parse(JSON.parse(doc.body)).seats;
@@ -158,7 +158,7 @@ type Db = Awaited<ReturnType<typeof stored>>;
 const TERM_SYSTEM = "eci-term";
 const termOf = (ref: ElectionRef, seat: string) => `${seat}:${ref.year}:${ref.kind}`;
 /** One id system per seat and Election: two rows of one result are two people, and the same person stands again in later ones. */
-const systemOf = (ref: ElectionRef, seat: string) => `eci:${termOf(ref, seat)}`;
+export const systemOf = (ref: ElectionRef, seat: string) => `eci:${termOf(ref, seat)}`;
 
 /**
  * The seat's rows with their ids and the stored person, if known: the one this row was matched to before, or the sitting

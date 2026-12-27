@@ -328,6 +328,12 @@ export async function rejectRun(runId: string, reviewer: string, note?: string) 
   return { rejected: n.count };
 }
 
+/** Open review items at which expansion adapters and `pauseImports` pause (CV-NFR-14): REVIEW_QUEUE_PAUSE_AT, else 50. */
+export function reviewQueuePauseAt(): number {
+  const v = process.env.REVIEW_QUEUE_PAUSE_AT?.trim() ?? "";
+  return /^\d+$/.test(v) && Number(v) >= 1 ? Number(v) : 50;
+}
+
 /** Items waiting in the Review Queue, for the expansion pause (CV-NFR-14, Story 8.8). */
 // Error reports are left out: a burst of public reports must not pause the feeds (Story 13.4).
 // Rows waiting for a person or a Tenure to be approved are not human work: they clear on the next run (Story 9.5 review).

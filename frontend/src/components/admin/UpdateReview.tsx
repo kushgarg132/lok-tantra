@@ -22,7 +22,7 @@ const CHECK_LABELS: Record<string, string> = {
   later_holder: "A later holder of this Office is known (add the end date, or reject)",
   person_pending: "Person not yet approved", tenure_pending: "Minister not yet matched to an approved person", start_before_tenure: "Portfolio starts before the minister's term", exists: "Person already exists", possible_duplicate: "Same name as an existing person",
   unmatched: "No matching person", no_hint: "No source id for person", name_empty: "Empty name", dob_invalid: "Invalid date of birth",
-  assets_invalid: "Assets data invalid", cases_invalid: "Criminal cases data invalid", cases_mismatch: "Case list does not match the declared count", filing_url_invalid: "Affidavit link invalid", after_invalid: "Unreadable source record",
+  assets_invalid: "Assets data invalid", cases_invalid: "Criminal cases data invalid", cases_mismatch: "Case list does not match the declared count", filing_url_invalid: "Affidavit link invalid", liabilities_invalid: "Liabilities data invalid", education_invalid: "Education text invalid", after_invalid: "Unreadable source record",
   op_not_allowed: "Operation not allowed", apply_failed: "Could not apply (reason in the note)",
   candidate_invalid: "Result does not fit the kind of row (NOTA, withdrawn, rejected)", votes_invalid: "Votes invalid", share_invalid: "Vote share is not 0 to 100",
   ai_review: "AI output: check it against the source",

@@ -271,7 +271,7 @@ const FACT_READERS: Record<string, Check> = {
     visible: [() => profiles.getOfficeProfile("v-pos", D), () => profiles.getOfficeProfile("v-inst", D)],
     hidden: [() => profiles.getOfficeProfile("h-pos", D), () => profiles.getOfficeProfile("h-inst", D)],
   },
-  "profiles.getPersonProfile": { visible: [() => profiles.getPersonProfile("v-person", D)], hidden: [() => profiles.getPersonProfile("h-person", D)] },
+  "profiles.getPersonProfile": { visible: [() => profiles.getPersonProfile("v-person", D, true)], hidden: [() => profiles.getPersonProfile("h-person", D, true)] },
   "provenance.tenureProvenance": { visible: [() => map(provenance.tenureProvenance(["v-ten", "h-ten"]))], absentKeys: ["h-ten"] },
   "representatives.getRepresentativeById": {
     visible: [() => representatives.getRepresentativeById("v-person")], hidden: [() => representatives.getRepresentativeById("h-person")],
@@ -385,8 +385,8 @@ describe("field suppression", () => {
 
   it("Stories 10.3, 10.4: a hidden candidacy, seat, affidavit or case is not on the profile", async () => {
     const latest = { assets: { total: 500, affidavitYear: 2019 }, criminalCases: { count: 2, cases: [{ summary: "Visible text" }], affidavitYear: 2019 } };
-    expect((await profiles.getPersonProfile("v-person", D))?.accountability).toMatchObject({ ...latest, elections: [2024, 2019].map((year) => ({ constituency: "Visible seat", year, result: "won" })) });
-    const rep = await DiscoveryService.getRepresentativeProfile("v-person");
+    expect((await profiles.getPersonProfile("v-person", D, true))?.accountability).toMatchObject({ ...latest, elections: [2024, 2019].map((year) => ({ constituency: "Visible seat", year, result: "won" })) });
+    const rep = await DiscoveryService.getRepresentativeProfile("v-person", true);
     expect(rep).toMatchObject(latest);
     expect(JSON.stringify(rep)).not.toMatch(/HIDDEN|candidacies/); // and it has no BigInt left
     expect(await affidavit.getDeclaredCases("v-person")).toMatchObject({ cases: { count: 2, year: 2019 } });
@@ -478,9 +478,9 @@ describe("services", () => {
     for (const r of [
       await DiscoveryService.findRepresentativesByState("S"),
       await DiscoveryService.findRepresentativesByConstituency("C"),
-      await DiscoveryService.getRepresentativeProfile("v-person"),
+      await DiscoveryService.getRepresentativeProfile("v-person", true),
     ]) expect(noLeak("discovery", r)).toContain("v-person");
-    expect(await DiscoveryService.getRepresentativeProfile("h-person")).toBeNull();
+    expect(await DiscoveryService.getRepresentativeProfile("h-person", true)).toBeNull();
   });
 
   it("GraphService drops hidden Offices, Institutions, Tenures and holders after the query, nulls hidden fields", async () => {

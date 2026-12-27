@@ -1,6 +1,7 @@
 import { checkAdapter } from "../contract";
 import type { SourceAdapter } from "../types";
 import { activity } from "./activity";
+import { affidavits } from "./affidavits";
 import { eciResults } from "./eci-results";
 import { districtConstituencies } from "./district-constituencies";
 import { councilMembers } from "./council-members";
@@ -30,6 +31,7 @@ export const ADAPTERS: readonly SourceAdapter[] = [wikidataOffices, sansadLs, sa
   unionBodies, // Story 9.7
   ...judges, // Story 9.9: one per court config
   eciResults, // Story 10.7
+  affidavits, // Story 10.10
   lgd, // Story 11.1
   districtConstituencies, // Story 11.2
   ...stateOffices, // Story 9.10: one per State or UT

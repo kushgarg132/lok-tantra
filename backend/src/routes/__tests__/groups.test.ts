@@ -105,7 +105,7 @@ describe("getGroup", () => {
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === "__tests__" ? [] : e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith(".ts") ? [join(d, e.name)] : []));
     const readers = walk(join(root, "src")).filter((f) => /caseCount|affidavitCase\b/.test(readFileSync(f, "utf8"))).map((f) => f.slice(root.length + 5));
     // The updater writes and checks them, and counts error reports about them; it serves no page.
-    expect(readers.sort()).toEqual(["lib/data/affidavit.ts", "lib/updater/adapters/myneta.ts", "lib/updater/apply/affidavit.ts", "lib/updater/report.ts", "lib/updater/rules/affidavit.ts", "lib/updater/rules/policy.ts", "lib/updater/run.ts"]);
+    expect(readers.sort()).toEqual(["lib/data/affidavit.ts", "lib/updater/adapters/affidavits.ts", "lib/updater/adapters/myneta.ts", "lib/updater/apply/affidavit.ts", "lib/updater/report.ts", "lib/updater/rules/affidavit.ts", "lib/updater/rules/policy.ts", "lib/updater/run.ts"]);
   });
 });
 

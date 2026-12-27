@@ -172,8 +172,8 @@ async function stored(s: Staged): Promise<Record<string, unknown> | null> {
 
 /** True when an update would write the values already stored (dropped before the guard). */
 function isNoOp(s: Staged, current: Record<string, unknown> | null): boolean {
-  // Activity's only input is the label the reviewer reads (load() cannot return it); a tenure's inputs name its person.
-  const inputs = s.p.entityType === "activity" ? ["label"] : [];
+  // The only input of these is the label the reviewer reads (load() cannot return it); a tenure's inputs name its person.
+  const inputs = s.p.entityType === "activity" || s.p.entityType === "affidavit" ? ["label"] : [];
   return !!current && Object.keys(s.p.after).filter((k) => !inputs.includes(k)).every((k) => stableJson(current[k] ?? null) === stableJson(s.p.after[k] ?? null));
 }
 

@@ -1,0 +1,12 @@
+{ "affidavits": [ {
+  "seat": "AC-IN-BR-1", "name": "ASHA VERMA", "party": "Example Party",
+  "filingUrl": "https://affidavit.eci.gov.in/show-profile/example",
+  "totalAssets": 12345678, "totalLiabilities": 250000,
+  "education": "Graduate, daughter of Ramlal Fictional, PAN ABCDE1234F",
+  "caseCount": 3,
+  "cases": [
+    { "text": "FIR 12/2020: rioting. Accused S/o Ramlal Fictional. Contact 98765 43210", "sections": "IPC 147, 149", "status": "Pending, charges framed" },
+    { "text": "Complaint 45/2021: cheating\nFlat 4, Example Colony, Patna 800001\nPAN ABCDE1234F", "sections": "IPC 420", "status": "Pending" },
+    { "text": "FIR 7/2022: obstruction, with his wife Sunita Fictional, R/o village Kalpanik. Bail granted", "sections": "BNS 221", "status": "पुत्र रामलाल काल्पनिक, विचाराधीन" }
+  ]
+} ] }

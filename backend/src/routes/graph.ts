@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { GraphService, MAX_TEMPORAL_DEPTH } from "@/lib/services/graph.service";
 import { isRealIsoDate, todayInIndia } from "@/lib/services/temporal-graph";
+import { canSeeAffidavits } from "@/lib/auth/guard";
 import { getOfficeProfile, getPersonProfile } from "@/lib/data/profiles";
 
 const isoDate = z.string().refine(isRealIsoDate, "date must be a real YYYY-MM-DD date");
@@ -65,7 +66,7 @@ export const graphRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.get("/graph/person/:id", { schema: profile }, async (req, reply) => {
-    const data = await getPersonProfile(req.params.id, req.query.date ?? todayInIndia());
+    const data = await getPersonProfile(req.params.id, req.query.date ?? todayInIndia(), await canSeeAffidavits(req, reply));
     if (!data) return reply.code(404).send({ error: "Not found" });
     return { data };
   });

@@ -17,7 +17,8 @@ vi.mock("@/lib/db", () => ({ prisma: { alertEvent: { create: alertCreate, findFi
 vi.mock("@/lib/observability/instrumentation", () => ({ withJobInstrumentation: instrument }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
-import { deadLettered, processSourceSync, registerSourceSchedules, retryDelay, reviewQueuePauseAt } from "@/worker/source-sync";
+import { deadLettered, processSourceSync, registerSourceSchedules, retryDelay } from "@/worker/source-sync";
+import { reviewQueuePauseAt } from "@/lib/updater/review";
 import { ZeroItemsError } from "@/lib/updater/run";
 import { AdapterSchemaError } from "@/lib/updater/contract";
 import { RobotsDisallowedError } from "@/lib/updater/fetch";

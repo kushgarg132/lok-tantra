@@ -80,8 +80,10 @@ export interface SourceAdapter {
   manualOnly?: boolean;
   /** Strict Zod schema of what parse() returns; the runner rejects any proposal outside it (Story 8.7, D17). */
   schema: z.ZodTypeAny;
-  /** Top-level `after` keys holding free text: not scanned by the privacy test, always passed through redactPII() (Story 8.7). */
+  /** Top-level `after` keys holding free text (a string, or a list of rows of strings): always passed through redactPII() (Story 8.7). */
   freeTextFields?: readonly string[];
+  /** A manual import is refused while the Review Queue is full (CV-NFR-14, Story 10.10): each file brings many first imports to review. */
+  pauseImports?: boolean;
   /** Zero parsed items is a failure when the previous run had items (checked by Story 5.2). */
   expectsItems: boolean;
   /** Bulk use needs the publisher's permission (CV-NFR-13): no run, scheduled or imported, until the Source row says "granted" (Story 5.6). */
