@@ -13,6 +13,7 @@ const SLUGS = [
   "vice-president",
   // Story 9.1: the Institutions prisma/seed-offices.ts creates from office-catalogue.json.
   ...officeCatalogue.institutions.map((i) => i.slug),
+  "state-legislative-council", // Story 10.12: prisma/seed-council-seats.ts
 ];
 // Copy of partsData numbers in prisma/seed-constitution.ts (declared inside main(), not importable).
 const PARTS = [1, 2, 3, 4, 4.1, 5, 6, 8, 9, 9.1, 10, 11, 12, 13, 14, 14.1, 15, 16, 17, 18, 19, 20, 21, 22];

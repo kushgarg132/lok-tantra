@@ -18,6 +18,22 @@ beforeEach(() => {
 
 const data = () => calls.filter((c) => !c.url.endsWith("/robots.txt"));
 
+describe("httpGet cookies (Story 10.12)", () => {
+  it("keeps a session for the host it was opened on, and sends it nowhere else", async () => {
+    const sent: [string, string | undefined][] = [];
+    vi.stubGlobal("fetch", async (url: string, init: { headers: Record<string, string> }) => {
+      if (url.endsWith("/robots.txt")) return new Response("", { status: 404 });
+      sent.push([url, init.headers.Cookie]);
+      if (url === "https://a.test/1") return new Response("", { status: 200, headers: [["set-cookie", "sid=x; path=/; HttpOnly"], ["set-cookie", "lang=en"]] });
+      if (url === "https://a.test/2") return new Response(null, { status: 302, headers: { location: "https://b.test/x" } });
+      return new Response("", { status: 200 });
+    });
+    const jar = new Map<string, string>();
+    await httpGet("https://a.test/1", "*/*", false, jar); await httpGet("https://a.test/2", "*/*", false, jar); await httpGet("https://a.test/3");
+    expect(sent).toEqual([["https://a.test/1", undefined], ["https://a.test/2", "sid=x; lang=en"], ["https://b.test/x", undefined], ["https://a.test/3", undefined]]);
+  });
+});
+
 describe("httpGet politeness", () => {
   it("spaces requests to one host by 1 s, robots.txt included, and fetches robots once", async () => {
     await httpGet("https://a.test/1"); await httpGet("https://a.test/2"); await httpGet("https://a.test/3");

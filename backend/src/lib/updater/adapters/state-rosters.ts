@@ -46,7 +46,7 @@ import IN_WB from "./state-rosters/IN-WB.json";
 export const systemOf = (state: string) => `state-roster-${state.toLowerCase()}`;
 
 /** A real calendar day, not in the future (an impossible or future date would leave every row held: review 2026-12-19). */
-const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+export const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((v) => !Number.isNaN(Date.parse(v)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, "is not a calendar date")
   .refine((v) => v <= new Date().toISOString().slice(0, 10), "is in the future");
 export const configSchema = z.object({

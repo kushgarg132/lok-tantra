@@ -14,6 +14,7 @@ import { actPageOf, listingOf } from "../india-code";
 import { sciJudgments, stripCounsel } from "../sci-judgments";
 import * as prs from "../prs-bills";
 import * as um from "../union-ministers";
+import * as cm from "../council-members";
 import * as sr from "../state-rosters";
 import * as ub from "../union-bodies";
 import * as jd from "../judges";
@@ -131,6 +132,11 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       seed: { position: [{ id: "pos-cj", catalogueKey: `hc.${c.court}.chief-justice` }, { id: "pos-j", catalogueKey: `hc.${c.court}.judges` }] },
     }];
   })),
+  // Story 10.12: name, party and electorate; the page's birth dates, addresses, phones and emails are not selected.
+  ...Object.fromEntries(cm.COUNCILS.map((c) => [`council-members-${c.state.toLowerCase()}`, {
+    docs: [{ key: "members", url: c.url, contentType: "application/json", body: JSON.stringify({ ...cm.parseNeva({ ...c, seats: 5 }, readFileSync(join(__dirname, "../__fixtures__/neva/council.html"), "utf8")) }) }],
+    seed: { position: Array.from({ length: c.seats }, (_, i) => ({ id: `seat-${i}`, seatNo: i + 1, slug: "state-legislative-council", code: c.state })) },
+  }])),
   // Story 9.5: names and portfolios only; the pages put phones, addresses and emails next to them (not selected).
   ...Object.fromEntries(sr.STATE_CONFIGS.map((raw) => {
     const c = sr.configSchema.parse(raw);

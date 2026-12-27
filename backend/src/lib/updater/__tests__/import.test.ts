@@ -12,6 +12,7 @@ import { hashDoc } from "../fetch";
 import { proposalSchema } from "../contract";
 import { testAdapter } from "./test-adapter";
 import type { Proposal, SourceAdapter } from "../types";
+import { COUNCILS } from "../adapters/council-members";
 import { STATE_CONFIGS } from "../adapters/state-rosters";
 import { COURT_CONFIGS } from "../adapters/judges";
 
@@ -134,6 +135,7 @@ describe("importAdapters", () => {
       ...COURT_CONFIGS.map((c) => ({ id: `judges-${c.court}`, importTypes: "manual" in c ? ["json"] : ["html"], needsKey: false, keyHint: null })),
       { id: "lgd", importTypes: ["csv"], needsKey: false, keyHint: null },
       { id: "district-constituencies", importTypes: ["csv"], needsKey: false, keyHint: null },
+      ...COUNCILS.map((c) => ({ id: `council-members-${c.state.toLowerCase()}`, importTypes: ["json"], needsKey: false, keyHint: null })),
     ]);
   });
 });

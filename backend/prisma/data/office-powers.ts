@@ -217,6 +217,10 @@ export const OFFICE_POWERS: Record<string, PowerStatement[]> = {
     art("In a State, makes laws on the subjects in the State List and the Concurrent List", "246"),
     art("In a State, holds the Council of Ministers collectively responsible to it", "164"),
   ],
+  "state-legislative-council": [ // Story 10.12; Articles 171 and 197 are not in ARTICLES_DATA
+    art("Takes part with the Legislative Assembly in making the State's laws on the subjects in the State List and the Concurrent List", "246"),
+    statute("Has members elected by local bodies, graduates, teachers and the Legislative Assembly, and members the Governor nominates", "Representation of the People Act, 1950, Third Schedule"),
+  ],
   "state-government": [
     statute("Conducts the business of the State Government under the Rules of Business the Governor makes", "Rules of Business of each State, made under Article 166(3)"),
   ],

@@ -3,6 +3,7 @@ import statesUts from "./states-uts.json";
 import lokSabhaPcs from "./lok-sabha-pcs.json";
 import rajyaSabhaSeats from "./rajya-sabha-seats.json";
 import assemblyConstituencies from "./assembly-constituencies.json";
+import councilSeats from "./council-seats.json";
 
 // Official-source files for Story 8.3. Parsed at import: a malformed file fails the seed and the tests.
 
@@ -42,6 +43,16 @@ export const rajyaSabhaFile = z.object({
   states: z.array(z.object({ stateIso: iso, seats: z.number().int().positive() }).strict()),
   nominated: z.number().int().positive(),
 }).strict().parse(rajyaSabhaSeats);
+
+/** Story 10.12: strength of each Legislative Council and who fills its seats (Art. 171(3)(a) to (e)). */
+export const councilFile = z.object({
+  sources: z.record(source),
+  states: z.array(z.object({
+    stateIso: iso, source: z.string(), seats: z.number().int().positive(),
+    /** Null where the official text could not be read. */
+    split: z.object({ localBodies: z.number().int(), graduates: z.number().int(), teachers: z.number().int(), assembly: z.number().int(), nominated: z.number().int() }).strict().nullable(),
+  }).strict()),
+}).strict().parse(councilSeats);
 
 /** Story 10.2, written by scripts/build-assembly-constituencies.py. `alias`: the common spelling where it differs from the order's. */
 export const assemblyFile = z.object({

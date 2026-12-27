@@ -1,0 +1,86 @@
+{
+ "sources": {
+  "rpa": {
+   "publisher": "Chief Electoral Officer, Telangana (text of the Act of Parliament)",
+   "title": "Representation of the People Act, 1950, section 10 and Third Schedule (Allocation of seats in the Legislative Councils)",
+   "url": "https://ceotelangana.nic.in/GE_2023/Representation%20of%20the%20people%20act,%201950.pdf",
+   "retrievedOn": "2026-12-27",
+   "licenceNote": "Text of an Act of Parliament, Government of India. Also compared with the copy of the Chief Electoral Officer, Delhi, which misprints Uttar Pradesh's total as 101; its columns add up to 100"
+  },
+  "apr2015": {
+   "publisher": "PRS Legislative Research (text of the Bill as introduced in the Lok Sabha)",
+   "title": "Andhra Pradesh Reorganisation (Amendment) Bill, 2015 (Bill 38 of 2015), amending sections 22 and 23 of the Andhra Pradesh Reorganisation Act, 2014",
+   "url": "https://prsindia.org/files/bills_acts/bills_parliament/2015/AP_reorganisation,_2015.pdf",
+   "retrievedOn": "2026-12-27",
+   "licenceNote": "Text of a Bill of Parliament, Government of India. Enacted in 2015; the text of the Act itself was not readable"
+  }
+ },
+ "states": [
+  {
+   "stateIso": "IN-AP",
+   "source": "apr2015",
+   "seats": 58,
+   "split": {
+    "localBodies": 20,
+    "graduates": 5,
+    "teachers": 5,
+    "assembly": 20,
+    "nominated": 8
+   }
+  },
+  {
+   "stateIso": "IN-BR",
+   "source": "rpa",
+   "seats": 75,
+   "split": {
+    "localBodies": 24,
+    "graduates": 6,
+    "teachers": 6,
+    "assembly": 27,
+    "nominated": 12
+   }
+  },
+  {
+   "stateIso": "IN-KA",
+   "source": "rpa",
+   "seats": 75,
+   "split": {
+    "localBodies": 25,
+    "graduates": 7,
+    "teachers": 7,
+    "assembly": 25,
+    "nominated": 11
+   }
+  },
+  {
+   "stateIso": "IN-MH",
+   "source": "rpa",
+   "seats": 78,
+   "split": {
+    "localBodies": 22,
+    "graduates": 7,
+    "teachers": 7,
+    "assembly": 30,
+    "nominated": 12
+   }
+  },
+  {
+   "stateIso": "IN-TS",
+   "source": "apr2015",
+   "seats": 40,
+   "split": null
+  },
+  {
+   "stateIso": "IN-UP",
+   "source": "rpa",
+   "seats": 100,
+   "split": {
+    "localBodies": 36,
+    "graduates": 8,
+    "teachers": 8,
+    "assembly": 38,
+    "nominated": 10
+   }
+  }
+ ]
+}

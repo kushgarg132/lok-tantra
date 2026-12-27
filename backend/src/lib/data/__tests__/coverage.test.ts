@@ -130,6 +130,16 @@ describe("getCoverage", () => {
     expect(r.states.map((x) => [x.state?.code, x.tier, x.positions, x.covered])).toEqual([["IN-BR", "B", 1, 0], ["IN-RJ", "B", 1, 1]]);
   });
 
+  it("Story 10.12 AC 2: MLC Coverage per State with a Council, counted by seat", async () => {
+    m.institution.mockResolvedValue({ id: "slc" });
+    const council = { id: "slc", establishedOn: null, abolishedOn: null };
+    const seat = (o = {}) => pos({ layer: "STATE", institution: council, jurisdiction: BR, ...o });
+    m.positions.mockResolvedValue([seat({ tenures: [ten()] }), seat({ tenures: [ten()] }), seat(), seat({ jurisdiction: RJ })]);
+    m.suppressions.mockResolvedValue([]);
+    const r = (await getCoverage({ institution: "state-legislative-council", seatsOnly: true }, NOW))!;
+    expect(r.states.map((x) => [x.state?.code, x.tier, x.positions, x.covered])).toEqual([["IN-BR", "A", 3, 2], ["IN-RJ", "A", 1, 0]]);
+  });
+
   it("narrows to one Institution and its seats; null when it is unknown", async () => {
     m.positions.mockResolvedValue([]); m.suppressions.mockResolvedValue([]);
     m.institution.mockResolvedValue({ id: "ls" });

@@ -65,9 +65,10 @@ function gate(host: string): Promise<void> {
 const MAX_REDIRECTS = 5;
 
 /** One gated request. `follow` only for robots.txt (RFC 9309 asks to follow); data requests redirect by hand through httpGet. */
-async function rawGet(url: string, accept: string, follow = false) {
+async function rawGet(url: string, accept: string, follow = false, cookies?: Map<string, string>) {
   await gate(new URL(url).host);
-  return fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: accept }, redirect: follow ? "follow" : "manual", signal: AbortSignal.timeout(30_000) });
+  const cookie = Array.from(cookies ?? [], ([k, v]) => `${k}=${v}`).join("; ");
+  return fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: accept, ...(cookie ? { Cookie: cookie } : {}) }, redirect: follow ? "follow" : "manual", signal: AbortSignal.timeout(30_000) });
 }
 
 /** Reads at most `max` bytes of the body, then stops the download. */
@@ -181,14 +182,17 @@ function retryAfter(h: string | null): number | undefined {
   return Number.isNaN(t) ? undefined : Math.max(0, Math.ceil((t - clock.now()) / 1000));
 }
 
-/** The only way adapters reach the network: robots.txt honoured (except ROBOTS_API_EXCEPTIONS) on every redirect hop, 1 request/s per host, identifying User-Agent, 30 s timeout, 20 MB cap, throws on non-2xx. */
-export async function httpGet(url: string, accept = "*/*", binary = false): Promise<RawDoc & { status: number }> {
+/** The only way adapters reach the network: robots.txt honoured (except ROBOTS_API_EXCEPTIONS) on every redirect hop, 1 request/s per host, identifying User-Agent, 30 s timeout, 20 MB cap, throws on non-2xx.
+ * `cookies`: a session kept between calls to one host (NeVA answers its language switch and member list only within one). It is sent to, and filled by, the host of `url` only. */
+export async function httpGet(url: string, accept = "*/*", binary = false, cookies?: Map<string, string>): Promise<RawDoc & { status: number }> {
   let target = url, res: Response;
   for (let hop = 0; ; hop++) { // each redirect hop is checked against its own robots.txt and gated on its own host
     const u = new URL(target);
     const robots = await robotsFor(u);
     if (!robotsException(u) && !robotsAllows(robots.rules, u.pathname + u.search)) throw new RobotsDisallowedError(target);
-    res = await rawGet(target, accept);
+    const jar = u.host === new URL(url).host ? cookies : undefined;
+    res = await rawGet(target, accept, false, jar);
+    if (jar) for (const c of res.headers.getSetCookie()) { const [pair] = c.split(";"), at = pair.indexOf("="); if (at > 0) jar.set(pair.slice(0, at).trim(), pair.slice(at + 1).trim()); }
     const loc = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
     if (!loc) break;
     if (hop >= MAX_REDIRECTS) throw new Error(`GET ${url}: more than ${MAX_REDIRECTS} redirects`);
