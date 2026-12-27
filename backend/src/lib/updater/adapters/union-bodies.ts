@@ -95,6 +95,13 @@ export async function storedMarks(b: Office, name: string, id: string, system: s
     ...Array.from(db.ended, ([p, e]) => `ended:${p}:${e}`)].sort();
 }
 
+/** The open term a page confirms by naming its holder, for checkedScope (Story 11.4). */
+export async function confirmedTenure(b: Office, name: string, id: string, system: string): Promise<{ id: string; matchKey: string } | null> {
+  const db = await stored(b, id, system), key = matchKey(name), personId = db.mapped.get(key);
+  const t = db.open.find((x) => (personId ? x.personId === personId : x.keys.includes(key)));
+  return t ? { id: t.id, matchKey: `${id}:tenure:${b.key}:${key}` } : null;
+}
+
 /** What to propose when `h` is named as the holder of `b`. Shared by every feed of single-holder Offices (state-offices, Story 9.10). */
 export async function holderProposals(b: Office, h: Holder, id: string, system: string): Promise<Proposal[]> {
   const db = await stored(b, id, system);

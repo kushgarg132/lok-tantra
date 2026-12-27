@@ -1,5 +1,5 @@
 // In-memory stand-in for the Prisma calls the updater makes, with transaction rollback.
-// Test-only: it supports equality, `in`, `not`, `endsWith`, `hasSome`, `lt`, `lte`, `gt`, `isEmpty`, JSON `equals` (whole value) and `path`/`equals`, `OR` and `NOT` (same-row only, no relations) filters and
+// Test-only: it supports equality, `in`, `not`, `endsWith`, `hasSome`, `lt`, `lte`, `gt`, `isEmpty`, JSON `equals` (whole value) and `path`/`equals`, `OR` and `NOT` (same-row, or a relation seeded inside the row) filters and
 // `select: { field: true }` and `groupBy({ by })`, nothing else (orderBy, take and skip are ignored).
 
 import { Prisma } from "@prisma/client";
@@ -35,6 +35,7 @@ const matches = (r: Row, where: Where = {}): boolean => Object.entries(where).ev
     if ("endsWith" in v) return typeof r[k] === "string" && (r[k] as string).endsWith((v as { endsWith: string }).endsWith); // Story 5.9
     if ("startsWith" in v) return typeof r[k] === "string" && (r[k] as string).startsWith((v as { startsWith: string }).startsWith); // Story 10.7
     if ("not" in v) return r[k] !== (v as { not: unknown }).not && !(r[k] == null && (v as { not: unknown }).not == null);
+    if (r[k] && typeof r[k] === "object" && !Array.isArray(r[k])) return matches(r[k] as Row, v as Where); // a relation seeded inside the row (Story 11.4)
     // compound unique key, e.g. { source_key: { source, key } }
     return matches(r, v as Where);
   }

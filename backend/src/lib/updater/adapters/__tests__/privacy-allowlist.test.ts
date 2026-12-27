@@ -15,6 +15,7 @@ import { sciJudgments, stripCounsel } from "../sci-judgments";
 import * as prs from "../prs-bills";
 import * as um from "../union-ministers";
 import * as cm from "../council-members";
+import * as dof from "../district-officers";
 import * as so from "../state-offices";
 import * as sr from "../state-rosters";
 import * as ub from "../union-bodies";
@@ -144,6 +145,12 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
   ...Object.fromEntries(cm.COUNCILS.map((c) => [`council-members-${c.state.toLowerCase()}`, {
     docs: [{ key: "members", url: c.url, contentType: "application/json", body: JSON.stringify({ ...cm.parseNeva({ ...c, seats: 5 }, readFileSync(join(__dirname, "../__fixtures__/neva/council.html"), "utf8")) }) }],
     seed: { position: Array.from({ length: c.seats }, (_, i) => ({ id: `seat-${i}`, seatNo: i + 1, slug: "state-legislative-council", code: c.state })) },
+  }])),
+  // Stories 11.4, 11.5: the officer's name only; phones, emails and photos sit next to it on the pages (not selected).
+  ...Object.fromEntries(dof.DISTRICT_CONFIGS.map((c) => [`district-officers-${c.state.toLowerCase()}`, {
+    docs: [{ key: "LGD-9001", url: "https://example.org/", contentType: "application/json", body: JSON.stringify(dof.parseOfficersJson(c,
+      JSON.stringify({ state: c.state, holders: [{ district: "LGD-9001", office: "collector", name: "Shri A. B. Example, IAS" }] }), [{ code: "LGD-9001", name: "Examplepur", names: new Set(["examplepur"]) }])) }],
+    seed: { position: [{ id: "pos-dm", catalogueKey: "district.LGD-9001.collector" }] },
   }])),
   // Story 10.7: a saved result page (fictional names); one candidate's name carries a relative's, which is cut off.
   "eci-results": {

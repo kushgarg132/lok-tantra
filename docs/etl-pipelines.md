@@ -448,6 +448,31 @@ PC-IN-RJ-1,<LGD District code>
 - The rows of a constituency replace what is stored for it; constituencies the file does not name stay as they are. Unknown or closed codes, and pairs across two States, are refused. Pairs are stored in `DistrictConstituency` with Source, date and URL.
 - `npm run report:districts -w backend` lists every current AC and PC without a current District and exits with 1 while there is one. Sikkim's Sangha seat (AC-IN-SK-32) has no area and is left out. Run it again after a District was closed.
 
+### `district-officers-<in-xx>`: Collector, head of police, Principal District Judge (Story 11.4) {#district-officers}
+
+One engine (`adapters/district-officers.ts`), one adapter per State, one entry per State in `adapters/district-officers/sites.json`: per District its names, its official site and its court's site. Matching, dates and closes are those of `union-bodies` (`holderProposals`), with one id system per Office of a District (`district-office-lgd-<code>-<office>`). Pilot States: Bihar, Karnataka, Tamil Nadu.
+
+- **Needs `lgd` first.** It never creates a District. While a State has none on record, its scheduled run is skipped (`due`): no run, no request, no alert.
+- **Finding the District.** The site's names are compared with the District's name and aliases in that State. No match, or two, and the District is left out and named in the `districts not read` log line. A page whose title names another State is refused (some Districts share a name).
+- **Collector** (District Magistrate, Collector, Deputy Commissioner): the officer's card on the District's home page.
+- **Head of police**: the card, or the "Who's Who" list while that list names the same Collector as the card. A list that names an earlier Collector is out of date and is not used. The head of a police district inside or beside the District (`SP, <place>`) is not taken.
+- **Principal District Judge**: the card on `<district>.dcourts.gov.in`. Judges in additional charge are not taken.
+- **Nothing found is not vacant.** Two names for one Office, a name not in English, or no name: the Office shows "not available". A missing card closes nothing.
+- **Dates.** Terms start on the first run that saw the name, approximate. `sourceUpdatedAt` is the "Last Updated" day of the home page or court page, written on every run that confirms the term. The date on the lists is not stored: lists that name today's Collector still print 2018.
+- **New people** wait in the Review Queue under the State's name, without a failed check, so the State's group can be approved after a spot-check. The next run opens their terms. A judge named on two courts' sites arrives as two people: merge them.
+- One District's site that is down leaves its officers as they are. The run fails only when no site of the State can be read.
+- Weekly, evenings, spread over the week. `expansion`: paused while 50 or more items wait in the Review Queue. Five Districts at a time, one request a second per host.
+
+**Import** (`/admin/imports`, type `json`; the document's URL is stored as the Source link):
+
+```json
+{ "state": "IN-BR", "holders": [
+  { "district": "LGD-<code>", "office": "collector", "name": "Shri A. Example, IAS", "since": "2026-08-01" },
+  { "district": "Examplepur", "office": "principal-judge", "name": "Smt. B. Example" } ] }
+```
+
+`office` is `collector`, `police-head` or `principal-judge`; `district` is the code or a name on record. Only the Offices named are touched. After approving the new people, upload the same file again so their terms apply.
+
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 
 | Queue | Jobs |

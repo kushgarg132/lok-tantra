@@ -2,6 +2,7 @@ import { checkAdapter } from "../contract";
 import type { SourceAdapter } from "../types";
 import { activity } from "./activity";
 import { affidavits } from "./affidavits";
+import { districtOfficers } from "./district-officers";
 import { eciResults } from "./eci-results";
 import { districtConstituencies } from "./district-constituencies";
 import { councilMembers } from "./council-members";
@@ -36,6 +37,7 @@ export const ADAPTERS: readonly SourceAdapter[] = [wikidataOffices, sansadLs, sa
   districtConstituencies, // Story 11.2
   ...stateOffices, // Story 9.10: one per State or UT
   ...councilMembers, // Story 10.12: one per State with a Legislative Council
+  ...districtOfficers, // Stories 11.4, 11.5: one per State or UT
 ];
 
 if (new Set(ADAPTERS.map((a) => a.id)).size !== ADAPTERS.length) throw new Error("duplicate SourceAdapter id in ADAPTERS");

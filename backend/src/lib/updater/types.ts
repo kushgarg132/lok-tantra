@@ -127,5 +127,5 @@ export interface SourceAdapter {
    * Story 8.4 (AC 7): the stored rows a fetched doc confirms, with the matchKey a proposal about each would carry.
    * After a run, rows of checked docs get lastCheckedAt = run start, unless a proposal about them is still open.
    */
-  checkedScope?(doc: RawDoc): Promise<{ entityType: "tenure" | "activity" | "affidavit" | "candidateRecord"; rows: { id: string; matchKey: string }[] }>; // activity: Person ids; affidavit: CandidateRecord ids
+  checkedScope?(doc: RawDoc): Promise<{ entityType: "tenure" | "activity" | "affidavit" | "candidateRecord"; rows: { id: string; matchKey: string; /** Tenures: the Source's own change date, YYYY-MM-DD (Story 11.4). */ sourceUpdatedAt?: string }[] }>; // activity: Person ids; affidavit: CandidateRecord ids
 }

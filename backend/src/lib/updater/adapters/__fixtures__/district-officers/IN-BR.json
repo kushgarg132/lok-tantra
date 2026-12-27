@@ -1,0 +1,13 @@
+{
+ "district": "Araria",
+ "read": "2026-12-27",
+ "officers": {
+  "collector": "Vinod Duhan",
+  "police-head": "Jitendra Kumar",
+  "principal-judge": "Gunjan Pandey"
+ },
+ "pages": {
+  "https://araria.nic.in/": "<title>:: Welcome to Araria District :: | An Official Website of District Adminstration Araria | India</title>\n<link rel=\"alternate\" hreflang=\"en\" href=\"https://araria.nic.in/\">\n<a href=\"https://araria.nic.in/about-district/whos-who/\">Who's Who</a>\n<div><span class=\"Pname\">District Magistrate</span><span class=\"Pdesg\">Shri Vinod Duhan (IAS)</span></div>\n<div><span class=\"Pname\">Superintendent of Police</span><span class=\"Pdesg\">Shri Jitendra Kumar (IPS)</span></div>\n<p>Last Updated: <strong>26.12.2026</strong></p>",
+  "https://araria.dcourts.gov.in/": "<title>District Court Araria | India</title>\n<div><span class=\"Pname\">Hon'ble The Chief Justice</span><span class=\"Pdesg\">Hon'ble The Chief Justice V. Kameswar Rao</span></div>\n<div><span class=\"Pname\">Administrative Judge</span><span class=\"Pdesg\">Hon'ble Mr. Justice Raj Kumar</span></div>\n<div><span class=\"Pname\">Principal District and Sessions Judge</span><span class=\"Pdesg\">Sri Gunjan Pandey</span></div>\n<p>Last Updated: <strong>23.12.2026</strong></p>"
+ }
+}

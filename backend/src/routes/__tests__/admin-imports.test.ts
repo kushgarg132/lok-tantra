@@ -15,6 +15,7 @@ vi.mock("@/lib/db", () => ({ prisma: {
 import { testApp, sessionCookie } from "./helpers";
 import { wikidataOffices } from "@/lib/updater/adapters/wikidata-offices";
 import { COUNCILS } from "@/lib/updater/adapters/council-members";
+import { DISTRICT_CONFIGS } from "@/lib/updater/adapters/district-officers";
 import { STATE_OFFICES } from "@/lib/updater/adapters/state-offices";
 import { STATE_CONFIGS } from "@/lib/updater/adapters/state-rosters";
 import { COURT_CONFIGS } from "@/lib/updater/adapters/judges";
@@ -166,6 +167,7 @@ describe("GET", () => {
       { id: "district-constituencies", importTypes: ["csv"], needsKey: false, keyHint: null },
       ...STATE_OFFICES.map((c) => ({ id: `state-offices-${c.state.toLowerCase()}`, importTypes: ["json"], needsKey: false, keyHint: null })),
       ...COUNCILS.map((c) => ({ id: `council-members-${c.state.toLowerCase()}`, importTypes: ["json"], needsKey: false, keyHint: null })),
+      ...DISTRICT_CONFIGS.map((c) => ({ id: `district-officers-${c.state.toLowerCase()}`, importTypes: ["json"], needsKey: false, keyHint: null })),
     ] });
   });
 });

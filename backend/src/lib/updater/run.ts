@@ -233,6 +233,8 @@ async function markChecked(adapter: SourceAdapter, runId: string, docs: RawDoc[]
       : entityType === "affidavit" ? await confirmAffidavits(confirmed, source.id, data)
       // Story 9.2: a row another Source wrote last (a hand-entered end) keeps its provenance; this Source does not confirm it.
       : await prisma.tenure.updateMany({ where: { id: { in: confirmed }, OR: [{ sourceId: null }, { sourceId: source.id }] }, data });
+    const ok = new Set(confirmed);
+    for (const r of rows) if (r.sourceUpdatedAt && ok.has(r.id)) await prisma.tenure.updateMany({ where: { id: r.id, sourceId: source.id }, data: { sourceUpdatedAt: new Date(r.sourceUpdatedAt) } }); // Story 11.4
     return count;
   } catch (e) {
     log.error("lastCheckedAt update failed", { source: adapter.id, runId, error: e instanceof Error ? e.message : String(e) });
@@ -401,7 +403,7 @@ export async function runAdapter(adapter: SourceAdapter, opts: { now?: Date; doc
 
     // A shrunken doc keeps its old snapshot: the next run checks it again (its open proposals are not repeated).
     await saveSnapshots(adapter.id, changed.filter((d) => !shrunk.some((x) => x.key === d.key)), now, items);
-    const checked = await markChecked(adapter, run.id, status === "held" ? docs.filter((d) => !changed.some((c) => c.key === d.key)) : docs, now);
+    const checked = await markChecked(adapter, run.id, guardReason ? docs.filter((d) => !changed.some((c) => c.key === d.key)) : docs, now);
     await prisma.updateRun.update({ where: { id: run.id }, data: { status, heldReason, finishedAt: new Date(), ...(shrunk.length ? { shrunk: shrunk as unknown as Prisma.InputJsonValue } : {}) } });
     const counts = {
       docs: docs.length, skipped: docs.length - changed.length, proposals: parsed.length, duplicates: parsed.length - fresh.length, unchanged,
