@@ -116,6 +116,16 @@ describe("summarize / readJudgmentFields", () => {
     expect(await summarize("act", "t")).toBeNull();
   });
 
+  it("rejects a summary cut off by the token limit, whatever the provider reports", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "A whole sentence." } }] }), { status: 200 }));
+    expect(await summarize("bill", "t")).toBeNull();
+    fetchMock.mockResolvedValueOnce(reply("The Boilers Bill, 2024 replaces an older 1923 law. It"));
+    expect(await summarize("bill", "t")).toBeNull();
+    fetchMock.mockResolvedValueOnce(reply('It adds "Khond Porja."'));
+    expect(await summarize("bill", "t")).toBe('It adds "Khond Porja."');
+    expect(JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string).max_tokens).toBeGreaterThanOrEqual(4_000); // the model's reasoning counts too
+  });
+
   it("reads bench size and date, each field checked on its own", async () => {
     fetchMock.mockResolvedValueOnce(reply('```json\n{"benchSize": 5, "dateDecided": "2024-02-15"}\n```'));
     expect(await readJudgmentFields("text")).toEqual({ benchSize: 5, dateDecided: "2024-02-15" });

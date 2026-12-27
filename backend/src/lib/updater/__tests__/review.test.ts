@@ -155,6 +155,18 @@ describe("pickCandidate", () => {
     expect(rows("person").find((p) => p.id === "p2")!.photoUrl).toBe("https://x/y.jpg");
   });
 
+  it("applies an unmatched MP activity row to the picked person and saves the id", async () => {
+    seed({ changeProposal: [proposal("c1", {
+      entityType: "activity", op: "update", matchKey: "prs-mptrack:101", failedChecks: ["unmatched"], candidates: [{ personId: "p2", name: "Ram Nath Kovind", score: 0.8 }],
+      person: { system: "prs-mptrack", value: "101", name: "Ramnath Kovind" },
+      after: { label: "Ramnath Kovind", legislature: "LS-18", session: "term", periodFrom: "2024-06-24", periodTo: "2026-12-03", note: null, attendancePct: 90, questions: 3, debates: 2, privateMemberBills: 0 },
+    })], activityRecord: [] });
+    await pickCandidate("c1", "p2", "admin-1");
+    expect(prop("c1")).toMatchObject({ status: "APPROVED", entityId: "p2" });
+    expect(rows("externalId")).toContainEqual(expect.objectContaining({ entityId: "p2", system: "prs-mptrack", value: "101" }));
+    expect(rows("activityRecord")).toContainEqual(expect.objectContaining({ personId: "p2", kind: "QUESTIONS", value: 3 }));
+  });
+
   it("refuses to give a person a second id of the same system", async () => {
     seed({ changeProposal: [dup()], externalId: [ext("person", "p2", "wikidata", "Q30")] });
     await expect(pickCandidate("c1", "p2", "admin-1")).rejects.toThrow(/already has wikidata id Q30/);

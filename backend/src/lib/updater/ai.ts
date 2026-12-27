@@ -9,6 +9,8 @@ const log = createLogger("UPDATER");
 const DEFAULT_CAP = 50;
 const REDIS_TIMEOUT_MS = 2_000;
 const MAX_SUMMARY = 2_000;
+/** Room for the model's hidden reasoning, which counts against max_tokens: at 400 most Bill summaries were cut mid-sentence. */
+const MAX_TOKENS = 4_000;
 /** Characters of source text the model is given (and that `aiInput` stores), per request kind. */
 export const AI_TEXT_LIMIT = { summary: 12_000, judgment: 8_000 } as const;
 /** Failed tries of one request (bad answers) before it is given up. */
@@ -75,7 +77,8 @@ export async function aiCompleteResult({ purpose, prompt, maxTokens }: { purpose
       log.error("AI call failed", { purpose, status: res.status });
       return { ok: false, reason: ROW_STATUSES.has(res.status) ? "invalid" : "unreachable" };
     }
-    const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+    const body = (await res.json()) as { choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] };
+    if (body.choices?.[0]?.finish_reason === "length") { log.error("AI answer cut off", { purpose }); return { ok: false, reason: "invalid" }; }
     const text = body.choices?.[0]?.message?.content;
     if (typeof text !== "string" || !text.trim()) { log.error("AI call returned no text", { purpose }); return { ok: false, reason: "invalid" }; }
     return { ok: true, value: text.trim() };
@@ -104,7 +107,9 @@ export async function summarizeResult(kind: SummaryKind, sourceText: string): Pr
     "If the text does not say something, leave it out. Reply with the summary only.",
     "", "TEXT:", sourceText.slice(0, AI_TEXT_LIMIT.summary),
   ].join("\n");
-  const r = await aiCompleteResult({ purpose: "summary", prompt, maxTokens: 400 });
+  const r = await aiCompleteResult({ purpose: "summary", prompt, maxTokens: MAX_TOKENS });
+  // Some providers report "stop" for a cut answer, so the text itself is checked too: a summary ends a sentence.
+  if (r.ok && !/[.!?][)"'”’*]*$/.test(r.value)) { log.error("AI summary cut off", { length: r.value.length }); return { ok: false, reason: "invalid" }; }
   if (r.ok && r.value.length > MAX_SUMMARY) { log.error("AI summary too long", { length: r.value.length }); return { ok: false, reason: "invalid" }; }
   return r;
 }
@@ -132,7 +137,7 @@ export async function readJudgmentFieldsResult(pdfText: string, now = new Date()
     'Reply with JSON only: {"benchSize": <integer or null>, "dateDecided": "<YYYY-MM-DD or null>"}. Use null when the text does not state it.',
     "", "TEXT:", pdfText.slice(0, AI_TEXT_LIMIT.judgment), // the bench and date are on the first pages
   ].join("\n");
-  const r = await aiCompleteResult({ purpose: "judgment", prompt, maxTokens: 100 });
+  const r = await aiCompleteResult({ purpose: "judgment", prompt, maxTokens: MAX_TOKENS });
   if (!r.ok) return r;
   const json = r.value.match(/\{[\s\S]*\}/)?.[0];
   try {

@@ -234,13 +234,14 @@ export async function reject(id: string, reviewer: string, note?: string) {
 
 /**
  * Says which existing person the proposal's source record is, and saves the ExternalId so rule 1 matches next time.
- * A person create becomes APPROVED with no new row; a person update is then applied to that person.
+ * A person create becomes APPROVED with no new row; a person or activity update is then applied to that person.
  */
 export async function pickCandidate(id: string, personId: string, reviewer: string) {
   const p = await openProposal(id);
   const hint = p.person as PersonHint | null;
   if (p.kind === "error_report") throw new ReviewInvalid("an error report has no person to match");
-  if (p.entityType !== "person") throw new ReviewInvalid(`a ${p.entityType} proposal has no person to match`);
+  // An MP's activity row names its person too, and has no other way to be matched by hand.
+  if (p.entityType !== "person" && p.entityType !== "activity") throw new ReviewInvalid(`a ${p.entityType} proposal has no person to match`);
   if (!hint) throw new ReviewInvalid("proposal has no person to match");
   if (!(await prisma.person.findUnique({ where: { id: personId }, select: { id: true } }))) throw new ReviewInvalid(`person ${personId} not found`);
   const isCreate = p.op === "create";
