@@ -14,7 +14,7 @@
 import "@/env";
 import neo4j, { type Driver } from "neo4j-driver";
 import { PrismaClient } from "@prisma/client";
-import { reconcileTenures, TENURE_ROW_INCLUDE } from "../src/lib/neo4j/tenure-sync";
+import { reconcileTenures, SYNCED_TENURE, TENURE_ROW_INCLUDE } from "../src/lib/neo4j/tenure-sync";
 
 const prisma = new PrismaClient();
 const RESET  = process.argv.includes("--reset");
@@ -221,7 +221,7 @@ async function main() {
   // Seat Positions (seatNo set, Story 8.3) are 788 empty slots; they reach Neo4j only through a Tenure.
   // Story 9.1: this also loads the ~330 catalogue Offices (mostly without holders) into the Power Explorer. Before
   // re-running it after seed-offices, filter to Tier A Offices here (D16).
-  const positions = await prisma.position.findMany({ where: { seatNo: null }, select: { id: true, title: true, constitutionalBasis: true, institutionId: true } });
+  const positions = await prisma.position.findMany({ where: { seatNo: null, layer: { not: "DISTRICT" } }, select: { id: true, title: true, constitutionalBasis: true, institutionId: true } });
   for (const pos of positions) {
     await run(driver, `
       MERGE (pos:Position {id: $id})
@@ -239,7 +239,7 @@ async function main() {
   // Person HOLDS_POSITION Position, one edge per Tenure (same code as the neo4j-sync reconcile job).
   // Old keyword-matched Person→Institution edges are removed only after the rebuild succeeds.
   console.log("[Neo4j] Seeding Tenure (HOLDS_POSITION) edges...");
-  const tenures = await prisma.tenure.findMany({ include: TENURE_ROW_INCLUDE });
+  const tenures = await prisma.tenure.findMany({ where: SYNCED_TENURE, include: TENURE_ROW_INCLUDE });
   await reconcileTenures((cypher, params) => run(driver, cypher, params), tenures);
   await run(driver, "MATCH (:Person)-[r:HOLDS_POSITION]->(:Institution) DELETE r");
   console.log(`[Neo4j] ${positions.length} positions, ${tenures.length} tenure edges.`);

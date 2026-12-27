@@ -4,7 +4,7 @@ import { redisConnection } from "@/lib/etl/queue";
 import { prisma } from "@/lib/db";
 import { getNeo4jDriver } from "@/lib/neo4j/driver";
 import { NEO4J_SYNC_QUEUE, neo4jSyncQueue, neo4jSyncDlq } from "@/lib/neo4j/sync-queue";
-import { applyTenureEvent, reconcileTenures, TENURE_ROW_INCLUDE, type RunCypher } from "@/lib/neo4j/tenure-sync";
+import { applyTenureEvent, reconcileTenures, SYNCED_TENURE, TENURE_ROW_INCLUDE, type RunCypher } from "@/lib/neo4j/tenure-sync";
 import { createLogger } from "@/lib/observability/logger";
 import type { Neo4jSyncEvent } from "@/types/power-explorer";
 
@@ -60,14 +60,14 @@ const runOnNeo4j: RunCypher = async (cypher, params) => {
   }
 };
 
-const loadTenure = (id: string) => prisma.tenure.findUnique({ where: { id }, include: TENURE_ROW_INCLUDE });
+const loadTenure = (id: string) => prisma.tenure.findFirst({ where: { id, ...SYNCED_TENURE }, include: TENURE_ROW_INCLUDE });
 
 export function startNeo4jSyncWorker(): Worker {
   const worker = new Worker(
     NEO4J_SYNC_QUEUE,
     async (job) => {
       if (job.name === RECONCILE_JOB) {
-        const rows = await prisma.tenure.findMany({ include: TENURE_ROW_INCLUDE });
+        const rows = await prisma.tenure.findMany({ where: SYNCED_TENURE, include: TENURE_ROW_INCLUDE });
         await reconcileTenures(runOnNeo4j, rows);
         log.info("Reconciled tenure edges", { tenures: rows.length }, { jobId: job.id });
         return "reconciled";

@@ -391,7 +391,7 @@ enum JurisdictionKind {
 model Jurisdiction {
   id           String              @id @default(cuid())
   kind         JurisdictionKind
-  code         String              @unique // P7: IN, IN-RJ, PC-IN-RJ-<no>, AC-IN-RJ-<no>
+  code         String              @unique // P7: IN, IN-RJ, LGD-<code>, PC-IN-RJ-<no>, AC-IN-RJ-<no>
   name         String
   parentId     String?
   parent       Jurisdiction?       @relation("JurisdictionTree", fields: [parentId], references: [id], onDelete: Restrict)
@@ -403,6 +403,7 @@ model Jurisdiction {
   positions    Position[]
   stateUT      StateUT?
   constituency Constituency?
+  district     District?
   elections    Election[]
   pinCodes     PinCodeConstituency[]
   candidates   CandidateRecord[]
@@ -624,6 +625,8 @@ model District {
   abolishedOn DateTime? // [NEW] Temporal
   // geom     Unsupported("geometry")? // PostGIS — enable in prod with postgis/postgis image
   pinCodes    PinCode[]
+  jurisdictionId String?       @unique // LGD-<code> (Story 11.1)
+  jurisdiction   Jurisdiction? @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
   createdAt   DateTime  @default(now())
 
   @@index([stateId])

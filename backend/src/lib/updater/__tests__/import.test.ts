@@ -132,6 +132,7 @@ describe("importAdapters", () => {
       { id: "union-ministers", importTypes: ["html"], needsKey: false, keyHint: null },
       ...STATE_CONFIGS.map((c) => ({ id: `state-rosters-${c.state.toLowerCase()}`, importTypes: "manual" in c ? ["json"] : ["html"], needsKey: false, keyHint: null })),
       ...COURT_CONFIGS.map((c) => ({ id: `judges-${c.court}`, importTypes: "manual" in c ? ["json"] : ["html"], needsKey: false, keyHint: null })),
+      { id: "lgd", importTypes: ["csv"], needsKey: false, keyHint: null },
     ]);
   });
 });

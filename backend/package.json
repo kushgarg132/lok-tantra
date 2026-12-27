@@ -20,6 +20,7 @@
     "db:seed:offices": "tsx prisma/seed-offices.ts",
     "db:seed:pin-codes": "tsx prisma/seed-pin-codes.ts",
     "db:seed:external-ids": "tsx prisma/seed-external-ids.ts",
+    "report:districts": "tsx scripts/report-districts.ts",
     "report:tenures": "tsx scripts/tenure-coverage.ts",
     "db:seed:all": "npm run db:seed && npm run db:seed:jurisdictions && npm run db:seed:assembly-seats && npm run db:seed:pin-codes && npm run db:seed:offices && npm run db:seed:political",
     "db:studio": "prisma studio",

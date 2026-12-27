@@ -70,7 +70,7 @@ async function main() {
         if (got !== want) throw new Error(`Count mismatch for ${layer}/${tier}: got ${got}, expected ${want} (rolled back)`);
       }
     }
-    const live = await tx.position.findMany({ where: { catalogueKey: { not: null } }, select: { catalogueKey: true } });
+    const live = await tx.position.findMany({ where: { catalogueKey: { not: null }, layer: { not: "DISTRICT" } }, select: { catalogueKey: true } });
     const inFile = new Set(keys);
     const dropped = live.map((x) => x.catalogueKey!).filter((k) => !inFile.has(k));
     return { created, adopted, kept, total: offices.length, dropped };

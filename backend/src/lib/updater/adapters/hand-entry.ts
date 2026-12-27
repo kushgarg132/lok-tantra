@@ -65,12 +65,13 @@ export const handEntry: SourceAdapter = {
 
   async parse(doc: RawDoc): Promise<Proposal[]> {
     const { entries } = read(doc.body);
+    // District Offices take no holder before their State's sample check exists (Story 11.3), so none shows by accident.
     const keys = Array.from(new Set(entries.map((e) => e.office)));
     const people = entries.flatMap((e) => ("person" in e ? [e.person] : []));
     const qids = people.flatMap((p) => ("wikidata" in p ? [p.wikidata] : []));
     const ids = people.flatMap((p) => ("personId" in p ? [p.personId] : []));
     const [positions, mapped, known] = await Promise.all([
-      prisma.position.findMany({ where: { catalogueKey: { in: keys } }, select: { id: true, catalogueKey: true, title: true } }),
+      prisma.position.findMany({ where: { catalogueKey: { in: keys }, layer: { not: "DISTRICT" } }, select: { id: true, catalogueKey: true, title: true } }),
       qids.length ? prisma.externalId.findMany({ where: { system: "wikidata", entityType: "person", value: { in: qids } }, select: { value: true, entityId: true } }) : [],
       ids.length ? prisma.person.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [],
     ]);

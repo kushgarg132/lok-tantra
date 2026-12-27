@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { latestCandidates } from "@/lib/data/candidates";
+import { NOT_DISTRICT_PLACE } from "@/lib/data/district-gate";
 import { SHARED_HIGH_COURT } from "@/lib/data/high-courts";
 import { currentHolders, currentOfficeSelect } from "@/lib/data/office";
 import { personSlug } from "@/lib/data/person";
@@ -62,10 +63,10 @@ export async function getJurisdictionView(code: string, now = new Date(), clock 
     select: {
       id: true, code: true, name: true, kind: true, reservation: true,
       parent: { select: { id: true, code: true, name: true } },
-      children: { where: open, select: { id: true, code: true, name: true, kind: true } },
+      children: { where: { ...open, ...NOT_DISTRICT_PLACE }, select: { id: true, code: true, name: true, kind: true } },
     },
   }));
-  if (!j) return null;
+  if (!j || j.kind === "DISTRICT") return null; // Districts are not public yet, see district-gate.ts
 
   const [positions, officeRows] = await Promise.all([prisma.position.findMany({
     where: {

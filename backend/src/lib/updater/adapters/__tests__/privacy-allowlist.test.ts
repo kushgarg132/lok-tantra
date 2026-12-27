@@ -110,6 +110,11 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       body: JSON.stringify(ub.parseHolder(b, readFileSync(join(__dirname, `../__fixtures__/union-bodies/${b.key}-2026-12-20.html`), "utf8"))) })),
     seed: { position: ub.BODIES.map((b) => ({ id: `pos-${b.key}`, catalogueKey: b.catalogueKey })) },
   },
+  // Story 11.1: hand-written from the column names; no real LGD file was read.
+  lgd: {
+    docs: [{ key: "districts", url: "https://lgdirectory.gov.in/downloadDirectory.do", contentType: "text/csv", body: readFileSync(join(__dirname, "../__fixtures__/lgd/districts.csv"), "utf8") }],
+    seed: {},
+  },
   // Story 9.9: names and dates only; the court pages carry biographies (not selected). Manual courts: a typed bench.
   ...Object.fromEntries(jd.COURT_CONFIGS.map((raw) => {
     const c = jd.configSchema.parse(raw);

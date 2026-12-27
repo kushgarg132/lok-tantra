@@ -92,7 +92,7 @@ export async function lookupPlaces(q: string, limit: number, offset: number, now
   const s = await loadSuppressions(["Jurisdiction"]);
   // Bigger places first among equal ranks: a State before a constituency of the same name.
   const kind = Prisma.sql`array_position(ARRAY['INDIA','STATE','DISTRICT','PC','AC','LOCAL'], j.kind::text)`;
-  const open = Prisma.sql`(j."validTo" IS NULL OR j."validTo" > ${now})`;
+  const open = Prisma.sql`((j."validTo" IS NULL OR j."validTo" > ${now}) AND j.kind <> 'DISTRICT')`; // Districts: see district-gate.ts
   const hits = await rank(
     Prisma.sql`SELECT j.id, j.name, ${kind} AS ord FROM "Jurisdiction" j WHERE ${open}
       UNION ALL SELECT j.id, j.code, ${kind} FROM "Jurisdiction" j WHERE ${open}

@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { NOT_DISTRICT_OFFICE } from "@/lib/data/district-gate";
 import { foldName } from "@/lib/data/name-search";
 import { personSlug } from "@/lib/data/person";
 import { parseStatements } from "@/lib/data/power-statements";
@@ -94,6 +95,7 @@ export async function getOfficeView(id: string, now = new Date(), clock = now): 
     },
   }));
   if (!position || position.title == null || position.layer == null || position.tier == null) return null;
+  if (position.layer === "DISTRICT") return null; // not public yet, see district-gate.ts
   const inst = withSuppression(s, "Institution", position.institution);
   if (!inst || inst.name == null) return null;
   const place = position.jurisdiction ? withSuppression(s, "Jurisdiction", position.jurisdiction) : null;
@@ -192,7 +194,7 @@ export async function findOffice(phrase: string): Promise<{ office: OfficeHit | 
   if (!officeWords(phrase)) return none;
   const s = await loadSuppressions(["Position", "Jurisdiction", "Institution"]);
   const rows = withSuppression(s, "Position", await prisma.position.findMany({
-    where: { seatNo: null, multiHolder: false },
+    where: { seatNo: null, multiHolder: false, ...NOT_DISTRICT_OFFICE },
     select: { id: true, title: true, institution: { select: { id: true, name: true } }, jurisdiction: { select: { id: true, code: true, name: true, aliases: { select: { name: true } } } } },
   })).filter((p) => !p.institution || withSuppression(s, "Institution", p.institution)?.name != null); // getOfficeView shows none of a hidden Institution
   const places: Record<string, string> = {};

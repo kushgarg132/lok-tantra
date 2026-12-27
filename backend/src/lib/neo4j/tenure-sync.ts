@@ -19,6 +19,9 @@ export type TenureRow = {
 /** Prisma `include` that produces a TenureRow. */
 export const TENURE_ROW_INCLUDE = { person: { select: { name: true, photoUrl: true } }, position: { select: { title: true, constitutionalBasis: true } } } as const;
 
+/** District data stays in Postgres (D16): its terms never reach the graph. */
+export const SYNCED_TENURE = { position: { layer: { not: "DISTRICT" } } } as const;
+
 // Edge identity is the tenure id: a Person who held the same Office twice has two edges.
 // If an update moved the tenure to another person/position, the old edge is deleted first.
 // Node names are set from Postgres so a tenure synced before its Person/Position never leaves a bare stub.

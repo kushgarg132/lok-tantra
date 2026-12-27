@@ -65,7 +65,7 @@ describe("getJurisdictionView", () => {
     await getJurisdictionView("IN-KL", NOW);
     const open = { AND: [{ OR: [{ validFrom: null }, { validFrom: { lte: NOW } }] }, { OR: [{ validTo: null }, { validTo: { gt: NOW } }] }] };
     expect(db.positions.mock.calls[0][0].where.jurisdiction).toEqual(open);
-    expect(db.jurisdiction.mock.calls[0][0].select.children.where).toEqual(open);
+    expect(db.jurisdiction.mock.calls[0][0].select.children.where).toEqual({ ...open, kind: { not: "DISTRICT" } });
     expect(db.positions.mock.calls[0][0].where.OR).toEqual([{ jurisdictionId: "kl" }, { institution: { slug: "lok-sabha" }, jurisdiction: { parentId: "kl" } }]);
     db.jurisdiction.mockResolvedValue({ ...KL, id: "pc2", code: "PC-IN-KL-2", kind: "PC", children: [] });
     await getJurisdictionView("PC-IN-KL-2", NOW);

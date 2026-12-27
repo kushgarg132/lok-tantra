@@ -2,6 +2,7 @@ import { activityApplier } from "./activity";
 import { affidavitApplier } from "./affidavit";
 import { actApplier } from "./act";
 import { billApplier } from "./bill";
+import { districtApplier } from "./district";
 import { personApplier } from "./person";
 import { portfolioApplier } from "./portfolio";
 import { tenureApplier } from "./tenure";
@@ -16,6 +17,7 @@ APPLIERS.case = caseApplier; // Story 5.11
 APPLIERS.bill = billApplier; // Story 5.8
 APPLIERS.portfolio = portfolioApplier; // Story 9.4
 APPLIERS.affidavit = affidavitApplier; // Story 10.4
+APPLIERS.district = districtApplier; // Story 11.1
 
 export function applierFor(entityType: string): EntityApplier {
   const a = APPLIERS[entityType];

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { NOT_DISTRICT_OFFICE } from "@/lib/data/district-gate";
 import { isActiveOn, resolveOfficeState, windowState } from "@/lib/data/tenure-rules";
 import { articlesOf } from "@/lib/services/temporal-graph";
 import { parseStatements } from "@/lib/data/power-statements";
@@ -27,7 +28,7 @@ export async function getOfficeProfile(id: string, date: string): Promise<Office
   const at = new Date(date);
   // Seat Positions (Story 8.3) are not Offices: no powers or basis to show, so they fall through to not-found.
   const row = await prisma.position.findFirst({
-    where: { id, seatNo: null },
+    where: { id, seatNo: null, ...NOT_DISTRICT_OFFICE },
     select: {
       id: true, title: true, constitutionalBasis: true, powerStatements: true, appointedBy: true, removableBy: true,
       institution: { select: { id: true, name: true, establishedOn: true, abolishedOn: true } },

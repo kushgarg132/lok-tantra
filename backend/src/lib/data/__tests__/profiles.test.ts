@@ -131,7 +131,7 @@ describe("getPersonProfile", () => {
       elections: [{ constituency: "Varanasi", year: 2014, result: "won" }, { constituency: "Vadodara", year: 2009, result: "lost" }],
     });
     expect(p?.currentOffices.map((o) => o.id)).toEqual(["pos-pm"]);
-    expect(prisma.position.findFirst.mock.calls[0][0].where).toEqual({ id: "pos-pm", seatNo: null });
+    expect(prisma.position.findFirst.mock.calls[0][0].where).toEqual({ id: "pos-pm", seatNo: null, layer: { not: "DISTRICT" } });
     expect(p).toMatchObject({ id: "p1", name: "A", photoUrl: "https://x/a.jpg", partyAbbreviation: "X" });
   });
 

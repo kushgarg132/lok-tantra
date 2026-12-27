@@ -6,7 +6,8 @@ vi.mock("@/lib/db", () => ({ prisma: {
   position: { findUnique: db.position }, tenure: { findMany: db.tenures }, source: { findUnique: db.source }, suppression: { findMany: db.suppressions },
 } }));
 
-import { getOfficeView, PAST_LIMIT } from "@/lib/data/office";
+import { getOfficeView, officeHolders, PAST_LIMIT } from "@/lib/data/office";
+import { suppressionsOf } from "@/lib/data/suppression";
 import { setRoleLookup } from "@/lib/auth/guard";
 import { sessionCookie, testApp } from "./helpers";
 
@@ -94,9 +95,11 @@ describe("getOfficeView", () => {
   it("flags a holder not confirmed in time; drops a District officer past 180 days", async () => {
     rows([ten("t", "p", "2020-01-01", null, { lastCheckedAt: new Date("2026-11-01") })]);
     expect((await view()).current[0].stale).toBe(true);
-    rows([ten("t", "p", "2020-01-01", null, { lastCheckedAt: new Date("2026-01-01") })], [ten("o", "q", "2015-01-01", "2019-12-31", { lastCheckedAt: null })]);
-    const d = await view({ layer: "DISTRICT" });
-    expect([d.current, d.past.map((h) => [h.tenureId, h.stale])]).toEqual([[], [["o", false]]]);
+    // Read directly: District Offices have no page before Stories 11.3 and 11.6.
+    const district = { layer: "DISTRICT", tier: "B" } as const, s = suppressionsOf([]);
+    expect(officeHolders(s, [ten("t", "p", "2020-01-01", null, { lastCheckedAt: new Date("2026-01-01") })] as never, district, NOW, true)).toEqual([]);
+    expect(officeHolders(s, [ten("o", "q", "2015-01-01", "2019-12-31", { lastCheckedAt: null })] as never, district, NOW, false).map((h) => [h.tenureId, h.stale])).toEqual([["o", false]]);
+    expect(await view(district)).toBeNull();
   });
 
   it("drops hidden Tenures and hidden holders; hidden Office, Institution or seat constituency is not found", async () => {

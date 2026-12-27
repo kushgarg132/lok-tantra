@@ -3,6 +3,7 @@ import { activityRules, prepareActivityRules } from "./activity";
 import { affidavitRules } from "./affidavit";
 import { actRules } from "./act";
 import { billRules, prepareBillRules } from "./bill";
+import { districtRules } from "./district";
 import { personRules } from "./person";
 import { portfolioRules, preparePortfolioRules } from "./portfolio";
 import { prepareTenureRules, tenureRules } from "./tenure";
@@ -17,6 +18,7 @@ const PREPARE: Record<string, (all: Proposal[], ctx: RuleContext) => Promise<unk
 RULES.bill = billRules; PREPARE.bill = prepareBillRules; // Story 5.8
 RULES.portfolio = portfolioRules; PREPARE.portfolio = preparePortfolioRules; // Story 9.4
 RULES.affidavit = affidavitRules; // Story 10.4
+RULES.district = districtRules; // Story 11.1
 
 export const rulesFor = (entityType: string): Rule[] => RULES[entityType] ?? [];
 

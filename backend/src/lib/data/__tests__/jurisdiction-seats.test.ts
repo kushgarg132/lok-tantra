@@ -15,16 +15,16 @@ import { closeJurisdiction } from "../jurisdiction";
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("institution readers list Offices only", () => {
-  it("getInstitutionBySlug filters seatNo: null", async () => {
+  it("getInstitutionBySlug leaves out seats and District Offices", async () => {
     prisma.institution.findUnique.mockResolvedValue({ slug: "lok-sabha", positions: [] });
     await getInstitutionBySlug("lok-sabha");
-    expect(prisma.institution.findUnique.mock.calls[0][0].include.positions.where).toEqual({ seatNo: null });
+    expect(prisma.institution.findUnique.mock.calls[0][0].include.positions.where).toEqual({ seatNo: null, layer: { not: "DISTRICT" } });
   });
 
-  it("getInstitutionTree filters seatNo: null", async () => {
+  it("getInstitutionTree leaves out seats and District Offices", async () => {
     prisma.institution.findMany.mockResolvedValue([]);
     await getInstitutionTree();
-    expect(prisma.institution.findMany.mock.calls[0][0].include.positions.where).toEqual({ seatNo: null });
+    expect(prisma.institution.findMany.mock.calls[0][0].include.positions.where).toEqual({ seatNo: null, layer: { not: "DISTRICT" } });
   });
 });
 

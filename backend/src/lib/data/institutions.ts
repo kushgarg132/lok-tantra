@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { NOT_DISTRICT_OFFICE } from "@/lib/data/district-gate";
 import { getActiveTenuresForPositions, type ActiveTenureResult } from "@/lib/data/tenure";
 import { loadSuppressions, notHidden, withNested, withSuppression } from "@/lib/data/suppression";
 
@@ -39,7 +40,7 @@ export async function getInstitutionBySlug(slug: string, { childrenLimit = 20, p
       children:  { where: notHidden(s, "Institution"), take: childrenLimit, orderBy: { name: "asc" } },
       parent:    true,
       // Offices only: seat Positions (seatNo set, Story 8.3) are 788 rows that belong to the constituency views.
-      positions: { where: notHidden(s, "Position", { seatNo: null }), take: positionsLimit, orderBy: { title: "asc" } },
+      positions: { where: notHidden(s, "Position", { seatNo: null, ...NOT_DISTRICT_OFFICE }), take: positionsLimit, orderBy: { title: "asc" } },
     },
   }));
 
@@ -60,7 +61,7 @@ export async function getInstitutionTree() {
   const s = await loadSuppressions(["Institution", "Position"]);
   const all = withSuppression(s, "Institution", await prisma.institution.findMany({
     include: {
-      positions: { where: { seatNo: null } },
+      positions: { where: { seatNo: null, ...NOT_DISTRICT_OFFICE } },
     },
     orderBy: { name: "asc" },
   }));

@@ -100,7 +100,8 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
   const names = ["updateRun", "changeProposal", "sourceSnapshot", "externalId", "person", "tenure", "candidateRecord", "affidavit", "affidavitCase", "election", "electionResult", "personPartyHistory", "personRole", "source", "personAlias", "dataProvenance", "entityEvent", "alertEvent", "reviewBatch", "vacancy", "position", "stateUT", "activityRecord", "suppression",
     "act", "bill", // Story 5.9
     "institution", "portfolio", // Story 9.4
-    "politicalParty"]; // Story 13.6
+    "politicalParty", // Story 13.6
+    "jurisdiction"]; // Story 11.1
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.$executeRaw = async () => 0; // raw SQL (advisory locks) is a no-op here
   // The only raw query is nameIndex() (similar.ts): the names' similarity to every person and alias.

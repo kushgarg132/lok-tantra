@@ -299,6 +299,22 @@ One engine (`adapters/judges.ts`), one JSON config per court in `adapters/judges
 
 `appointedOn` is the date of appointment to this court as a judge, `cjSince` (Chief Justice row only) the date as its Chief Justice (without it the Chief Justice term starts on `appointedOn`, marked approximate), `dateOfBirth` only when the official page gives it; titles ("Hon'ble", "Justice", "Sri") are stripped. After approving the new people, upload the same file again so their Tenures apply. A scraped court also takes its saved list page (html) as an import; profiles are not followed then, so dates come only from the list.
 
+### `lgd`: Districts (Story 11.1) {#lgd}
+
+Import-only: every download of the Local Government Directory asks for a captcha, so a person saves the file.
+
+1. Open `https://lgdirectory.gov.in/downloadDirectory.do`, choose "All Districts of India" (or "All Districts of a State") and "Xls Report", and solve the captcha.
+2. Open the file in a spreadsheet and save it as CSV (UTF-8).
+3. Upload it at `/admin/imports`, adapter `lgd`, URL `https://lgdirectory.gov.in/downloadDirectory.do`, key `districts` (or `districts-in-rj` for one State). Repeat about every three months.
+4. Run `npm run report:districts -w backend`: it counts the Districts and their three Offices, and lists `District` rows without a Jurisdiction.
+
+- The header row needs `State Code`, `District Code` and `District Name (In English)`; `LGD` before `Code` is accepted. Lines above it and other columns are ignored. **Not yet checked against a real file**: a header that does not fit is refused with the reason.
+- The first list of a State applies at once: `LGD-<code>` Jurisdictions, aliases, and three Tier B Offices each (`district.LGD-<code>.collector`, `.police-head`, `.principal-judge`).
+- Later lists: a new code opens a District, a code that is gone closes one, only in the States the file covers. The file has no dates, so both wait in the Review Queue (`district_change`) with the day of the import: set the day of the State's order, then approve. LGD may keep the old code for what is left of a split District; then only the new ones appear. A rename applies at once and the old name stays an alias.
+- Creating a District cannot be undone (no Jurisdiction is deleted): upload a corrected file, which closes it.
+- A file that leaves out more than a fifth of a State's Districts (and more than 3) is refused.
+- Districts are not public yet (`lib/data/district-gate.ts`): no page, search, Ask, Institution page or graph shows them or their Offices, and `hand-entry` takes no holder for them, until Stories 11.3 and 11.6. The Coverage report counts them in the District Layer.
+
 ## 3. Queues (`backend/src/lib/etl/queue.ts`)
 
 | Queue | Jobs |
