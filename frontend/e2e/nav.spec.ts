@@ -25,7 +25,7 @@ test("search opens Ask, and closing it returns focus", async ({ page }) => {
   await page.waitForLoadState("networkidle"); // hydrated
   const search = page.getByRole("button", { name: /^Search/ });
   await search.click();
-  await expect(page.getByRole("dialog").getByRole("textbox")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("textbox"), "ready to type").toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(search).toBeFocused();

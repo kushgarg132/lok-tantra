@@ -201,11 +201,6 @@ export const loktantraTheme = {
       "base": {
         "minHeight": "44px"
       }
-    },
-    "dropdown-menu-radio": {
-      "base": {
-        "minHeight": "44px"
-      }
     }
   },
   __onDark: {

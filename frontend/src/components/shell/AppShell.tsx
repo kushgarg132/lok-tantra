@@ -10,13 +10,13 @@ import { hasScene, Scene } from "./Scene";
 import { SiteFooter } from "./SiteFooter";
 import { TopNav } from "./TopNav";
 
-// Loaded on first open, so Radix Dialog and the card code stay out of the first load.
+// Loaded on first open, so the dialog and the card code stay out of the first load.
 const CommandDialog = dynamic(() => import("./CommandDialog").then((m) => m.CommandDialog));
 
 export function AppShell({ children, coveragePublic = false }: { children: ReactNode; coveragePublic?: boolean }) {
   const [open, setOpenState] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
-  // The dialog has no Radix trigger, so remember the opener and refocus it on close.
+  // The dialog has no trigger of its own, so remember the opener and refocus it on close.
   const setOpen = useCallback((next: boolean | ((o: boolean) => boolean)) => {
     setOpenState((prev) => {
       const v = typeof next === "function" ? next(prev) : next;

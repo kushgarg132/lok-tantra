@@ -3,12 +3,7 @@
 import { useId } from "react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { t } from "@/lib/i18n";
-
-export const THEME_OPTIONS = [
-  { value: "system", label: "theme.system" },
-  { value: "light", label: "theme.light" },
-  { value: "dark", label: "theme.dark" },
-] as const;
+import { THEME_OPTIONS } from "@/lib/theme";
 
 /** System, Light or Dark, as three native radios. */
 export function ThemeChoice() {

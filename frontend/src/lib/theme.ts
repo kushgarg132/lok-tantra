@@ -1,5 +1,11 @@
 export type ThemeSetting = "system" | "light" | "dark";
 
+export const THEME_OPTIONS = [
+  { value: "system", label: "theme.system" },
+  { value: "light", label: "theme.light" },
+  { value: "dark", label: "theme.dark" },
+] as const;
+
 /** Not "theme": the old app saved "light" there for every visitor, which was never a choice. */
 export const THEME_KEY = "lt-theme";
 

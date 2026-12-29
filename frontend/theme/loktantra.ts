@@ -35,6 +35,5 @@ export const loktantraTheme = defineTheme({
     button: { base: { borderRadius: "9999px" } },
     dialog: { base: { borderRadius: "var(--lt-radius-card)" } },
     "dropdown-menu-item": { base: { minHeight: "44px" } },
-    "dropdown-menu-radio": { base: { minHeight: "44px" } },
   },
 });

@@ -31,7 +31,7 @@ export function CommandDialog({ open, onOpenChange, state, onAsk, onRetry }: Pro
     <Dialog open={open} onOpenChange={onOpenChange} title={t("shell.search")}>
       <form onSubmit={submit} className="flex gap-2">
         <div className="flex-1">
-          <Input label={t("ask.placeholder")} hideLabel placeholder={t("ask.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input label={t("ask.placeholder")} hideLabel placeholder={t("ask.placeholder")} data-autofocus="" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Button type="submit" className="self-end">{t("ask.submit")}</Button>
       </form>

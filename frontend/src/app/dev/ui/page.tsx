@@ -4,9 +4,6 @@ import { Input } from "@/components/ui/Input";
 import { Chip } from "@/components/ui/Chip";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { HoverCard } from "@/components/ui/HoverCard";
-import { Tooltip } from "@/components/ui/Tooltip";
-import { Tabs } from "@/components/ui/Tabs";
-import { Dialog } from "@/components/ui/Dialog";
 import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { SampleCards } from "./SampleCards";
 
@@ -30,15 +27,7 @@ function Specimen() {
       <Skeleton lines={3} />
       <div className="flex flex-wrap gap-2">
         <HoverCard trigger={<Button variant="secondary">Hover card</Button>}>Source details.</HoverCard>
-        <Tooltip content="A short hint"><Button variant="secondary">Tooltip</Button></Tooltip>
-        <Dialog trigger={<Button variant="secondary">Dialog</Button>} title="Dialog title" description="Dialog body text.">
-          <Button>Confirm</Button>
-        </Dialog>
       </div>
-      <Tabs label="Specimen tabs" items={[
-        { value: "a", label: "One", content: "First panel" },
-        { value: "b", label: "Two", content: "Second panel" },
-      ]} />
     </div>
   );
 }
