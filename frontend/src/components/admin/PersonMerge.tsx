@@ -92,7 +92,7 @@ export function MergeTable({ rows, busy, onUndo }: { rows: Merge[]; busy?: boole
 
 export function PersonMerge() {
   const [dups, setDups] = useState<Duplicates | null>(null);
-  const [merges, setMerges] = useState<Merge[]>([]);
+  const [merges, setMerges] = useState<Merge[] | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [form, setForm] = useState({ keepId: "", dropId: "" });
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +135,7 @@ export function PersonMerge() {
         <button type="submit" className={btn} disabled={busy}>Compare</button>
       </form>
       <h3 className="m-0 text-base font-semibold">Merges</h3>
-      <MergeTable rows={merges} busy={busy} onUndo={undo} />
+      {merges && <MergeTable rows={merges} busy={busy} onUndo={undo} />}
     </section>
   );
 }

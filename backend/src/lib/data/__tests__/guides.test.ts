@@ -37,6 +37,14 @@ describe("the guides", () => {
     for (const g of GUIDES.filter((x) => x.kind === "lesson")) expect(g.questions?.length, g.slug).toBe(3);
     expect(new Set(asked.map((q) => q.answer)).size).toBeGreaterThan(2); // the right answer is not always in one place
   });
+  it("leave out nothing that gets a reader into trouble", () => {
+    const text = (slug: string) => { const g = GUIDES.find((x) => x.slug === slug)!; return [g.lead, ...g.steps.map((x) => x.text), ...(g.questions ?? []).map((q) => q.why)].join(" "); };
+    expect(text("protest")).toMatch(/licence/);
+    expect(text("protest")).toMatch(/preventive detention/);
+    expect(text("contest")).toMatch(/property.*debts.*education/);
+    expect(text("ethics")).toMatch(/Ministers/);
+    expect(text("federalism")).toMatch(/panchayats and municipalities/);
+  });
   it("keep a lesson under 200 words", () => {
     for (const g of GUIDES.filter((x) => x.kind === "lesson")) expect(words(g.lead) + g.steps.reduce((n, s) => n + words(s.title) + words(s.text), 0), g.slug).toBeLessThanOrEqual(200);
   });

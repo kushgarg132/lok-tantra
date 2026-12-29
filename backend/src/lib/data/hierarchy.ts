@@ -96,7 +96,7 @@ async function unionChart(now: Date): Promise<HierarchyView> {
 }
 
 async function courtsChart(judges: boolean, now: Date): Promise<HierarchyView> {
-  const offices = await officesOf(["union.chief-justice"], now, "hc.");
+  const offices = dropFormerChiefs(await officesOf(["union.chief-justice"], now, "hc."));
   const courts = Array.from(offices.keys()).filter((k) => /^hc\.[^.]+\.chief-justice$/.test(k)).map((k) => k.split(".")[1])
     .sort((a, b) => a.localeCompare(b, "en"));
   return {
@@ -139,9 +139,19 @@ export async function getStateHierarchy(code: string, now = new Date()): Promise
   };
 }
 
+/** An Acting Chief Justice does not close the old term (docs/etl-pipelines.md), so a Chief Justice who is no longer among the court's judges has left.
+ *  Allahabad's list of judges never has its Chief Justice. */
+function dropFormerChiefs(offices: Map<string, Office>) {
+  for (const [key, office] of Array.from(offices)) {
+    const judges = key.startsWith("hc.") && key.endsWith(".chief-justice") && key !== "hc.allahabad.chief-justice" ? offices.get(key.replace("chief-justice", "judges"))?.holders ?? [] : [];
+    if (judges.length) office.holders = office.holders.filter((h) => judges.some((j) => j.slug === h.slug));
+  }
+  return offices;
+}
+
 /** Who heads the Supreme Court and each High Court, and how many judges each has on record. No other judge is named. */
 export async function getCourtsView(now = new Date()): Promise<CourtsView> {
-  const offices = await officesOf(["union.chief-justice"], now, "hc.");
+  const offices = dropFormerChiefs(await officesOf(["union.chief-justice"], now, "hc."));
   const chief = (key: string): CourtChief | null => {
     const h = offices.get(key)?.holders[0];
     return h?.name && h.since ? { name: h.name, photo: h.photo, since: h.since, sourceUrl: h.sourceUrl } : null;

@@ -64,6 +64,7 @@ nextConfig.redirects = async () => [
   ...["/citizen-action", "/learn", "/simulator"].map((source) => ({ source, destination: "/guides", permanent: true })),
   { source: "/assistant", destination: "/", permanent: true },
   { source: "/search", destination: "/", permanent: true },
+  ...(process.env.COVERAGE_PUBLIC === "true" ? [{ source: "/representatives", destination: "/me", permanent: false }] : []),
 ];
 
 // ── CDN + Cache-Control headers ───────────────────────────────────────────────

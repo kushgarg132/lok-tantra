@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { COURT_STEPS, HIGH_COURTS, STATE_NAMES, WRITS } from "@/data/courts";
+import { COURT_AREAS, COURT_STEPS, HIGH_COURTS, STATE_NAMES, WRITS } from "@/data/courts";
 import type { CourtsView } from "@/types/views/courts";
 import { Courts } from "../Courts";
 import { findCourts } from "../HighCourtFinder";
@@ -33,6 +33,7 @@ describe("Courts", () => {
     expect(html()).toContain('href="/power/hierarchy?chart=courts"');
     expect(html()).toContain('href="/constitution?show=cases"');
   });
+  it("names the source of the seats and areas", () => expect(html(null)).toContain(COURT_AREAS.url));
   it("keeps the courts when the backend is down, without saying a post is empty", () => {
     const h = html(null);
     expect(h).toContain('role="alert"');
@@ -48,5 +49,9 @@ describe("findCourts", () => {
     expect(findCourts("jammu and kashmir").map((h) => h.key)).toEqual(["hc.jammu-kashmir-ladakh"]);
     expect(findCourts("")).toHaveLength(25);
     expect(findCourts("atlantis")).toEqual([]);
+    expect(findCourts("Odisha High Court").map((h) => h.key)).toEqual(["hc.orissa"]);
+    expect(findCourts("Mumbai high court").map((h) => h.key)).toEqual(["hc.bombay"]);
+    expect(findCourts("high court")).toHaveLength(25);
+    for (const q of ["दिल्ली", "110001"]) expect(findCourts(q), q).toEqual([]);
   });
 });

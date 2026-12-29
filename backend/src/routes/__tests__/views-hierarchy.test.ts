@@ -107,6 +107,10 @@ describe("GET /api/views/hierarchy", () => {
     pos("union.chief-justice", "Chief Justice of India", [term("Surya Kant")]), pos("hc.delhi.chief-justice", "Chief Justice of the High Court of Delhi"),
     pos("hc.delhi.judges", "Judge of the High Court of Delhi", [term("Judge One")]),
   ];
+  it("leaves a High Court's card empty when its Chief Justice is no longer among its judges", async () => {
+    rows = [...courts().filter((p) => p.catalogueKey !== "hc.delhi.chief-justice"), pos("hc.delhi.chief-justice", "Chief Justice of the High Court of Delhi", [term("Left The Court")])];
+    expect((await get("?chart=courts")).body).not.toContain("Left The Court");
+  });
   it("shows High Court judges only to those who may see coverage", async () => {
     rows = courts();
     const open = await get("?chart=courts");

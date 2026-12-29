@@ -44,7 +44,7 @@ export function ImportTable({ rows }: { rows: ImportRun[] }) {
 
 export function ImportAdmin() {
   const [adapters, setAdapters] = useState<ImportAdapter[]>([]);
-  const [rows, setRows] = useState<ImportRun[]>([]);
+  const [rows, setRows] = useState<ImportRun[] | null>(null);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [form, setForm] = useState<ImportForm>(EMPTY);
@@ -127,10 +127,10 @@ export function ImportAdmin() {
 
       <section className="grid grid-cols-1 gap-3">
         <div className="flex items-center gap-3">
-          <h2 className="m-0 text-base font-semibold">Imports ({total})</h2>
+          <h2 className="m-0 text-base font-semibold">Imports{rows && ` (${total})`}</h2>
           <button type="button" disabled={busy} onClick={() => load(offset)} className={btn}>Refresh</button>
         </div>
-        <ImportTable rows={rows} />
+        {rows && <ImportTable rows={rows} />}
         {(total > PAGE || offset > 0) && (
           <div className="flex gap-2 text-sm">
             <button type="button" disabled={busy || offset === 0} onClick={() => load(Math.max(0, offset - PAGE))} className={btn}>Previous</button>

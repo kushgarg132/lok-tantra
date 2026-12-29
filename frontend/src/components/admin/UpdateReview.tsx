@@ -428,7 +428,7 @@ export default function UpdateReview() {
 
       {loading && !list ? (
         <div className="text-center py-12 text-ink-muted text-sm">Loading…</div>
-      ) : (list?.data.length ?? 0) === 0 ? (
+      ) : !list ? null : list.data.length === 0 ? (
         <div className="text-center py-12 text-ink-muted text-sm rounded-card border border-line">
           {view === "review" ? "Nothing waiting for review" : "No applied changes"}
         </div>

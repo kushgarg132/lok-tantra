@@ -19,6 +19,8 @@ const page = (label: string, url: string) => (quote: string): Sourced => ({ labe
 const rti = act("Right to Information Act 2005", "https://cic.gov.in/sites/default/files/RTI_English.pdf");
 const rpa50 = act("Representation of the People Act 1950", "https://www.ceo.kerala.gov.in/pdf/RI_ACT/A1950.pdf");
 const rpa51 = act("Representation of the People Act 1951", "https://thc.nic.in/Central%20Governmental%20Acts/Representation%20of%20the%20People%20Act,%201951.pdf");
+const police = act("Police Act 1861", "https://www.thc.nic.in/Central%20Governmental%20Acts/Police%20Act,%201861..pdf");
+const form26 = page("Form 26, the candidate's affidavit (Puducherry election office)", "https://ceopuducherry.py.gov.in/admin/forms/form_26_english.pdf");
 const rtiOnline = page("RTI Online, questions and answers", "https://rtionline.gov.in/faq.php");
 const cpgrams = page("CPGRAMS, questions and answers", "https://pgportal.gov.in/Home/Faq");
 const enrol = page("Election Commission of India, press release of 28 July 2022", "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1845738&reg=48&lang=2");
@@ -101,11 +103,13 @@ export const GUIDES: Guide[] = [
         source: article("19", "to assemble peaceably and without arms") },
       { title: "Know its limits", text: "A law may put reasonable limits on gatherings to protect public order or the sovereignty and integrity of India.",
         source: article("19", "in the interests of the sovereignty and integrity of India or public order, reasonable restrictions") },
+      { title: "Ask the police first", text: "The police can require a licence for a gathering or march on a public road, and set its route and times. The licence is free. Your State or city may have its own rules, so ask the local police early.",
+        source: police("30", "require by general or special notice that the persons convening or collecting such assembly or directing or promoting such procession shall apply for a licence") },
       { title: "Check for an order in your area", text: "A magistrate can forbid gatherings in a place by a written order in an urgent case. Such an order normally lasts two months at most.",
         source: bnss("163", "No order under this section shall remain in force for more than two months from the making thereof") },
       { title: "Challenge a wrong order", text: "Anyone affected can ask the magistrate to change or cancel the order. They must be heard, and a refusal must give reasons in writing.",
         source: bnss("163(5) and 163(7)", "on the application of any person aggrieved, rescind or alter any order made under this section") },
-      { title: "If you are arrested", text: "You must be told why, may see a lawyer of your choice, and must be brought before a magistrate within 24 hours, not counting travel.",
+      { title: "If you are arrested", text: "You must be told why, may see a lawyer of your choice, and must be brought before a magistrate within 24 hours, not counting travel. These rights do not apply under a preventive detention law: there you must be told the grounds as soon as possible and may object to them.",
         source: article("22", "produced before the nearest magistrate within a period of twenty-four hours of such arrest") },
     ],
   },
@@ -123,8 +127,10 @@ export const GUIDES: Guide[] = [
         source: article("102", "if he holds any office of profit under the Government of India or the Government of any State") },
       { title: "File your nomination paper", text: "Hand it to the returning officer before the last date. One voter of the constituency must propose you. Without a recognised party you need ten.",
         source: rpa51("33(1)", "unless the nomination paper is subscribed by ten proposers being electors of the constituency") },
-      { title: "Swear an affidavit", text: "You must state under oath any serious criminal charge or conviction. A copy is put up for voters to read.",
+      { title: "Swear an affidavit", text: "You must state under oath any pending criminal case and any conviction. A copy is put up for voters to read.",
         source: rpa51("33A", "also deliver to him an affidavit sworn by the candidate in a prescribed form") },
+      { title: "Declare what you own and owe", text: "The affidavit also asks for your property and debts, those of your spouse and dependents, your income tax returns and your education.",
+        source: form26("details of the assets (movable and immovable etc.) of myself, my spouse and all dependents") },
       { title: "Pay the deposit", text: "A nomination does not count without the deposit.",
         source: rpa51("34", "A candidate shall not be deemed to be duly nominated for election from a constituency unless he deposits or causes to be deposited") },
     ],
@@ -186,7 +192,7 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
-    slug: "federalism", kind: "lesson", title: "The Union and the States", lead: "India has two levels of government with their own powers: the Union in Delhi and the States.",
+    slug: "federalism", kind: "lesson", title: "The Union and the States", lead: "The Constitution shares power between the Union in Delhi and the States. Below them come panchayats and municipalities.",
     steps: [
       { title: "Three lists", text: "The Constitution lists who makes laws on what. The Union List is for Parliament, the State List for the States, and the Concurrent List for both.",
         source: article("246", "Parliament has exclusive power to make laws with respect to any of the matters enumerated in List I in the Seventh Schedule") },
@@ -300,7 +306,7 @@ export const GUIDES: Guide[] = [
         source: article("148", "shall only be removed from office in like manner and on the like grounds as a Judge of the Supreme Court") },
       { title: "The reports are public", text: "The audit reports are placed before Parliament and the State legislatures.",
         source: article("151", "shall cause them to be laid before each House of Parliament") },
-      { title: "No paid office on the side", text: "A member of Parliament cannot also hold a paid government post, unless a law allows it.",
+      { title: "No paid office on the side", text: "A member of Parliament cannot also hold a paid government post, unless a law allows it. Ministers are an exception.",
         source: article("102", "if he holds any office of profit under the Government of India or the Government of any State") },
       { title: "You can ask", text: "The right to information was made law to fight corruption and hold governments to account.",
         source: rti("preamble", "to contain corruption and to hold Governments and their instrumentalities accountable to the governed") },
@@ -308,7 +314,7 @@ export const GUIDES: Guide[] = [
     questions: [
       { ask: "Who audits the accounts of the Union?", options: ["The Finance Minister", "The Reserve Bank", "The Comptroller and Auditor-General"], answer: 2, why: "Articles 148 to 151 set up this office and its reports.", article: "148" },
       { ask: "Where do the audit reports on the Union go?", options: ["Only to the Prime Minister", "Before both Houses of Parliament", "To the Supreme Court"], answer: 1, why: "Article 151: the President has them laid before each House.", article: "151" },
-      { ask: "Can a member of Parliament hold any paid government post?", options: ["No, unless a law allows that post", "Yes, always", "Only in their own State"], answer: 0, why: "Article 102 disqualifies a person who holds an office of profit.", article: "102" },
+      { ask: "Can a member of Parliament hold any paid government post?", options: ["No, unless a law allows that post", "Yes, always", "Only in their own State"], answer: 0, why: "Article 102 disqualifies a person who holds an office of profit. Ministers are an exception.", article: "102" },
     ],
   },
 ];

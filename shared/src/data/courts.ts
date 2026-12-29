@@ -17,6 +17,8 @@ const STRENGTH: Sourced = {
   label: "Ministry of Law and Justice, reply in the Lok Sabha of 6 February 2026, figures as on 2 February 2026",
   url: "https://pib.gov.in/PressReleasePage.aspx?PRID=2224358",
 };
+/** Seats and areas: the reply above has only the number of posts. All 25 rows compared on 29 December 2026. */
+export const COURT_AREAS: Sourced = { label: "Seats and areas: Wikipedia, High courts of India", url: "https://en.wikipedia.org/wiki/High_courts_of_India" };
 export const SUPREME_COURT = { strength: 34, source: STRENGTH };
 
 /** States and Union Territories by their code. */
@@ -119,8 +121,11 @@ export const WRITS: Writ[] = [
     source: nios("to forbid a subordinate court or tribunal from proceeding with a case which is beyond its jurisdiction"),
   },
   {
-    name: "Certiorari", meaning: "Send the case up", use: "When a higher court should take over a matter from a lower court.",
-    source: nios("an order to a lower court from a superior court to transfer the matter to it"),
+    name: "Certiorari", meaning: "Cancel the order", use: "When a tribunal or authority had no power to make an order, or got the law plainly wrong.",
+    source: {
+      label: "Supreme Court of India, 2024 INSC 985, judgment of 13 December 2024", url: "https://api.sci.gov.in/supremecourt/2022/30738/30738_2022_16_1501_57984_Judgement_13-Dec-2024.pdf",
+      quote: "a writ of certiorari lies against patently erroneous or without jurisdiction orders of tribunals or authorities",
+    },
   },
   {
     name: "Quo warranto", meaning: "By what right", use: "When someone holds a public office they may not be entitled to.",

@@ -41,6 +41,9 @@ describe("facts about courts and administration", () => {
       if (s.article && s.quote) expect(flat(articles.get(s.article) ?? ""), s.quote).toContain(flat(s.quote));
     }
   });
+  it("names a source for the seats and areas, which the reply on judges' posts does not give", () => {
+    expect(courts.COURT_AREAS.url).toMatch(/^https:\/\//);
+  });
   it("cites no repealed criminal law", () => {
     expect(JSON.stringify([courts, administration])).not.toMatch(/CrPC|\bIPC\b|Section 144|Penal Code|Code of Criminal Procedure/);
   });

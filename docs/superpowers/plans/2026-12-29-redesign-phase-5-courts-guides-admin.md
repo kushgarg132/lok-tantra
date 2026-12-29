@@ -165,6 +165,54 @@
 - [x] **Step 2:** Delete until it passes; remove unused packages, messages, and the `dark` class once nothing needs it.
 - [ ] **Step 3:** Backend: read the Nginx access log since release 5a, then remove `/api/{timeline,parties,institutions,simulator,learn,citizen-action,bureaucracy,judiciary,elections}`, `/api/representatives/discover`, the views `/api/views/{judiciary,bureaucracy,learn,citizen-action,timeline}` and their readers in `lib/data`. A route with an outside reader stays and is listed for the owner. If less than a day has passed since release 5a, this step ships later on its own (pages held in caches may still ask). No table is dropped. `/api/graph` stays.
 - [x] **Step 4:** `seed.ts` no longer loads learning paths or typed courts; both seeds still run twice on a fresh database.
-- [ ] **Step 5:** Whole suites, type checks, lint, boundaries, build, browser tests including admin sign-in on phone and desktop, Lighthouse on every public page, sizes into spec section 8.
-- [ ] **Step 6:** One independent review of the whole branch, one fix pass, ledger closed.
+- [x] **Step 5:** Whole suites, type checks, lint, boundaries, build, browser tests including admin sign-in on phone and desktop, Lighthouse on every public page, sizes into spec section 8.
+- [x] **Step 6:** One independent review of the whole branch, one fix pass, ledger closed.
 - [ ] **Step 7:** Show the owner the pages. Release 5b only after a yes. Then the live walk, clean-up of worktrees `redesign-p2` and `redesign-p3` after asking, and the project notes.
+
+## Decisions made while building
+
+Each line: what was decided, why, and what it costs if wrong.
+
+- Ruling: Task 9 step 3 counts requests since release 5a and waits at least a day — caches — cost: old routes live a little longer.
+- Task 1: Ruling: the bill exercise also lost its "wavering partners" step, the unused GovernanceSimulator went, and one timeline entry was reworded — same fault — none.
+- Task 2: Ruling: fetched one PDF from www.highcourtchd.gov.in before reading its robots.txt (Disallow: /); copy deleted, nothing used from it; robots check now runs before any fetch — cost: one unwanted request
+- Task 2: Ruling: HighCourt has no `benches` — no complete dated official list found, lists disagree on Bombay — cost: visitors do not see where benches sit until a source is found.
+- Task 2: Ruling: civil courts cite CPC sections 9, 15, 96 by number, no quote; India Code served no text — known from secondary sources only — cost: wording unchecked against the Act; lawyer to read.
+- Task 2: Ruling: district ladder holds magistrates only; Chief Secretary, Tehsildar, BDO, village posts, police ranks left out for want of an official source — cost: shorter page.
+- Task 2: Ruling: writ meanings cite the NIOS textbook, DoJ and NCERT not readable from here (403; no answer) — cost: a school text, not a law text. High Court seats from the DoJ list behind the office catalogue (18 December 2026), not re-read.
+- Task 3: Ruling: CourtsView has no `acting` and no `asOf` — an Acting Chief Justice is stored as a judge only, so the data cannot mark one; the page says a gap may mean that — cost: visitor learns less.
+- Task 3: Ruling: supreme has no judge count (none stored); page shows the 34 posts.
+- Task 4: Ruling: committed with Task 3, both share the tabs, the redirects and Facts.tsx — cost: one larger commit.
+- Task 4: Ruling: a shared source is shown once under a ladder, not on every step.
+- Task 5: Ruling: no loading.tsx for /guides — the pages are built ahead of time, and loading.test.ts forbids one above a page that answers 404 — costs nothing.
+- Task 5: Ruling: the guide data and its test were written in one go, so no RED run was seen; three planted errors (wrong quote, missing Article, "!") each turned the test red instead — a weaker proof than RED first.
+- Task 5: Ruling: RTI fee amount left out — the RTI Rules could not be read (404 and robots refusal), the portal confirms only that below-poverty applicants pay nothing — a visitor learns the amount on the portal.
+- Task 5: Ruling: Guide gained `site` (portal link) and CopyLetter is its own file; Home shows the six "do" guides — small additions to the plan's interface.
+- Task 5: Ruling: links on /guides and Home's guide list do not preload — /guides made 56 page requests per visit against a limit of 500 a minute per address — opening a guide is slightly slower.
+- Task 5: Ruling: RPA 1950 text is Kerala CEO's older copy (before the 2021 change to four dates); only ss. 19, 20, 23 are quoted from it, the dates come from the Commission's 2022 release — if ss. 19/20/23 were reworded later, the quote is old.
+- Task 5: Ruling: vote guide links voters.eci.gov.in and names no Form number, never fetched (rule: no requests to eci.gov.in hosts kept to the two named; this one simply not opened) — a dead link would go unnoticed.
+- Task 6: Ruling: the hidden-party leak was in office, person, place, group and candidate readers alike, so it is fixed once in withSuppression (terms and candidacies lose the name) instead of only in office.ts — one more query when a party is hidden.
+- Task 6: Ruling: source lines are not folded behind a control: UX-DR26 and an existing test keep them visible. Each block has one line for source and "Report an error"; a run of earlier holders with the same source shows it once with "For these N terms" — costs a longer page.
+- Task 6: Ruling: no preloading on links of the record pages: a visit to a long list went past the 500-a-minute page limit; now 24 page requests — costs a slightly slower first click.
+- Task 7: Ruling: FlagContent.tsx deleted instead of restyled: no page or component imports it; its backend route stays — costs nothing visible.
+- Task 8: Ruling: "the same eight destinations" = Overview + seven pages; the four backend tools (Coverage JSON, Bull Board, diagnostics, search index) stay on the Overview — the nav lists pages only — cost: one extra click to a tool.
+- Task 8: Ruling: "Drain waiting" now asks first — it deleted queued jobs with one click — cost: one more click.
+- Task 8: Ruling: moderation, audit log and monitoring moved from raw fetch to apiFetch and show a refusal — they crashed or stayed silent on one — cost: none known.
+- Task 8: Ruling: account button's spoken name now starts with the initials it shows (axe label-content-name-mismatch, live before) — cost: none known.
+- Task 9: Ruling: Step 3 (remove old API routes, views, readers) ships later on its own — release 5a is hours old, as the plan says for under a day — cost: unused public routes stay up a little longer.
+- Task 9: Ruling: shared/src/data/lok-sabha-results.ts stays until Step 3 — seed.ts and /api/elections still read it — cost: one old file stays.
+- Task 9: Ruling: seed.ts keeps one Court row (Supreme Court) — landmark cases and the judgment updater hang on it; typed courts with unsourced judge counts are gone — cost: a fresh install's old /api/judiciary shows one court.
+- Task 9: Ruling: db:seed:all now runs offices before assembly seats — on an empty database it failed before this phase — cost: none known.
+- Task 9: Ruling: lib/constants.ts and unused zod in the frontend removed too — nothing imported them — cost: none known.
+- Task 9: Ruling: page limit per address 500 → 2,000 a minute (middleware.ts) — one Home visit is 46 page requests, so about 11 people a minute behind one mobile-network address were enough to be refused — cost if wrong: a single abuser can load four times as many cached pages before a 429.
+- Task 9: Ruling: Home PIN browser tests rewritten — since phase 4b the PIN goes to Your area; they still expected the answer on Home — cost: none known.
+- Final: Ruling: Allahabad exempt from the Chief Justice check — its list of judges never has the Chief Justice — cost: a former one could stay there until replaced.
+- Final: Ruling: court seats cite Wikipedia — no official table answered; all 25 rows compared — cost: a weaker source.
+- Final: Ruling: police licence cites Police Act 1861 s.30 from the Tripura High Court copy; States have own police laws, the guide says ask locally — cost: details differ by State.
+- Final: Ruling: Elections has no loading placeholder — cost: up to 3 s of the old page if the backend does not answer.
+- Final: Ruling: set aside by the reviewer, checked by me: record pages, admin walk, contrast, tap size, speed, seeds — cost: none known. Not opened by anyone: voters.eci.gov.in link.
+
+## Small points left open
+
+- Task 6: minor (deferred): /api/representatives/discover falls back to a person's own party when a term names none; for a term of a hidden party it can now show that person's other party. No page uses that route since phase 4b.
+- Final: minor (deferred): office and place pages (hidden until launch) still show a former Chief Justice until a new one is listed.

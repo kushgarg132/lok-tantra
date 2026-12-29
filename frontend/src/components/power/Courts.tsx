@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { COURT_STEPS, SUPREME_COURT, WRITS } from "@/data/courts";
+import { COURT_AREAS, COURT_STEPS, SUPREME_COURT, WRITS } from "@/data/courts";
 import type { CourtsView } from "@/types/views/courts";
 import { t } from "@/lib/i18n";
 import { Ladder, link, PageHead, Section, SourceLine, Step } from "./Facts";
@@ -47,6 +47,7 @@ export function Courts({ view }: { view: CourtsView | null }) {
         <HighCourtFinder high={view?.high ?? null} />
         <p className="m-0 mt-6 max-w-[65ch] text-sm text-ink-muted">{t("courts.gapNote")} {t("courts.postsNote")}</p>
         <SourceLine source={SUPREME_COURT.source} />
+        <SourceLine source={COURT_AREAS} />
       </Section>
 
       <nav aria-label={t("courts.more")} className="mt-14 flex flex-wrap gap-x-8">

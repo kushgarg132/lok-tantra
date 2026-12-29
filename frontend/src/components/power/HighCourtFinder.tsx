@@ -12,8 +12,12 @@ import { link } from "./Facts";
 const fold = (s: string) => s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z]+/g, " ").trim();
 const statesOf = (h: HighCourt) => h.states.map((s) => STATE_NAMES[s]);
 export const findCourts = (query: string): HighCourt[] => {
-  const q = fold(query);
-  return HIGH_COURTS.filter((h) => [h.name, h.seat, ...statesOf(h)].some((x) => fold(x).includes(q)));
+  const asked = fold(query).split(" ").filter((w) => w && w !== "of");
+  if (!asked.length && query.trim()) return []; // a PIN or another script: say so, do not show all 25
+  return HIGH_COURTS.filter((h) => {
+    const words = fold([h.name, h.seat, ...statesOf(h)].join(" ")).split(" ");
+    return asked.every((a) => words.some((w) => w.startsWith(a))); // "Odisha High Court" is the Orissa High Court
+  });
 };
 
 export const Chief = ({ chief, office }: { chief: CourtChief | null; office: string }) => chief ? (

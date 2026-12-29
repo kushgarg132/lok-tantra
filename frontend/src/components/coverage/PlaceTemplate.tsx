@@ -35,13 +35,13 @@ function SeatRow({ seat, place, placeName, on }: { seat: Seat; place: boolean; p
     <li className={card}>
       {place && c && (
         <p className="m-0 text-sm text-ink-muted">
-          <Link prefetch={false} href={placeHref(c.code, on)} className={link}>{c.name}</Link>{reserved(c.reservation) ? ` · ${reserved(c.reservation)}` : ""}
+          <Link prefetch={false} href={placeHref(c.code, on)} className={`inline-flex min-h-11 items-center ${link}`}>{c.name}</Link>{reserved(c.reservation) ? ` · ${reserved(c.reservation)}` : ""}
         </p>
       )}
       {seat.state === "held" ? (
         <>
           <p className="m-0 flex flex-wrap items-center gap-2 font-semibold">
-            <Link prefetch={false} href={`/p/${seat.holder.person.slug}`} className={link}>{seat.holder.person.name}</Link><StaleFlag stale={seat.holder.stale} />
+            <Link prefetch={false} href={`/p/${seat.holder.person.slug}`} className={`inline-flex min-h-11 items-center ${link}`}>{seat.holder.person.name}</Link><StaleFlag stale={seat.holder.stale} />
           </p>
           <p className="m-0">{seat.holder.party ? `${seat.holder.party} · ` : ""}{t("place.since", { date: formatDate(seat.holder.since) })}{seat.holder.sinceApproximate ? ` (${copy.approximate})` : ""}</p>
         </>
@@ -87,7 +87,7 @@ function DatePicker({ code, on, badDate }: { code: string; on?: string; badDate?
   return (
     <form method="get" action={`/place/${code}`} className="mt-6 flex flex-wrap items-end gap-3">
       {badDate && <p role="alert" className="m-0 w-full font-semibold">{t("place.badDate")}</p>}
-      <div className="w-full sm:w-52"><Input label={t("place.dateLabel")} type="date" name="on" required className="dark:[color-scheme:dark]" min="1947-08-15" max={today} defaultValue={on ?? today} /></div>
+      <div className="w-full sm:w-52"><Input label={t("place.dateLabel")} type="date" name="on" required min="1947-08-15" max={today} defaultValue={on ?? today} /></div>
       <Button type="submit" variant="secondary">{t("place.showDate")}</Button>
       {on && <Button href={`/place/${code}`} variant="ghost">{t("explorer.returnToday")}</Button>}
       {on && <p className="m-0 w-full font-semibold">{t("place.asOf", { date: formatDate(on) })}</p>}
@@ -106,7 +106,7 @@ export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionVi
   const districtSeats = (seats: Seat[]) => (seats.length ? seatList(seats, true, p.name, on) : <p className="m-0 text-ink-muted">{copy.notAvailable}</p>);
   return (
     <article className={page}>
-      {p.parent && <p className="m-0 text-sm text-ink-muted"><Link prefetch={false} href={placeHref(p.parent.code, on)} className={link}>{p.parent.name}</Link>{isDistrict && ` · ${t("search.kind.DISTRICT")}`}</p>}
+      {p.parent && <p className="m-0 text-sm text-ink-muted"><Link prefetch={false} href={placeHref(p.parent.code, on)} className={`inline-flex min-h-11 items-center ${link}`}>{p.parent.name}</Link>{isDistrict && ` · ${t("search.kind.DISTRICT")}`}</p>}
       <h1 className={title}>{p.name}</h1>
       {reserved(p.reservation) && <p className="m-0 mt-1">{reserved(p.reservation)}</p>}
       <DatePicker key={on ?? "today"} code={p.code} on={on} badDate={badDate} />
@@ -131,7 +131,7 @@ export function PlaceTemplate({ place: p, on, badDate }: { place: JurisdictionVi
           {p.parent && (
             <Section id="government" heading="place.government">
               {officeList(p.government)}
-              <p className="m-0 mt-3"><Link prefetch={false} href={placeHref(p.parent.code, on)} className={link}>{t("place.wholeGovernment", { name: p.parent.name })}</Link></p>
+              <p className="m-0 mt-3"><Link prefetch={false} href={placeHref(p.parent.code, on)} className={`inline-flex min-h-11 items-center ${link}`}>{t("place.wholeGovernment", { name: p.parent.name })}</Link></p>
             </Section>
           )}
         </>

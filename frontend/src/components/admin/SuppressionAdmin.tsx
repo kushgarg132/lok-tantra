@@ -43,7 +43,7 @@ export function SuppressionTable({ rows, busy, onUnhide }: { rows: SuppressionRo
 }
 
 export function SuppressionAdmin() {
-  const [rows, setRows] = useState<SuppressionRow[]>([]);
+  const [rows, setRows] = useState<SuppressionRow[] | null>(null);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [form, setForm] = useState({ ref: "", reason: "", noticeRef: "" });
@@ -86,7 +86,7 @@ export function SuppressionAdmin() {
       setNotice(`Unhidden: ${r.ref}`);
     } catch (err) { setError(errorText(err)); }
     // Reload either way: a 404 means someone else removed it, and the list must not keep a stale row.
-    await load(rows.length === 1 && offset > 0 ? offset - PAGE : offset);
+    await load(rows?.length === 1 && offset > 0 ? offset - PAGE : offset);
     setBusy(false);
   }
 
@@ -128,8 +128,8 @@ export function SuppressionAdmin() {
       </div>
 
       <section className="grid grid-cols-1 gap-3">
-        <h2 className="m-0 text-base font-semibold">Hidden facts ({total})</h2>
-        <SuppressionTable rows={rows} busy={busy} onUnhide={onUnhide} />
+        <h2 className="m-0 text-base font-semibold">Hidden facts{rows && ` (${total})`}</h2>
+        {rows && <SuppressionTable rows={rows} busy={busy} onUnhide={onUnhide} />}
         {(total > PAGE || offset > 0) && (
           <div className="flex gap-2 text-sm">
             <button type="button" disabled={busy || offset === 0} onClick={() => load(Math.max(0, offset - PAGE))} className={btn}>Previous</button>

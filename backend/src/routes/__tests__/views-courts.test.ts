@@ -40,4 +40,13 @@ it("leaves out a hidden Chief Justice", async () => {
   expect(res.body).not.toMatch(/Chief Delhi|Surya Kant/);
   expect(res.json<CourtsView>()).toMatchObject({ supreme: null, high: [{ key: "hc.delhi", chief: null, judges: 3 }, {}] });
 });
+it("does not show a former Chief Justice: one no longer among the court's judges", async () => { // an Acting Chief Justice does not close the old term
+  prisma.position.findMany.mockResolvedValue([
+    pos("hc.delhi.chief-justice", "Left The Court"), pos("hc.delhi.judges", "Judge One", "Judge Second"),
+    pos("hc.patna.chief-justice", "No List Yet"), pos("hc.patna.judges"),
+    pos("hc.allahabad.chief-justice", "Not In Its List"), pos("hc.allahabad.judges", "Judge Third"), // that court lists its Chief Justice elsewhere
+  ]);
+  const chief = Object.fromEntries((await get()).json<CourtsView>().high.map((h) => [h.key, h.chief?.name ?? null]));
+  expect(chief).toEqual({ "hc.delhi": null, "hc.patna": "No List Yet", "hc.allahabad": "Not In Its List" });
+});
 it("takes no parameters", async () => { expect((await app.inject({ url: "/api/views/courts?x=1" })).statusCode).toBe(400); });

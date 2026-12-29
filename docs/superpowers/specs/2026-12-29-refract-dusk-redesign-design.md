@@ -249,6 +249,31 @@ After phase 5a, the same method on a local build with a copy of the real data on
 
 After phase 4b, on a local build with test data on 2026-12-29: script on first load is Home 181 KB, Your area 173 KB, Constitution 174 KB, Acts and Bills 171 KB, Elections 173 KB (compressed; limit 200 KB). Before the last fixes, Constitution started to paint at 1.2 s and shifted by 0.02 at most.
 
+After phase 5, the same method on a local build with a copy of the real data on 2026-12-29 (one load each, Elections three). Record pages were measured with `COVERAGE_PUBLIC` on:
+
+| Page | Largest paint | Layout shift | Main thread blocked | Script | Everything |
+|---|---|---|---|---|---|
+| Home | 0.8 s | 0.041 | 120 ms | 191 KB | 297 KB |
+| Power | 0.9 s | 0.010 | 90 ms | 194 KB | 317 KB |
+| Hierarchy | 0.9 s | 0.006 | 80 ms | 194 KB | 330 KB |
+| Courts | 0.9 s | 0.002 | 120 ms | 191 KB | 291 KB |
+| Administration | 0.9 s | 0.002 | 40 ms | 180 KB | 278 KB |
+| Your area | 0.8 s | 0.001 | 70 ms | 183 KB | 264 KB |
+| Constitution | 0.9 s | 0.003 | 70 ms | 184 KB | 281 KB |
+| Acts | 1.1 s | 0.002 | 140 ms | 180 KB | 305 KB |
+| Elections | 0.9 s | 0.002 | 120 ms | 184 KB | 314 KB |
+| Guides | 0.8 s | 0.002 | 40 ms | 180 KB | 263 KB |
+| One guide | 0.8 s | 0.002 | 40 ms | 182 KB | 273 KB |
+| Person | 0.9 s | 0.012 | 40 ms | 183 KB | 279 KB |
+| Office | 0.9 s | 0.003 | 80 ms | 183 KB | 274 KB |
+| Place | 0.8 s | 0.001 | 150 ms | 183 KB | 274 KB |
+| Group | 0.9 s | 0.039 | 60 ms | 180 KB | 273 KB |
+| Coverage | 0.9 s | 0.003 | 100 ms | 183 KB | 272 KB |
+| Privacy | 0.8 s | 0.011 | 40 ms | 180 KB | 263 KB |
+| Photo credits | 0.9 s | 0.001 | 40 ms | 180 KB | 274 KB |
+
+Elections had grown past the limit (2.9 to 3.1 s in five of five loads, 200 to 240 ms blocked). It has 5,600 elements, and they were swapped in after a loading placeholder. It has no placeholder now.
+
 ## 9. Order of work
 
 Each phase ships on its own, with its own plan.
