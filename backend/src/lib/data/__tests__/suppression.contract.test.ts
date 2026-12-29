@@ -241,7 +241,6 @@ const FACT_READERS: Record<string, Check> = {
   "elections.getStateUTs": { visible: [() => elections.getStateUTs()] },
   "elections.getStateByCode": { visible: [() => elections.getStateByCode("VS")], hidden: [() => elections.getStateByCode("HS")] },
   "elections.getAssemblyStateNames": { visible: [() => elections.getAssemblyStateNames()] },
-  "elections.getElectionsViewData": { visible: [() => elections.getElectionsViewData()] },
   // Story 12.8: hidden holders, Offices and a hidden State; with Sources and case data: group.test.ts.
   "group.getGroup": { visible: [() => group.getGroup("mps", "IN-VJ", { limit: 50, offset: 0 })], hidden: [() => group.getGroup("mps", "IN-HJ", { limit: 50, offset: 0 })] },
   "group.findParties": { visible: [() => group.findParties("Visible party")], hidden: [() => group.findParties("HIDDEN party")] },
@@ -268,10 +267,11 @@ const FACT_READERS: Record<string, Check> = {
   "parties.getPartyByAbbreviation": { visible: [() => parties.getPartyByAbbreviation("V")], hidden: [() => parties.getPartyByAbbreviation("H")] },
   "parties.getPartyWithMembers": { visible: [() => parties.getPartyWithMembers("V")], hidden: [() => parties.getPartyWithMembers("H")] },
   "parties.listParties": { visible: [() => parties.listParties(10, 0)] },
-  "parties.getPartiesForView": { visible: [() => parties.getPartiesForView()] },
   "person.getPersonView": { visible: [() => person_.getPersonView("v-person")], hidden: [() => person_.getPersonView("h-person")] }, // field hides: person-view.test.ts
   "photo.photoOf": { visible: [], hidden: [() => photo.photoOf("h-person"), () => photo.photoOf("v-person")] }, // v-person's photoUrl is hidden; visible ones: media.test.ts
   "hierarchy.getHierarchy": { visible: [] }, // hidden people and terms left out: views-hierarchy.test.ts
+  "house-parties.getHouseParties": { visible: [] }, // hidden terms, people, States and parties left out: views-elections.test.ts
+  "house-parties.findLsSeats": { visible: [] }, // hidden people not named: views-elections.test.ts
   "hierarchy.getStateHierarchy": { visible: [], hidden: [() => hierarchy.getStateHierarchy("h-IN-TN")] },
   "photo.getPhotoCredits": { visible: [] }, // lists and hidden ones left out: views-photo-credits.test.ts
   "power.getPowerView": { visible: [() => power.getPowerView()] }, // offices, terms and photos: views-power.test.ts
@@ -594,7 +594,7 @@ describe("routes", () => {
     expect(offenders).toEqual([]);
   });
 
-  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${({ "person.ts": "/v-person", "jurisdiction.ts": "/IN-VJ", "office.ts": "/v-pos" } as Record<string, string>)[f] ?? ""}`);
+  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${({ "person.ts": "/v-person", "jurisdiction.ts": "/IN-VJ", "office.ts": "/v-pos", "elections.ts": "/overview" } as Record<string, string>)[f] ?? ""}`);
   const API = ["/api/representatives", "/api/representatives?party=H", "/api/parties", "/api/parties?abbr=V",
     "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
     "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",

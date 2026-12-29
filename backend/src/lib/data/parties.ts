@@ -55,18 +55,6 @@ export async function listParties(limit: number, offset: number) {
   return { rows: withSuppression(s, "PoliticalParty", rows), total };
 }
 
-/** GET /views/parties. */
-export async function getPartiesForView() {
-  const s = await loadSuppressions(["PoliticalParty"]);
-  return withSuppression(s, "PoliticalParty", await prisma.politicalParty.findMany({
-    select: {
-      id: true, name: true, abbreviation: true, color: true, type: true, history: true,
-      founded: true, president: true, ideology: true, currentSeats: true,
-    },
-    orderBy: { name: "asc" },
-  }));
-}
-
 /** Editorial (not a Fact): the fixed ideology spectrum. */
 export async function getIdeologySpectrum() {
   return prisma.ideologyPosition.findMany({ orderBy: { order: "asc" } });

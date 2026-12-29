@@ -10,7 +10,6 @@ import { judiciaryView } from "./judiciary";
 import { jurisdictionView } from "./jurisdiction";
 import { learnView } from "./learn";
 import { officeView } from "./office";
-import { partiesView } from "./parties";
 import { personView } from "./person";
 import { photoCreditsView } from "./photo-credits";
 import { powerView } from "./power";
@@ -26,7 +25,7 @@ import { timelineView } from "./timeline";
 export const viewRoutes: FastifyPluginAsyncZod = async (app) => {
   for (const view of [
     bureaucracyView, citizenActionView, constitutionView, electionsView, judiciaryView, jurisdictionView,
-    learnView, partiesView, personView, representativesView, timelineView,
+    learnView, personView, representativesView, timelineView,
     actsView, // Story 5.9
     billsView, // Story 5.8
     officeView, // Story 9.11

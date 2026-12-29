@@ -1,30 +1,21 @@
-/** GET /api/views/elections: the props of the elections page (Story 6.4). */
+import type { LsParty, LsResults, LsSeat } from "./ls-results";
+import type { LsElection } from "@/data/ls-history";
+import type { Bonds } from "@/data/electoral-bonds";
 
-export interface PartyResult { party: string; color: string; seats: number; voteShare: number | null }
-export interface ElectionHistoryItem { year: number; totalSeats: number; majorWinner: string; majorSeats: number; turnout: number }
-export interface PartyYearRow { year: number; seats: number; voteShare: number }
-export interface StateResult {
-  state: string; code: string; seats: number; dominant: string; dominantColor: string;
-  dominantSeats: number; alliance: "NDA" | "INDIA" | "Other"; turnout: number;
-  ndaSeats: number; indiaSeats: number; otherSeats: number;
-}
-export interface AssemblyElection {
-  state: string; year: number; totalSeats: number;
-  winner: string; winnerColor: string; winnerSeats: number;
-  runnerUp: string; runnerUpSeats: number; turnout: number;
-}
+export interface PartySeats { name: string; seats: number }
 
+/** GET /api/views/elections/overview: the elections page, without the 543 single results (GET /api/views/elections/seats). */
 export interface ElectionsView {
-  /** Year of the latest Lok Sabha election summary (2024 when there is none). */
-  latestYear: number;
-  /** Lok Sabha party results of latestYear. */
-  currentResults: PartyResult[];
-  /** Lok Sabha election summaries, oldest first. */
-  electionHistory: ElectionHistoryItem[];
-  /** Seats and vote share per year for INC, BJP, Left and SP, oldest first. */
-  partyHistory: Record<string, PartyYearRow[]>;
-  /** 2024 Lok Sabha results per state. */
-  stateElectionResults: StateResult[];
-  /** State assembly elections, newest first. */
-  assemblyElections: AssemblyElection[];
+  ls: Omit<LsResults, "seats">;
+  /** Who sits in the Rajya Sabha now. `vacant` seats have no member on record; a hidden member is in neither figure. `asOf`: the last check. */
+  rs: { parties: PartySeats[]; total: number; vacant: number; asOf: string | null };
+  /** The latest general election of each State assembly, by State name. Seats not won in the report we hold are in no row. */
+  assemblies: { code: string; state: string; year: number; total: number; parties: PartySeats[]; source: string | null }[];
+  history: LsElection[];
+  bonds: Bonds;
 }
+
+/** `winner` or `runnerUp` is null when that person is hidden; `votes` is null when the winner was unopposed. */
+export type LsSeatRow = Omit<LsSeat, "winner"> & { winner: string | null };
+export interface LsSeatPage { items: LsSeatRow[]; total: number }
+export type { LsParty };

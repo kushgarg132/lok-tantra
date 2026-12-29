@@ -62,47 +62,6 @@ export async function getAssemblyStateNames() {
   return withSuppression(s, "StateUT", rows).map((r) => r.name);
 }
 
-// `id` is selected for suppression only and stripped: the view's rows have no id.
-const strip = <T extends { id: string }>(rows: T[]) => rows.map(({ id: _id, ...r }) => r);
-
-/** GET /views/elections: the four lists of the elections page. */
-export async function getElectionsViewData() {
-  const s = await loadSuppressions(["PartyElectionResult", "ElectionSummary", "StateElectionResult", "StateAssemblyElection"]);
-  const [partyResults, history, stateResults, assemblyElections] = await Promise.all([
-    prisma.partyElectionResult.findMany({
-      where: { type: "lok_sabha" },
-      select: { id: true, year: true, party: true, color: true, seats: true, voteShare: true },
-      orderBy: [{ year: "desc" }, { seats: "desc" }],
-    }),
-    prisma.electionSummary.findMany({
-      where: { type: "lok_sabha" },
-      select: { id: true, year: true, totalSeats: true, majorWinner: true, majorSeats: true, turnout: true },
-      orderBy: { year: "asc" },
-    }),
-    prisma.stateElectionResult.findMany({
-      where: { year: 2024, type: "lok_sabha" },
-      select: {
-        id: true, state: true, code: true, seats: true, dominant: true, dominantColor: true, dominantSeats: true,
-        alliance: true, turnout: true, ndaSeats: true, indiaSeats: true, otherSeats: true,
-      },
-      orderBy: { seats: "desc" },
-    }),
-    prisma.stateAssemblyElection.findMany({
-      select: {
-        id: true, state: true, year: true, totalSeats: true, winner: true, winnerColor: true,
-        winnerSeats: true, runnerUp: true, runnerUpSeats: true, turnout: true,
-      },
-      orderBy: [{ year: "desc" }, { totalSeats: "desc" }],
-    }),
-  ]);
-  return {
-    partyResults: strip(withSuppression(s, "PartyElectionResult", partyResults)),
-    history: strip(withSuppression(s, "ElectionSummary", history)),
-    stateResults: strip(withSuppression(s, "StateElectionResult", stateResults)),
-    assemblyElections: strip(withSuppression(s, "StateAssemblyElection", assemblyElections)),
-  };
-}
-
 // ── Admin (Story 10.1): Election rows per Jurisdiction and their status ──
 
 export const ELECTION_STATUSES = ["scheduled", "counting", "declared"] as const;

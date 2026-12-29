@@ -43,5 +43,5 @@ describe("coverageGet", () => {
 
 it("isCoveragePage matches whole first segments", () => {
   expect(["/p/x", "/me", "/place/IN-KL"].map(isCoveragePage)).toEqual([true, true, true]);
-  expect(["/", "/parties", "/power", "/a/p"].map(isCoveragePage)).toEqual([false, false, false, false]);
+  expect(["/", "/elections", "/power", "/a/p"].map(isCoveragePage)).toEqual([false, false, false, false]);
 });

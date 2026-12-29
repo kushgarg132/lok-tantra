@@ -47,7 +47,7 @@ describe("COVERAGE_PUBLIC", () => {
   });
 
   it("other pages get neither header", async () => {
-    for (const path of ["/", "/parties", "/representatives", "/coverage"]) {
+    for (const path of ["/", "/power", "/representatives", "/coverage"]) {
       const h = await headers(path);
       expect([h.get("x-robots-tag"), h.get("cache-control")], path).toEqual([null, null]);
     }

@@ -1,4 +1,5 @@
-interface Row { name: string; /** Rupees in crore. */ crore: number }
+export interface BondRow { name: string; /** Rupees in crore. */ crore: number }
+export interface Bonds { parties: BondRow[]; buyers: BondRow[]; encashedCrore: number; boughtCrore: number; from: string; to: string; source: string }
 
 /**
  * Electoral bonds, 12 April 2019 to 15 February 2024, added up from the State Bank of India's own row-by-row lists as the
@@ -6,7 +7,7 @@ interface Row { name: string; /** Rupees in crore. */ crore: number }
  * Bonds sold between March 2018 and 11 April 2019 are not in the lists. A party or company the bank spelled in more than
  * one way is one row here; companies with different names are never joined. `buyers` holds the twelve largest.
  */
-export const BONDS: { parties: Row[]; buyers: Row[]; encashedCrore: number; boughtCrore: number; from: string; to: string; source: string } = {
+export const BONDS: Bonds = {
   source: "https://www.eci.gov.in/disclosure-of-electoral-bonds",
   from: "2019-04-12",
   to: "2024-02-15",

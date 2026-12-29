@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "..");
-const HUBS = ["acts", "bureaucracy", "citizen-action", "constitution", "coverage", "elections", "judiciary", "learn", "parties", "representatives"];
+const HUBS = ["acts", "bureaucracy", "citizen-action", "constitution", "coverage", "elections", "judiciary", "learn", "representatives"];
 
 const files = readdirSync(APP, { recursive: true }).map(String);
 const withNotFound = files.filter((f) => /(^|\/)page\.tsx$/.test(f) && readFileSync(join(APP, f), "utf8").includes("notFound(")).map((f) => dirname(f));

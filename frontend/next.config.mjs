@@ -56,6 +56,8 @@ nextConfig.rewrites = async () =>
 // /power replaced these pages (redesign phase 3); Next keeps the query, so an old focus and date still open. permanent = 308.
 nextConfig.redirects = async () => [
   ...["/power-explorer", "/power-structure", "/graph", "/atlas", "/timeline", "/democracy-live"].map((source) => ({ source, destination: "/power", permanent: true })),
+  { source: "/funding", destination: "/elections#money", permanent: true },
+  { source: "/parties", destination: "/elections", permanent: true },
   { source: "/assistant", destination: "/", permanent: true },
   { source: "/search", destination: "/", permanent: true },
 ];

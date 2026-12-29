@@ -29,7 +29,7 @@ function cacheControl(all: Rule[], path: string, header = "cache-control"): stri
 const seconds = (v: string, d: string) => Number(new RegExp(`${d}=(\\d+)`).exec(v)?.[1] ?? 0);
 const PEOPLE_AND_PLACES = ["/p/some-person", "/place/IN", "/place/PC-IN-KL-4", "/me", "/o/some-office", "/groups/x"];
 const FACT_APIS = ["/api/parties", "/api/parties/bjp", "/api/timeline", "/api/institutions/x", "/api/judiciary", "/api/coverage"];
-const FACT_HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/power", "/coverage", "/"];
+const FACT_HUBS = ["/constitution", "/elections", "/judiciary", "/power", "/coverage", "/"];
 
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -80,7 +80,7 @@ describe("Fact page Cache-Control", () => {
 // Dynamic pages answer `private, no-store` themselves, which beats the rule above; Vercel reads this header first.
 describe("Vercel-CDN-Cache-Control", () => {
   const cdn = (all: Rule[], path: string) => cacheControl(all, path, "vercel-cdn-cache-control");
-  const HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/coverage", "/representatives", "/bureaucracy", "/power", "/acts", "/learn", "/"];
+  const HUBS = ["/constitution", "/elections", "/judiciary", "/coverage", "/representatives", "/bureaucracy", "/power", "/acts", "/learn", "/"];
 
   it("the public hub pages: the same short cache as the Fact pages", async () => {
     const all = await rules("false");

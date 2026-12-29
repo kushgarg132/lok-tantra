@@ -52,7 +52,7 @@ describe("/p/[slug]", () => {
 
 it("middleware: X-Robots-Tag noindex on coverage pages only while the flag is off", async () => {
   const tag = async (path: string) => (await middleware(new NextRequest(`https://x.test${path}`))).headers.get("x-robots-tag");
-  expect([await tag("/p/abc123-x"), await tag("/place/IN-KL"), await tag("/parties")]).toEqual(["noindex", "noindex", null]);
+  expect([await tag("/p/abc123-x"), await tag("/place/IN-KL"), await tag("/power")]).toEqual(["noindex", "noindex", null]);
   vi.stubEnv("COVERAGE_PUBLIC", "true");
   expect(await tag("/p/abc123-x")).toBeNull();
 });

@@ -46,14 +46,13 @@ frontend/
     citizen-action/   # RTI, PIL, grievance guides
     learn/            # Learning paths (beginner to UPSC)
     judiciary/        # Court system and landmark cases
-    parties/          # Political party profiles
     bureaucracy/      # Administrative hierarchy
     acts/             # Acts of Parliament and the stored bills
     auth/             # Sign-in page (calls the backend /api/auth/* routes)
   components/       # React components by feature
     admin/          # Observability dashboard, moderation queue, log stream, audit log
     assistant/      # GovernanceAssistant chatbot UI
-    elections/      # Election dashboard, ParliamentSeats (seat diagram + table, no map), CoalitionPanel
+    elections/      # Elections page: SeatChart (dots, one accent, no party colours), SeatFinder, ResultTable; figures from lib/data/house-parties.ts, shared/src/data/{ls-history,electoral-bonds}.ts
     home/           # Landing page components
     layout/         # Header, Footer, MobileSidebar
     media/          # PartyLogo, InstitutionBadge (people: ui/PersonPhoto, our stored copy or initials)
