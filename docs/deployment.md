@@ -21,7 +21,7 @@ npm install
 
 # 2. Configure environment
 cp backend/.env.example backend/.env && cp frontend/.env.example frontend/.env.local
-# Minimum required: DATABASE_URL, AUTH_JWT_SECRET (same value in both files), ANTHROPIC_API_KEY
+# Minimum required: DATABASE_URL, AUTH_JWT_SECRET (same value in both files)
 # Generate AUTH_JWT_SECRET: openssl rand -base64 48
 
 # 3. Start infrastructure services
@@ -62,7 +62,7 @@ All environment variables are documented in `backend/.env.example` and `frontend
 | `DATABASE_URL` | PostgreSQL connection string: `postgresql://user:pass@host:5432/loktantra` |
 | `AUTH_JWT_SECRET` | Signs the `lt_session` cookie (HS256, 32+ bytes), in `backend/.env` and, the same value, in `frontend/.env.local`. Generate: `openssl rand -base64 48` |
 | `GOOGLE_CLIENT_ID` / `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Optional: Google sign-in (backend verifies ID tokens; the frontend shows the button). Same OAuth web client id in both |
-| `ANTHROPIC_API_KEY` | Claude API key for AI assistant features |
+| `OMNIROUTE_URL`, `OMNIROUTE_API_KEY`, `OMNIROUTE_MODEL` | OmniRoute gateway for Ask, the assistant and updater summaries; any unset = AI off |
 
 ### Optional (AI / Search)
 | Variable | Description |

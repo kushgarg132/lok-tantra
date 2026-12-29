@@ -1,3 +1,6 @@
+import { askLlm, isLlmOff } from "@/lib/ai/ask-llm";
+import { takeAskLlmCall } from "@/lib/answer/cap";
+import { autoCheckResponse } from "@/lib/moderation/service";
 import { lenientJson, INVALID_JSON } from "@/lib/http/lenient-json";
 import { z } from "zod";
 import Fuse from "fuse.js";
@@ -107,8 +110,6 @@ const SearchQuery = z.object({
 });
 
 // ─── POST /constitution/explain ──────────────────────────────────────────────
-
-const CLAUDE_API_URL = "https://api.anthropic.com/v1/messages";
 
 // Mirrors the old `(body.query || "").trim()`: a falsy query is "", a non-string one is invalid.
 const ExplainBody = z.object({
@@ -418,8 +419,7 @@ export const constitutionRoutes: FastifyPluginAsyncZod = async (app) => {
       const query = parsed.data.query.trim();
       if (!query) return reply.code(400).send({ error: "Query is required" });
 
-      const apiKey = process.env.ANTHROPIC_API_KEY;
-      if (!apiKey) {
+      if (isLlmOff() || !(await takeAskLlmCall("explain"))) {
         // Graceful fallback: return structured static explanation
         const local = generateLocalExplanation(query);
         return {
@@ -430,31 +430,13 @@ export const constitutionRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       try {
-        const response = await fetch(CLAUDE_API_URL, {
-          method: "POST",
-          headers: {
-            "x-api-key": apiKey,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "claude-haiku-4-5-20251001",
-            max_tokens: 600,
-            system: systemPrompt(buildContext(query)),
-            messages: [{ role: "user", content: query }],
-          }),
-          signal: AbortSignal.timeout(15000),
+        const text = await askLlm({
+          system: systemPrompt(buildContext(query)), messages: [{ role: "user", content: query }], timeoutMs: 15_000,
         });
-
-        if (!response.ok) {
-          throw new Error(`Claude API returned ${response.status}`);
-        }
-
-        const data = await response.json();
-        const text = data.content?.[0]?.text || "";
-        return { explanation: text, source: "claude", query };
+        if (!text || !autoCheckResponse(text).safe) throw new Error("no usable answer");
+        return { explanation: text, source: "ai", query };
       } catch {
-        // Claude API failed — fall back to local
+        // LLM failed or gave no usable answer: fall back to local
         const local = generateLocalExplanation(query);
         return {
           explanation: local || "Unable to generate an explanation at this time. Please browse our Article and Doctrine explorers.",

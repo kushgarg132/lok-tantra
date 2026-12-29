@@ -1,20 +1,12 @@
-// Structured output path: hand-written JSON schema in output_config.format + ModelCardSchema.safeParse.
-// `zodOutputFormat` from @anthropic-ai/sdk/helpers/zod (sdk 1.21) throws "Expected a Zod 4 schema"
-// on this repo's Zod 3, so the helper is not used.
-import Anthropic from "@anthropic-ai/sdk";
+import { askLlm, isLlmOff } from "@/lib/ai/ask-llm";
 import type { AnswerCard, AnswerCitation } from "@/types/answer-card";
 import { SUGGESTED_QUESTIONS } from "@/data/suggested-questions";
 import type { KnowledgeChunk } from "@/types/rag";
 import { ModelCardSchema } from "./schema";
 
-export const ANSWER_MODEL = "claude-haiku-5-5";
+/** No LLM configured = offline fallback card; the route stores those under separate keys. */
+export const isOffline = isLlmOff;
 
-/** No key = offline fallback card; the route stores those under separate keys. */
-export const isOffline = () => !process.env.ANTHROPIC_API_KEY;
-
-// Frontend aborts at 20 s, so fail first and do not retry.
-let client: Anthropic | undefined;
-export const getClient = () => (client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 15_000, maxRetries: 0 }));
 const bareRef = (r: string) => r.replace(/^Art(icle)?\.?\s*/i, "").trim();
 const norm = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -93,8 +85,8 @@ export function templateCard(question: string, asOf: string, c: KnowledgeChunk) 
   }, [citeChunk(c, art)]);
 }
 
-/** Null = no sourced answer. SDK, network and timeout errors propagate so the route answers 500 and the UI offers Retry. */
-/** `offline`: template card without the model (no key, or the Ask LLM daily cap is spent: Story 12.5). */
+/** Null = no sourced answer. Network, HTTP and timeout errors propagate so the route answers 500 and the UI offers Retry. */
+/** `offline`: template card without the model (no LLM configured, or the Ask LLM daily cap is spent: Story 12.5). */
 export async function generateAnswerCard(
   question: string, asOf: string, chunks: KnowledgeChunk[], opts: { offline?: boolean } = {},
 ): Promise<Omit<AnswerCard, "slug"> | null> {
@@ -104,18 +96,14 @@ export async function generateAnswerCard(
   const sources = chunks
     .map((c) => `[id: ${c.id}] ${c.title}\narticleRefs: ${c.articleRefs.join(", ") || "none"}\n${c.content}`)
     .join("\n\n---\n\n");
-    const res = await getClient().messages.create({
-      model: ANSWER_MODEL,
-      max_tokens: 2000,
-      system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-      output_config: { effort: "low", format: { type: "json_schema", schema: CARD_JSON_SCHEMA } },
+    // Frontend aborts at 20 s, so fail first and do not retry.
+    const text = await askLlm({
+      system: SYSTEM_PROMPT, schema: CARD_JSON_SCHEMA, timeoutMs: 15_000,
       messages: [{ role: "user", content: `SOURCE list:\n\n${sources}\n\nQUESTION: ${question}` }],
     });
-    if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") return null;
-    const textBlock = res.content.find((b) => b.type === "text");
-    if (!textBlock || textBlock.type !== "text") return null;
+    if (!text) return null;
     let json: unknown;
-    try { json = JSON.parse(textBlock.text); } catch { return null; } // unparseable output fails the schema
+    try { json = JSON.parse(text); } catch { return null; } // unparseable output fails the schema
     const parsed = ModelCardSchema.safeParse(json);
     if (!parsed.success) return null;
 

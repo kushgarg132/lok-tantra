@@ -60,7 +60,7 @@ services:
       IMPORT_DIR: /data/imports
     volumes:
       - imports:/data/imports    # manual import files, handed to the worker (Story 8.8)
-    networks: [default, shared-db]
+    networks: [default, shared-db, ai-gateway]    # ai-gateway: OmniRoute, for Ask and the assistant
 
   worker:
     build:

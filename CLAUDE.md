@@ -14,7 +14,7 @@ LokTantra is an interactive civic intelligence platform for understanding Indian
 - **Graph DB**: Neo4j (driver in `backend/src/lib/neo4j/`, service in `backend/src/lib/services/graph.service.ts`)
 - **Search**: Fuse.js (client-side knowledge retrieval), Elasticsearch 9 (full-text + hybrid BM25+KNN)
 - **Embeddings**: Voyage AI (`voyage-3`, 1024-dim) via `backend/src/lib/search/rag-pipeline.ts`
-- **AI**: Anthropic Claude API (`backend/src/lib/rag/generator.ts`, route at `backend/src/routes/assistant.ts`)
+- **AI**: OmniRoute gateway, OpenAI-compatible (`OMNIROUTE_URL`, `OMNIROUTE_API_KEY`, `OMNIROUTE_MODEL`). Answers to visitors go through `askLlm()` (`backend/src/lib/ai/ask-llm.ts`), always after `takeAskLlmCall()`; the updater has its own `lib/updater/ai.ts`
 - **Queue / ETL**: BullMQ + Redis (`backend/src/worker/`); data updater in `backend/src/lib/updater/` (Epic 5), queues in `backend/src/lib/etl/queue.ts`
 - **Auth**: backend-owned (Story 6.3) — `lt_session` httpOnly cookie with an HS256 JWT (`jose`, `AUTH_JWT_SECRET`); bcrypt email/password and Google Identity Services ID tokens (`google-auth-library`); routes in `backend/src/routes/auth.ts`
 - **Storage**: Local / Cloudflare R2 / AWS S3 (controlled by `STORAGE_PROVIDER` env)
@@ -73,7 +73,7 @@ backend/src/lib/
     moderation/     # Auto-check AI response neutrality
     neo4j/          # Neo4j driver singleton
     observability/  # Scraper health, data freshness, alert engine, metrics, recovery
-    rag/            # Knowledge retrieval (Fuse.js) + Claude generation
+    rag/            # Knowledge retrieval (Fuse.js) + LLM generation
     search/         # Elasticsearch client, RAG pipeline (Voyage AI embeddings)
     security/       # Redis rate limiter, request sanitizer
     services/       # GraphService (Neo4j), DiscoveryService, ModerationService

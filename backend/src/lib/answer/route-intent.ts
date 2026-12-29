@@ -1,7 +1,7 @@
 import { z } from "zod";
+import { askLlm } from "@/lib/ai/ask-llm";
 import { createLogger } from "@/lib/observability/logger";
 import { ASK_INTENTS, type AnswerCard, type AskChoice, type AskIntent, type Missing, type NearestLink } from "@/types/answer-card";
-import { ANSWER_MODEL, getClient } from "./generate";
 import { group, type GroupSlots } from "./intents/group";
 import { myReps, type MyRepsSlots } from "./intents/my-reps";
 import { officeHolder, type OfficeHolderSlots } from "./intents/office-holder";
@@ -61,13 +61,9 @@ export async function routeByLlm(question: string): Promise<RoutedIntent | Choic
   let out: z.infer<typeof LlmIntent>;
   try {
     // 4 s: the card call may still follow, and the browser gives up at 20 s.
-    const res = await getClient().messages.create({
-      model: ANSWER_MODEL, max_tokens: 200, system: PROMPT,
-      output_config: { effort: "low", format: { type: "json_schema", schema: LLM_SCHEMA } },
-      messages: [{ role: "user", content: question }],
-    }, { timeout: 4_000 });
-    const text = res.content.find((b) => b.type === "text");
-    out = LlmIntent.parse(JSON.parse(text?.type === "text" ? text.text : ""));
+    out = LlmIntent.parse(JSON.parse((await askLlm({
+      system: PROMPT, schema: LLM_SCHEMA, timeoutMs: 4_000, messages: [{ role: "user", content: question }],
+    })) ?? ""));
   } catch (e) {
     log.warn("Ask intent not parsed, using the RAG path", { error: e instanceof Error ? e.name : "unknown" });
     return null;

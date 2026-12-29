@@ -3,14 +3,15 @@ import type { FastifyInstance } from "fastify";
 
 // Story 12.2: Ask answers "who holds this Office" from stored Facts; everything else keeps the RAG path.
 const m = vi.hoisted(() => ({
-  positions: vi.fn(), getOfficeView: vi.fn(), create: vi.fn(), findByKey: vi.fn(), findBySlug: vi.fn(), saveCard: vi.fn(), replaceCard: vi.fn(), isStale: vi.fn(), officeRefs: vi.fn(),
+  positions: vi.fn(), getOfficeView: vi.fn(), askLlm: vi.fn(), findByKey: vi.fn(), findBySlug: vi.fn(), saveCard: vi.fn(), replaceCard: vi.fn(), isStale: vi.fn(), officeRefs: vi.fn(),
   takeAskLlmCall: vi.fn(), generateAnswerCard: vi.fn(), auditEvent: vi.fn(),
   writeGap: vi.fn(), searchPeople: vi.fn(), getDeclaredCases: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ prisma: { position: { findMany: m.positions }, suppression: { findMany: async () => [] } } }));
 vi.mock("@/lib/data/office", async (orig) => ({ ...(await orig<typeof import("@/lib/data/office")>()), getOfficeView: m.getOfficeView, officeRefs: m.officeRefs }));
 vi.mock("@/lib/answer/generate", async (orig) => ({ ...(await orig<typeof import("@/lib/answer/generate")>()),
-  generateAnswerCard: m.generateAnswerCard, getClient: () => ({ messages: { create: m.create } }) }));
+  generateAnswerCard: m.generateAnswerCard }));
+vi.mock("@/lib/ai/ask-llm", async (orig) => ({ ...(await orig<typeof import("@/lib/ai/ask-llm")>()), askLlm: m.askLlm }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard, replaceCard: m.replaceCard, isStale: m.isStale }));
 vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: m.takeAskLlmCall }));
 vi.mock("@/lib/data/gap", () => ({ writeGap: m.writeGap }));
@@ -39,19 +40,19 @@ const holder = { tenureId: "t1", person: { id: "p1", name: "Asha Verma", slug: "
 const view = { id: "cm-br", title: "Chief Minister of Bihar", institution: { name: "Chief Minister", slug: "cm" }, layer: "STATE", current: [holder], vacancy: null };
 const rag = { question: "q", shortAnswer: "RAG", why: "", block: { type: "article", ref: "Art. 1", quote: "x", highlight: "" }, citations: [], followUps: [],
   provenance: { asOf: "2026-12-25", sources: [], neutralityChecked: true } };
-const llm = (o: unknown) => m.create.mockResolvedValue({ content: [{ type: "text", text: typeof o === "string" ? o : JSON.stringify(o) }] });
+const llm = (o: unknown) => m.askLlm.mockResolvedValue(typeof o === "string" ? o : JSON.stringify(o));
 
 let app: FastifyInstance, cookie: string;
 beforeAll(async () => { app = await testApp(); cookie = await sessionCookie("ADMIN"); });
 afterAll(async () => { await app.close(); });
 beforeEach(() => {
   vi.resetAllMocks();
-  delete process.env.ANTHROPIC_API_KEY; delete process.env.COVERAGE_PUBLIC;
+  vi.unstubAllEnvs(); delete process.env.COVERAGE_PUBLIC;
   m.positions.mockResolvedValue(POSITIONS); m.getOfficeView.mockResolvedValue(view); m.officeRefs.mockResolvedValue(["cm-br", "t1", "p1"]); m.isStale.mockResolvedValue(false); m.writeGap.mockResolvedValue({ id: "g" }); m.searchPeople.mockResolvedValue({ results: [] });
   m.findByKey.mockResolvedValue(null); m.takeAskLlmCall.mockResolvedValue(true); m.generateAnswerCard.mockResolvedValue(rag);
   m.saveCard.mockImplementation(async (_k: string, c: unknown) => c); m.replaceCard.mockImplementation(async (_k: string, c: unknown) => c);
 });
-afterEach(() => { delete process.env.ANTHROPIC_API_KEY; delete process.env.COVERAGE_PUBLIC; });
+afterEach(() => { vi.unstubAllEnvs(); delete process.env.COVERAGE_PUBLIC; });
 const ask = async (payload: object, as: string | null = cookie) =>
   (await app.inject({ method: "POST", url: "/api/ask", headers: as ? { cookie: as } : {}, payload })).json();
 
@@ -173,14 +174,14 @@ describe("GET /api/answers/:slug, stale card (Story 12.7)", () => {
   });
 
   it("a RAG card from before 12.7 becomes the template card, with no model call", async () => {
-    process.env.ANTHROPIC_API_KEY = "k";
+    for (const k of ["URL", "API_KEY", "MODEL"]) vi.stubEnv(`OMNIROUTE_${k}`, "x");
     m.findBySlug.mockResolvedValue({ key: "offline:h", question: "Who appoints the Prime Minister?", asOf: "2026-12-15", entityRefs: [], builtAt: null,
       card: { ...rag, slug: "offline-x", shortAnswer: "Old" } });
     const r = (await get({})).json();
     expect(r).toMatchObject({ slug: "offline-x", question: "Who appoints the Prime Minister?", block: { type: "article" }, provenance: { asOf: "2026-12-15" } });
     expect(r.shortAnswer).not.toBe("Old");
     expect(m.replaceCard).toHaveBeenCalledWith("offline:h", r, [], expect.any(Date));
-    expect(m.create).not.toHaveBeenCalled(); expect(m.takeAskLlmCall).not.toHaveBeenCalled();
+    expect(m.askLlm).not.toHaveBeenCalled(); expect(m.takeAskLlmCall).not.toHaveBeenCalled();
   });
 });
 
@@ -255,7 +256,7 @@ describe("choices, Gaps and declines (Story 12.6)", () => {
 
 describe("LLM routing", () => {
   const q = "Bihar ka mukhyamantri kaun hai?";
-  beforeEach(() => { process.env.ANTHROPIC_API_KEY = "k"; });
+  beforeEach(() => { for (const k of ["URL", "API_KEY", "MODEL"]) vi.stubEnv(`OMNIROUTE_${k}`, "x"); });
 
   it("resolves the model's phrase through the same lookup", async () => {
     llm({ intent: "office_holder", slots: { phrase: "Chief Minister of Bihar" } });
@@ -266,7 +267,7 @@ describe("LLM routing", () => {
   it("a repeat question reuses the stored routing but rebuilds the Facts", async () => {
     m.findByKey.mockImplementation(async (k: string) => (k.startsWith("fact:") ? { block: { type: "holder", office: { id: "cm-br" } }, shortAnswer: "old" } : null));
     expect((await ask({ question: q })).card.shortAnswer).toBe("Asha Verma is the Chief Minister of Bihar.");
-    expect(m.create).not.toHaveBeenCalled();
+    expect(m.askLlm).not.toHaveBeenCalled();
   });
 
   it.each([["not JSON", "oops"], ["unknown intent", { intent: "overthrow", slots: { phrase: "x" } }], ["none", { intent: "none", slots: { phrase: "" } }],
@@ -277,10 +278,10 @@ describe("LLM routing", () => {
   });
 
   it("a failed call or a spent cap falls through to RAG", async () => {
-    m.create.mockRejectedValue(new Error("timeout"));
+    m.askLlm.mockRejectedValue(new Error("timeout"));
     expect((await ask({ question: "who appoints the prime minister" })).status).toBe("answered");
-    m.create.mockClear(); m.takeAskLlmCall.mockResolvedValue(false);
+    m.askLlm.mockClear(); m.takeAskLlmCall.mockResolvedValue(false);
     expect((await ask({ question: "who appoints the prime minister" })).status).toBe("answered");
-    expect(m.create).not.toHaveBeenCalled();
+    expect(m.askLlm).not.toHaveBeenCalled();
   });
 });

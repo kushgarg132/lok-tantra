@@ -7,7 +7,7 @@ const m = vi.hoisted(() => ({
   takeAskLlmCall: vi.fn(),
 }));
 vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: m.takeAskLlmCall }));
-vi.mock("@/lib/answer/generate", () => ({ generateAnswerCard: m.generateAnswerCard, templateCard: m.templateCard, isOffline: () => !process.env.ANTHROPIC_API_KEY }));
+vi.mock("@/lib/answer/generate", () => ({ generateAnswerCard: m.generateAnswerCard, templateCard: m.templateCard, isOffline: () => !process.env.OMNIROUTE_URL }));
 vi.mock("@/lib/answer/store", () => ({ findByKey: m.findByKey, findBySlug: m.findBySlug, saveCard: m.saveCard, isStale: async () => false }));
 // Story 12.6 parts have their own tests (ask-office-holder, classify, relevance).
 vi.mock("@/lib/data/gap", () => ({ writeGap: async () => ({ id: "g" }) }));
@@ -37,7 +37,7 @@ const today = new Date().toISOString().slice(0, 10);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  process.env.ANTHROPIC_API_KEY = "k";
+  process.env.OMNIROUTE_URL = "k";
   m.enforceRateLimit.mockResolvedValue({ blocked: false, headers: {} });
   m.relevantChunks.mockReturnValue(chunks);
   m.generateAnswerCard.mockResolvedValue(gen);
@@ -48,7 +48,7 @@ beforeEach(() => {
   m.takeAskLlmCall.mockResolvedValue(true);
 });
 
-afterEach(() => { delete process.env.ANTHROPIC_API_KEY; });
+afterEach(() => { delete process.env.OMNIROUTE_URL; });
 const ask = (payload: unknown) => app.inject({ method: "POST", url: "/api/ask", payload: payload as object });
 
 describe("POST /api/ask", () => {
@@ -110,7 +110,7 @@ describe("POST /api/ask", () => {
   it("output check passes a sourced card unchanged and skips offline template cards", async () => {
     await ask({ question: "who appoints the pm" });
     expect(m.templateCard).not.toHaveBeenCalled();
-    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.OMNIROUTE_URL;
     m.generateAnswerCard.mockResolvedValue({ ...gen, shortAnswer: "Jawaharlal Nehru." });
     await ask({ question: "who appoints the pm" });
     expect(m.templateCard).not.toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe("POST /api/ask", () => {
   });
 
   it("stores offline cards under an offline: key and offline- slug", async () => {
-    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.OMNIROUTE_URL;
     await ask({ question: "who appoints the pm" });
     const hash = answerKey("who appoints the pm", today);
     expect(m.findByKey).toHaveBeenCalledWith(`offline:${hash}`);
@@ -148,7 +148,7 @@ describe("POST /api/ask", () => {
     expect(m.generateAnswerCard).toHaveBeenCalledWith("who appoints the pm", today, chunks, { offline: false });
     m.findByKey.mockResolvedValueOnce({ ...gen, slug: "s-1" });
     await ask({ question: "who appoints the pm" });
-    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.OMNIROUTE_URL;
     await ask({ question: "who appoints the pm" });
     expect(m.takeAskLlmCall).toHaveBeenCalledTimes(1);
   });

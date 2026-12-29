@@ -41,7 +41,7 @@ export function SemanticSearch() {
   const [isExplaining, setIsExplaining] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [explanation, setExplanation] = useState("");
-  const [explanationSource, setExplanationSource] = useState<"claude" | "local" | "local_fallback">("local");
+  const [explanationSource, setExplanationSource] = useState<"ai" | "local" | "local_fallback">("local");
   const [selectedResult, setSelectedResult] = useState<SearchResult | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -177,9 +177,9 @@ export function SemanticSearch() {
             <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
               AI Explanation
             </span>
-            {explanationSource === "claude" && (
+            {explanationSource === "ai" && (
               <span className="text-xs bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full">
-                Claude AI
+                AI-generated
               </span>
             )}
           </div>

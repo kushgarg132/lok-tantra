@@ -21,7 +21,7 @@ function applySecurityHeaders(res: NextResponse): NextResponse {
       "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
       "img-src 'self' data: blob: https:",
       "font-src 'self' https://fonts.gstatic.com",
-      "connect-src 'self' https://api.anthropic.com https://api.voyageai.com https://accounts.google.com/gsi/",
+      "connect-src 'self' https://api.voyageai.com https://accounts.google.com/gsi/",
       // Google Identity Services (sign-in button and its popup)
       "frame-src https://accounts.google.com/gsi/",
       "frame-ancestors 'none'",

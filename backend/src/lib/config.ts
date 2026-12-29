@@ -18,10 +18,9 @@ const REQUIRED_ENV: EnvSpec[] = [
   { key: "NEO4J_USER",        required: false, description: "Neo4j username" },
   { key: "NEO4J_PASSWORD",    required: false, description: "Neo4j password" },
   { key: "REDIS_URL",         required: false, description: "Redis connection URL" },
-  { key: "ANTHROPIC_API_KEY", required: false, description: "Anthropic Claude API key" },
-  { key: "OMNIROUTE_URL",     required: false, description: "Updater AI: OmniRoute base URL (http://omniroute:20128/v1); unset = AI off" },
-  { key: "OMNIROUTE_API_KEY", required: false, description: "Updater AI: OmniRoute gateway key" },
-  { key: "OMNIROUTE_MODEL",   required: false, description: "Updater AI: model, provider/model format" },
+  { key: "OMNIROUTE_URL",     required: false, description: "AI (Ask, assistant, updater): OmniRoute base URL (http://omniroute:20128/v1); unset = AI off" },
+  { key: "OMNIROUTE_API_KEY", required: false, description: "AI: OmniRoute gateway key" },
+  { key: "OMNIROUTE_MODEL",   required: false, description: "AI: model, provider/model format" },
   { key: "AI_DAILY_CALL_CAP", required: false, description: "Updater AI: calls per UTC day (default 50)" },
   { key: "ASK_LLM_DAILY_CAP", required: false, description: "Ask/assistant LLM calls per IST day (default 1000; 0 = template answers only)" },
 ];

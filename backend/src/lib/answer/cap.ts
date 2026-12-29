@@ -3,7 +3,7 @@ import { createLogger } from "@/lib/observability/logger";
 import { registerCloser } from "@/lib/lifecycle/closers";
 
 // Story 12.5 (D28, CV-NFR-7): one daily budget for every LLM call of Ask (intent parsing, the answer card with its `why`
-// line) and the assistant's RAG generation. Past the cap, or with Redis unavailable, callers make no LLM call and fall
+// line), the assistant, search answers and constitution explain. Past the cap, or with Redis unavailable, callers make no LLM call and fall
 // back to pattern routing and template text. The updater's AI_DAILY_CALL_CAP (lib/updater/ai.ts) is a separate budget.
 
 const log = createLogger("ASK");
@@ -11,7 +11,7 @@ const DEFAULT_CAP = 1000;
 const REDIS_TIMEOUT_MS = 1_500;
 const IST_OFFSET_MS = 5.5 * 3600_000;
 
-export type AskLlmPurpose = "intent" | "card" | "assistant";
+export type AskLlmPurpose = "intent" | "card" | "assistant" | "search" | "explain";
 
 /** ASK_LLM_DAILY_CAP: a whole number from 0 (0 = no LLM calls); default 1000 when unset or not a number. */
 export function askLlmDailyCap(): number {
