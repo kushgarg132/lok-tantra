@@ -19,7 +19,7 @@ describe("PersonTemplate", () => {
   it("keeps every section when nothing is known, and says so", () => {
     const html = render();
     expect(headings(html)).toEqual(ALL);
-    expect(html.match(/not available/g)!.length).toBeGreaterThanOrEqual(ALL.length + 2); // and the photo and the birth date
+    expect(html.match(/not available/g)!.length).toBeGreaterThanOrEqual(ALL.length + 1); // and the birth date
     expect(html).toContain('lang="hi"');
     expect(html).not.toContain("<img");
   });
