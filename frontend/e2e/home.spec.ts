@@ -1,9 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-// Needs e2e/power-seed.sql in the backend's database; the Ask answer and the PIN reply are stubbed.
-const mp = (id: string, name: string, constituency: string) => ({ id, name, constituency, party: "BJP", state: "Delhi", chamber: "lok_sabha", designation: "", photo: null });
-const stubPin = (page: Page, data: unknown[], status = 200) => page.route("**/api/representatives/discover?*", (r) => r.fulfill({ status, json: { data } }));
+// Needs `npm run db:seed:all -w backend` (places, PIN codes) and e2e/power-seed.sql in the backend's database; the Ask answer is stubbed.
 const pinBox = (page: Page) => page.getByRole("textbox", { name: "PIN code" });
 async function open(page: Page) {
   await page.goto("/");
@@ -14,14 +12,13 @@ for (const colorScheme of ["light", "dark"] as const) {
   test.describe(colorScheme, () => {
     test.use({ colorScheme });
 
-    test("the main journey: ask, see it in Power, back on Home a PIN gives the MP", async ({ page }) => {
+    test("the main journey: ask, see it in Power, back on Home a PIN opens Your area", async ({ page }) => {
       const q = "Who appoints the Chief Election Commissioner?";
       await page.route("**/api/ask", (r) => r.fulfill({ json: { status: "answered", card: {
         slug: "cec", question: q, shortAnswer: "The President appoints the Chief Election Commissioner.", why: "", followUps: [],
         block: { type: "article", ref: "Art. 324", quote: "The appointment shall be made by the President", highlight: "" }, // what the backend sends for this question
         citations: [{ ref: "324", label: "Article 324(2)", text: "The appointment shall be made by the President", source: "Constitution of India" }],
         provenance: { asOf: "2026-12-29", sources: ["Constitution of India"], neutralityChecked: true } } } }));
-      await stubPin(page, [mp("1", "Lumbaram Choudhary", "Jalore")]);
       await open(page);
       await expect(page.getByRole("heading", { name: "In office today" })).toBeVisible();
       await page.getByRole("textbox", { name: "Ask about Indian democracy" }).fill(q);
@@ -33,11 +30,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       const panel = page.getByRole("dialog", { name: "Election Commission" });
       await expect(panel).toContainText("Appointed by");
       await expect(panel).toContainText("How they can be removed");
-      await open(page);
+      await page.goto("/");
       await pinBox(page).fill("30 7001");
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText("Lumbaram Choudhary");
-      await expect(page.getByRole("status")).toContainText("Jalore");
+      await expect(page).toHaveURL(/\/representatives\?pin=30\+7001$/);
+      await expect(page.locator("main")).toContainText("Jalore");
     });
 
     test("axe finds nothing serious, and nothing scrolls sideways", async ({ page }) => {
@@ -52,32 +49,16 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
-test("PIN: five digits send no request and say what is missing", async ({ page }) => {
-  let asked = 0;
-  await page.route("**/api/representatives/discover?*", (r) => { asked++; return r.fulfill({ json: { data: [] } }); });
-  await open(page);
-  await pinBox(page).fill("30700");
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("A PIN code has six digits.")).toBeVisible();
-  await expect(pinBox(page)).toHaveAttribute("aria-invalid", "true");
-  expect(asked).toBe(0);
-});
-
-test("PIN: two constituencies, no match, and a failed request", async ({ page }) => {
-  await open(page);
-  await stubPin(page, [mp("1", "Harsh Malhotra", "East Delhi"), mp("2", "Bansuri Swaraj", "New Delhi")]);
-  await pinBox(page).fill("110001");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toContainText("This PIN covers more than one constituency");
-  await expect(page.getByRole("status")).toContainText("Bansuri Swaraj");
-  await stubPin(page, []);
-  await pinBox(page).fill("999999");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("status").getByRole("link")).toHaveAttribute("href", "/representatives");
-  await stubPin(page, [], 500);
-  await page.getByRole("button", { name: "Find" }).click();
-  await expect(page.getByRole("status")).toContainText("We could not look that up. Try again.");
-});
+// One visit each: on a second visit the preloads come from the browser's cache, and "networkidle" never comes.
+for (const [pin, says] of [["30700", "A PIN code has six digits"], ["999999", "No constituency on our record for PIN code 999999."], ["110001", "in more than one constituency"]]) {
+  test(`PIN ${pin}: Your area says what it found`, async ({ page }) => {
+    await open(page);
+    await pinBox(page).fill(pin);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("main")).toContainText(says);
+    await expect(pinBox(page)).toHaveValue(pin);
+  });
+}
 
 test("a page change cross-fades once; picking an office does not", async ({ page }) => {
   await page.addInitScript(() => {

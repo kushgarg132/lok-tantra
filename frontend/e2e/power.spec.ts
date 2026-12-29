@@ -73,7 +73,7 @@ test("slider to 2015 changes the President, moves no card, writes ?on=, sends no
   const before = await boxes();
   await expect(card(page, "president")).toContainText("Droupadi Murmu");
   const requests: string[] = [];
-  page.on("request", (r) => { if (!/\/(terms|privacy|takedown|photo-credits)\?/.test(r.url())) requests.push(r.url()); }); // the footer links prefetch when they scroll into view
+  page.on("request", (r) => { if (!/\/(guides|terms|privacy|takedown|photo-credits)\?/.test(r.url())) requests.push(r.url()); }); // the footer links prefetch when they scroll into view
   const slider = page.getByRole("slider", { name: "Date" });
   await slider.focus();
   for (let i = 0; i < 60 && !/201[45]/.test((await slider.getAttribute("aria-valuetext"))!); i++) await page.keyboard.press("ArrowLeft");

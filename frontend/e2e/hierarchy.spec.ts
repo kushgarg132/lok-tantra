@@ -66,7 +66,7 @@ test("the tabs join the board and the hierarchy; Courts starts at the Chief Just
   await open(page, "/power");
   await page.getByRole("link", { name: "Hierarchy" }).click();
   await expect(centre(page, "Droupadi Murmu")).toBeVisible();
-  await page.getByRole("link", { name: "Courts", exact: true }).click();
+  await page.getByLabel("Charts").getByRole("link", { name: "Courts" }).click();
   await expect(centre(page, "Surya Kant")).toBeVisible();
   await expect(page.locator("main")).toContainText("Appeals go to the Supreme Court");
 });

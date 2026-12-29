@@ -161,10 +161,10 @@
 
 **Files:** Delete `components/{judiciary,bureaucracy,learn,simulator}`, `app/{judiciary,bureaucracy,learn,simulator,citizen-action,dev}`, `store/`, `shared/src/data/learn/`, `shared/src/data/lok-sabha-results.ts`; Modify `globals.css`, `lib/constants.ts`, `package.json`, `CLAUDE.md`; backend routes below
 
-- [ ] **Step 1:** Failing test `no-old-look.test.ts`: no `saffron`, `navy`, `chakra`, `ashoka`, `slate-`, `glass-` or `card-` class in `frontend/src`, no import of `zustand` or `@tanstack/react-query`.
-- [ ] **Step 2:** Delete until it passes; remove unused packages, messages, and the `dark` class once nothing needs it.
+- [x] **Step 1:** Failing test `no-old-look.test.ts`: no `saffron`, `navy`, `chakra`, `ashoka`, `slate-`, `glass-` or `card-` class in `frontend/src`, no import of `zustand` or `@tanstack/react-query`.
+- [x] **Step 2:** Delete until it passes; remove unused packages, messages, and the `dark` class once nothing needs it.
 - [ ] **Step 3:** Backend: read the Nginx access log since release 5a, then remove `/api/{timeline,parties,institutions,simulator,learn,citizen-action,bureaucracy,judiciary,elections}`, `/api/representatives/discover`, the views `/api/views/{judiciary,bureaucracy,learn,citizen-action,timeline}` and their readers in `lib/data`. A route with an outside reader stays and is listed for the owner. If less than a day has passed since release 5a, this step ships later on its own (pages held in caches may still ask). No table is dropped. `/api/graph` stays.
-- [ ] **Step 4:** `seed.ts` no longer loads learning paths or typed courts; both seeds still run twice on a fresh database.
+- [x] **Step 4:** `seed.ts` no longer loads learning paths or typed courts; both seeds still run twice on a fresh database.
 - [ ] **Step 5:** Whole suites, type checks, lint, boundaries, build, browser tests including admin sign-in on phone and desktop, Lighthouse on every public page, sizes into spec section 8.
 - [ ] **Step 6:** One independent review of the whole branch, one fix pass, ledger closed.
 - [ ] **Step 7:** Show the owner the pages. Release 5b only after a yes. Then the live walk, clean-up of worktrees `redesign-p2` and `redesign-p3` after asking, and the project notes.

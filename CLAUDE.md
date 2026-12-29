@@ -65,7 +65,7 @@ backend/src/lib/
     neo4j/          # Neo4j driver singleton
     observability/  # Scraper health, data freshness, alert engine, metrics, recovery
     rag/            # Knowledge retrieval (Fuse.js) + LLM generation
-    search/         # People and place search
+    search/         # Elasticsearch client, RAG pipeline (Voyage AI embeddings)
     security/       # Redis rate limiter, request sanitizer
     services/       # GraphService (Neo4j), DiscoveryService, ModerationService
 infra/              # LEGACY (not used by the VM deploy), as is the root Dockerfile

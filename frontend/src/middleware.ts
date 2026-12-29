@@ -61,7 +61,9 @@ function maybeCleanup() {
 }
 
 // ── Rate limit for pages (every /api/* route is the backend's) ────────────────
-const PAGE_LIMIT = { cls: "global", limit: 500, windowMs: 60_000 };
+// One Home visit is about 46 requests with its preloads, and Next hides from us which ones are preloads. 2,000 is about 40
+// such visits a minute from one address (a mobile network, a school).
+const PAGE_LIMIT = { cls: "global", limit: 2_000, windowMs: 60_000 };
 
 // ── Protected route patterns ──────────────────────────────────────────────────
 // /admin pages only: the backend enforces roles on /api/admin/* and /api/moderation/queue.
