@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 import { ThemeChoice } from "./ThemeChoice";
 import { t, type MessageKey } from "@/lib/i18n";
 
+const link = `inline-flex min-h-11 items-center underline ${focusRing}`;
+
 export const LEGAL_LINKS: { href: string; label: MessageKey }[] = [
   { href: "/terms", label: "footer.terms" },
   { href: "/privacy", label: "footer.privacy" },
@@ -18,8 +20,9 @@ export function SiteFooter({ className }: { className?: string }) {
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-8 gap-y-2">
       <nav aria-label={t("footer.label")}>
         <ul className="m-0 flex list-none flex-wrap gap-x-6 p-0">
+          <li><Link href="/guides" className={link}>{t("footer.guides")}</Link></li>
           {LEGAL_LINKS.map((l) => (
-            <li key={l.href}><Link href={l.href} className={`inline-flex min-h-11 items-center underline ${focusRing}`}>{t(l.label)}</Link></li>
+            <li key={l.href}><Link href={l.href} className={link}>{t(l.label)}</Link></li>
           ))}
         </ul>
       </nav>

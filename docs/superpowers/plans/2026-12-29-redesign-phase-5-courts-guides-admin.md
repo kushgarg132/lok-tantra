@@ -76,10 +76,10 @@
 
 **Files:** Modify `frontend/src/components/simulator/LawmakingSimulator.tsx`, `ConstitutionalAmendmentSim.tsx`; Delete `CoalitionNegotiationSim.tsx`, `ConfidenceMotionSim.tsx`; Test `frontend/src/components/simulator/__tests__/neutral.test.ts`
 
-- [ ] **Step 1:** Failing test: no file in `components/simulator` contains a party name from `shared/src/data/ls-2024.json` or the words "ruled"; the simulator lists exactly the bill and the amendment.
-- [ ] **Step 2:** Run `npx vitest run src/components/simulator` in `frontend/`. Expected: FAIL naming `CoalitionNegotiationSim.tsx`.
-- [ ] **Step 3:** Delete the two files and their cards; replace the ruling-party shortcut by "select half the States". Run again. Expected: PASS.
-- [ ] **Step 4:** Whole frontend suite, build, commit `fix(simulator): …`, release to `main` alone, check `/simulator` live.
+- [x] **Step 1:** Failing test: no file in `components/simulator` contains a party name from `shared/src/data/ls-2024.json` or the words "ruled"; the simulator lists exactly the bill and the amendment.
+- [x] **Step 2:** Run `npx vitest run src/components/simulator` in `frontend/`. Expected: FAIL naming `CoalitionNegotiationSim.tsx`.
+- [x] **Step 3:** Delete the two files and their cards; replace the ruling-party shortcut by "select half the States". Run again. Expected: PASS.
+- [x] **Step 4:** Whole frontend suite, build, commit `fix(simulator): …`, release to `main` alone, check `/simulator` live.
 
 ### Task 2: Checked facts for Courts and Administration
 
@@ -92,10 +92,10 @@
 - `WRITS: { name: string; meaning: string; use: string; source: Sourced }[]`
 - `LADDERS: { union: Rung[]; state: Rung[] }`, `Rung = { title: string; does: string; source: Sourced }`; `SERVICES: { name: string; short: string; source: Sourced }[]`
 
-- [ ] **Step 1:** Failing tests: 25 High Courts, every key exists in `office-catalogue.json`, every State code covered exactly as in `lib/data/high-courts.ts`; five writs; three services; every entry has a source with an `https` address; every `article` quote is in `constitution.json` (reuse `flat()` of `constitution-text.test.ts`); no "CrPC", "IPC", "Section 144".
-- [ ] **Step 2:** Run it. Expected: FAIL, modules missing.
-- [ ] **Step 3:** Fill the files from the Constitution, the BNSS and CPC texts, the Department of Justice's list of judge strength, Article 312 and the manuals of DoPT. A strength without a dated official list is `null`; a rung without a source is left out. Record each source and what was left out in the ledger.
-- [ ] **Step 4:** PASS, commit.
+- [x] **Step 1:** Failing tests: 25 High Courts, every key exists in `office-catalogue.json`, every State code covered exactly as in `lib/data/high-courts.ts`; five writs; three services; every entry has a source with an `https` address; every `article` quote is in `constitution.json` (reuse `flat()` of `constitution-text.test.ts`); no "CrPC", "IPC", "Section 144".
+- [x] **Step 2:** Run it. Expected: FAIL, modules missing.
+- [x] **Step 3:** Fill the files from the Constitution, the BNSS and CPC texts, the Department of Justice's list of judge strength, Article 312 and the manuals of DoPT. A strength without a dated official list is `null`; a rung without a source is left out. Record each source and what was left out in the ledger.
+- [x] **Step 4:** PASS, commit.
 
 ### Task 3: Courts page
 
@@ -103,10 +103,10 @@
 
 **Interfaces:** Consumes Task 2. Produces `CourtsView = { supreme: { chief: Holder | null; judges: number | null }; high: { key: string; chief: Holder | null; acting: boolean; judges: number | null }[]; asOf: string | null }`.
 
-- [ ] **Step 1:** Failing route tests: suppression hides a Chief Justice's name; an acting Chief Justice is marked; `judges` counts current terms only and is null when that court's list was never loaded; no other judge's name in the answer while `COVERAGE_PUBLIC` is off.
-- [ ] **Step 2:** Failing page tests: ladder in order with its sources; 25 rows; finder matches name, seat and every State; "No Chief Justice on our record" wording; link to `/power/hierarchy?chart=courts` and `/constitution?show=cases`.
-- [ ] **Step 3:** Build. Ladder as an ordered list with a line, High Courts as a table that becomes cards at 390 px. Tests PASS.
-- [ ] **Step 4:** `/judiciary` redirects, checked in `redirects.test.ts`. Commit.
+- [x] **Step 1:** Failing route tests: suppression hides a Chief Justice's name; an acting Chief Justice is marked; `judges` counts current terms only and is null when that court's list was never loaded; no other judge's name in the answer while `COVERAGE_PUBLIC` is off.
+- [x] **Step 2:** Failing page tests: ladder in order with its sources; 25 rows; finder matches name, seat and every State; "No Chief Justice on our record" wording; link to `/power/hierarchy?chart=courts` and `/constitution?show=cases`.
+- [x] **Step 3:** Build. Ladder as an ordered list with a line, High Courts as a table that becomes cards at 390 px. Tests PASS.
+- [x] **Step 4:** `/judiciary` redirects, checked in `redirects.test.ts`. Commit.
 
 ### Task 4: Administration page
 
@@ -114,9 +114,9 @@
 
 **Interfaces:** Consumes Task 2 `LADDERS`, `SERVICES` and the existing `GET /api/views/hierarchy?chart=union` for ministries and ministers. No new route.
 
-- [ ] **Step 1:** Failing tests: both ladders with a source per rung; three services; ministries come from the chart's `ministries`, sorted by name, each with its minister or "No minister on our record"; page still shows the ladders when the backend is down.
-- [ ] **Step 2:** Build, PASS. `/bureaucracy` redirects. Power gets a sub-navigation: Offices, Hierarchy, Courts, Administration (`aria-current` on the open one, 44 px targets, scrolls sideways at 390 px).
-- [ ] **Step 3:** Commit.
+- [x] **Step 1:** Failing tests: both ladders with a source per rung; three services; ministries come from the chart's `ministries`, sorted by name, each with its minister or "No minister on our record"; page still shows the ladders when the backend is down.
+- [x] **Step 2:** Build, PASS. `/bureaucracy` redirects. Power gets a sub-navigation: Offices, Hierarchy, Courts, Administration (`aria-current` on the open one, 44 px targets, scrolls sideways at 390 px).
+- [x] **Step 3:** Commit.
 
 ### Task 5: Guides, review and release 5a
 
@@ -126,11 +126,11 @@
 - `Guide = { slug: string; kind: "do" | "how" | "lesson"; title: string; lead: string; facts?: { cost?: string; time?: string }; steps: { title: string; text: string; source: Sourced }[]; template?: string; questions?: { ask: string; options: string[]; answer: number; why: string; article: string }[] }`
 - slugs: `rti`, `vote`, `grievance`, `pil`, `protest`, `contest`; `bill`, `amendment`; lessons `constitution`, `federalism`, `elections`, `judiciary`, `legislature`, `executive`, `emergency`, `ethics`.
 
-- [ ] **Step 1:** Failing data tests: 16 unique slugs; every step has a source; every question names an Article that exists and has one right answer in range; no party name; no old criminal code; no "!".
-- [ ] **Step 2:** Write the guides. Each step is checked against the Act or portal named beside it on the day it is written; a cost or time that cannot be confirmed is left out. Lessons: at most 200 words each. PASS.
-- [ ] **Step 3:** Failing page tests: list grouped as "Do something", "How it works", "Learn the basics"; steps numbered; template with a copy button that says "Copied"; a question answers in place, by keyboard, and says why; unknown slug is a 404.
-- [ ] **Step 4:** Build, PASS. `/citizen-action`, `/learn` and `/simulator` redirect to `/guides`. Commit.
-- [ ] **Step 5:** Checks of spec section 10 on the new pages; pictures at 390, 768 and 1440 px in both themes; Unslop pass; sizes into spec section 8.
+- [x] **Step 1:** Failing data tests: 16 unique slugs; every step has a source; every question names an Article that exists and has one right answer in range; no party name; no old criminal code; no "!".
+- [x] **Step 2:** Write the guides. Each step is checked against the Act or portal named beside it on the day it is written; a cost or time that cannot be confirmed is left out. Lessons: at most 200 words each. PASS.
+- [x] **Step 3:** Failing page tests: list grouped as "Do something", "How it works", "Learn the basics"; steps numbered; template with a copy button that says "Copied"; a question answers in place, by keyboard, and says why; unknown slug is a 404.
+- [x] **Step 4:** Build, PASS. `/citizen-action`, `/learn` and `/simulator` redirect to `/guides`. Commit.
+- [x] **Step 5:** Checks of spec section 10 on the new pages; pictures at 390, 768 and 1440 px in both themes; Unslop pass; sizes into spec section 8.
 - [ ] **Step 6:** Show the owner pages and the list of facts left out. Release 5a only after a yes.
 
 ### Task 6: Person, office, place and group pages

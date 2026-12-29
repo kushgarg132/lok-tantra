@@ -2,6 +2,7 @@ import { AskHome } from "@/components/answer/AskHome";
 import { articleOfDay, excerpt } from "@/components/home/home-model";
 import type { HomeHolder } from "@/components/home/InOfficeToday";
 import { holderText } from "@/components/power/OfficeCardButton";
+import { GUIDES } from "@/data/guides";
 import { OFFICE_CARDS } from "@/data/office-cards";
 import { apiGetSoon, FACT_REVALIDATE } from "@/lib/api/server";
 import { t } from "@/lib/i18n";
@@ -23,5 +24,6 @@ export default async function HomePage() {
     const card = OFFICE_CARDS.find((c) => c.id === id)!;
     return { id, name: id === "supreme-court" ? t("home.office.cji") : card.name, holder: holderText({ ...card, holderRole: null }, holderAt(id, power.offices.find((o) => o.id === id), today, today)) };
   });
-  return <AskHome holders={holders} article={article ? { number: article.number, title: article.title, text: excerpt(article.text) } : null} />;
+  const guides = GUIDES.filter((g) => g.kind === "do").map(({ slug, title }) => ({ slug, title }));
+  return <AskHome guides={guides} holders={holders} article={article ? { number: article.number, title: article.title, text: excerpt(article.text) } : null} />;
 }

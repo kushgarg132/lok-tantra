@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { SUGGESTED_QUESTIONS } from "@/data/suggested-questions";
 import { t } from "@/lib/i18n";
@@ -19,7 +20,7 @@ const ShareableCard = dynamic(() => import("./ShareableCard").then((m) => m.Shar
 const AskOutcome = dynamic(() => import("./AskOutcome").then((m) => m.AskOutcome));
 
 /** `null`: that part did not load, and its card is left out. */
-export function AskHome({ holders, article }: { holders: HomeHolder[] | null; article: HomeArticle | null }) {
+export function AskHome({ holders, article, guides }: { holders: HomeHolder[] | null; article: HomeArticle | null; guides: { slug: string; title: string }[] }) {
   const { state, ask, retry } = useAsk();
   const [q, setQ] = useState("");
 
@@ -86,6 +87,16 @@ export function AskHome({ holders, article }: { holders: HomeHolder[] | null; ar
           {holders && <InOfficeToday holders={holders} />}
           {article && <ArticleToday article={article} />}
         </div>
+      )}
+      {state.phase === "idle" && (
+        <nav aria-labelledby="home-guides" className="surface-clear mt-4 rounded-card p-5">
+          <h2 id="home-guides" className="m-0 font-display text-2xl font-medium tracking-[-0.01em]">{t("home.guides.title")}</h2>
+          <ul className="m-0 mt-2 grid list-none gap-x-8 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {[...guides.map((g) => ({ href: `/guides/${g.slug}`, title: g.title })), { href: "/guides", title: t("home.guides.all") }].map((g) => (
+              <li key={g.href}><Link href={g.href} prefetch={false} className={`inline-flex min-h-11 items-center text-accent underline underline-offset-4 ${focusRing}`}>{g.title}</Link></li>
+            ))}
+          </ul>
+        </nav>
       )}
     </div>
   );

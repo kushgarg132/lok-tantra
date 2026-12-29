@@ -42,11 +42,8 @@ frontend/
     constitution/     # Constitution reader (?article=75, ?show=cases) and constitution/acts: Acts of Parliament and the stored bills (/acts redirects here)
     representatives/  # Find-your-representative
     elections/        # Election analytics dashboard
-    simulator/        # Governance process simulator
-    citizen-action/   # RTI, PIL, grievance guides
-    learn/            # Learning paths (beginner to UPSC)
-    judiciary/        # Court system and landmark cases
-    bureaucracy/      # Administrative hierarchy
+    guides/           # 16 guides (/citizen-action, /learn and /simulator redirect here); text, sources and questions in shared/src/data/guides.ts, each step names its source
+    power/courts, power/administration   # /judiciary and /bureaucracy redirect here; facts in shared/src/data/{courts,administration}.ts
     auth/             # Sign-in page (calls the backend /api/auth/* routes)
   components/       # React components by feature
     admin/          # Observability dashboard, moderation queue, log stream, audit log

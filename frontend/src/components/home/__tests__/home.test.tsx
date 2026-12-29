@@ -36,7 +36,7 @@ describe("PIN", () => {
 describe("Home", () => {
   const holders = [{ id: "president" as const, name: "President", holder: "Droupadi Murmu" }];
   it("shows two questions, the PIN box, the holders and the Article", () => {
-    const html = renderToStaticMarkup(<AskHome holders={holders} article={{ number: "21", title: "Protection of life", text: "No person shall" }} />);
+    const html = renderToStaticMarkup(<AskHome guides={[{ slug: "rti", title: "Ask the government for information" }]} holders={holders} article={{ number: "21", title: "Protection of life", text: "No person shall" }} />);
     expect(html).toContain("Who represents you");
     expect(html).toContain('href="/power?office=president"');
     expect(html).toContain('href="/constitution?article=21"');
@@ -44,7 +44,8 @@ describe("Home", () => {
     expect(html).not.toContain("How does a Bill become law?");
   });
   it("without holders or Article it still shows the Ask box and PIN", () => {
-    const html = renderToStaticMarkup(<AskHome holders={null} article={null} />);
+    const html = renderToStaticMarkup(<AskHome guides={[{ slug: "rti", title: "Ask the government for information" }]} holders={null} article={null} />);
+    expect(html).toContain('href="/guides/rti"'); // the guides are ours, so they stay when the backend is down
     expect(html).toContain("Ask about Indian democracy");
     expect(html).toContain("PIN code");
     expect(html).not.toContain("In office today");

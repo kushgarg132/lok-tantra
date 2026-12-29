@@ -80,7 +80,7 @@ describe("Fact page Cache-Control", () => {
 // Dynamic pages answer `private, no-store` themselves, which beats the rule above; Vercel reads this header first.
 describe("Vercel-CDN-Cache-Control", () => {
   const cdn = (all: Rule[], path: string) => cacheControl(all, path, "vercel-cdn-cache-control");
-  const HUBS = ["/constitution", "/elections", "/power/courts", "/coverage", "/representatives", "/power/administration", "/power", "/constitution/acts", "/learn", "/"];
+  const HUBS = ["/constitution", "/elections", "/power/courts", "/coverage", "/representatives", "/power/administration", "/power", "/constitution/acts", "/"];
 
   it("the public hub pages: the same short cache as the Fact pages", async () => {
     const all = await rules("false");

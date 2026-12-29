@@ -231,6 +231,17 @@ After phase 4a, the same method on a local build with a copy of the real data on
 | Power | 1.2 s | 0.010 | 80 ms | 187 KB | 313 KB |
 | Your area | 1.1 s | 0.002 | 40 ms | 184 KB | 296 KB |
 
+After phase 5a, the same method on a local build with a copy of the real data on 2026-12-29 (one load each, Administration three):
+
+| Page | Largest paint | Layout shift | Main thread blocked | Script | Everything |
+|---|---|---|---|---|---|
+| Home | 0.6 s | 0.041 | 90 ms | 191 KB | 306 KB |
+| Courts | 1.2 s | 0.002 | 60 ms | 191 KB | 303 KB |
+| Administration | 1.2 s | 0.002 | 20 ms | 180 KB | 290 KB |
+| Guides | 1.1 s | 0.002 | 30 ms | 180 KB | 276 KB |
+| A guide with a letter | 1.1 s | 0.002 | 50 ms | 182 KB | 284 KB |
+| A lesson with questions | 1.1 s | 0.002 | 40 ms | 182 KB | 290 KB |
+
 - Each hub route gets a `loading.tsx`. Pages that answer 404 (`/p`, `/o`, `/place`, `/me`, `/groups`, `/a`, `/report`) do not, because a loading state sends status 200 before the page can say 404. Their links show a pending state instead (phase 4).
 - Public pages without personal data become cacheable at the CDN. Two rules hold: a hidden Fact leaves every cached page within 10 minutes, and `next build` never calls the backend. How to do this on Vercel is tested first in phase 1, because `next.config.mjs` headers were seen not to apply to dynamic pages.
 - The blocked Google Fonts `@import` in `globals.css` is removed.

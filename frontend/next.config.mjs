@@ -61,6 +61,7 @@ nextConfig.redirects = async () => [
   { source: "/judiciary", destination: "/power/courts", permanent: true },
   { source: "/bureaucracy", destination: "/power/administration", permanent: true },
   { source: "/acts", destination: "/constitution/acts", permanent: true },
+  ...["/citizen-action", "/learn", "/simulator"].map((source) => ({ source, destination: "/guides", permanent: true })),
   { source: "/assistant", destination: "/", permanent: true },
   { source: "/search", destination: "/", permanent: true },
 ];
@@ -96,7 +97,7 @@ nextConfig.headers = async () => [
   // The same pages and the other public hubs are dynamic, so Next answers `private, no-store` over the rule above.
   // Vercel reads this header first and does not send it on. Never add a page that differs by visitor.
   {
-    source: "/(constitution|parties|elections|power|power/courts|power/administration|coverage|representatives|constitution/acts|learn)?",
+    source: "/(constitution|parties|elections|power|power/courts|power/administration|coverage|representatives|constitution/acts)?",
     headers: [
       { key: "Vercel-CDN-Cache-Control", value: FACT_CACHE },
     ],
