@@ -88,7 +88,7 @@ export const representativesRoutes: FastifyPluginAsyncZod = async (app) => {
         partyColor: p.party?.color ?? "#808080",
         constituency: p.constituency ?? "",
         state: p.state ?? "",
-        photoUrl: p.photoUrl ?? null,
+        photo: p.photo ?? null,
         level: p.level ?? "central",
         chamber: p.chamber,
         profile: (p.profile as Record<string, unknown>) ?? {},

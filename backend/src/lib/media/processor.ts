@@ -48,7 +48,7 @@ export async function generateVariant(
     : { r: 255, g: 255, b: 255, alpha: 1 };
 
   const result = await sharp(inputBuffer)
-    .resize({ width, height, fit, background })
+    .resize({ width, height, fit, background, ...(isLogo ? {} : { position: "attention" }) }) // keeps the face, not the middle
     .webp({ quality: 80 })
     .toBuffer({ resolveWithObject: true });
 

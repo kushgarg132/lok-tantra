@@ -13,6 +13,7 @@ import { neo4jSyncQueue, neo4jSyncDlq } from "../lib/neo4j/sync-queue";
 import { ADAPTERS } from "../lib/updater/adapters";
 import { deadLettered, registerSourceSchedules, startSourceSyncWorker } from "./source-sync";
 import { startCoverageSnapshotWorker } from "./coverage-snapshot";
+import { startStorePhotosWorker } from "./store-photos";
 
 // No ADR_MYNETA: myneta.info is not contacted at all until ADR's permission is recorded (CV-NFR-13, Story 5.6).
 const SOURCE_PROBE_URLS: Partial<Record<ScraperSource, string>> = {
@@ -108,6 +109,9 @@ registerSourceSchedules(sourceSyncQueue, ADAPTERS)
 // ── 5. Coverage snapshot (daily, Story 13.1, D36) ─────────────────────────────
 const coverageSnapshot = startCoverageSnapshotWorker();
 
+// ── 6. Photos of people (daily, redesign phase 4a) ────────────────────────────
+const storePhotosJob = startStorePhotosWorker();
+
 // ── Structured event logging + DLQ routing for all workers ───────────────────
 async function handleExhaustedJob(
   queueName: string,
@@ -152,6 +156,7 @@ for (const [worker, name] of [
   [imageIngestWorker, "image-ingest"],
   [sourceSyncWorker,  "source-sync" ],
   [coverageSnapshot.worker, "coverage-snapshot"],
+  [storePhotosJob.worker, "store-photos"],
 ] as const) {
   const wlog = createLogger(`QUEUE:${name}`);
   worker.on("completed", (job) => wlog.info("Job completed", { jobId: job.id, jobName: job.name }));
@@ -176,6 +181,8 @@ async function shutdown() {
     sourceSyncQueue.close(),
     coverageSnapshot.worker.close(),
     coverageSnapshot.queue.close(),
+    storePhotosJob.worker.close(),
+    storePhotosJob.queue.close(),
     neo4jSyncWorker.close(),
     neo4jSyncQueue.close(),
     neo4jSyncDlq.close(),

@@ -104,7 +104,8 @@ export function fakePrisma(seed: Record<string, Row[]> = {}) {
     "act", "bill", // Story 5.9
     "institution", "portfolio", // Story 9.4
     "politicalParty", // Story 13.6
-    "jurisdiction", "districtConstituency"]; // Epic 11
+    "jurisdiction", "districtConstituency", // Epic 11
+    "mediaAsset"]; // Redesign phase 4a
   const client: Record<string, unknown> = Object.fromEntries(names.map((n) => [n, model(n)]));
   client.jurisdiction = model("jurisdiction"); // Story 10.7
   client.$executeRaw = async () => 0; // raw SQL (advisory locks) is a no-op here

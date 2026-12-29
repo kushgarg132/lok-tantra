@@ -1,3 +1,4 @@
+import type { Photo } from "@/types/photo";
 import type { PositionLayer, Provenance } from "../provenance";
 import type { PersonCandidacy } from "./candidacy";
 
@@ -45,7 +46,7 @@ export type PersonView = {
   aliases: { name: string; lang: string }[];
   dateOfBirth: SourcedField<string> | null;
   lokSabhaTerms: SourcedField<number[]> | null;
-  photo: { url: string; licence: string; author: string | null; page: string } | null; // only with a known licence (V8) and https addresses
+  photo: Photo | null; // stored on our server, so always with its licence and author (V8)
   rank: PositionLayer | null; // Layer of the latest Office; null without one
   tenures: PersonTenure[];
   partyHistory: PersonPartySpell[];

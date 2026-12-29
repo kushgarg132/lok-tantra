@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { AFFIDAVIT_ENTITIES } from "@/lib/data/affidavit";
 import { candidaciesOf } from "@/lib/data/candidates";
 import { districtGate, gatedPeople } from "@/lib/data/district-gate";
+import { photosOf } from "@/lib/data/photo";
 import { buildProvenance } from "@/lib/data/provenance";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { freshness } from "@shared/freshness";
@@ -151,8 +152,7 @@ export async function getPersonView(id: string, now = new Date()): Promise<Perso
     aliases: (person.aliases ?? []).filter((a) => a.name !== person.name),
     dateOfBirth,
     lokSabhaTerms: person.lokSabhaTerms?.length ? sourced([...person.lokSabhaTerms].sort((a, b) => b - a), fp.lokSabhaTerms) : null,
-    photo: https(person.photoUrl) && https(fp.photo?.url) && fp.photo?.licence && fp.photo.licence !== "unknown"
-      ? { url: person.photoUrl, licence: fp.photo.licence, author: fp.photo.author, page: fp.photo.url } : null,
+    photo: (await photosOf([person])).get(person.id) ?? null,
     rank: (tenures.find((t) => t.endDate === null) ?? tenures[0])?.layer ?? null,
     tenures,
     // The party table has no Source: only for someone without a party on any Tenure.

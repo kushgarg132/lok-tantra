@@ -58,8 +58,10 @@ services:
       NEO4J_PASSWORD: ${NEO4J_PASSWORD}
       GIT_SHA: ${GIT_SHA:-dev}
       IMPORT_DIR: /data/imports
+      MEDIA_DIR: /data/media
     volumes:
       - imports:/data/imports    # manual import files, handed to the worker (Story 8.8)
+      - media:/data/media:ro     # photos of people, written by the worker
     networks: [default, shared-db, ai-gateway]    # ai-gateway: OmniRoute, for Ask and the assistant
 
   worker:
@@ -81,12 +83,15 @@ services:
       NEO4J_USER: neo4j
       NEO4J_PASSWORD: ${NEO4J_PASSWORD}
       IMPORT_DIR: /data/imports
+      MEDIA_DIR: /data/media
     volumes:
       - imports:/data/imports
+      - media:/data/media
     networks: [default, shared-db, ai-gateway]    # ai-gateway: OmniRoute at http://omniroute:20128/v1 (Story 5.7)
 
 volumes:
   imports:
+  media:
   neo4j_data:
   redis_data:
 

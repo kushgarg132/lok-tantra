@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { photosOf } from "@/lib/data/photo";
 import { parseStatements } from "@/lib/data/power-statements";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { isActiveOn } from "@/lib/data/tenure-rules";
@@ -46,6 +47,8 @@ export async function getPowerView(now = new Date()): Promise<PowerView> {
   const bySlug = new Map(withSuppression(s, "Institution", institutions).map((i) => [i.slug, i]));
   const byTitle = new Map(withSuppression(s, "Position", positions).filter((p) => !s.has("Institution", p.institutionId)).map((p) => [p.title, p]));
 
+  const photos = await photosOf(withSuppression(s, "Person", positions.flatMap((p) => p.tenures.map((t) => t.person))));
+
   return {
     offices: OFFICE_CARDS.map((card) => {
       const inst = bySlug.get(card.id);
@@ -63,7 +66,7 @@ export async function getPowerView(now = new Date()): Promise<PowerView> {
         vacantSince: vacancy ? ymd(vacancy.startsOn) : null,
         powers: powers.length || !inst ? powers : parseStatements(inst.powerStatements, inst.id),
         terms: terms.map((t) => ({
-          id: t.id, name: t.person.name, photoUrl: t.person.photoUrl, party: s.has("Person", t.person.id, "partyId") || (t.partyName && partyHidden.has(t.partyName)) ? null : t.partyName,
+          id: t.id, name: t.person.name, photo: photos.get(t.person.id) ?? null, party: s.has("Person", t.person.id, "partyId") || (t.partyName && partyHidden.has(t.partyName)) ? null : t.partyName,
           startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate, endDate: t.endDate ? ymd(t.endDate) : null,
           sourceUrl: t.endDate ? null : t.sourceUrl ?? t.source?.url ?? null,
         })),

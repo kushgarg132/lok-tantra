@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 
 const prisma = vi.hoisted(() => ({
   suppression: { findMany: vi.fn() }, institution: { findMany: vi.fn() }, position: { findMany: vi.fn() }, timelineEvent: { findMany: vi.fn() },
-  politicalParty: { findMany: vi.fn() },
+  politicalParty: { findMany: vi.fn() }, mediaAsset: { findMany: vi.fn(async () => [] as unknown[]) },
 }));
 vi.mock("@/lib/db", () => ({ prisma }));
 
@@ -29,6 +29,7 @@ beforeAll(async () => { app = await testApp(); });
 afterAll(async () => { await app.close(); });
 beforeEach(() => {
   vi.resetAllMocks();
+  prisma.mediaAsset.findMany.mockResolvedValue([]);
   prisma.suppression.findMany.mockResolvedValue([]);
   prisma.institution.findMany.mockResolvedValue(OFFICE_CARDS.map((c) => inst(c.id)));
   prisma.position.findMany.mockResolvedValue([]);
@@ -52,7 +53,7 @@ describe("GET /api/views/power", () => {
     ]);
     const v = await view();
     const of = (id: string) => v.offices.find((o) => o.id === id)!.terms;
-    expect(of("pm")).toEqual([{ id: "t1", name: "First PM", photoUrl: null, party: "INC", startDate: "1947-08-15", startDateApproximate: false, endDate: "1964-05-27", sourceUrl: null }]);
+    expect(of("pm")).toEqual([{ id: "t1", name: "First PM", photo: null, party: "INC", startDate: "1947-08-15", startDateApproximate: false, endDate: "1964-05-27", sourceUrl: null }]);
     expect(of("vice-president")[0].sourceUrl).toBe("https://source.gov.in");
     expect(of("council-of-ministers")).toEqual(of("pm"));
     expect(of("rajya-sabha")).toEqual(of("vice-president"));
@@ -93,6 +94,15 @@ describe("GET /api/views/power", () => {
     expect(of("cag")).toEqual([POWER]);
     // The Council is another body than the Prime Minister: it does not borrow that Office's powers.
     expect(of("council-of-ministers")).toEqual([]);
+  });
+
+  it("gives a holder's stored photo, and no other site's address", async () => {
+    const person = { id: "p-ok", name: "Shown", photoUrl: "https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?width=400" };
+    prisma.position.findMany.mockResolvedValue([pos("President of India", "i-president", [term("ok", "Shown", "1970-01-01", null, { person })])]);
+    prisma.mediaAsset.findMany.mockResolvedValueOnce([{ entityId: "p-ok", sourceUrl: "https://commons.wikimedia.org/wiki/File:A.jpg", variants: { avatar: "/s", card: "/l", licence: "CC0", author: "A" } }]);
+    expect((await office("president")).terms[0].photo).toEqual({ small: "/s", large: "/l", licence: "CC0", author: "A", page: "https://commons.wikimedia.org/wiki/File:A.jpg" });
+    expect((await office("president")).terms[0].photo).toBeNull();
+    expect((await get()).body).not.toContain("wikimedia");
   });
 
   it("leaves out a hidden Person, Tenure, Position, Institution and event, and a hidden photo", async () => {

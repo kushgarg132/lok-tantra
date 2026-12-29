@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import { AFFIDAVIT_ENTITIES, CONTESTED, candidacySelect, latestAffidavit } from "@/lib/data/affidavit";
+import { photosOf } from "@/lib/data/photo";
 import { lookupPin } from "@/lib/data/pin";
 import { getActiveTenuresForPositions } from "@/lib/data/tenure";
 import { loadSuppressions, withNested, withSuppression } from "@/lib/data/suppression";
@@ -42,6 +43,8 @@ async function seatHolders(jurisdiction: Prisma.JurisdictionWhereInput, take?: n
     getActiveTenuresForPositions(seats.map((p) => p.id), now),
     prisma.politicalParty.findMany({ select: { id: true, name: true, abbreviation: true, color: true } }),
   ]);
+  const holders = Array.from(active.values()).flatMap((t) => (t && typeof t === "object" ? [t.person] : []));
+  const photos = await photosOf(withSuppression(s, "Person", holders));
   const partyByName = new Map(parties.map((p) => [p.name, p]));
   return seats.flatMap((p) => {
     const t = active.get(p.id);
@@ -52,7 +55,7 @@ async function seatHolders(jurisdiction: Prisma.JurisdictionWhereInput, take?: n
     const known = t.partyName ? partyByName.get(t.partyName) : t.person.party;
     const hidden = s.has("Person", t.person.id, "partyId") || (known && s.has("PoliticalParty", known.id));
     return [{
-      id: t.person.id, name: t.person.name, photoUrl: t.person.photoUrl, profile: t.person.profile,
+      id: t.person.id, name: t.person.name, photo: photos.get(t.person.id) ?? null, profile: t.person.profile,
       designation: t.person.designation ?? (chamber && TITLES[chamber]),
       // The party of this term. One we have no record of keeps the name its Source writes.
       party: hidden ? null : { abbreviation: known?.abbreviation ?? t.partyName, color: known?.color ?? null },

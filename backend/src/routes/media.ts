@@ -1,3 +1,4 @@
+import { readFile } from "fs/promises";
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "@/lib/db";
@@ -5,7 +6,10 @@ import { requireRole } from "@/lib/auth/guard";
 import { getCachedVariants, setCachedVariants, invalidateMediaCache } from "@/lib/media/cache";
 import { lenientJson, jsonBody, INVALID_JSON } from "@/lib/http/lenient-json";
 import type { EntityType, IngestJobData, MediaVariants } from "@/lib/media/types";
+import { photoOf } from "@/lib/data/photo";
 import { loadSuppressions, type FactEntity } from "@/lib/data/suppression";
+import { PHOTO_DIR, PHOTO_NAME } from "@/lib/media/person-photos";
+import { localPath } from "@/lib/media/storage";
 
 const VALID_ENTITY_TYPES = new Set<EntityType>(["person", "party", "institution", "ministry", "court", "constituency"]);
 // Story 8.5: media of a hidden Fact entity (or a hidden photo/logo field) is not served, cached or not.
@@ -87,6 +91,18 @@ export const mediaRoutes: FastifyPluginAsyncZod = async (app) => {
       format:      asset.format,
       fetchedAt:   asset.fetchedAt,
     };
+  });
+
+  // A person's stored photo (redesign phase 4a). Only the two names on record are served, so the path never reaches the disk unchecked.
+  app.get("/media/photo/:name", { schema: { params: z.object({ name: z.string().max(100) }) } }, async (req, reply) => {
+    const { name } = req.params;
+    const id = PHOTO_NAME.exec(name)?.[1];
+    const photo = id ? await photoOf(id) : null;
+    if (!photo || ![photo.small, photo.large].includes(`/api/media/photo/${name}`)) return reply.code(404).send({ error: "Photo not found" });
+    const file = await readFile(localPath(`${PHOTO_DIR}/${name}`)).catch(() => null);
+    if (!file) return reply.code(404).send({ error: "Photo not found" });
+    // Not "immutable": a photo hidden by an admin must leave the CDN within minutes, like every other Fact.
+    return reply.header("Cache-Control", "public, max-age=86400, s-maxage=300").type("image/webp").send(file);
   });
 
   // Soft delete (isActive false). ADMIN only (was unauthenticated in Next; Kush's decision, Story 6.2).

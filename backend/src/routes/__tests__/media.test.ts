@@ -1,12 +1,15 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 import type { FastifyInstance } from "fastify";
 
 const m = vi.hoisted(() => ({
-  findFirst: vi.fn(), updateMany: vi.fn(),
+  person: vi.fn(), hidden: vi.fn(async () => [] as unknown[]), findMany: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(),
   getCachedVariants: vi.fn(), setCachedVariants: vi.fn(), invalidateMediaCache: vi.fn(),
   add: vi.fn(), batchIngestPersonMedia: vi.fn(), batchIngestPartyMedia: vi.fn(), refreshStaleAssets: vi.fn(),
 }));
-vi.mock("@/lib/db", () => ({ prisma: { suppression: { findMany: async () => [] }, mediaAsset: { findFirst: m.findFirst, updateMany: m.updateMany } } }));
+vi.mock("@/lib/db", () => ({ prisma: { suppression: { findMany: m.hidden }, person: { findUnique: m.person }, mediaAsset: { findMany: m.findMany, findFirst: m.findFirst, updateMany: m.updateMany } } }));
 vi.mock("@/lib/media/cache", () => ({
   getCachedVariants: m.getCachedVariants, setCachedVariants: m.setCachedVariants, invalidateMediaCache: m.invalidateMediaCache,
 }));
@@ -141,5 +144,33 @@ describe("POST /api/media/ingest (ADMIN)", () => {
     expect((await ingest({ batch: "persons" }, null)).statusCode).toBe(401);
     expect((await ingest({ batch: "persons" }, user)).statusCode).toBe(403);
     expect(m.batchIngestPersonMedia).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/media/photo/:name", () => {
+  const dir = mkdtempSync(join(tmpdir(), "media-")), name = "p1-128-0123abcd.webp";
+  const photoUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?width=400";
+  const asset = { entityId: "p1", sourceUrl: "https://commons.wikimedia.org/wiki/File:A.jpg", variants: { avatar: `/api/media/photo/${name}`, card: "/api/media/photo/p1-400-0123abcd.webp", licence: "CC0", author: "A" } };
+  beforeAll(() => { process.env.MEDIA_DIR = dir; mkdirSync(join(dir, "person-photos")); writeFileSync(join(dir, "person-photos", name), "webp"); writeFileSync(join(dir, "secret.webp"), "no"); });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  beforeEach(() => { m.hidden.mockResolvedValue([]); m.person.mockResolvedValue({ id: "p1", photoUrl }); m.findMany.mockResolvedValue([asset]); });
+  const get = (n: string) => app.inject({ url: `/api/media/photo/${n}` });
+
+  it("serves the stored picture; a hidden one leaves the CDN in minutes", async () => {
+    const res = await get(name);
+    expect([res.statusCode, res.headers["content-type"], res.body]).toEqual([200, "image/webp", "webp"]);
+    expect(res.headers["cache-control"]).toBe("public, max-age=86400, s-maxage=300");
+  });
+
+  it("is gone when an admin hides the photo or the person has another one", async () => {
+    m.hidden.mockResolvedValue([{ entityType: "Person", entityId: "p1", field: "photoUrl" }]);
+    expect((await get(name)).statusCode).toBe(404);
+    m.hidden.mockResolvedValue([]);
+    m.person.mockResolvedValue({ id: "p1", photoUrl: photoUrl.replace("A.jpg", "B.jpg") });
+    expect((await get(name)).statusCode).toBe(404);
+  });
+
+  it("knows only the names it gave out", async () => {
+    for (const n of ["p1-128-ffffffff.webp", "p1-64-0123abcd.webp", "..%2Fsecret.webp", "secret.webp", "p1-128-0123abcd.png"]) expect((await get(n)).statusCode, n).toBe(404);
   });
 });

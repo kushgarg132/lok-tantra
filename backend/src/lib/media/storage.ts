@@ -8,6 +8,9 @@ const provider = (process.env.STORAGE_PROVIDER || "local") as StorageProvider;
 // backend/, so the default points at the frontend's public folder. Set MEDIA_DIR elsewhere.
 const mediaDir = () => path.resolve(process.env.MEDIA_DIR || path.join("..", "frontend", "public", "media"));
 
+/** Where the local provider keeps an object. */
+export const localPath = (key: string) => path.join(mediaDir(), key);
+
 // Lazy-loaded S3 client — only instantiated when provider is r2 or s3
 let _s3Client: import("@aws-sdk/client-s3").S3Client | null = null;
 
@@ -34,9 +37,9 @@ export async function uploadObject(
   contentType = "image/webp"
 ): Promise<string> {
   if (provider === "local") {
-    const localPath = path.join(mediaDir(), key);
-    await fs.promises.mkdir(path.dirname(localPath), { recursive: true });
-    await fs.promises.writeFile(localPath, buffer);
+    const file = localPath(key);
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    await fs.promises.writeFile(file, buffer);
     return `/media/${key}`;
   }
 
@@ -66,8 +69,7 @@ export async function uploadObject(
 
 export async function deleteObject(key: string): Promise<void> {
   if (provider === "local") {
-    const localPath = path.join(mediaDir(), key);
-    await fs.promises.unlink(localPath).catch(() => {});
+    await fs.promises.unlink(localPath(key)).catch(() => {});
     return;
   }
 

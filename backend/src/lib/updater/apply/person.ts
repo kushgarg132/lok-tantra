@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import type { FieldProvenance } from "@/types/provenance";
+import { commonsFilePage } from "@/lib/media/commons";
 import { normalizeName } from "../match";
 import type { ApplyMeta, EntityApplier, Fields, Tx } from "./types";
 
@@ -48,15 +49,9 @@ async function writeAliases(tx: Tx, personId: string, aliases: AliasIn[], source
   }
 }
 
-/** Commons `Special:FilePath/<file>` image URL to its file page (the licence and author live there). */
-function commonsFilePage(url: string): string {
-  const m = /commons\.wikimedia\.org\/wiki\/Special:FilePath\/([^?#]+)/.exec(url);
-  return m ? `https://commons.wikimedia.org/wiki/File:${m[1]}` : url;
-}
-
 /**
- * Story 8.4 (V8): per-field Source and dates for the fields this write sets. The photo's licence and author are not
- * fetched yet: "unknown" and null until a Commons metadata step exists (story 8.4, Open Question 3). Never invented.
+ * Story 8.4 (V8): per-field Source and dates for the fields this write sets. The photo's licence and author are
+ * read when it is stored (lib/media/person-photos.ts) and kept with the stored copy, so here they are "unknown" and null.
  */
 async function fieldProvenance(tx: Tx, personId: string | null, after: Fields, meta: ApplyMeta): Promise<FieldProvenance | undefined> {
   const touched = (["name", "dateOfBirth", "lokSabhaTerms", "photoUrl"] as const).filter((k) => k in after);

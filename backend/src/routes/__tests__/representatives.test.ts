@@ -140,8 +140,8 @@ describe("GET /api/representatives/discover", () => {
     expect(m.profile).not.toHaveBeenCalled();
     expect(res.json().data[0]).not.toHaveProperty("contact");
     expect(res.json()).toEqual({ data: [
-      { id: "p1", name: "A", designation: "", party: "BJP", partyColor: "#f90", constituency: "Varanasi", state: "", photoUrl: null, level: "central", chamber: "lok_sabha", profile: { x: 1 } },
-      { id: "p2", name: "B", designation: "", party: "Party not recorded", partyColor: "#808080", constituency: "", state: "", photoUrl: null, level: "central", chamber: "rajya_sabha", profile: {} },
+      { id: "p1", name: "A", designation: "", party: "BJP", partyColor: "#f90", constituency: "Varanasi", state: "", photo: null, level: "central", chamber: "lok_sabha", profile: { x: 1 } },
+      { id: "p2", name: "B", designation: "", party: "Party not recorded", partyColor: "#808080", constituency: "", state: "", photo: null, level: "central", chamber: "rajya_sabha", profile: {} },
     ] });
   });
 

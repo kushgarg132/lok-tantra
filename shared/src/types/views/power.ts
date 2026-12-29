@@ -1,4 +1,5 @@
 import type { OfficeId } from "@/data/office-cards";
+import type { Photo } from "@/types/photo";
 import type { PowerStatement } from "@/types/power-explorer";
 
 /** GET /api/views/power: the twelve offices of the Power board, and the dated events of its slider. Dates are YYYY-MM-DD. */
@@ -6,7 +7,7 @@ export interface PowerTerm {
   /** The Tenure, for "Report an error". */
   id: string;
   name: string;
-  photoUrl: string | null;
+  photo: Photo | null;
   /** The party this term was held for, as the term's Source writes it; null for offices held without one. */
   party: string | null;
   startDate: string;

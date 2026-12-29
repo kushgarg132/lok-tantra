@@ -80,6 +80,7 @@ import * as constitution from "../constitution";
 import * as coverage from "../coverage";
 import * as elections from "../elections";
 import * as group from "../group";
+import * as photo from "../photo";
 import * as pin from "../pin";
 import * as institutions from "../institutions";
 import * as judiciary from "../judiciary";
@@ -268,6 +269,7 @@ const FACT_READERS: Record<string, Check> = {
   "parties.listParties": { visible: [() => parties.listParties(10, 0)] },
   "parties.getPartiesForView": { visible: [() => parties.getPartiesForView()] },
   "person.getPersonView": { visible: [() => person_.getPersonView("v-person")], hidden: [() => person_.getPersonView("h-person")] }, // field hides: person-view.test.ts
+  "photo.photoOf": { visible: [], hidden: [() => photo.photoOf("h-person"), () => photo.photoOf("v-person")] }, // v-person's photoUrl is hidden; visible ones: media.test.ts
   "power.getPowerView": { visible: [() => power.getPowerView()] }, // offices, terms and photos: views-power.test.ts
   "profiles.getOfficeProfile": {
     visible: [() => profiles.getOfficeProfile("v-pos", D), () => profiles.getOfficeProfile("v-inst", D)],
@@ -311,6 +313,7 @@ const NOT_FACT: Record<string, string> = {
   "tenure-rules.resolveActiveTenure": "pure date rule", "tenure-rules.windowState": "pure date rule",
   "tenure-rules.resolveOfficeState": "pure date rule", "tenure.resolvePersonActiveTenure": "pure (re-export of tenure-rules)",
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
+  "photo.photosOf": "keyed by photoUrl of rows the caller already passed through withSuppression: person-photos.test.ts",
   "person.personSlug": "pure: a URL from an id and a name",
   "name-search.foldName": "pure: string fold (Story 12.1)", "name-search.skeleton": "pure: string fold (Story 12.1)",
   "group-csv.csvCell": "escapes one cell",
