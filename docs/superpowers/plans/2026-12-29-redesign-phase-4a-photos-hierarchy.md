@@ -1,6 +1,6 @@
 # Photos and Hierarchy Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** People show a real, credited photo where a free one exists, and `/power/hierarchy` shows who works under whom, in the manner of the Microsoft Teams organization view.
 
@@ -76,11 +76,11 @@
 **Interfaces:**
 - Produces: `commonsPhotos: SourceAdapter` (id `commons-photos`, cadence `20 2 * * 6`); `readMembers(wikitext: string): { seat: string; article: string }[]`; `licenceOk(short: string): boolean`. A proposal is `person` / `update` with `{ photoUrl, photoLicence, photoAuthor }`; the applier writes the last two to `fieldProvenance.photo.licence` and `.author`, and they are not Person columns.
 
-- [ ] **Step 1: Failing tests.** `readMembers` on saved wikitext gives seat and article per row, and a vacant row gives none. `licenceOk("CC BY-SA 4.0")` and `licenceOk("Public domain")` are true; `"Fair use"`, `""` and `"CC BY-NC 4.0"` are false. Same seat and a shared surname gives one proposal; same seat and a different name gives a `review` one; the same name at another seat gives none. A person whose `photoUrl` is suppressed gets none. A person who already has a photo with a known licence gets none.
-- [ ] **Step 2:** Run `npm test -w backend -- commons-photos`. Expected: FAIL, module not found.
-- [ ] **Step 3: Implement.** Sources: "List of members of the 18th Lok Sabha", "List of current members of the Rajya Sabha", and for the people who have a Wikidata id, property P18. Then `imageinfo` with `extmetadata` for `LicenseShortName` and `Artist` (tags stripped). Keep the P18 file first, the article's free page image second; the second always goes to review unless the file name holds the person's surname.
-- [ ] **Step 4:** Applier test: licence and author reach `fieldProvenance.photo`; undo restores the old photo. Run the updater tests. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(photos): find free photos with author and licence`.
+- [x] **Step 1: Failing tests.** `readMembers` on saved wikitext gives seat and article per row, and a vacant row gives none. `licenceOk("CC BY-SA 4.0")` and `licenceOk("Public domain")` are true; `"Fair use"`, `""` and `"CC BY-NC 4.0"` are false. Same seat and a shared surname gives one proposal; same seat and a different name gives a `review` one; the same name at another seat gives none. A person whose `photoUrl` is suppressed gets none. A person who already has a photo with a known licence gets none.
+- [x] **Step 2:** Run `npm test -w backend -- commons-photos`. Expected: FAIL, module not found.
+- [x] **Step 3: Implement.** Sources: "List of members of the 18th Lok Sabha", "List of current members of the Rajya Sabha", and for the people who have a Wikidata id, property P18. Then `imageinfo` with `extmetadata` for `LicenseShortName` and `Artist` (tags stripped). Keep the P18 file first, the article's free page image second; the second always goes to review unless the file name holds the person's surname.
+- [x] **Step 4:** Applier test: licence and author reach `fieldProvenance.photo`; undo restores the old photo. Run the updater tests. Expected: PASS.
+- [x] **Step 5: Commit** `feat(photos): find free photos with author and licence`.
 
 ### Task 2: Store and serve them
 
@@ -91,11 +91,11 @@
 **Interfaces:**
 - Produces: `storePersonPhoto(personId: string): Promise<"stored" | "skipped" | "failed">`; `photosOf(ids: string[], s: Suppressions): Promise<Map<string, Photo>>` with `Photo = { small: string; large: string; credit: string; page: string }` in `shared/src/types/photo.ts`; `GET /api/media/photo/:name` where `name` is `<asset id>-<128|400>-<first 8 of checksum>.webp`.
 
-- [ ] **Step 1: Failing tests.** A stored photo gives two WebP files and one `MediaAsset` with the Commons page as `sourceUrl`; a second run is `skipped`; an unknown licence is `skipped`; a 429 leaves the person for the next run. The route sends `image/webp` with `max-age=31536000, immutable`, answers 404 for a hidden photo, a wrong checksum and `../`. `photosOf` leaves out people without a stored file, so no view returns a Wikimedia address.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3: Implement** with the existing `generateVariant` (`avatar` 128, `card` 400, cropped with sharp's `attention`), `validateImageBuffer` and `uploadObject`. The job runs daily and once after each `commons-photos` run, one file a second.
-- [ ] **Step 4:** Replace `photoUrl` with `photo: Photo | null` in the wire types of the four readers. Run the backend suite and both type checks. Expected: PASS, with frontend type errors listed for Task 3 only.
-- [ ] **Step 5: Commit** `feat(photos): store photos on our server and serve them`.
+- [x] **Step 1: Failing tests.** A stored photo gives two WebP files and one `MediaAsset` with the Commons page as `sourceUrl`; a second run is `skipped`; an unknown licence is `skipped`; a 429 leaves the person for the next run. The route sends `image/webp` with `max-age=31536000, immutable`, answers 404 for a hidden photo, a wrong checksum and `../`. `photosOf` leaves out people without a stored file, so no view returns a Wikimedia address.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3: Implement** with the existing `generateVariant` (`avatar` 128, `card` 400, cropped with sharp's `attention`), `validateImageBuffer` and `uploadObject`. The job runs daily and once after each `commons-photos` run, one file a second.
+- [x] **Step 4:** Replace `photoUrl` with `photo: Photo | null` in the wire types of the four readers. Run the backend suite and both type checks. Expected: PASS, with frontend type errors listed for Task 3 only.
+- [x] **Step 5: Commit** `feat(photos): store photos on our server and serve them`.
 
 ### Task 3: One way to show a person
 
@@ -107,9 +107,9 @@
 **Interfaces:**
 - Produces: `PersonPhoto({ name, photo, size }: { name: string; photo: Photo | null; size: "sm" | "md" | "lg" })`, 40, 64 and 128 px.
 
-- [ ] **Step 1: Failing tests.** With a photo: an `img` with width, height, `loading="lazy"` and empty `alt` (the name is beside it). Without: initials on a neutral token colour, never a party colour. `lg` shows the credit as a link to the Commons page. Credits page lists person, author, licence, 100 a page.
-- [ ] **Step 2–4:** Run (FAIL), implement, run (PASS), plus `npm run typecheck -w frontend`.
-- [ ] **Step 5: Commit** `feat(photos): one photo component, with credits`.
+- [x] **Step 1: Failing tests.** With a photo: an `img` with width, height, `loading="lazy"` and empty `alt` (the name is beside it). Without: initials on a neutral token colour, never a party colour. `lg` shows the credit as a link to the Commons page. Credits page lists person, author, licence, 100 a page.
+- [x] **Step 2–4:** Run (FAIL), implement, run (PASS), plus `npm run typecheck -w frontend`.
+- [x] **Step 5: Commit** `feat(photos): one photo component, with credits`.
 
 ### Task 4: The hierarchy data
 
@@ -133,9 +133,9 @@ export interface HierarchyView { chart: "union" | "courts" | "state"; title: str
 - `ministryOf(portfolio: string): string | null` in `backend/src/lib/data/hierarchy.ts`.
 - `GET /api/views/hierarchy?chart=union|courts` (public; `courts` leaves out High Court judges while the flag is off) and `GET /api/views/hierarchy/state/:code` (`requireCoveragePublic`).
 
-- [ ] **Step 1: Failing tests.** `ministryOf` gives "Education" for "Minister of Education", "Minister of State in the Ministry of Education" and "Minister of State (Independent Charge) of the Ministry of Education"; "Space" for "Department of Space" and "Minister of State in the Department of Space"; null for "All important policy issues". With a fixture copied from the 129 live portfolios: every one of the 66 ministers has at least one `up`; a Minister of State in "Personnel, Public Grievances and Pensions" or the Prime Minister's Office is under the Prime Minister; one with two ministries has two. An office with no holder has `name: null`. A hidden person leaves the office with `name: null`. Every `LinkId` has a label, a quote and an official address (the same gate test as `office-links.test.ts`).
-- [ ] **Step 2–4:** Run (FAIL), implement, run (PASS). The view for the live data is under 60 KB before compression.
-- [ ] **Step 5: Commit** `feat(hierarchy): who is under whom, with the reason for each line`.
+- [x] **Step 1: Failing tests.** `ministryOf` gives "Education" for "Minister of Education", "Minister of State in the Ministry of Education" and "Minister of State (Independent Charge) of the Ministry of Education"; "Space" for "Department of Space" and "Minister of State in the Department of Space"; null for "All important policy issues". With a fixture copied from the 129 live portfolios: every one of the 66 ministers has at least one `up`; a Minister of State in "Personnel, Public Grievances and Pensions" or the Prime Minister's Office is under the Prime Minister; one with two ministries has two. An office with no holder has `name: null`. A hidden person leaves the office with `name: null`. Every `LinkId` has a label, a quote and an official address (the same gate test as `office-links.test.ts`).
+- [x] **Step 2–4:** Run (FAIL), implement, run (PASS). The view for the live data is under 60 KB before compression.
+- [x] **Step 5: Commit** `feat(hierarchy): who is under whom, with the reason for each line`.
 
 ### Task 5: The chart
 
@@ -147,34 +147,34 @@ export interface HierarchyView { chart: "union" | "courts" | "state"; title: str
 - Consumes: `HierarchyView`, `Photo`, `PersonPhoto`, `apiGetSoon`, `coverageGet`.
 - Produces: `chainOf(nodes, id, via?): HierarchyNode[]` (top first, stops on a loop), `underOf(nodes, id): { link: LinkId; nodes: HierarchyNode[] }[]`, `parseAt(params, nodes): { at: string; via: string | null; notice: "unknown" | null }`, `findPeople(q, nodes)`. Address: `/power/hierarchy?chart=union&at=pm&via=president`.
 
-- [ ] **Step 1: Failing model tests.** The five Review Focus cases, a loop in the data, and search by name, office and ministry.
-- [ ] **Step 2–3:** Run (FAIL), implement the model, run (PASS).
-- [ ] **Step 4: Failing component tests,** then build: tabs "Board" and "Hierarchy"; chart switch (States only when the page got that data); search; chain above, joined by a line with its label; centre card (`h2`, `PersonPhoto` `lg`, office, ministries, since, source, "Open profile" when the coverage pages are public); below, one titled group per label with a count, cards in 4, 3 and 1 columns at 1440, 768 and 390 px; "Nobody below on our record" when empty, and for a State "Its ministers are not on our record yet". Each card is one button named "Name, office, N below".
-- [ ] **Step 5: Movement.** A tap uses `history.pushState`, moves focus to the centre card and announces it. Cards move with `<ViewTransition>` for `--dur-move`; none under reduced motion.
-- [ ] **Step 6: Browser tests** in both themes, phone and desktop: President → Prime Minister → a Cabinet Minister → a Minister of State, then Back three times; keyboard only; no sideways scroll at 320, 390, 768 and 1440; axe finds nothing serious; no request to `wikimedia.org` or `sansad.in`.
-- [ ] **Step 7: Commit** `feat(hierarchy): the organization view`.
+- [x] **Step 1: Failing model tests.** The five Review Focus cases, a loop in the data, and search by name, office and ministry.
+- [x] **Step 2–3:** Run (FAIL), implement the model, run (PASS).
+- [x] **Step 4: Failing component tests,** then build: tabs "Board" and "Hierarchy"; chart switch (States only when the page got that data); search; chain above, joined by a line with its label; centre card (`h2`, `PersonPhoto` `lg`, office, ministries, since, source, "Open profile" when the coverage pages are public); below, one titled group per label with a count, cards in 4, 3 and 1 columns at 1440, 768 and 390 px; "Nobody below on our record" when empty, and for a State "Its ministers are not on our record yet". Each card is one button named "Name, office, N below".
+- [x] **Step 5: Movement.** A tap uses `history.pushState`, moves focus to the centre card and announces it. Cards move with `<ViewTransition>` for `--dur-move`; none under reduced motion.
+- [x] **Step 6: Browser tests** in both themes, phone and desktop: President → Prime Minister → a Cabinet Minister → a Minister of State, then Back three times; keyboard only; no sideways scroll at 320, 390, 768 and 1440; axe finds nothing serious; no request to `wikimedia.org` or `sansad.in`.
+- [x] **Step 7: Commit** `feat(hierarchy): the organization view`.
 
 ### Task 6: States and courts, for admins until launch
 
 **Files:** Modify `HierarchyChart.tsx`, `app/power/hierarchy/page.tsx`; tests beside each.
 
-- [ ] **Step 1: Failing tests.** `?chart=state&code=IN-TN` with the flag off is a 404 for a visitor and a chart for an admin, with `noindex`; the State picker lists 36 and marks none as missing; Courts shows judges to an admin only.
-- [ ] **Step 2–4:** Run (FAIL), implement with `coverageGet`, run (PASS).
-- [ ] **Step 5: Commit** `feat(hierarchy): States and courts behind the coverage flag`.
+- [x] **Step 1: Failing tests.** `?chart=state&code=IN-TN` with the flag off is a 404 for a visitor and a chart for an admin, with `noindex`; the State picker lists 36 and marks none as missing; Courts shows judges to an admin only.
+- [x] **Step 2–4:** Run (FAIL), implement with `coverageGet`, run (PASS).
+- [x] **Step 5: Commit** `feat(hierarchy): States and courts behind the coverage flag`.
 
 ### Task 7: The letter
 
 **Files:** Create `docs/legal/2026-12-photo-permission-letter.md`.
 
-- [ ] **Step 1:** One page to each Secretariat: who asks (blank for the owner's name and contact), what LokTantra is, which photos (current members, 400 px, credited, with a link back), that a photo is removed on request, and what we ask for (written permission, and whether they prefer another file source). The owner sends it.
-- [ ] **Step 2: Commit** `docs: letter asking Parliament for photo permission`.
+- [x] **Step 1:** One page to each Secretariat: who asks (blank for the owner's name and contact), what LokTantra is, which photos (current members, 400 px, credited, with a link back), that a photo is removed on request, and what we ask for (written permission, and whether they prefer another file source). The owner sends it.
+- [x] **Step 2: Commit** `docs: letter asking Parliament for photo permission`.
 
 ### Task 8: Review and release
 
-- [ ] **Step 1:** Backend, frontend and browser suites, type checks, lint, boundaries, build, Lighthouse on `/power/hierarchy`, `/power` and `/representatives`; sizes into spec section 8.
-- [ ] **Step 2:** One whole-branch review by a fresh reviewer; one fix pass.
-- [ ] **Step 3: Backend live.** `backup-db.sh pre-photos`, deploy with the `media` volume, queue `commons-photos`. If the run is held by the update guard, read its counts before approving. Then the store job.
-- [ ] **Step 4: Owner's gate.** Send the photo sheet and the label table. No page goes live before approval. A wrong face is hidden at `/admin/suppressions`.
+- [x] **Step 1:** Backend, frontend and browser suites, type checks, lint, boundaries, build, Lighthouse on `/power/hierarchy`, `/power` and `/representatives`; sizes into spec section 8.
+- [x] **Step 2:** One whole-branch review by a fresh reviewer; one fix pass.
+- [x] **Step 3: Backend live.** `backup-db.sh pre-photos`, deploy with the `media` volume, queue `commons-photos`. If the run is held by the update guard, read its counts before approving. Then the store job.
+- [x] **Step 4: Owner's gate.** Send the photo sheet and the label table. No page goes live before approval. A wrong face is hidden at `/admin/suppressions`.
 - [ ] **Step 5:** Push the pages, then check live: the walk in Task 5 step 6, photos on `/representatives` and `/power`, `/photo-credits`, no console errors, CDN HIT.
 - [ ] **Step 6:** Tell the owner how many people have a photo in each group, and what stayed out.
 

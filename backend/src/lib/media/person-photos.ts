@@ -7,6 +7,7 @@ import { clock, httpGet } from "@/lib/updater/fetch";
 import { commonsFilePage } from "./commons";
 import { generateVariant } from "./processor";
 import { uploadObject } from "./storage";
+import { UNCLEAR_PHOTOS } from "./unclear-photos";
 import { validateImageBuffer } from "./validator";
 
 // People's photos on our own server (redesign phase 4a). Wikimedia refuses pages that link to many of its images, and a
@@ -45,7 +46,7 @@ const parliaments = (p: FilePage, page: string) => /sansad|(lok|rajya)[^a-z]?sab
   || /(lok|rajya)[ _]sabha[ _](photo|portrait)/i.test(decodeURIComponent(page));
 
 const refusal = (p: FilePage, page: string) =>
-  !licenceOk(p.licence) ? `licence "${p.licence}"` : !p.author ? "no author" : parliaments(p, page) ? "Parliament's photo" : !p.image ? "no picture" : null;
+  !licenceOk(p.licence) ? `licence "${p.licence}"` : !p.author ? "no author" : parliaments(p, page) ? "Parliament's photo" : UNCLEAR_PHOTOS.has(decodeURIComponent(page.split("/wiki/File:")[1])) ? "the person is not clearly shown" : !p.image ? "no picture" : null;
 
 export type StoreResult = "stored" | "refused" | "skipped";
 
