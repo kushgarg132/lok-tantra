@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { AskBar } from "./AskBar";
 import { BottomNav } from "./BottomNav";
 import { ExplainThis } from "./ExplainThis";
+import { hasScene, Scene } from "./Scene";
 import { SiteFooter } from "./SiteFooter";
 import { TopNav } from "./TopNav";
 
@@ -51,6 +52,7 @@ export function AppShell({ children, coveragePublic = false }: { children: React
 
   return (
     <>
+      <Scene show={hasScene(pathname)} />
       <TopNav onSearch={() => setOpen(true)} coveragePublic={coveragePublic} />
       <main className="flex-1">{children}</main>
       {/* The footer, not main, keeps the mobile space for the fixed AskBar and BottomNav, so they never cover its links. */}

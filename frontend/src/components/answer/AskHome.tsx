@@ -46,19 +46,19 @@ export function AskHome() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 font-body py-8 md:py-12">
-      <h1 className="m-0 font-display text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] md:text-5xl">{t("home.title")}</h1>
-      <p className="m-0 mt-3 text-base text-ink-muted">{t("home.lead")}</p>
-      <form onSubmit={submit} className="mt-6 flex gap-2">
+      <h1 className="m-0 font-display text-[34px] font-medium leading-[1.1] tracking-[-0.02em] md:text-5xl">{t("home.title")}</h1>
+      <p className="m-0 mt-3 text-lg text-ink">{t("home.lead")}</p>
+      <form onSubmit={submit} className="glass glass-liquid mt-6 flex gap-2 rounded-full p-1.5">
         <div className="flex-1">
-          <Input label={t("ask.placeholder")} hideLabel placeholder={t("ask.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input label={t("ask.placeholder")} hideLabel placeholder={t("ask.placeholder")} className="rounded-full border-transparent bg-transparent px-4" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Button type="submit" className="self-end">{t("ask.submit")}</Button>
       </form>
       {state.phase === "idle" && (<>
-      <p className={`m-0 mt-6 text-ink-muted ${labelCaps}`}>{t("ask.suggestedHeading")}</p>
+      <p className={`m-0 mt-8 text-ink ${labelCaps}`}>{t("ask.suggestedHeading")}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {SUGGESTED_QUESTIONS.map((s) => (
-          <button key={s} type="button" onClick={() => run(s)} className={`min-h-11 cursor-pointer rounded-chip border border-line bg-surface px-3 text-left text-sm text-ink hover:bg-chip ${motionColors} ${focusRing}`}>{s}</button>
+          <button key={s} type="button" onClick={() => run(s)} className={`min-h-11 cursor-pointer surface-solid rounded-3xl px-4 py-2 text-left text-sm text-ink hover:bg-chip ${motionColors} ${focusRing}`}>{s}</button>
         ))}
       </div>
       </>)}

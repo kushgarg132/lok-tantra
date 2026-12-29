@@ -117,11 +117,22 @@
   --lt-font-display: var(--font-funnel-display), var(--font-noto-sans-deva);
   --lt-font-body: var(--font-funnel-sans), var(--font-noto-sans-deva);
   --lt-radius-card: 22px;
+
+  /* Surfaces over the scene. theme/__tests__/contrast.test.ts holds text on them to 4.5:1. */
+  --glass: light-dark(oklch(100% 0 0 / .58), oklch(24% .025 268 / .64));
+  --clear: light-dark(oklch(100% 0 0 / .84), oklch(24% .022 268 / .86));
+  --scene-veil: light-dark(oklch(98.2% .006 95 / 0), oklch(19% .02 268 / .34));
+  --glass-blur: 16px;
+  --edge: inset 0 1px 0 oklch(100% 0 0 / .95), inset 0 0 0 1px oklch(100% 0 0 / .6);
+  --cast: 18px 28px 48px -26px oklch(45% .09 220 / .42), 0 2px 6px -2px oklch(40% .05 230 / .16);
 }
 html[data-theme="dark"] {
   --lt-font-display: var(--font-madefor-display), var(--font-noto-sans-deva);
   --lt-font-body: var(--font-madefor-text), var(--font-noto-sans-deva);
   --lt-radius-card: 18px;
+  --glass-blur: 22px;
+  --edge: inset 0 1px 0 oklch(100% 0 0 / .22), inset 0 0 0 1px oklch(100% 0 0 / .08);
+  --cast: 0 36px 70px -32px oklch(8% .02 268 / .8);
 }
 .dark { color-scheme: dark; }
 
@@ -143,12 +154,42 @@ html[data-theme="dark"] {
   }
 }
 
+/* Blurred: navigation, the Ask box, the sign-in panel. At most three on screen, never inside a scrolling list.
+   Solid by default; the blur is the extra, and a person who asks for less transparency or more contrast never gets it. */
 @utility glass {
-  @apply bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl border border-slate-200/50 dark:border-slate-700/50;
+  background-color: var(--color-surface);
+  box-shadow: var(--edge), var(--cast);
+
+  @supports (backdrop-filter: blur(1px)) {
+    @media not ((prefers-reduced-transparency: reduce) or (prefers-contrast: more)) {
+      background-color: var(--glass);
+      backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+    }
+  }
 }
 
-@utility glass-strong {
-  @apply bg-white/95 dark:bg-slate-800/95 backdrop-blur-2xl border border-slate-200 dark:border-slate-700;
+/* With `glass`: the bending edge. Scene sets data-liquid only on Chromium with a mouse. */
+@utility glass-liquid {
+  @media not ((prefers-reduced-transparency: reduce) or (prefers-contrast: more)) {
+    html[data-liquid] & {
+      backdrop-filter: url('#lens') blur(3px) saturate(1.5);
+    }
+  }
+}
+
+/* Translucent, not blurred: cards over the scene. */
+@utility surface-clear {
+  background-color: var(--clear);
+  box-shadow: var(--edge), var(--cast);
+
+  @media (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
+    background-color: var(--color-surface);
+  }
+}
+
+@utility surface-solid {
+  background-color: var(--color-surface);
+  box-shadow: var(--edge), var(--cast);
 }
 
 @utility gradient-saffron {
@@ -170,11 +211,11 @@ html[data-theme="dark"] {
 }
 
 @utility card {
-  @apply rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xs hover:shadow-md transition-shadow;
+  @apply rounded-card border border-line bg-surface shadow-xs hover:shadow-md transition-shadow;
 }
 
 @utility card-interactive {
-  @apply card cursor-pointer hover:border-saffron-300 dark:hover:border-saffron-500 hover:shadow-lg transition-all duration-200;
+  @apply card cursor-pointer hover:border-accent hover:shadow-lg transition-all duration-200;
 }
 
 @utility badge {
@@ -216,6 +257,20 @@ html[data-theme="dark"] {
   p, small { font-family: inherit; font-weight: inherit; }
 }
 
+/* One fixed picture per theme and width; the veil keeps ink at 4.5:1 on its brightest part. */
+.scene {
+  --picture: url('/scene-light-wide.webp');
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  background: linear-gradient(var(--scene-veil), var(--scene-veil)), var(--picture) center / cover no-repeat;
+}
+html[data-theme="dark"] .scene { --picture: url('/scene-dark-wide.webp'); }
+@media (max-width: 767px) {
+  /* Text covers the whole width here, so Refract's pattern steps back. */
+  .scene { --picture: url('/scene-light-phone.webp'); --scene-veil: light-dark(oklch(98.2% .006 95 / .5), oklch(19% .02 268 / .34)); }
+  html[data-theme="dark"] .scene { --picture: url('/scene-dark-phone.webp'); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   :root {

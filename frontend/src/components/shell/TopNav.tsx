@@ -13,7 +13,7 @@ export function TopNav({ onSearch, coveragePublic = false }: { onSearch: () => v
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   return (
-    <header className="h-14 border-b-[3px] border-double border-line bg-bg md:h-auto">
+    <header className="h-14 glass glass-liquid md:h-auto">
       <div className="mx-auto flex h-full max-w-[1440px] items-center gap-3 px-4 lg:gap-6 lg:px-6">
         <Link href="/" className={`mr-auto flex min-h-11 items-center font-display md:mr-0 md:py-3 text-xl font-semibold text-ink no-underline ${focusRing}`}>LokTantra</Link>
         <nav aria-label="Primary" className="hidden flex-1 gap-1 md:flex">

@@ -20,7 +20,7 @@ export function ThemeChoice() {
       {THEME_OPTIONS.map((o) => (
         <label
           key={o.value}
-          className="flex min-h-11 cursor-pointer items-center rounded-full px-3 transition-colors duration-(--dur-fast) hover:bg-chip has-checked:bg-chip has-checked:font-semibold has-checked:text-ink has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-accent"
+          className="flex min-h-11 cursor-pointer items-center rounded-full px-3 transition-colors duration-(--dur-fast) hover:bg-chip has-checked:bg-chip has-checked:font-semibold has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-accent"
         >
           <input type="radio" name={name} value={o.value} checked={theme === o.value} onChange={() => setTheme(o.value)} className="sr-only" />
           {t(o.label)}
