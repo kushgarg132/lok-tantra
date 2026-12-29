@@ -38,6 +38,13 @@ test("moderator: no console link, the pages would refuse them", async ({ page })
 test("power explorer on a phone: the date slider stays above the Ask bar", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the Ask bar is phone-only");
   await signedInAs(page, null);
+  // One node is enough for the slider, so the test does not need a filled graph.
+  const node = {
+    id: "n1", type: "institution", label: "Supreme Court of India", state: "occupied", personId: null, occupantName: null, photoUrl: null,
+    partyAbbreviation: null, partyTagSlot: null, positionId: null, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
+    tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null, establishedOn: null, abolishedOn: null,
+  };
+  await page.route("**/api/graph/temporal?*", (r) => r.fulfill({ json: { data: { nodes: [node], edges: [], resolvedDate: "2026-12-29", tenures: [], rootId: "n1" } } }));
   await page.goto("/power-explorer");
   const slider = page.getByRole("slider");
   await expect(slider).toBeVisible();
