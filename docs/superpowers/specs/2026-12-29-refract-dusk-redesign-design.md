@@ -1,7 +1,7 @@
 # LokTantra redesign: Refract by day, Dusk by night
 
 - **Date:** 2026-12-29
-- **Status:** draft, awaiting owner approval
+- **Status:** approved in chat on 2026-12-29 with one change: Astryx is the design system
 - **Replaces:** the visual direction (Gazette), section 5 (information architecture) and section 11 (rollout) of `2026-12-15-ui-redesign-design.md`. That document's answer card, `/api/ask` contract, i18n rules and user (Aman, on a phone) still apply.
 - **Replaces for the Power view:** the canvas, node and edge visuals in `_bmad-output/planning-artifacts/ux-designs/*/DESIGN.md`. Its neutrality and accessibility rules still apply.
 - **Comps:** https://claude.ai/artifact/C31zsXc22sm7YmrTco9LUA (A is light, B is dark)
@@ -48,7 +48,7 @@ What the scan on 2026-12-29 found:
 | Ribbon | Fastest and calmest, least glass |
 | Gazette (today) | Rejected in use |
 
-**Building it** (recommended by Claude; the owner approves it with this document)
+**Building it** (proposed by Claude, no objection from the owner)
 
 | Option | Trade-off |
 |---|---|
@@ -56,7 +56,7 @@ What the scan on 2026-12-29 found:
 | New frontend from zero | Clean start, but loses tested auth, admin, coverage pages and answer cards |
 | Restyle the old pages only | Cheapest, but keeps the confusing structure |
 
-**Power view** (recommended by Claude; the owner approves it with this document)
+**Power view** (proposed by Claude, no objection from the owner)
 
 | Option | Trade-off |
 |---|---|
@@ -134,7 +134,7 @@ What the scan on 2026-12-29 found:
 - **Home:** the Ask box, two suggested questions, "Who represents you" (PIN code), "In office today" (three holders, always the same three offices), one Article picked by date from a fixed list. No news and no trending list.
 - **Your area:** PIN code, State or name leads to your MP, MLA, Chief Minister and Governor as four equal cards. MPs already work for the public by State and PIN. MLAs and place pages stay behind `COVERAGE_PUBLIC`; until it is on, those cards say "Not published yet" and link to the coverage page. The current-location option is repaired by allowing `geolocation=(self)`.
 - **Constitution:** a reader first (Parts on the left, text in the middle, linked cases and amendments on the right; one column on a phone), with Preamble, Rights, Amendments, Cases and Doctrines as filters rather than nine tabs.
-- **Elections:** opens on the latest Lok Sabha result, then history, States and funding. One dataset feeds every seat figure, and a test fails if a House total is not its real strength. The source of the extra five seats is traced and corrected, not hidden. Alliance totals are shown only where the data has a dated source.
+- **Elections:** opens on the latest Lok Sabha result, then history, States and funding. One dataset feeds every seat figure, and a test fails if a House total is not its real strength. (Cause of the 548: `seed.ts` adds a separate "Left" row for 2014, 2019 and 2024 without taking those seats out of "Others". Phase 1 corrects it.) The three sets of alliance totals now on the site disagree: 293/234/16 on `/graph`, 298/232/13 in the State table, 268/192/88 on the hemicycle. Alliance totals are shown only where the data has a dated source.
 - **Party colour:** parties appear as text plus the neutral violet dots already defined. The orange and blue fills go.
 - **Admin:** same tokens, solid surfaces, no scene behind it, denser spacing. Function does not change.
 
@@ -174,7 +174,15 @@ What the scan on 2026-12-29 found:
 
 ### 7.4 Components
 
-Keep Tailwind 4, Radix and `motion`, and restyle the components in `frontend/src/components/ui/`. **Call for the owner to check:** Astryx, the house default, is not added, because this repo already has a tested component set and a second system would cost weight and rework. 21st.dev and Hairline are used for single pieces (tables, empty states), matched to these tokens.
+**Astryx is the design system** (owner's decision, 2026-12-29).
+
+- Packages: `@astryxdesign/core` and `@stylexjs/stylex`, with `@astryxdesign/cli` for development, all pinned to one exact version because Astryx is in beta. Tailwind 4 stays for layout. Resort CRM runs the same pair, so its layer order and build steps are the reference.
+- One theme file, `frontend/theme/loktantra.ts`, holds every colour as a `[light, dark]` pair: Refract first, Dusk second. Fonts and card radius differ per theme and are set as CSS variables per mode, which is checked first in phase 2.
+- Used for: buttons, fields, dialogs, bottom sheet, menus, tabs, tooltips, tables, slider, skeletons, empty states and the Ctrl K palette. Change a component's look in the theme file, not on pages.
+- Built by us: the scene, the glass surface, the Power board and the answer card. Astryx has no equivalent.
+- The present wrappers in `frontend/src/components/ui/` move to Astryx one at a time and keep their names and props where possible, so pages need few changes. Radix packages are removed when their last user goes.
+- **Cost to watch:** the Astryx stylesheet is about 55 KB compressed. Phase 2 measures Home before and after; the limits in section 8 still hold.
+- 21st.dev and Hairline are used for single pieces, matched to these tokens.
 
 No emoji as icons, no tracked capitals, no coloured badge rows above headings, no technology names shown to visitors.
 
@@ -188,7 +196,7 @@ No emoji as icons, no tracked capitals, no coloured badge rows above headings, n
 | Layout shift | up to 0.035 | 0.1 |
 | Script on first load | 179 to 405 KB (compressed) | 200 KB |
 
-- Each route gets a `loading.tsx` shaped like its page.
+- Each hub route gets a `loading.tsx`. Pages that answer 404 (`/p`, `/o`, `/place`, `/me`, `/groups`, `/a`, `/report`) do not, because a loading state sends status 200 before the page can say 404. Their links show a pending state instead (phase 4).
 - Public pages without personal data become cacheable at the CDN. Two rules hold: a hidden Fact leaves every cached page within 10 minutes, and `next build` never calls the backend. How to do this on Vercel is tested first in phase 1, because `next.config.mjs` headers were seen not to apply to dynamic pages.
 - The blocked Google Fonts `@import` in `globals.css` is removed.
 - The Lighthouse check covers Home, Power, Your area, Constitution and Elections, not only Home.
