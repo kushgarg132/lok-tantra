@@ -1,0 +1,217 @@
+# LokTantra redesign: Refract by day, Dusk by night
+
+- **Date:** 2026-12-29
+- **Status:** draft, awaiting owner approval
+- **Replaces:** the visual direction (Gazette), section 5 (information architecture) and section 11 (rollout) of `2026-12-15-ui-redesign-design.md`. That document's answer card, `/api/ask` contract, i18n rules and user (Aman, on a phone) still apply.
+- **Replaces for the Power view:** the canvas, node and edge visuals in `_bmad-output/planning-artifacts/ux-designs/*/DESIGN.md`. Its neutrality and accessibility rules still apply.
+- **Comps:** https://claude.ai/artifact/C31zsXc22sm7YmrTco9LUA (A is light, B is dark)
+
+## 1. Intent
+
+The owner finds the app slow, confusing and not usable, and wants a premium app with glass and spatial depth, a visible way to sign in as admin, and a power graph people understand.
+
+What the scan on 2026-12-29 found:
+
+| Problem | Cause |
+|---|---|
+| Taps feel dead | No route has a `loading.tsx`. Server response was 0.5 to 1.5 s on most pages |
+| Pages are rendered on every visit | `/constitution`, `/elections`, `/judiciary`, `/learn` and `/representatives` answer `private, no-store`; only the data behind them is cached |
+| Looks half-finished | Only the shell and Ask use the December tokens; 110 components still use the older slate, saffron or glass classes |
+| Pages cannot be found | About a dozen routes are not in the main navigation |
+| No sign-in on phones | `TopNav` is `hidden md:block` and is the only place `UserMenu` is shown |
+| GPS search cannot work | `middleware.ts` sends `Permissions-Policy: geolocation=()` |
+| Seat totals disagree | `/elections` adds up `PartyElectionResult` (548 seats) with alliance lists typed into `ParliamentSeats.tsx`; `/graph` shows 543 from other numbers |
+| Power graph is confusing | See section 5 |
+
+## 2. Goals, non-goals, anti-goals
+
+**Goals**
+1. Every tap gives visible feedback within 100 ms.
+2. A first-time visitor can say who appoints and who can remove the Chief Election Commissioner within one minute.
+3. An admin can sign in and reach the console from any screen size.
+4. Every public page uses one design system, in light and dark.
+
+**Non-goals:** Hindi content, geographic maps (decision D32), new data feeds, turning on `COVERAGE_PUBLIC`, changing the answer engine, native apps.
+
+**Anti-goals.** The redesign has failed, even if it looks good, if:
+- glass makes text hard to read or scrolling jerky on a mid-range Android phone;
+- any colour, size or position favours a party or a person;
+- a relationship between offices is shown without a checked source.
+
+## 3. Approaches considered
+
+**Visual direction**
+
+| Option | Trade-off |
+|---|---|
+| **Refract light + Dusk dark (picked by the owner)** | Two moods in one system; the scene, tokens and fonts change with the theme, the layout does not |
+| Ribbon | Fastest and calmest, least glass |
+| Gazette (today) | Rejected in use |
+
+**Building it** (recommended by Claude; the owner approves it with this document)
+
+| Option | Trade-off |
+|---|---|
+| **Place by place in the same app** | Always shippable. Old and new pages coexist until phase 5 |
+| New frontend from zero | Clean start, but loses tested auth, admin, coverage pages and answer cards |
+| Restyle the old pages only | Cheapest, but keeps the confusing structure |
+
+**Power view** (recommended by Claude; the owner approves it with this document)
+
+| Option | Trade-off |
+|---|---|
+| **Fixed board of cards, plain HTML and SVG lines** | Same place every time, readable, light, works with screen readers. Limited to a designed set of offices |
+| Keep Cytoscape, clean the data | Free exploration, but still a moving network and a heavy download |
+| 3D scene | Impressive once; slow on phones and hard to read |
+
+## 4. Structure
+
+### 4.1 Five places
+
+| Place | Route | Takes in |
+|---|---|---|
+| Home | `/` | Ask, `/a/[slug]` |
+| Power | `/power` | `/power-explorer`, `/graph`, `/atlas`, `/timeline`, `/democracy-live` |
+| | `/power/courts` | `/judiciary` |
+| | `/power/administration` | `/bureaucracy` |
+| Your area | `/me` | `/representatives`, `/parties`, `/place/[code]` |
+| Constitution | `/constitution` | `/acts` |
+| Elections | `/elections` | `/funding` |
+
+- **Guides** (`/guides`) lists `/learn`, `/simulator` and `/citizen-action`. It is linked from Home and the footer, not the main navigation.
+- `/p`, `/o`, `/place`, `/groups`, `/coverage`, `/report` and the legal pages keep their URLs and get the new design.
+- Each old URL gets a permanent redirect in `next.config.mjs` when its replacement ships, not before.
+- Content that only repeats another page is dropped. Content found nowhere else moves. Each phase's plan lists what is dropped, so the owner sees it before it goes.
+
+### 4.2 Navigation and sign-in
+
+- **Phone:** a top bar with the name and the account button; a floating bottom bar with the five places. The second Ask bar pinned above the bottom bar goes away; a search icon in the top bar opens Ask instead.
+- **Desktop:** one floating bar with the name, five places, search (Ctrl K) and the account button.
+- **Account button, on every screen size.** Signed out: "Sign in". Signed in: initials, opening a menu with name, theme (System, Light, Dark) and Sign out. An `ADMIN` also sees "Admin console" and "Review queue". Signed-out visitors change the theme from the footer.
+- `/admin` is open to `ADMIN` only, as in the middleware, so the menu stops offering it to a `MODERATOR`.
+- Signing in from the account button returns an admin to `/admin` and anyone else to the page they were on. An explicit `callbackUrl` still wins.
+- There is no separate "admin login" link for the public: it would only advertise the door.
+
+### 4.3 The main journey
+
+1. Aman opens a shared answer or Home and asks a question.
+2. The short answer shows, with its Article.
+3. "See it in Power" opens the board with that office selected (`/power?office=eci`).
+4. He taps who appoints it, then who can remove it.
+5. He enters a PIN code and gets his own MP.
+
+## 5. Power
+
+### 5.1 Why today's graph confuses
+
+- Each main office is two boxes: the institution and the seat ("Prime Minister" and "Prime Minister of India").
+- "Reports to" is not a researched fact. `backend/scripts/seed-neo4j.ts` creates it from every record's parent, so the President "reports to" the Constitution and the Vice President "reports to" the President.
+- Parliament is missing, though most accountability runs through it.
+- Each box repeats a long source line, and pairs of boxes have arrows both ways.
+
+### 5.2 The board
+
+- **Three columns:** Government, Parliament, Courts and watchdogs. The Constitution is a base line under all three, not an office.
+- **One card per office:** office name, holder, photo if there is one. First set: President, Prime Minister, Council of Ministers, Cabinet Secretary, Attorney General; Vice President, Lok Sabha, Rajya Sabha; Supreme Court, Election Commission, Comptroller and Auditor General, Union Public Service Commission. NITI Aayog and Governors are reached from the Government and Your area pages, because they are not in this set of national constitutional checks.
+- **Tap a card:** it lifts, linked cards stay bright and each carries a plain label, unlinked cards dim. One line per linked office. Tapping again, or Escape, clears the choice.
+- **Five kinds of link:** appoints, elects, answers to, chairs, reports to. Two line colours only: what this office does to others, and what others do to it. The label carries the meaning, so colour is never the only signal.
+- **Detail panel:** holder and since when, each link with its Article, how the holder can be removed, how long the term is, and sources. Desktop: a side panel. Phone: a bottom sheet over the board.
+- **On a phone** the columns become groups of two cards per row, with labels and no lines.
+- **First visit:** nothing is dimmed, and one line says "Tap an office". No tour.
+- **Time travel stays,** as a compact slider under the board that snaps to known events. Holders change in place and cards do not move. An office that did not exist on that date says so. The date is in the URL (`?on=`).
+- **Search** finds an office or a holder on the board and selects the card.
+
+### 5.3 Data
+
+- **Links:** one typed file, `shared/src/data/office-links.ts`: from, to, kind, Article, short quote, source URL, and optional start and end dates. Removal and term text live beside it under the same rule.
+- **Release gate:** every entry is checked against the Article text already in the `ConstitutionArticle` table or an official source, and a test fails if an entry has no source. The comp's links are a starting draft, not verified facts. The owner reads the full list once before release.
+- **Holders by date** still come from `GET /api/graph/temporal`, whose tenure rules and suppression already work. The institution and seat are merged into one card in the client.
+- `seed-neo4j.ts` reads its links from the same file and stops creating `REPORTS_TO` from parent records. The live graph is corrected by a small script that touches only those links, not by a full re-seed, which is currently unsafe (see the host notes).
+- Cytoscape, D3 and Recharts are removed when their last user goes.
+
+## 6. Other places
+
+- **Home:** the Ask box, two suggested questions, "Who represents you" (PIN code), "In office today" (three holders, always the same three offices), one Article picked by date from a fixed list. No news and no trending list.
+- **Your area:** PIN code, State or name leads to your MP, MLA, Chief Minister and Governor as four equal cards. MPs already work for the public by State and PIN. MLAs and place pages stay behind `COVERAGE_PUBLIC`; until it is on, those cards say "Not published yet" and link to the coverage page. The current-location option is repaired by allowing `geolocation=(self)`.
+- **Constitution:** a reader first (Parts on the left, text in the middle, linked cases and amendments on the right; one column on a phone), with Preamble, Rights, Amendments, Cases and Doctrines as filters rather than nine tabs.
+- **Elections:** opens on the latest Lok Sabha result, then history, States and funding. One dataset feeds every seat figure, and a test fails if a House total is not its real strength. The source of the extra five seats is traced and corrected, not hidden. Alliance totals are shown only where the data has a dated source.
+- **Party colour:** parties appear as text plus the neutral violet dots already defined. The orange and blue fills go.
+- **Admin:** same tokens, solid surfaces, no scene behind it, denser spacing. Function does not change.
+
+## 7. Design system
+
+### 7.1 Two themes, one layout
+
+| | Refract (light) | Dusk (dark) |
+|---|---|---|
+| Scene | Sunlight through a jaali screen on plaster | Evening sky with a domed capital skyline |
+| Ground | `oklch(98.2% .006 95)` | `oklch(19% .02 268)` |
+| Ink | `oklch(23% .035 245)` | `oklch(96% .006 75)` |
+| Second ink | `oklch(38% .035 245)` | `oklch(84% .012 262)` |
+| Accent | `oklch(46% .12 236)` deep water blue | `oklch(80% .10 274)` periwinkle |
+| Second signal | `oklch(50% .13 45)` clay | `oklch(84% .10 62)` apricot |
+| Card radius | 22 px | 18 px |
+| Type | Funnel Display, Funnel Sans | Wix Madefor Display, Wix Madefor Text |
+
+- The home layout follows A in both themes. Dusk's side-by-side home from the comp is not used, so a theme switch never moves things.
+- Each theme loads only its own fonts. Devanagari falls back to Noto Sans Devanagari, checked against real Hindi strings.
+- **Which theme shows:** the device setting, unless the person picks one. The current code saves "light" for everyone on first visit, so a new storage key is used and the old value is ignored. A small inline script sets the theme before the first paint, so there is no flash.
+
+### 7.2 Glass rules
+
+1. **Three surfaces.** *Glass* (blurred): navigation, Ask box, sheets and side panel. *Clear* (translucent, not blurred): home cards. *Solid*: board cards, tables, long text and all of admin.
+2. At most three blurred surfaces on screen, and never one that scrolls inside a list.
+3. The bending "liquid" edge is an extra for Chromium desktop browsers on the navigation and Ask box. Others get plain frosted glass.
+4. `prefers-reduced-transparency`, `prefers-contrast: more` and browsers without `backdrop-filter` get solid surfaces.
+5. The scene is a static image per theme, under 40 KB, fixed behind the page. No canvas loop and no video. It fades under text and shows on Home, Power and sign-in only; reading pages get the plain ground.
+6. Text on glass meets 4.5:1 against the lightest and darkest part of the scene behind it.
+
+### 7.3 Depth and motion
+
+- Depth has one meaning: nearer is what you chose. Ground, cards, chosen card, sheet.
+- Movement is 150 to 320 ms, on `transform` and `opacity` only. Page changes use the browser's View Transitions where supported.
+- `prefers-reduced-motion` makes every change instant.
+
+### 7.4 Components
+
+Keep Tailwind 4, Radix and `motion`, and restyle the components in `frontend/src/components/ui/`. **Call for the owner to check:** Astryx, the house default, is not added, because this repo already has a tested component set and a second system would cost weight and rework. 21st.dev and Hairline are used for single pieces (tables, empty states), matched to these tokens.
+
+No emoji as icons, no tracked capitals, no coloured badge rows above headings, no technology names shown to visitors.
+
+## 8. Speed
+
+| Measure (simulated mid-range phone, 4G) | Now | Limit |
+|---|---|---|
+| Visible feedback after a tap | none until the server answers | 100 ms |
+| Main thread blocked on Power | about 1,000 ms | 200 ms |
+| Largest paint | 1.5 to 1.9 s on most pages | 2.5 s |
+| Layout shift | up to 0.035 | 0.1 |
+| Script on first load | 179 to 405 KB (compressed) | 200 KB |
+
+- Each route gets a `loading.tsx` shaped like its page.
+- Public pages without personal data become cacheable at the CDN. Two rules hold: a hidden Fact leaves every cached page within 10 minutes, and `next build` never calls the backend. How to do this on Vercel is tested first in phase 1, because `next.config.mjs` headers were seen not to apply to dynamic pages.
+- The blocked Google Fonts `@import` in `globals.css` is removed.
+- The Lighthouse check covers Home, Power, Your area, Constitution and Elections, not only Home.
+
+## 9. Order of work
+
+Each phase ships on its own, with its own plan.
+
+1. **Repairs on today's app:** account button on phones, `loading.tsx`, caching, GPS header, seat totals, font import.
+2. **Foundation:** tokens, both scenes, fonts, theme switch, components, new navigation and sign-in page.
+3. **Home and Power:** including the checked links file and the Neo4j correction.
+4. **Your area, Constitution, Elections.**
+5. **Guides, courts, administration, remaining pages, admin restyle,** then removal of old pages, classes, tokens and libraries.
+
+## 10. Checks before each phase ships
+
+- Unit tests for link data, seat totals and theme choice.
+- Playwright: the journey in 4.3, and admin sign-in, on phone and desktop, in both themes.
+- No serious accessibility findings. The board works by keyboard, and a screen reader hears each card's links as text.
+- Section 8 limits met on the pages that phase touched.
+- Screenshots at 390, 768 and 1440 px reviewed for overflow, then an Unslop pass.
+- After Home and Power ship: five people try goal 2 (owner to find them; it does not block phase 4).
+
+## 11. Left to the builder
+
+Exact spacing and type scale, icon choice, image format for the scenes, line routing on the board, file layout inside `components/`, and the caching method.

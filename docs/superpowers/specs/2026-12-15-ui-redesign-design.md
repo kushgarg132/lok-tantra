@@ -1,7 +1,7 @@
 # LokTantra UI redesign: design spec
 
 - **Date:** 2026-12-15
-- **Status:** draft, awaiting owner review
+- **Status:** visual direction, structure and rollout replaced by `2026-12-29-refract-dusk-redesign-design.md`; answer card and Ask contract still apply
 - **Scope:** the whole public frontend (`frontend/`), plus one new backend endpoint and one shared schema. Admin is out of scope.
 
 ## 1. Why
