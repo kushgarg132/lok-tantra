@@ -71,7 +71,7 @@ export const OFFICE_LINKS: OfficeLink[] = [
     source: art("74(1)", "There shall be a Council of Ministers with the Prime Minister at the head to aid and advise the President") },
   { from: "council-of-ministers", to: "lok-sabha", kind: "answers-to", source: ANSWERS_TO_HOUSE },
   { from: "vice-president", to: "rajya-sabha", kind: "chairs",
-    source: art("64", "The Vice-President shall be ex officio Chairman of the Council of States") },
+    source: art("64", "The Vice-President shall be ex officio Chairman of the Council of the States") },
   { from: "lok-sabha", to: "president", kind: "elects", source: MPS_ELECT_PRESIDENT, note: "Elected members of both Houses vote, with the elected members of the State Assemblies." },
   { from: "rajya-sabha", to: "president", kind: "elects", source: MPS_ELECT_PRESIDENT, note: "Elected members of both Houses vote, with the elected members of the State Assemblies." },
   { from: "lok-sabha", to: "vice-president", kind: "elects", source: MPS_ELECT_VP, note: "All members of both Houses vote." },

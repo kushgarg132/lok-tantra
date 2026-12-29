@@ -8,7 +8,7 @@ export const POWER_ARTICLES: ArticleData[] = [
   {
     number: "64",
     title: "The Vice-President to be ex officio Chairman of the Council of States",
-    text: "The Vice-President shall be ex officio Chairman of the Council of States and shall not hold any other office of profit: Provided that during any period when the Vice-President acts as President or discharges the functions of the President under article 65, he shall not perform the duties of the office of Chairman of the Council of States and shall not be entitled to any salary or allowance payable to the Chairman of the Council of States under article 97.",
+    text: "The Vice-President shall be ex officio Chairman of the Council of the States and shall not hold any other office of profit: Provided that during any period when the Vice-President acts as President or discharges the functions of the President under article 65, he shall not perform the duties of the office of Chairman of the Council of States and shall not be entitled to any salary or allowance payable to the Chairman of the Council of States under article 97.",
     explanation: "The Vice-President presides over the Rajya Sabha. While acting as President, the Vice-President does not chair the Rajya Sabha.",
     category: "union_executive", partNum: 5, relatedArticles: ["63", "65", "89"],
     keywords: ["Vice-President", "Chairman", "Rajya Sabha", "Council of States"],

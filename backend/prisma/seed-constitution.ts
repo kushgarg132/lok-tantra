@@ -7,9 +7,27 @@
  */
 
 import { PrismaClient } from "@prisma/client";
+import constitution from "./data/constitution.json";
 import { ARTICLES_DATA } from "@/data/constitution/articles-data";
 
 const prisma = new PrismaClient();
+
+const ROMAN: Record<string, number> = { I: 1, V: 5, X: 10 };
+/** "IXA" is stored as 9.1 and "IXB" as 9.2. */
+function partNumber(part: string): number {
+  const [, roman, letter] = /^([IVX]+)([AB]?)$/.exec(part)!;
+  const n = roman.split("").reduce((sum, c, i) => sum + (ROMAN[c] < (ROMAN[roman[i + 1]] ?? 0) ? -ROMAN[c] : ROMAN[c]), 0);
+  return letter ? Number(`${n}.${letter === "A" ? 1 : 2}`) : n;
+}
+
+const PART_CATEGORY: Record<string, string> = {
+  III: "fundamental_rights", IV: "dpsp", IVA: "fundamental_duties", VIII: "union_territories", XII: "finance", XV: "elections", XVIII: "emergency", XX: "amendment",
+};
+function categoryOf(part: string, n: number): string {
+  if (part === "V") return n <= 78 ? "union_executive" : n <= 123 ? "parliament" : n <= 147 ? "judiciary" : "union_executive";
+  if (part === "VI") return n <= 213 ? "state_executive" : "judiciary";
+  return PART_CATEGORY[part] ?? "other";
+}
 
 async function main() {
   console.log("Seeding constitutional data...");
@@ -23,9 +41,11 @@ async function main() {
     { number: 4.1, name: "Fundamental Duties", articles: "51A" },
     { number: 5, name: "The Union", articles: "52-151" },
     { number: 6, name: "The States", articles: "152-237" },
+    { number: 7, name: "The States in Part B of the First Schedule (omitted)", articles: "238" },
     { number: 8, name: "Union Territories", articles: "239-242" },
     { number: 9, name: "The Panchayats", articles: "243-243O" },
     { number: 9.1, name: "The Municipalities", articles: "243P-243ZG" },
+    { number: 9.2, name: "The Co-operative Societies", articles: "243ZH-243ZT" },
     { number: 10, name: "The Scheduled and Tribal Areas", articles: "244-244A" },
     { number: 11, name: "Relations between the Union and the States", articles: "245-263" },
     { number: 12, name: "Finance, Property, Contracts and Suits", articles: "264-300A" },
@@ -54,38 +74,17 @@ async function main() {
   console.log(`  Upserted ${partCount} constitution parts`);
 
   // ─── Articles ─────────────────────────────────────────────────────────────────
+  // Titles and texts are the official ones (scripts/read-constitution.ts); explanations and links are ours and stay as they are in the database.
+  const parts = new Map((await prisma.constitutionPart.findMany()).map((p) => [p.number, p.id]));
+  const ours = new Map(ARTICLES_DATA.map((a) => [a.number, a]));
   let articleCount = 0;
-  for (const article of ARTICLES_DATA) {
-    // Find or create the part
-    const partNumber = article.partNum;
-    const part = await prisma.constitutionPart.findFirst({
-      where: { number: partNumber },
-    });
-
-    if (!part) {
-      console.warn(`  Part ${partNumber} not found for article ${article.number}, skipping`);
-      continue;
-    }
-
+  for (const { number, part, title, text, repealed } of constitution.articles) {
+    const official = { title, text, isRepealed: repealed, partId: parts.get(partNumber(part))! };
+    const own = ours.get(number);
     await prisma.constitutionArticle.upsert({
-      where: { number: article.number },
-      update: {
-        title: article.title,
-        text: article.text,
-        explanation: article.explanation,
-        category: article.category,
-        relatedArticles: article.relatedArticles,
-        partId: part.id,
-      },
-      create: {
-        number: article.number,
-        title: article.title,
-        text: article.text,
-        explanation: article.explanation,
-        category: article.category,
-        relatedArticles: article.relatedArticles,
-        partId: part.id,
-      },
+      where: { number },
+      update: official,
+      create: { number, ...official, explanation: own?.explanation, category: own?.category ?? categoryOf(part, parseInt(number, 10)), relatedArticles: own?.relatedArticles ?? [] },
     });
     articleCount++;
   }
