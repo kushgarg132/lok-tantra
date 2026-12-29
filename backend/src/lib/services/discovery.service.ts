@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import { AFFIDAVIT_ENTITIES, CONTESTED, candidacySelect, latestAffidavit } from "@/lib/data/affidavit";
 import { lookupPin } from "@/lib/data/pin";
+import { getActiveTenuresForPositions } from "@/lib/data/tenure";
 import { loadSuppressions, withNested, withSuppression } from "@/lib/data/suppression";
 
 // Story 8.5: this service is the reader behind /representatives/discover and /representatives/:id, so it hides
@@ -12,34 +13,68 @@ async function visible<T extends WithParty>(rows: T[]): Promise<T[]> {
   return withNested(s, "PoliticalParty", withSuppression(s, "Person", rows), "party");
 }
 
+const CHAMBERS: Record<string, string> = { "lok-sabha": "lok_sabha", "rajya-sabha": "rajya_sabha", "state-legislative-assembly": "state_assembly" };
+const TITLES: Record<string, string> = { lok_sabha: "Member of Parliament, Lok Sabha", rajya_sabha: "Member of Parliament, Rajya Sabha", state_assembly: "Member of the Legislative Assembly" };
+const ORDER = Object.values(CHAMBERS);
+
+/**
+ * Today's holders of the seats in the matching Jurisdictions. Read from Tenures, not from Person.chamber/state, which only
+ * the first seeded people have. Suppressed people, seats and parties are left out here (Story 8.5).
+ */
+async function seatHolders(jurisdiction: Prisma.JurisdictionWhereInput, take?: number) {
+  const now = new Date();
+  const s = await loadSuppressions(["Person", "PoliticalParty", "Position", "Institution", "Jurisdiction"]);
+  const rows = await prisma.position.findMany({
+    where: {
+      seatNo: { not: null }, institution: { slug: { in: Object.keys(CHAMBERS) } },
+      // A constituency closed by delimitation has no seat any more.
+      jurisdiction: { AND: [jurisdiction, { OR: [{ validFrom: null }, { validFrom: { lte: now } }] }, { OR: [{ validTo: null }, { validTo: { gt: now } }] }] },
+    },
+    orderBy: [{ jurisdiction: { name: "asc" } }, { id: "asc" }],
+    take,
+    select: {
+      id: true, institution: { select: { id: true, slug: true } },
+      jurisdiction: { select: { id: true, name: true, kind: true, parent: { select: { id: true, name: true } } } },
+    },
+  });
+  const seats = withSuppression(s, "Position", rows).filter((p) => !s.has("Institution", p.institution.id));
+  const [active, parties] = await Promise.all([
+    getActiveTenuresForPositions(seats.map((p) => p.id), now),
+    prisma.politicalParty.findMany({ select: { id: true, name: true, abbreviation: true, color: true } }),
+  ]);
+  const partyByName = new Map(parties.map((p) => [p.name, p]));
+  return seats.flatMap((p) => {
+    const t = active.get(p.id);
+    const j = p.jurisdiction && withSuppression(s, "Jurisdiction", p.jurisdiction);
+    if (!j || !t || typeof t !== "object") return [];
+    const parent = j.parent && withSuppression(s, "Jurisdiction", j.parent);
+    const chamber = CHAMBERS[p.institution.slug] ?? null;
+    const known = t.partyName ? partyByName.get(t.partyName) : t.person.party;
+    const hidden = s.has("Person", t.person.id, "partyId") || (known && s.has("PoliticalParty", known.id));
+    return [{
+      id: t.person.id, name: t.person.name, photoUrl: t.person.photoUrl, profile: t.person.profile,
+      designation: t.person.designation ?? (chamber && TITLES[chamber]),
+      // The party of this term. One we have no record of keeps the name its Source writes.
+      party: hidden ? null : { abbreviation: known?.abbreviation ?? t.partyName, color: known?.color ?? null },
+      constituency: j.kind === "STATE" ? null : j.name,
+      state: j.kind === "STATE" ? j.name : parent?.name ?? null,
+      level: chamber === "state_assembly" ? "state" : "central", chamber,
+    }];
+  }).sort((a, b) => ORDER.indexOf(a.chamber ?? "") - ORDER.indexOf(b.chamber ?? ""));
+}
+
 export class DiscoveryService {
-  /**
-   * Search representatives by State Code (e.g., 'DL' or 'UP')
-   */
-  static async findRepresentativesByState(stateCode: string) {
-    return visible(await prisma.person.findMany({
-      where: {
-        stateCode: stateCode,
-        chamber: { in: ["lok_sabha", "rajya_sabha", "state_assembly"] },
-      },
-      include: {
-        party: true,
-      },
-      orderBy: { name: "asc" },
-    }));
+  /** The MPs and MLAs of a State, by its name as the page sends it ("Rajasthan") or its code ("RJ"). */
+  static async findRepresentativesByState(state: string) {
+    const match = { kind: "STATE" as const, OR: [{ name: state }, { code: `IN-${state}` }] };
+    return seatHolders({ OR: [match, { kind: { in: ["PC", "AC"] }, parent: match }] });
   }
 
-  /**
-   * Search representatives by Constituency Name
-   */
-  static async findRepresentativesByConstituency(constituencyName: string) {
-    return visible(await prisma.person.findMany({
-      where: {
-        constituency: { contains: constituencyName, mode: "insensitive" },
-        chamber: { in: ["lok_sabha", "state_assembly"] },
-      },
-      include: { party: true },
-    }));
+  /** The MPs and MLAs of the constituencies whose name holds the phrase. */
+  static async findRepresentativesByConstituency(name: string) {
+    // Joined names are stored with an en dash ("Jhalawar–Baran"); people type a hyphen.
+    const names = Array.from(new Set([name.trim(), name.trim().replace(/-/g, "–")]));
+    return seatHolders({ kind: { in: ["PC", "AC"] }, OR: names.map((n) => ({ name: { contains: n, mode: "insensitive" as const } })) }, 100);
   }
 
   /**
@@ -47,13 +82,7 @@ export class DiscoveryService {
    */
   static async findRepresentativesByPinCode(pincode: string) {
     const { results } = await lookupPin(pincode);
-    if (results.length) {
-      // With the State: two States can have a constituency of one name.
-      return visible(await prisma.person.findMany({
-        where: { chamber: "lok_sabha", OR: results.map((r) => ({ constituency: r.name, stateCode: r.parent?.code.slice(3) })) },
-        include: { party: true },
-      }));
-    }
+    if (results.length) return seatHolders({ code: { in: results.map((r) => r.code) } });
 
     const pinData = await prisma.pinCode.findUnique({ where: { code: pincode }, include: { district: { include: { state: true } } } });
 

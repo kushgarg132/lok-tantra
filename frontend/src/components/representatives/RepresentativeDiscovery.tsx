@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { CriminalCases, DeclaredAssets } from "@/types/power-explorer";
 import { getPartyColor } from "@/lib/utils";
 import { EntityAvatar } from "@/components/media/EntityAvatar";
@@ -96,7 +96,9 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
       const res = await fetch(`/api/representatives/${rep.id}`);
       const json = await res.json();
       if (json.data) {
-        setSelectedRepData(json.data);
+        // The profile adds to the row: its `party` is a record, not a name, and it has no seat for most people.
+        const { profile, socialLinks, assets, criminalCases, photoUrl } = json.data;
+        setSelectedRepData({ ...rep, profile: profile ?? {}, socialLinks, assets, criminalCases, photoUrl });
       }
     } catch (e) {
       console.error("Failed to fetch full profile", e);
@@ -179,8 +181,8 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
           </p>
 
           {reps.map((rep) => (
+            <Fragment key={rep.id}>
             <button
-              key={rep.id}
               onClick={() => handleSelectRep(rep)}
               className={`w-full text-left card p-4 transition-all ${
                 selectedRepId === rep.id ? "border-saffron-400 dark:border-saffron-500 shadow-md" : ""
@@ -206,17 +208,22 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
                     </span>
                   </div>
                   <p className="text-sm text-slate-600 dark:text-slate-400">
-                    {rep.designation} &middot; {rep.constituency}
+                    {[rep.designation, rep.constituency].filter(Boolean).join(" · ")}
                   </p>
                   <p className="text-xs text-slate-500">{rep.state}</p>
                 </div>
               </div>
             </button>
+            {/* Below lg the side panel would be under the whole list, so it opens under its row. */}
+            {selectedRepId === rep.id && selectedRepData && (
+              <div className="lg:hidden"><RepDetailPanel rep={selectedRepData} isLoading={isRepLoading} /></div>
+            )}
+            </Fragment>
           ))}
         </div>
 
         {/* Detail Panel */}
-        <div className="lg:w-[450px] lg:sticky lg:top-24 lg:self-start">
+        <div className="hidden lg:block lg:w-[450px] lg:sticky lg:top-24 lg:self-start">
           {selectedRepData ? (
             <RepDetailPanel rep={selectedRepData} isLoading={isRepLoading} />
           ) : (
@@ -283,7 +290,7 @@ function RepDetailPanel({ rep, isLoading }: { rep: RepDTO; isLoading: boolean })
                   {rep.party}
                 </span>
               </div>
-              <span className="text-xs text-slate-500 truncate">{rep.constituency}, {rep.state}</span>
+              <span className="text-xs text-slate-500 truncate">{[rep.constituency, rep.state].filter(Boolean).join(", ")}</span>
             </div>
           </div>
         </div>
