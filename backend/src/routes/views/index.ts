@@ -11,6 +11,7 @@ import { learnView } from "./learn";
 import { officeView } from "./office";
 import { partiesView } from "./parties";
 import { personView } from "./person";
+import { powerView } from "./power";
 import { representativesView } from "./representatives";
 import { timelineView } from "./timeline";
 
@@ -27,6 +28,7 @@ export const viewRoutes: FastifyPluginAsyncZod = async (app) => {
     actsView, // Story 5.9
     billsView, // Story 5.8
     officeView, // Story 9.11
+    powerView, // redesign phase 3
   ]) {
     await app.register(view);
   }

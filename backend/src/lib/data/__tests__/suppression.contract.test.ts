@@ -88,6 +88,7 @@ import * as nameSearch from "../name-search";
 import * as office from "../office";
 import * as parties from "../parties";
 import * as person_ from "../person";
+import * as power from "../power";
 import * as profiles from "../profiles";
 import * as provenance from "../provenance";
 import * as representatives from "../representatives";
@@ -267,6 +268,7 @@ const FACT_READERS: Record<string, Check> = {
   "parties.listParties": { visible: [() => parties.listParties(10, 0)] },
   "parties.getPartiesForView": { visible: [() => parties.getPartiesForView()] },
   "person.getPersonView": { visible: [() => person_.getPersonView("v-person")], hidden: [() => person_.getPersonView("h-person")] }, // field hides: person-view.test.ts
+  "power.getPowerView": { visible: [() => power.getPowerView()] }, // offices, terms and photos: views-power.test.ts
   "profiles.getOfficeProfile": {
     visible: [() => profiles.getOfficeProfile("v-pos", D), () => profiles.getOfficeProfile("v-inst", D)],
     hidden: [() => profiles.getOfficeProfile("h-pos", D), () => profiles.getOfficeProfile("h-inst", D)],
