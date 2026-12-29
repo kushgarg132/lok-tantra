@@ -222,6 +222,15 @@ After phase 3, the same method on a local build with test data on 2026-12-29 (on
 
 Elections and Constitution sometimes score 2.9 to 3.2 s (2 of 5 loads without the page fade, 1 of 5 with it, for Elections). In those loads the loading placeholder painted first; the real paint was under 0.5 s.
 
+After phase 4a, the same method on a local build with a copy of the real data on 2026-12-29 (one load each):
+
+| Page | Largest paint | Layout shift | Main thread blocked | Script | Everything |
+|---|---|---|---|---|---|
+| Hierarchy, Prime Minister and 34 ministers | 1.2 s | 0.002 | 160 ms | 187 KB | 294 KB |
+| Hierarchy, first view | 1.1 s | 0 | 80 ms | 187 KB | 295 KB |
+| Power | 1.2 s | 0.010 | 80 ms | 187 KB | 313 KB |
+| Your area | 1.1 s | 0.002 | 40 ms | 184 KB | 296 KB |
+
 - Each hub route gets a `loading.tsx`. Pages that answer 404 (`/p`, `/o`, `/place`, `/me`, `/groups`, `/a`, `/report`) do not, because a loading state sends status 200 before the page can say 404. Their links show a pending state instead (phase 4).
 - Public pages without personal data become cacheable at the CDN. Two rules hold: a hidden Fact leaves every cached page within 10 minutes, and `next build` never calls the backend. How to do this on Vercel is tested first in phase 1, because `next.config.mjs` headers were seen not to apply to dynamic pages.
 - The blocked Google Fonts `@import` in `globals.css` is removed.
