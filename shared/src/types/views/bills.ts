@@ -1,4 +1,4 @@
-/** GET /api/views/bills: the stored bills shown on the Parliament tab of frontend/src/app/democracy-live (Story 5.8). */
+/** GET /api/views/bills: the stored bills shown on frontend/src/app/acts (Story 5.8). */
 export interface BillsViewItem {
   id: string;
   title: string;

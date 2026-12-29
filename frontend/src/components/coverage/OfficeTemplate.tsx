@@ -3,10 +3,9 @@ import { copy } from "@shared/copy";
 import type { OfficeHolder, OfficeView } from "@/types/views/office";
 import { Chip } from "@/components/ui/Chip";
 import { focusRing, labelCaps } from "@/components/ui/focus";
-import { basisLabel } from "@/components/power-explorer/profile-model";
 import { t, type MessageKey } from "@/lib/i18n";
 import { BetaBadge, StaleFlag } from "./badges";
-import { formatDate } from "./format";
+import { basisLabel, formatDate } from "./format";
 import { ProvenanceLine } from "./ProvenanceLine";
 
 const item = "border-t border-line-soft py-3 first:border-t-0 first:pt-0";

@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useId, useState } from "react";
 import type { AnswerBlock, AnswerCard as Card, AnswerCitation } from "@/types/answer-card";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/Button";
-import { HoverCard } from "@/components/ui/HoverCard";
-import { Sheet } from "@/components/ui/Sheet";
 import { focusRing, labelCaps, motionColors } from "@/components/ui/focus";
 import { exploreHref, provenanceLine } from "./answer-model";
 export { AnswerCardSkeleton } from "./AnswerCardSkeleton";
@@ -32,42 +30,31 @@ function Block({ block }: { block: AnswerBlock }) {
   }
 }
 
-/** False before hydration, so the Sheet path is the default. */
-function useWide() {
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const q = window.matchMedia("(min-width: 768px)");
-    const on = () => setWide(q.matches);
-    on();
-    q.addEventListener("change", on);
-    return () => q.removeEventListener("change", on);
-  }, []);
-  return wide;
-}
+const chipCls = `min-h-11 cursor-pointer rounded-chip border border-line-soft bg-chip px-2 text-cite aria-expanded:border-line ${labelCaps} ${motionColors} ${focusRing}`;
 
-const chipCls = `min-h-11 cursor-pointer rounded-chip border border-line-soft bg-chip px-2 text-cite ${labelCaps} ${motionColors} ${focusRing}`;
-
-function CitationChip({ c, wide }: { c: AnswerCitation; wide: boolean }) {
-  const [open, setOpen] = useState(false);
-  const body = (
-    <>
-      <p className="m-0 font-body text-sm text-ink">{c.text}</p>
-      <p className="m-0 mt-2 text-xs text-ink-muted">{c.source}</p>
-    </>
-  );
-  if (wide) {
-    return <HoverCard trigger={<button type="button" className={chipCls}>{c.label}</button>}>{body}</HoverCard>;
-  }
+/** Each chip opens its text in place: a card also shows inside the search dialog, where an overlay would be out of reach. */
+function Citations({ citations }: { citations: AnswerCitation[] }) {
+  const id = useId();
+  const [open, setOpen] = useState<string | null>(null);
+  const c = citations.find((x) => x.ref === open);
   return (
-    <>
-      <button type="button" className={chipCls} onClick={() => setOpen(true)}>{c.label}</button>
-      <Sheet open={open} onClose={() => setOpen(false)} label={c.label}>{body}</Sheet>
-    </>
+    <div className="mt-4">
+      <div className="flex flex-wrap gap-2">
+        {citations.map((x) => (
+          <button key={x.ref} type="button" className={chipCls} aria-expanded={x.ref === open} aria-controls={x.ref === open ? id : undefined} onClick={() => setOpen(x.ref === open ? null : x.ref)}>{x.label}</button>
+        ))}
+      </div>
+      {c && (
+        <div id={id} className="mt-2 border-l-2 border-line pl-3">
+          <p className="m-0 font-body text-sm text-ink">{c.text}</p>
+          <p className="m-0 mt-2 text-xs text-ink-muted">{c.source}</p>
+        </div>
+      )}
+    </div>
   );
 }
 
 export function AnswerCard({ card, onFollowUp, onShare }: { card: Card; onFollowUp: (q: string) => void; onShare?: () => void }) {
-  const wide = useWide();
   return (
     <article className="border border-line bg-surface p-4 font-body text-ink">
       <div className={`flex justify-between ${labelCaps}`}>
@@ -81,9 +68,7 @@ export function AnswerCard({ card, onFollowUp, onShare }: { card: Card; onFollow
         <summary className={`cursor-pointer ${labelCaps} ${focusRing}`}>{t("card.why")}</summary>
         <p className="m-0 mt-2 text-sm">{card.why}</p>
       </details>}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {card.citations.map((c) => <CitationChip key={c.ref} c={c} wide={wide} />)}
-      </div>
+      {card.citations.length > 0 && <Citations citations={card.citations} />}
       <p className="m-0 mt-4 border-b border-line-soft pb-3 text-xs text-ink-muted">{provenanceLine(card)}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button href={exploreHref(card)}>{t("card.explore")}</Button>

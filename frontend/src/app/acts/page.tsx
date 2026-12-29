@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
+import { BillsList } from "@/components/acts/BillsList";
+import { t } from "@/lib/i18n";
 import type { ActsView } from "@/types/views/acts";
+import type { BillsView } from "@/types/views/bills";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Acts of Parliament",
-  description: "Central Acts recently enacted, from India Code, with their source and last-updated date",
+  description: "Central Acts recently enacted and the bills before Parliament, each with its source and last-updated date",
 };
 
 const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -14,7 +17,10 @@ const fmt = (iso: string) => dateFmt.format(new Date(iso));
 
 export default async function ActsPage() {
   // shortcut: the newest 100 only; add paging (the view takes offset) once the feed has stored more.
-  const { acts, total } = await apiGetOr<ActsView>("/api/views/acts?limit=100", { acts: [], total: 0, limit: 100, offset: 0 }, { revalidate: FACT_REVALIDATE });
+  const [{ acts, total }, bills] = await Promise.all([
+    apiGetOr<ActsView>("/api/views/acts?limit=100", { acts: [], total: 0, limit: 100, offset: 0 }, { revalidate: FACT_REVALIDATE }),
+    apiGetOr<BillsView | null>("/api/views/bills", null, { revalidate: FACT_REVALIDATE }), // null: backend unreachable
+  ]);
 
   return (
     <div className="min-h-screen">
@@ -49,6 +55,10 @@ export default async function ActsPage() {
           </ul>
         )}
         {total > acts.length && <p className="mt-6 text-sm text-slate-500">Showing the newest {acts.length} of {total}.</p>}
+      </section>
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 pb-8">
+        <h2 className="mb-4 font-display text-2xl font-medium">{t("bills.title")}</h2>
+        <BillsList bills={bills?.bills ?? null} />
       </section>
     </div>
   );

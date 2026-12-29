@@ -26,5 +26,6 @@ describe("Astryx components load on use, not with the page", () => {
   it("the lazy files are reached through dynamic() only", () => {
     expect(importersOf(LAZY)).toEqual(["components/shell/CommandDialog"]); // itself behind dynamic(), checked next
     expect(importersOf(["components/shell/CommandDialog"])).toEqual([]);
+    expect(source.get("components/coverage/ReportError")).toContain('import("@/components/ui/Dialog")');
   });
 });

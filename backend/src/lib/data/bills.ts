@@ -2,10 +2,10 @@ import { prisma } from "@/lib/db";
 import { loadSuppressions, notHidden, withSuppression } from "@/lib/data/suppression";
 import type { BillsViewItem } from "@/types/views/bills";
 
-// Bills for the Parliament tab of /democracy-live (Story 5.8, AC 5): each with its source link and last-updated date,
+// Bills for /acts (Story 5.8, AC 5): each with its source link and last-updated date,
 // read from the latest DataProvenance row the updater wrote for it.
 
-export const BILLS_VIEW_LIMIT = 50;
+export const BILLS_VIEW_LIMIT = 100;
 const ymd = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 /** The newest bills (by introduction), hidden ones left out (hidden fields null), with their provenance. */

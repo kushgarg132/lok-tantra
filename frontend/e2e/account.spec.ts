@@ -54,28 +54,3 @@ test("an admin link in the menu does not reload the app", async ({ page }) => {
   await expect(page).toHaveURL(/\/auth\/signin\?callbackUrl=%2Fadmin$/); // no real session here, so the middleware sends it on
   expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
 });
-
-for (const height of [839, 667, 600]) {
-  test.describe(() => {
-    test.use({ viewport: { width: 375, height } }); // resizing an open page leaves the fixed bar behind
-
-    test(`power explorer on a ${height} px high phone: the date slider stays above the bottom bar`, async ({ page, isMobile }) => {
-      test.skip(!isMobile, "the bottom bar is phone-only");
-      await signedInAs(page, null);
-      // One node is enough for the slider, so the test does not need a filled graph.
-      const node = {
-        id: "n1", type: "institution", label: "Supreme Court of India", state: "occupied", personId: null, occupantName: null, photoUrl: null,
-        partyAbbreviation: null, partyTagSlot: null, positionId: null, constitutionalBasis: null, constitutionalArticles: [], constitutionalBasisText: null,
-        tenureStartDate: null, tenureEndDate: null, tenureMechanism: null, startDateApproximate: null, establishedOn: null, abolishedOn: null,
-      };
-      await page.route("**/api/graph/temporal?*", (r) => r.fulfill({ json: { data: { nodes: [node], edges: [], resolvedDate: "2026-12-29", tenures: [], rootId: "n1" } } }));
-      const slider = page.getByRole("slider");
-      const bar = page.getByRole("navigation", { name: "Primary" });
-      await page.goto("/power-explorer");
-      await expect(slider).toBeVisible();
-      expect(await page.evaluate(() => innerWidth), "page no wider than the phone").toBe(375);
-      const [s, b] = [await slider.boundingBox(), await bar.boundingBox()];
-      expect(s!.y + s!.height).toBeLessThanOrEqual(b!.y);
-    });
-  });
-}

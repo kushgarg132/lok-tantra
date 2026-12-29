@@ -1,6 +1,6 @@
 // Pure temporal rules, no imports: the one implementation behind the server graph API
-// (backend/src/lib/data/tenure-rules.ts re-exports it) and the client Time Travel resolver
-// (frontend/src/lib/power-explorer/tenure-resolver.ts), so both agree by construction (Architecture Decision 2).
+// (backend/src/lib/data/tenure-rules.ts re-exports it) and the Power board
+// (frontend/src/lib/power/power-model.ts), so both agree by construction (Architecture Decision 2).
 
 // ── Pure resolution logic (testable without DB) ─────────────
 

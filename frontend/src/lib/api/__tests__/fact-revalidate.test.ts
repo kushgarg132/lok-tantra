@@ -23,7 +23,7 @@ describe("Fact pages revalidate within 10 minutes", () => {
   it("covers the known Fact pages and lists only real exceptions", () => {
     expect(FACT_REVALIDATE).toBeLessThanOrEqual(600);
     expect(factFiles.map((x) => x.f.split("/")[0])).toEqual(
-      expect.arrayContaining(["bureaucracy", "constitution", "elections", "judiciary", "parties", "representatives", "timeline"]),
+      expect.arrayContaining(["bureaucracy", "constitution", "elections", "judiciary", "parties", "representatives", "power"]),
     );
     for (const f of Object.keys(NOT_FACT)) expect(files.some((x) => x.f === f), `stale NOT_FACT entry ${f}`).toBe(true);
   });

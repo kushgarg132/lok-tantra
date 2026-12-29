@@ -1,7 +1,6 @@
 import type { TenureSummary } from "@/types/power-explorer";
 
-// Shared parity fixture (Architecture §5.1, Story 3.2): the client resolver (frontend) and the server's
-// buildTemporalGraph (backend/src/lib/data/__tests__/temporal-parity.test.ts) must both pass every case.
+// The five tenure rules, case by case (Story 3.2), for temporal-parity.test.ts.
 
 const t = (positionId: string, personId: string, startDate: string, endDate: string | null, startDateApproximate = false): TenureSummary => ({
   positionId, personId, personName: `Person ${personId}`, photoUrl: null, partyAbbreviation: null,

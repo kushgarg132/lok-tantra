@@ -33,7 +33,7 @@ for (const feature of [{ name: "prefers-reduced-transparency", value: "reduce" }
 test("the scene shows on Home, Power and sign-in, not on reading pages", async ({ page }) => {
   const images: string[] = [];
   page.on("request", (r) => { if (r.url().includes("/scene-")) images.push(r.url()); });
-  for (const [path, n] of [["/", 1], ["/power-explorer", 1], ["/auth/signin", 1], ["/elections", 0]] as const) {
+  for (const [path, n] of [["/", 1], ["/power", 1], ["/auth/signin", 1], ["/elections", 0]] as const) {
     await page.goto(path);
     await expect(page.locator(".scene"), path).toHaveCount(n);
   }

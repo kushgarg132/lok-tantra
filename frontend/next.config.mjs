@@ -53,9 +53,9 @@ nextConfig.rewrites = async () =>
     : [];
 
 // ── Redirects ─────────────────────────────────────────────────────────────────
-// Power Explorer replaced the old Power Structure page (Story 1.4). permanent = 308.
+// /power replaced these pages (redesign phase 3); Next keeps the query, so an old focus and date still open. permanent = 308.
 nextConfig.redirects = async () => [
-  { source: "/power-structure", destination: "/power-explorer", permanent: true },
+  ...["/power-explorer", "/power-structure", "/graph", "/atlas", "/timeline", "/democracy-live"].map((source) => ({ source, destination: "/power", permanent: true })),
   { source: "/assistant", destination: "/", permanent: true },
   { source: "/search", destination: "/", permanent: true },
 ];
@@ -83,7 +83,7 @@ nextConfig.headers = async () => [
   // Constitution / parties / election pages: a hidden Fact must leave every cached page within 10 minutes
   // (CV-FR-20, V3, Story 13.7; the Takedown page says so).
   {
-    source: "/(constitution|parties|elections|judiciary|power|power-explorer|coverage)",
+    source: "/(constitution|parties|elections|judiciary|power|coverage)",
     headers: [
       { key: "Cache-Control", value: FACT_CACHE },
     ],
@@ -91,7 +91,7 @@ nextConfig.headers = async () => [
   // The same pages and the other public hubs are dynamic, so Next answers `private, no-store` over the rule above.
   // Vercel reads this header first and does not send it on. Never add a page that differs by visitor.
   {
-    source: "/(constitution|parties|elections|judiciary|power|coverage|representatives|bureaucracy|timeline|acts|learn)",
+    source: "/(constitution|parties|elections|judiciary|power|coverage|representatives|bureaucracy|acts|learn)",
     headers: [
       { key: "Vercel-CDN-Cache-Control", value: FACT_CACHE },
     ],

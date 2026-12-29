@@ -19,7 +19,7 @@ export function BottomNav({ coveragePublic = false }: { coveragePublic?: boolean
               <Link
                 href={h.href}
                 aria-current={current ? "page" : undefined}
-                className={cn(`flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-1 font-body text-xs font-medium no-underline min-[360px]:px-1.5 min-[360px]:text-[13px] ${motionColors} ${focusRing}`, current ? "bg-ink text-bg" : "text-ink")}
+                className={cn(`flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-full px-1 font-body text-xs font-medium no-underline min-[360px]:px-1.5 min-[360px]:text-[13px] ${motionColors} ${focusRing}`, current ? "bg-ink text-bg" : "text-ink")}
               >
                 {t(h.label)}
               </Link>

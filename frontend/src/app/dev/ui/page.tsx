@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Chip } from "@/components/ui/Chip";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { HoverCard } from "@/components/ui/HoverCard";
 import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { SampleCards } from "./SampleCards";
 
@@ -25,9 +24,6 @@ function Specimen() {
         <Chip dot="var(--color-party-1)">Party</Chip>
       </div>
       <Skeleton lines={3} />
-      <div className="flex flex-wrap gap-2">
-        <HoverCard trigger={<Button variant="secondary">Hover card</Button>}>Source details.</HoverCard>
-      </div>
     </div>
   );
 }

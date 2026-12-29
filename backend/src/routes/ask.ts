@@ -144,7 +144,7 @@ export const askRoutes: FastifyPluginAsyncZod = async (app) => {
     }
     const nearest = chunks.slice(0, 3).map((c): NearestLink => {
       const art = c.articleRefs[0];
-      return { ref: art ? `Art. ${art}` : c.title, label: c.title, href: art && /^\d{1,3}[A-Z]{0,2}$/.test(art) ? `/constitution?article=${art}` : "/power-explorer" };
+      return { ref: art ? `Art. ${art}` : c.title, label: c.title, href: art && /^\d{1,3}[A-Z]{0,2}$/.test(art) ? `/constitution?article=${art}` : "/power" };
     });
 
     let generated = await generateAnswerCard(question, asOf, chunks, { offline });

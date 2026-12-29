@@ -9,7 +9,7 @@ LokTantra is an interactive civic intelligence platform for understanding Indian
 - **API**: Fastify 5 + `fastify-type-provider-zod` 4 (zod 3), `@fastify/rate-limit` on Redis (`backend/src/app.ts`)
 - **Styling**: Tailwind CSS on Astryx tokens, one theme file `frontend/theme/loktantra.ts` (Refract light, Dusk dark; `npm run theme:build -w frontend` after an edit). Astryx components load only on use, behind `dynamic()` (`astryx-lazy.test.ts`). `saffron`/`navy`/`chakra`/`slate` classes are old pages waiting for redesign phases 3 to 5: do not use them in new code
 - **State**: Zustand
-- **Visualization**: D3.js, Cytoscape.js, Recharts (planned); no geographic maps (Story 13.8, D32: no official outline in the repo; `maplibre-gl` and `react-map-gl` removed)
+- **Visualization**: the Power board is plain React and SVG; D3.js only on the Constitution graph; no geographic maps (Story 13.8, D32: no official outline in the repo; `maplibre-gl` and `react-map-gl` removed)
 - **Database**: PostgreSQL + Prisma ORM (schema in `backend/prisma/schema.prisma`)
 - **Graph DB**: Neo4j (driver in `backend/src/lib/neo4j/`, service in `backend/src/lib/services/graph.service.ts`)
 - **Search**: Fuse.js (client-side knowledge retrieval), Elasticsearch 9 (full-text + hybrid BM25+KNN)
@@ -38,7 +38,7 @@ frontend/
   src/
     app/              # Next.js App Router pages
     admin/            # Admin dashboard (moderation, observability)
-    power-explorer/   # Power Explorer graph (Cytoscape, /power-structure redirects here)
+    power/            # Power board: twelve offices, links, dates (/power-explorer, /graph, /atlas, /timeline, /democracy-live and /power-structure redirect here)
     constitution/     # Interactive constitution browser
     representatives/  # Find-your-representative
     elections/        # Election analytics dashboard
@@ -48,18 +48,16 @@ frontend/
     judiciary/        # Court system and landmark cases
     parties/          # Political party profiles
     bureaucracy/      # Administrative hierarchy
-    timeline/         # Political history timeline
+    acts/             # Acts of Parliament and the stored bills
     auth/             # Sign-in page (calls the backend /api/auth/* routes)
   components/       # React components by feature
     admin/          # Observability dashboard, moderation queue, log stream, audit log
     assistant/      # GovernanceAssistant chatbot UI
     elections/      # Election dashboard, ParliamentSeats (seat diagram + table, no map), CoalitionPanel
-    graph/          # PoliticalRelationshipMap (Cytoscape.js)
     home/           # Landing page components
     layout/         # Header, Footer, MobileSidebar
-    live/           # LiveDashboard, NotificationToast
     media/          # MediaImage, PartyLogo, EntityAvatar
-    power-explorer/   # Power Explorer: graph renderer, node styles, graph-model (pure)
+    power/            # Power board; logic in lib/power/power-model.ts (pure), office links with quotes in shared/src/data/office-links.ts
     constitution/     # Constitution explorer
     representatives/  # Representative discovery
     search/           # GovernanceSearch
@@ -79,7 +77,7 @@ backend/src/lib/
     search/         # Elasticsearch client, RAG pipeline (Voyage AI embeddings)
     security/       # Redis rate limiter, request sanitizer
     services/       # GraphService (Neo4j), DiscoveryService, ModerationService
-frontend/src/store/  # Zustand stores (useStore, useFilterStore, useLiveStore, learnStore)
+frontend/src/store/  # Zustand stores (useStore, learnStore)
 infra/              # LEGACY (not used by the VM deploy), as is the root Dockerfile
   k8s/              # Kubernetes manifests (app, worker, ingress, HPA, PDB, monitoring, backup)
   terraform/        # Infrastructure as code (GCP/AWS)
@@ -173,5 +171,5 @@ Run from the repo root.
 
 ## Known Gaps (see AUDIT.md for full checklist and roadmap)
 - Next middleware rate limiter is in-memory (the Fastify backend's is on Redis); it covers pages only
-- `recharts` has zero active imports — remove when the feature is confirmed dropped (`d3` is used by the atlas and graph pages; `maplibre-gl` removed in Story 13.8)
+- `/api/graph/*`, Neo4j and its sync have no page user since the Power board (redesign phase 3); retiring them is the owner's decision
 - AI assistant response is not streamed — full buffer before returning (~3–8s latency for long answers)

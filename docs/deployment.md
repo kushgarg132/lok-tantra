@@ -148,7 +148,7 @@ The feed skips a doc whose content hash is unchanged, so a held tenure on that d
 
 A run makes about 80 SPARQL calls. The Wikidata Query Service may answer 429 or time out after heavy use. The job retries 3 times (it honours Retry-After), and the run every 6 h catches up on its own.
 
-Do not re-run `scripts/seed-neo4j.ts` after `seed-offices` until it filters to Tier A Offices (D16). Without the filter it would put ~330 Offices that have no holder into the Power Explorer.
+Do not re-run `scripts/seed-neo4j.ts` after `seed-offices` until it filters to Tier A Offices (D16). Without the filter it would put ~330 Offices that have no holder into the graph.
 
 The `imports` volume (`/data/imports`, `IMPORT_DIR`) is shared by `backend` and `worker`: the API leaves manual import files there and the worker deletes each after its run, and at start sweeps files older than 7 days whose job never ran. It holds nothing worth a backup. Nginx must allow the 20 MB upload: `client_max_body_size 21m` for `/api/admin/imports` in `/etc/nginx/sites-available/loktantra.conf`.
 

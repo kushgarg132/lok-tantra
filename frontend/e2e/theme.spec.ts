@@ -55,10 +55,3 @@ for (const device of ["light", "dark"] as const) {
     expect(loaded).toContain("Noto Sans Devanagari");
   });
 }
-
-test("the Power canvas is light on a light device with no choice made", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.route("**/api/graph/temporal?*", () => {}); // stays on the loading canvas
-  await page.goto("/power-explorer");
-  await expect(page.locator("[aria-busy=true]").filter({ hasText: "Loading the power graph" })).toHaveCSS("background-color", "rgb(239, 246, 255)");
-});

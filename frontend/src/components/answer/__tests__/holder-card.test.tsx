@@ -48,3 +48,9 @@ it("a record row of a District Office has the beta label (Story 11.6)", () => {
   const html = renderToStaticMarkup(<RecordBlock block={{ type: "record", kind: "person", id: "p", title: "P", href: "/p/p", more: 0, rows: [{ ...row, beta: true }, row] }} />);
   expect(html.match(/>beta</g)).toHaveLength(1);
 });
+
+it("a citation chip opens its text in place: a closed disclosure at first", () => {
+  const html = render({ ...card, citations: [{ ref: "324", label: "Art. 324", text: "The superintendence of elections", source: "Constitution of India" }] });
+  expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>Art. 324<\/button>/);
+  expect(html).not.toContain("superintendence");
+});

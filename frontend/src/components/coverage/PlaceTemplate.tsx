@@ -4,7 +4,6 @@ import type { JurisdictionView, PlaceOffice, Seat } from "@/types/views/jurisdic
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { focusRing, labelCaps } from "@/components/ui/focus";
-import { SCRUB_START } from "@/components/power-explorer/scrub-model";
 import { t, type MessageKey } from "@/lib/i18n";
 import { todayInIndia } from "@shared/dates";
 import { BetaBadge, StaleFlag } from "./badges";
@@ -98,7 +97,7 @@ function DatePicker({ code, on, badDate }: { code: string; on?: string; badDate?
   return (
     <form method="get" action={`/place/${code}`} className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-3">
       {badDate && <p role="alert" className="m-0 w-full font-semibold">{t("place.badDate")}</p>}
-      <div className="w-full sm:w-52"><Input label={t("place.dateLabel")} type="date" name="on" required className="dark:[color-scheme:dark]" min={SCRUB_START} max={today} defaultValue={on ?? today} /></div>
+      <div className="w-full sm:w-52"><Input label={t("place.dateLabel")} type="date" name="on" required className="dark:[color-scheme:dark]" min="1947-08-15" max={today} defaultValue={on ?? today} /></div>
       <Button type="submit" variant="secondary">{t("place.showDate")}</Button>
       {on && <Button href={`/place/${code}`} variant="ghost">{t("explorer.returnToday")}</Button>}
       {on && <p className="m-0 w-full font-semibold">{t("place.asOf", { date: formatDate(on) })}</p>}

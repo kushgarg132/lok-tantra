@@ -14,6 +14,13 @@ describe("answer-model", () => {
     expect(exploreHref({ ...base, block: { type: "holder", office: { id: "o1", title: "O" }, holders: [], vacant: null, beta: false } })).toBe("/o/o1");
     expect(exploreHref({ ...base, block: { type: "record", kind: "person", id: "p1", title: "P", href: "/p/p1-x", rows: [], more: 0 } })).toBe("/p/p1-x");
   });
+  it("a relation card opens its office on the board, with the card's date", () =>
+    expect(exploreHref({ ...base, block: { type: "relation", edges: [], nodes: [{ id: "inst-eci", label: "Election Commission of India", kind: "institution" }] } })).toBe("/power?focus=inst-eci&on=2026-12-15"));
+  it("a holder card for a board office opens the board; any other keeps its own page", () => {
+    const holder = (title: string): AnswerCard => ({ ...base, block: { type: "holder", office: { id: "o1", title }, holders: [], vacant: null, beta: false } });
+    expect(exploreHref(holder("Chief Election Commissioner of India"))).toBe("/power?office=eci&on=2026-12-15");
+    expect(exploreHref(holder("Governor of Bihar"))).toBe("/o/o1");
+  });
   it("provenanceLine", () => {
     expect(provenanceLine(rel)).toBe("LokTantra · as of 2026-12-15 · Sources: A, B · Neutrality checked");
   });
@@ -33,9 +40,9 @@ describe("answer-model", () => {
   });
 
   it("exploreHref per block kind", () => {
-    expect(exploreHref(rel)).toBe("/power-explorer?focus=o1&on=2026-12-15");
+    expect(exploreHref(rel)).toBe("/power?focus=o1&on=2026-12-15");
     expect(exploreHref({ ...base, block: { type: "article", ref: "74", quote: "q", highlight: "q" } })).toBe("/constitution?article=74");
     expect(exploreHref({ ...base, block: { type: "article", ref: "Art. 75", quote: "q", highlight: "q" } })).toBe("/constitution?article=75");
-    expect(exploreHref({ ...base, block: { type: "stat", value: "1", unit: "u", label: "l" } })).toBe("/power-explorer?on=2026-12-15");
+    expect(exploreHref({ ...base, block: { type: "stat", value: "1", unit: "u", label: "l" } })).toBe("/power?on=2026-12-15");
   });
 });

@@ -125,3 +125,39 @@ test("reduced motion: selection has no transition", async ({ page }) => {
   await card(page, "eci").click();
   for (const el of [card(page, "eci"), panel(page)]) expect(await el.evaluate((e) => getComputedStyle(e).transitionDuration)).toMatch(/^0s(, 0s)*$/);
 });
+
+test("an old Power Explorer link keeps its office and date", async ({ page, request }) => {
+  const { offices } = await (await request.get("/api/views/power")).json();
+  const eci = offices.find((o: { id: string }) => o.id === "eci").focusIds.at(-1);
+  await open(page, `/power-explorer?focus=${eci}&on=2015-01-01`);
+  await expect(page).toHaveURL(/\/power\?/);
+  await expect(card(page, "eci")).toHaveAttribute("aria-pressed", "true");
+  await expect(card(page, "president")).toContainText("Pranab Mukherjee");
+});
+
+test("Report an error: a dialog over the panel; Escape closes only it, and focus returns", async ({ page }) => {
+  await open(page, "/power?office=president");
+  const trigger = page.getByRole("button", { name: "Report an error: President" });
+  await trigger.click();
+  const dialog = page.locator("dialog[open]");
+  await expect(dialog.getByRole("button", { name: "Send report" })).toBeVisible();
+  await expectNoSevere(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "President" })).toBeVisible();
+  await expect(trigger).toBeFocused();
+});
+
+test("a citation in the search dialog opens its text where it can be read", async ({ page }) => {
+  await page.route("**/api/ask", (r) => r.fulfill({ json: { status: "answered", card: {
+    slug: "s", question: "q", shortAnswer: "The President appoints them.", why: "", followUps: [], block: { type: "stat", value: "1", unit: "u", label: "l" },
+    citations: [{ ref: "324", label: "Art. 324", text: "The superintendence of elections", source: "Constitution of India" }],
+    provenance: { asOf: "2026-12-29", sources: ["Constitution of India"], neutralityChecked: true } } } }));
+  await open(page);
+  await page.keyboard.press("Control+k");
+  const dialog = page.locator("dialog[open]");
+  await dialog.getByRole("textbox").fill("who appoints them");
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("button", { name: "Art. 324" }).click();
+  await expect(dialog.getByText("The superintendence of elections")).toBeInViewport();
+});

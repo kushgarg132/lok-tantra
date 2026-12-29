@@ -7,7 +7,7 @@ export type Hub = { id: string; href: string; label: MessageKey; also?: readonly
 export function hubs(coveragePublic: boolean): readonly Hub[] {
   return [
     { id: "home", href: "/", label: "nav.home", also: ["/a"] },
-    { id: "power", href: "/power-explorer", label: "nav.power" },
+    { id: "power", href: "/power", label: "nav.power" },
     { id: "me", href: coveragePublic ? "/me" : "/representatives", label: "nav.me", also: ["/me", "/place", "/representatives"] },
     { id: "constitution", href: "/constitution", label: "nav.constitution" },
     { id: "elections", href: "/elections", label: "nav.elections" },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { BillsViewItem } from "@/types/views/bills";
-import { ParliamentPanel } from "../ParliamentPanel";
+import { BillsList } from "../BillsList";
 
 const bill: BillsViewItem = {
   id: "b1", title: "The Tribunals Reforms Bill, 2026", type: "bill", introducedIn: "Lok Sabha", introducedOn: "2026-08-10", status: "passed",
@@ -9,19 +9,18 @@ const bill: BillsViewItem = {
   source: { publisher: "PRS Legislative Research", url: "https://prsindia.org/billtrack/the-tribunals-reforms-bill-2026" }, lastUpdated: "2026-12-18T05:15:00.000Z",
 };
 
-describe("ParliamentPanel bills (Story 5.8, AC 5)", () => {
+describe("BillsList (Story 5.8, AC 5)", () => {
   it("shows each stored bill with its source link and last-updated date", () => {
-    const html = renderToStaticMarkup(<ParliamentPanel bills={[bill, { ...bill, id: "b2", title: "The Hand Bill, 2026", status: "committee", source: null, lastUpdated: null }]} />);
+    const html = renderToStaticMarkup(<BillsList bills={[bill, { ...bill, id: "b2", title: "The Hand Bill, 2026", status: "committee", source: null, lastUpdated: null }]} />);
     expect(html).toContain("The Tribunals Reforms Bill, 2026");
-    expect(html).toContain("Passed both Houses");
+    expect(html).toContain("Passed by both Houses");
     expect(html).toContain('href="https://prsindia.org/billtrack/the-tribunals-reforms-bill-2026"');
     expect(html).toContain("Updated: 18 Dec 2026");
     expect(html).toContain("Source: not available · Updated: not available");
-    expect(html).not.toContain("example bills");
   });
 
   it("leaves out hidden (null) fields and labels only feed summaries as AI-assisted", () => {
-    const html = renderToStaticMarkup(<ParliamentPanel bills={[
+    const html = renderToStaticMarkup(<BillsList bills={[
       { ...bill, status: null, type: null, introducedIn: null, summary: "Seeded text." },
       { ...bill, id: "b2", summary: "Fed text.", summaryAi: true },
     ]} />);
@@ -32,12 +31,17 @@ describe("ParliamentPanel bills (Story 5.8, AC 5)", () => {
   });
 
   it("a stored javascript: URL is never a link", () => {
-    const html = renderToStaticMarkup(<ParliamentPanel bills={[{ ...bill, source: { publisher: "X", url: "javascript:alert(1)" } }]} />);
+    const html = renderToStaticMarkup(<BillsList bills={[{ ...bill, source: { publisher: "X", url: "javascript:alert(1)" } }]} />);
     expect(html).not.toContain("javascript:");
   });
 
-  it("with no stored bills, or no answer from the backend, keeps the example list and says which", () => {
-    expect(renderToStaticMarkup(<ParliamentPanel />)).toContain("No bills from the source yet. Showing example bills.");
-    expect(renderToStaticMarkup(<ParliamentPanel bills={null} />)).toContain("Live list unavailable. Showing example bills.");
+  it("shows every status in words, and one we have no words for as it is", () => {
+    const html = renderToStaticMarkup(<BillsList bills={["introduced", "committee", "passed-ls", "passed-rs", "passed", "enacted", "lapsed", "withdrawn", "negatived", "on_hold"].map((status, i) => ({ ...bill, id: `s${i}`, status }))} />);
+    for (const words of ["Introduced", "In committee", "Passed by the Lok Sabha", "Passed by the Rajya Sabha", "Passed by both Houses", "Enacted", "Lapsed", "Withdrawn", "Rejected", "on hold"]) expect(html).toContain(`>${words}<`);
+  });
+
+  it("with no stored bills, or no answer from the backend, says which; it never shows examples", () => {
+    expect(renderToStaticMarkup(<BillsList bills={[]} />)).toContain("No bills on our record yet.");
+    expect(renderToStaticMarkup(<BillsList bills={null} />)).toContain("We could not load the bills. Try again in a few minutes.");
   });
 });

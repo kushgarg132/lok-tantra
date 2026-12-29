@@ -4,7 +4,6 @@
       "url": [
         "http://127.0.0.1:3100/",
         "http://127.0.0.1:3100/power",
-        "http://127.0.0.1:3100/power-explorer",
         "http://127.0.0.1:3100/representatives",
         "http://127.0.0.1:3100/constitution",
         "http://127.0.0.1:3100/elections"
@@ -65,23 +64,6 @@
               "error",
               {
                 "maxNumericValue": 250000
-              }
-            ]
-          }
-        },
-        {
-          "matchingUrlPattern": "/power-explorer$",
-          "assertions": {
-            "total-byte-weight": [
-              "error",
-              {
-                "maxNumericValue": 640000
-              }
-            ],
-            "resource-summary:script:size": [
-              "error",
-              {
-                "maxNumericValue": 335000
               }
             ]
           }

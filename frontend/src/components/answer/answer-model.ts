@@ -1,4 +1,5 @@
 import type { AnswerBlock, AnswerCard } from "@/types/answer-card";
+import { officeByTitle } from "@/data/office-cards";
 import { t } from "@/lib/i18n";
 
 export function provenanceLine(card: AnswerCard): string {
@@ -31,12 +32,15 @@ export function exploreHref(card: AnswerCard): string {
   const on = card.provenance.asOf;
   if (b.type === "relation") {
     const focus = b.nodes.find((n) => n.kind === "office" || n.kind === "institution");
-    if (focus) return `/power-explorer?focus=${encodeURIComponent(focus.id)}&on=${on}`;
+    if (focus) return `/power?focus=${encodeURIComponent(focus.id)}&on=${on}`;
   }
-  if (b.type === "holder") return `/o/${b.office.id}`;
+  if (b.type === "holder") {
+    const office = officeByTitle(b.office.title);
+    return office ? `/power?office=${office}&on=${on}` : `/o/${b.office.id}`;
+  }
   if (b.type === "record" || b.type === "table") return b.href;
   if (b.type === "article") return `/constitution?article=${encodeURIComponent(articleNumber(b.ref))}`;
-  return `/power-explorer?on=${on}`;
+  return `/power?on=${on}`;
 }
 
 export function shareTarget(card: AnswerCard, origin: string): { url: string; title: string; text: string } {

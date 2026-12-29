@@ -308,7 +308,7 @@ Generates a simplified, politically neutral explanation of a specific constituti
 
 ## Graph APIs
 
-Power Explorer only: `GET /api/graph/temporal`, `/api/graph/expand`, `/api/graph/search`, `/api/graph/office/:id`, `/api/graph/person/:id` (`backend/src/routes/graph.ts`). The untimed `/graph/hierarchy`, `/network` and `/path` were removed in Story 8.5: no page used them and they returned hidden Facts.
+No page uses these since the Power board (redesign phase 3): `GET /api/graph/temporal`, `/api/graph/expand`, `/api/graph/search`, `/api/graph/office/:id`, `/api/graph/person/:id` (`backend/src/routes/graph.ts`). The untimed `/graph/hierarchy`, `/network` and `/path` were removed in Story 8.5: no page used them and they returned hidden Facts.
 
 ### `GET /api/graph/search`
 

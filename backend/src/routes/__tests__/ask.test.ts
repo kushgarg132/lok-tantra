@@ -80,7 +80,7 @@ describe("POST /api/ask", () => {
       status: "no_sourced_answer", question: "who appoints the pm",
       nearest: [
         { ref: "Art. 75", label: "Article 75", href: "/constitution?article=75" },
-        { ref: "Basic structure", label: "Basic structure", href: "/power-explorer" },
+        { ref: "Basic structure", label: "Basic structure", href: "/power" },
       ],
       missing: { office: null, layer: "UNION" }, // Story 12.6
     });

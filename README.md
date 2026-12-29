@@ -32,7 +32,7 @@ LokTantra is an interactive, open-source civic intelligence platform that makes 
 | Auth | Backend-issued JWT cookie `lt_session` (bcrypt email/password + Google Identity Services) |
 | Storage | Local filesystem / Cloudflare R2 / AWS S3 |
 | Styling | Tailwind CSS + Framer Motion |
-| Visualization | Cytoscape.js, D3.js, MapLibre GL |
+| Visualization | React and SVG, D3.js |
 | State | Zustand |
 | Validation | Zod |
 | Caching | Redis (rate limiting, observability logs, queue) |
