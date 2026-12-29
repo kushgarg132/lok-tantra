@@ -77,8 +77,8 @@
 - Consumes: `readReport(bytes, isState): Promise<ReportSeat[]>` in `adapters/eci-stats/read.ts`, abbreviations in `eci-stats/parties.json`.
 - Produces: `LsResults { source: { url: string; name: string }; parties: { code: string; name: string; seats: number; share: number }[]; seats: LsSeat[] }`, `LsSeat { state: string; no: number; name: string; winner: string; party: string; votes: number | null; runnerUp: string | null; runnerUpParty: string | null; margin: number | null }`.
 
-- [ ] **Step 1:** Tests: 543 seats; party seats add up to 543; BJP 240, INC 99, SP 37, AITC 29; shares total 100 ± 0.1 with NOTA; Mandya is H. D. Kumaraswamy, JD(S), 851,881; Surat is uncontested with `votes: null`; every State's seat count equals its `PC` Jurisdictions in the fixture; no party code without a written-out name.
-- [ ] **Step 2:** Run them: fail, no file. **Step 3:** Write the script (Surat is added from the Election Commission's own result, with its address in a comment). **Step 4:** Run: pass. **Step 5:** Commit.
+- [x] **Step 1:** Tests: 543 seats; party seats add up to 543; BJP 240, INC 99, SP 37, AITC 29; shares total 100 ± 0.1 with NOTA; Mandya is H. D. Kumaraswamy, JD(S), 851,881; Surat is uncontested with `votes: null`; every State's seat count equals its `PC` Jurisdictions in the fixture; no party code without a written-out name.
+- [x] **Step 2:** Run them: fail, no file. **Step 3:** Write the script (Surat is added from the Election Commission's own result, with its address in a comment). **Step 4:** Run: pass. **Step 5:** Commit.
 
 ### Task 2: Check the older figures
 
@@ -86,8 +86,8 @@
 
 **Interfaces:** Produces `LS_HISTORY: { year: number; seats: number; largestParty: string; largestSeats: number; turnout: number; source: string }[]`, `BONDS: { parties: Row[]; buyers: Row[]; source: string }` with `Row { name: string; crore: number }`.
 
-- [ ] **Step 1:** Test: every row has an `eci.gov.in` source; years are unique and ascending; `largestSeats < seats`.
-- [ ] **Step 2:** Read each row in its report. Leave out what cannot be read, and list it in the ledger for the owner. **Step 3:** Pass, commit.
+- [x] **Step 1:** Test: every row has an `eci.gov.in` source; years are unique and ascending; `largestSeats < seats`.
+- [x] **Step 2:** Read each row in its report. Leave out what cannot be read, and list it in the ledger for the owner. **Step 3:** Pass, commit.
 
 ### Task 3: Elections
 
@@ -97,8 +97,8 @@
 - Consumes: `LsResults`, `LS_HISTORY`, `BONDS`.
 - Produces: `ElectionsView { ls: Omit<LsResults, "seats">; rs: { parties: { name: string; seats: number }[]; total: number; asOf: string }; assemblies: { state: string; year: number; total: number; parties: { name: string; seats: number }[] }[]; history: typeof LS_HISTORY; bonds: typeof BONDS }`; `GET /api/views/elections/seats?state=&q=&limit=&offset=` returning `{ items: LsSeat[]; total: number }`.
 
-- [ ] **Step 1:** Backend tests: Rajya Sabha and assembly totals never exceed the House's strength; vacant seats are counted as vacant; a suppressed Tenure is not counted; the seats route filters by State and name, `limit` at most 100, 400 on bad input; no candidate name in the assembly part.
-- [ ] **Step 2:** Fail, build, pass. **Step 3:** Page tests: seat chart has a text table with the same numbers; no inline colour from data; "elected in 2024" wording; the three failure texts. **Step 4:** Fail, build, pass. **Step 5:** Redirect tests for `/funding` and `/parties`. **Step 6:** Commit.
+- [x] **Step 1:** Backend tests: Rajya Sabha and assembly totals never exceed the House's strength; vacant seats are counted as vacant; a suppressed Tenure is not counted; the seats route filters by State and name, `limit` at most 100, 400 on bad input; no candidate name in the assembly part.
+- [x] **Step 2:** Fail, build, pass. **Step 3:** Page tests: seat chart has a text table with the same numbers; no inline colour from data; "elected in 2024" wording; the three failure texts. **Step 4:** Fail, build, pass. **Step 5:** Redirect tests for `/funding` and `/parties`. **Step 6:** Commit.
 
 ### Task 4: Your area
 
@@ -106,7 +106,7 @@
 
 **Interfaces:** Produces `GET /api/views/area?pin=|pc=|state=` returning `AreaView { choices: { code: string; name: string; state: string }[]; cards: { role: "mp" | "mla" | "cm" | "governor"; status: "held" | "vacant" | "unknown" | "unpublished"; name: string | null; party: string | null; photo: Photo | null; since: string | null; sourceUrl: string | null }[] }`. Both pages draw the same component; the address keeps the choice, so Back and sharing work.
 
-- [ ] **Step 1:** Tests: one constituency gives four cards; two give choices and no cards; none gives an empty `choices` and a plain message; before launch the MLA card is `unpublished` and carries no name in the JSON; a Union Territory without an assembly has no Chief Minister card. **Step 2:** Fail, build, pass. **Step 3:** Commit.
+- [x] **Step 1:** Tests: one constituency gives four cards; two give choices and no cards; none gives an empty `choices` and a plain message; before launch the MLA card is `unpublished` and carries no name in the JSON; a Union Territory without an assembly has no Chief Minister card. **Step 2:** Fail, build, pass. **Step 3:** Commit.
 
 ### Task 5: The full text of the Constitution
 
@@ -114,7 +114,7 @@
 
 **Interfaces:** Produces `{ edition: string; url: string; articles: { number: string; part: string; title: string; text: string; repealed: boolean }[] }`; the seed updates `title` and `text` and leaves our explanations and links alone.
 
-- [ ] **Step 1:** Tests: Articles 1 to 395 are present or marked repealed; 21A, 51A, 239AA and 300A exist; no text contains "…" or "[" from an abridgement; every quote in `office-links.ts` and `hierarchy-links.ts` is found in its Article's text. **Step 2:** Fail, build, pass. **Step 3:** Compare 20 Articles picked at random with the PDF by eye. **Step 4:** Commit. Live data changes only at release, after `backup-db.sh pre-constitution`.
+- [x] **Step 1:** Tests: Articles 1 to 395 are present or marked repealed; 21A, 51A, 239AA and 300A exist; no text contains "…" or "[" from an abridgement; every quote in `office-links.ts` and `hierarchy-links.ts` is found in its Article's text. **Step 2:** Fail, build, pass. **Step 3:** Compare 20 Articles picked at random with the PDF by eye. **Step 4:** Commit. Live data changes only at release, after `backup-db.sh pre-constitution`.
 
 ### Task 6: The Constitution reader, with Acts
 
@@ -122,14 +122,14 @@
 
 **Interfaces:** Produces `GET /api/views/constitution` (Parts, numbers and titles only, no text) and `GET /api/views/constitution/article/:number` (text, explanation, cases, related Articles); `readerAt(index, params): { article: string; notice: "unknown" | null }`.
 
-- [ ] **Step 1:** Model tests: "75", "21A", lower case "21a", "999", none; next and previous follow the Constitution's order ("21", "21A", "22"). **Step 2:** Page tests: filters show counts; "20 of 106 amendments" wording; repealed Article; title and address change with the Article. **Step 3:** Fail, build, pass; script size on the page under the limit. **Step 4:** Commit.
+- [x] **Step 1:** Model tests: "75", "21A", lower case "21a", "999", none; next and previous follow the Constitution's order ("21", "21A", "22"). **Step 2:** Page tests: filters show counts; "20 of 106 amendments" wording; repealed Article; title and address change with the Article. **Step 3:** Fail, build, pass; script size on the page under the limit. **Step 4:** Commit.
 
 ### Task 7: Review and release
 
-- [ ] **Step 1:** All suites, type checks, lint, boundaries, build; browser walk of the spec's journey 4.3 step 5; screenshots at 390, 768, 1440 in both themes; Unslop pass; Lighthouse on the four pages; sizes into spec section 8.
-- [ ] **Step 2:** One whole-branch review by a fresh reviewer; one fix pass.
-- [ ] **Step 3: Owner's gate.** Screenshots and the list of rows left out in Task 2. No page goes live before approval.
-- [ ] **Step 4:** Backup, backend, Constitution seed, pages, live walk.
+- [x] **Step 1:** All suites, type checks, lint, boundaries, build; browser walk of the spec's journey 4.3 step 5; screenshots at 390, 768, 1440 in both themes; Unslop pass; Lighthouse on the four pages; sizes into spec section 8.
+- [x] **Step 2:** One whole-branch review by a fresh reviewer; one fix pass.
+- [x] **Step 3: Owner's gate.** Screenshots and the list of rows left out in Task 2. No page goes live before approval.
+- [x] **Step 4:** Backup, backend, Constitution seed, pages, live walk.
 
 ---
 
