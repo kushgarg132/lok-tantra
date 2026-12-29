@@ -1,10 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OFFICE_CARDS, type BoardColumn, type OfficeId } from "@/data/office-cards";
 import type { PowerView } from "@/types/views/power";
-import { holderAt, linksOf, powerHref, stops as stopsOf, type PowerParams } from "@/lib/power/power-model";
+import { holderAt, linksOf, parseParams, powerHref, stops as stopsOf, type PowerParams } from "@/lib/power/power-model";
 import { Sheet } from "@/components/ui/Sheet";
 import { focusRing } from "@/components/ui/focus";
 import { t } from "@/lib/i18n";
@@ -32,10 +33,27 @@ export function PowerBoard({ view, initial, today }: { view: PowerView | null; i
   const links = useMemo(() => (office ? linksOf(office, date) : NO_LINKS), [office, date]);
 
   // replaceState: Back leaves the page instead of replaying every tap.
-  const write = (o: OfficeId | null, on: string) => window.history.replaceState(null, "", powerHref({ office: o, on: on === today ? null : on }));
+  const search = useSearchParams()?.toString() ?? "";
+  const written = useRef(search);
+  const write = (o: OfficeId | null, on: string) => {
+    const href = powerHref({ office: o, on: on === today ? null : on });
+    written.current = href.split("?")[1] ?? "";
+    window.history.replaceState(null, "", href);
+  };
+  // A link to this same page (Power in the navigation) changes the address, not the state above.
+  useEffect(() => {
+    if (search === written.current) return;
+    written.current = search;
+    const p = parseParams(Object.fromEntries(new URLSearchParams(search)), data, today);
+    setOffice(p.office);
+    setDate(p.on ?? today);
+    setNotice(p.notice);
+  }, [search, data, today]);
 
   const select = useCallback((id: OfficeId | null) => {
-    if (id) opener.current = board.current?.querySelector<HTMLElement>(`[data-office="${id}"]`) ?? null;
+    const card = (of: OfficeId) => board.current?.querySelector<HTMLElement>(`[data-office="${of}"]`) ?? null;
+    if (id) opener.current = card(id);
+    else if (office && !opener.current) card(office)?.focus({ preventScroll: true }); // opened by the address, so the sheet has nothing to go back to
     setTouched(true);
     setNotice(null);
     setOffice(id);
@@ -46,7 +64,7 @@ export function PowerBoard({ view, initial, today }: { view: PowerView | null; i
       requestAnimationFrame(() => el?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
     }
      
-  }, [date, today]);
+  }, [date, today, office]);
 
   const name = office && OFFICE_CARDS.find((c) => c.id === office)!.name;
   const [before, after] = t("power.base").split("{link}");
@@ -55,7 +73,7 @@ export function PowerBoard({ view, initial, today }: { view: PowerView | null; i
       <h1 className="m-0 max-w-[18ch] text-balance font-display text-[34px] font-medium leading-[1.1] tracking-[-0.02em] md:text-5xl">{t("power.title")}</h1>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 lg:me-[384px]">
         <p className="m-0 text-lg">{t("power.lead")}</p>
-        <OfficeSearch view={data} date={date} onSelect={select} />
+        <OfficeSearch view={data} date={date} today={today} onSelect={select} />
       </div>
       {notice && <p role="status" className="surface-solid m-0 mt-4 rounded-card px-4 py-3">{t(`power.notice.${notice}`)}</p>}
       {!view && <p role="status" className="surface-solid m-0 mt-4 rounded-card px-4 py-3">{t("power.loadFailed")}</p>}

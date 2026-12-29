@@ -471,6 +471,7 @@
   "power.date.next": "Next change",
   "power.date.today": "Today",
   "power.date.before": "Last change before this: {label}",
+  "power.panel.beforeConstitution": "The Constitution began on 26 January 1950. The links and rules it sets are shown from that day.",
   "power.panel.since": "Since {date}",
   "power.panel.fromTo": "{from} to {to}",
   "power.panel.about": "about {year}",

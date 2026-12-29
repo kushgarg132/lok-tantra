@@ -111,6 +111,23 @@ test("/power?office=nonsense&on=2031-02-30 opens on today with the notice", asyn
   await expect(card(page, "president")).toContainText("Droupadi Murmu");
 });
 
+test("Power in the navigation starts the board again, also after a tap", async ({ page }) => {
+  for (const start of ["/power?office=pm", "/power"]) {
+    await open(page, start);
+    if (start === "/power") await page.locator('[data-office="pm"]').click();
+    await expect(page.locator('[data-office="pm"]')).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("link", { name: "Power", exact: true }).first().click();
+    await expect(page.locator('[aria-pressed="true"][data-office]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/power$/);
+  }
+});
+
+test("closing the panel of a shared link leaves focus on its card", async ({ page }) => {
+  await open(page, "/power?office=eci");
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-office="eci"]')).toBeFocused();
+});
+
 test("no sideways scroll at 390, 768 and 1440", async ({ page }) => {
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });

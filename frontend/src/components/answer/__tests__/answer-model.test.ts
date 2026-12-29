@@ -15,7 +15,7 @@ describe("answer-model", () => {
     expect(exploreHref({ ...base, block: { type: "record", kind: "person", id: "p1", title: "P", href: "/p/p1-x", rows: [], more: 0 } })).toBe("/p/p1-x");
   });
   it("a relation card opens its office on the board, with the card's date", () =>
-    expect(exploreHref({ ...base, block: { type: "relation", edges: [], nodes: [{ id: "inst-eci", label: "Election Commission of India", kind: "institution" }] } })).toBe("/power?focus=inst-eci&on=2026-12-15"));
+    expect(exploreHref({ ...base, block: { type: "relation", edges: [], nodes: [{ id: "inst-eci", label: "Election Commission of India", kind: "institution" }] } })).toBe("/power?office=eci&on=2026-12-15"));
   it("a holder card for a board office opens the board; any other keeps its own page", () => {
     const holder = (title: string): AnswerCard => ({ ...base, block: { type: "holder", office: { id: "o1", title }, holders: [], vacant: null, beta: false } });
     expect(exploreHref(holder("Chief Election Commissioner of India"))).toBe("/power?office=eci&on=2026-12-15");
@@ -39,8 +39,23 @@ describe("answer-model", () => {
     expect(articleNumber("74")).toBe("74");
   });
 
+  it("opens the office the question names, whatever ids the model gave", () => {
+    const relation = (nodes: string[], question = "q") => exploreHref({ ...base, question, block: { type: "relation", edges: [], nodes: nodes.map((label, i) => ({ id: `n${i}`, label, kind: "office" as const })) } });
+    expect(relation(["President", "Chief Election Commissioner"], "Who appoints the Chief Election Commissioner?")).toBe("/power?office=eci&on=2026-12-15");
+    expect(relation(["Governor", "Vice-President of India"])).toBe("/power?office=vice-president&on=2026-12-15");
+    expect(relation(["Governor", "Chief Minister"])).toBe("/power?on=2026-12-15");
+    expect(relation(["State Election Commission"])).toBe("/power?on=2026-12-15");
+  });
+  it("an Article answer to who appoints or removes an office opens the office; any other opens the Article", () => {
+    const article = (question: string) => exploreHref({ ...base, question, block: { type: "article", ref: "Art. 324", quote: "q", highlight: "q" } });
+    expect(article("Who appoints the Chief Election Commissioner?")).toBe("/power?office=eci&on=2026-12-15");
+    expect(article("How can the CAG be removed?")).toBe("/power?office=cag&on=2026-12-15");
+    expect(article("Can the Supreme Court protect my right to speak?")).toBe("/constitution?article=324");
+    expect(article("Who appoints the Governor?")).toBe("/constitution?article=324");
+    expect(article("Who appoints the State Election Commission?")).toBe("/constitution?article=324");
+  });
   it("exploreHref per block kind", () => {
-    expect(exploreHref(rel)).toBe("/power?focus=o1&on=2026-12-15");
+    expect(exploreHref(rel)).toBe("/power?on=2026-12-15");
     expect(exploreHref({ ...base, block: { type: "article", ref: "74", quote: "q", highlight: "q" } })).toBe("/constitution?article=74");
     expect(exploreHref({ ...base, block: { type: "article", ref: "Art. 75", quote: "q", highlight: "q" } })).toBe("/constitution?article=75");
     expect(exploreHref({ ...base, block: { type: "stat", value: "1", unit: "u", label: "l" } })).toBe("/power?on=2026-12-15");

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 
 const prisma = vi.hoisted(() => ({
   suppression: { findMany: vi.fn() }, institution: { findMany: vi.fn() }, position: { findMany: vi.fn() }, timelineEvent: { findMany: vi.fn() },
+  politicalParty: { findMany: vi.fn() },
 }));
 vi.mock("@/lib/db", () => ({ prisma }));
 
@@ -32,6 +33,7 @@ beforeEach(() => {
   prisma.institution.findMany.mockResolvedValue(OFFICE_CARDS.map((c) => inst(c.id)));
   prisma.position.findMany.mockResolvedValue([]);
   prisma.timelineEvent.findMany.mockResolvedValue([]);
+  prisma.politicalParty.findMany.mockResolvedValue([]);
 });
 
 describe("GET /api/views/power", () => {
@@ -55,6 +57,24 @@ describe("GET /api/views/power", () => {
     expect(of("council-of-ministers")).toEqual(of("pm"));
     expect(of("rajya-sabha")).toEqual(of("vice-president"));
     expect(of("cag")).toEqual([]);
+  });
+
+  it("leaves out a hidden party: the person's, or the party itself", async () => {
+    prisma.position.findMany.mockResolvedValue([pos("Prime Minister of India", "i-pm", [
+      term("t1", "A", "1990-01-01", "1991-01-01", { partyName: "Janata Dal" }), term("t2", "B", "1991-01-01", "1992-01-01", { partyName: "Party B" }), term("t3", "C", "1992-01-01", null, { partyName: "Party C" }),
+    ])]);
+    prisma.suppression.findMany.mockResolvedValue([
+      { entityType: "Person", entityId: "p-t1", field: "partyId" }, { entityType: "PoliticalParty", entityId: "party-b", field: "*" },
+    ]);
+    prisma.politicalParty.findMany.mockResolvedValue([{ name: "Party B", abbreviation: "PB" }]);
+    expect((await office("pm")).terms.map((t) => t.party)).toEqual([null, null, "Party C"]);
+  });
+
+  it("a hidden event date drops that event, not the whole view", async () => {
+    const e = (id: string) => ({ id, date: d("1985-01-15"), displayDate: "1985", title: id, description: "x" });
+    prisma.timelineEvent.findMany.mockResolvedValue([e("e1"), e("e2")]);
+    prisma.suppression.findMany.mockResolvedValue([{ entityType: "TimelineEvent", entityId: "e1", field: "date" }]);
+    expect((await view()).events.map((x) => x.title)).toEqual(["e2"]);
   });
 
   it("carries the ids old ?focus= links used", async () => {

@@ -53,6 +53,12 @@ describe("PowerBoard", () => {
   });
   it("an office that did not exist yet says so", () =>
     expect(card(board({ ...none, on: "1948-01-01" }), "upsc")).toContain("Began 26 January 1950"));
+  it("an event known only by its year is not shown as an exact day", () => {
+    const v = { ...view, events: [...view.events, { date: "1985-01-15", displayDate: "1985", title: "Anti-Defection Law", description: "d" }] };
+    expect(board({ ...none, on: "1985-01-15" }, v)).not.toContain("15 January 1985");
+    expect(board({ ...none, on: "1985-01-15" }, v)).toContain('aria-valuetext="1985, Anti-Defection Law"');
+    expect(board({ ...none, on: "1985-01-16" }, v)).toContain("16 January 1985"); // a date the reader chose
+  });
 });
 
 describe("OfficePanel", () => {
@@ -66,6 +72,12 @@ describe("OfficePanel", () => {
     expect(html).toContain("P three.");
     expect(html).not.toContain("P four."); // behind "Show all"
     expect(html).toContain("Show all 4");
+  });
+  it("before the Constitution it shows no removal or term rule, and says why", () => {
+    const html = panel("president", "1948-01-01");
+    expect(html).not.toContain("How they can be removed");
+    expect(html).toContain("The Constitution began on 26 January 1950");
+    expect(panel("president")).not.toContain("The Constitution began");
   });
   it("names both Houses in one line, with the note once", () =>
     expect(panel("president").match(/vote, with the elected members of the State Assemblies/g)).toHaveLength(1));

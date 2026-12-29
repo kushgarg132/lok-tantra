@@ -35,3 +35,23 @@ export const OFFICE_CARDS: OfficeCard[] = [
 
 /** The office whose card shows the holder of this Position; the person's own office before a body they head. */
 export const officeByTitle = (title: string): OfficeId | null => OFFICE_CARDS.find((c) => c.holderTitle === title)?.id ?? null;
+
+/** The short names people type. */
+export const OFFICE_SHORT: Partial<Record<OfficeId, string[]>> = {
+  pm: ["pm"], "council-of-ministers": ["cabinet"], "attorney-general": ["ag"], "vice-president": ["vp"], "lok-sabha": ["ls"], "rajya-sabha": ["rs"],
+  "supreme-court": ["cji", "sci"], eci: ["eci", "cec"], cag: ["cag"], upsc: ["upsc"],
+};
+
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Longest first, so "Vice President" is not read as "President". Two-letter short names are too common in a sentence ("Rs"), except PM.
+const PHRASES = OFFICE_CARDS.flatMap((c) => [
+  { id: c.id, phrase: plain(c.name) },
+  { id: officeByTitle(c.holderTitle)!, phrase: plain(c.holderTitle.replace(/ (of|for) India$/, "")) },
+  ...(OFFICE_SHORT[c.id] ?? []).filter((x) => x.length > 2 || x === "pm").map((phrase) => ({ id: c.id, phrase })),
+]).sort((a, b) => b.phrase.length - a.phrase.length);
+
+/** The office on the board that a sentence or a label names; a State's or a deputy's is not one of them. */
+export function officeNamed(text: string): OfficeId | null {
+  const words = ` ${plain(text)} `;
+  return PHRASES.find(({ phrase }) => words.includes(` ${phrase} `) && !new RegExp(` (state|deputy) ${phrase} `).test(words))?.id ?? null;
+}

@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { OFFICE_CARDS, type OfficeId } from "@/data/office-cards";
 import { OFFICE_FACTS, type OfficeLink, type Source, type SourcedText } from "@/data/office-links";
 import type { PowerOffice, PowerTerm } from "@/types/views/power";
-import { holderAt, linkGroups, longDate } from "@/lib/power/power-model";
+import { CONSTITUTION_FROM, holderAt, linkGroups, longDate, rulesApply } from "@/lib/power/power-model";
 import { factRef } from "@/components/coverage/report-model";
 import { focusRing } from "@/components/ui/focus";
 import { t } from "@/lib/i18n";
@@ -56,6 +56,7 @@ export function OfficePanel({ id, office, date, today, loaded, onSelect }: Props
   const holder = loaded ? holderAt(id, office, date, today) : null;
   const term = holder?.kind === "held" ? holder.term : null;
   const groups = linkGroups(id, date);
+  const rules = rulesApply(id, date);
   const powers = office?.powers ?? [];
   // The office's own record: the third id is its Position, the second its Institution.
   const place = office?.focusIds[2] ? factRef("Position", "title", office.focusIds[2]) : office?.focusIds[1] ? factRef("Institution", "name", office.focusIds[1]) : null;
@@ -99,9 +100,10 @@ export function OfficePanel({ id, office, date, today, loaded, onSelect }: Props
           </ul>
         </Section>
       ))}
-      <Sourced title={t("power.panel.removal")} fact={OFFICE_FACTS[id].removal} />
-      <Sourced title={t("power.panel.term")} fact={OFFICE_FACTS[id].term} />
-      {powers.length > 0 && (
+      {rules && <Sourced title={t("power.panel.removal")} fact={OFFICE_FACTS[id].removal} />}
+      {rules && <Sourced title={t("power.panel.term")} fact={OFFICE_FACTS[id].term} />}
+      {date < CONSTITUTION_FROM && <p className="m-0 mt-4 border-t border-line pt-3 text-ink-muted">{t("power.panel.beforeConstitution")}</p>}
+      {rules && powers.length > 0 && (
         <Section title={t("power.panel.powers")}>
           <ul className="m-0 mt-1 list-none p-0">
             {(all ? powers : powers.slice(0, FEW)).map((p) => (

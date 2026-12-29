@@ -108,7 +108,7 @@ export const OFFICE_FACTS: Record<OfficeId, OfficeFacts> = {
     id: "cabinet-secretary",
     existsFrom: { date: "1950-02-06", source: { label: "Cabinet Secretariat, former Cabinet Secretaries", article: null, quote: "Shri. N. R. Pillai 06/02/1950 13/05/1953", url: "https://cabsec.gov.in/about-us/former-cabinet-secretary-list" } },
     removal: { text: "A civil servant, who holds office during the pleasure of the President.", sources: [
-      official("310(1)", "every person who is a member of a defence service or of a civil service of the Union or of an all-India service"),
+      official("310(1)", "every person who is a member of a defence service or of a civil service of the Union or of an all-India service or holds any post connected with defence or any civil post under the Union holds office during the pleasure of the President"),
     ] },
     term: { text: "Set by service rules, not by the Constitution. The rules allow extensions up to four years in the post, and up to three months more.", sources: [
       { label: "All India Services rules, 2019 amendment", article: null, quote: "not exceeding three months, beyond the period of four years to the Cabinet Secretary", url: "https://documents.doptcirculars.nic.in/D2/D02ser/412HuXze9.PDF" },
@@ -127,7 +127,9 @@ export const OFFICE_FACTS: Record<OfficeId, OfficeFacts> = {
     term: { text: "Five years.", sources: [official("67", "The Vice-President shall hold office for a term of five years from the date on which he enters upon his office")] },
   },
   "lok-sabha": {
-    id: "lok-sabha", existsFrom: REPUBLIC,
+    id: "lok-sabha",
+    // A provisional Parliament sat from 1950 until the first general election.
+    existsFrom: { date: "1952-04-17", source: { label: "Parliament of India, Lok Sabha", article: null, quote: "Lok Sabha came into existence in 1952 April 17.", url: "https://sansad.in/ls" } },
     removal: { text: "The President can dissolve the House. The Speaker can be removed by a resolution passed by a majority of all its members at the time.", sources: [
       art("85(2)", "dissolve the House of the People"),
       official("94(c)", "may be removed from his office by a resolution of the House of the People passed by a majority of all the then members of the House"),
@@ -154,7 +156,7 @@ export const OFFICE_FACTS: Record<OfficeId, OfficeFacts> = {
       JUDGE_REMOVED,
       ecAct("11(3)", "The other Election Commissioners shall not be removed from office except on the recommendation of the Chief Election Commissioner"),
     ] },
-    term: { text: "Six years, or until the age of 65, whichever is earlier.", sources: [
+    term: { text: "Under the Act of 2023: six years, or until the age of 65, whichever is earlier.", sources: [
       ecAct("9(1)", "shall hold office for a term of six years from the date on which he assumes his office or till he attains the age of sixty-five years, whichever is earlier"),
     ] },
   },
@@ -164,7 +166,7 @@ export const OFFICE_FACTS: Record<OfficeId, OfficeFacts> = {
       art("148(1)", "shall only be removed from office in like manner and on the like grounds as a Judge of the Supreme Court"), JUDGE_REMOVED,
     ] },
     term: { text: "Six years, or until the age of 65, whichever is earlier.", sources: [
-      { label: "CAG's Act 1971, section 4", article: null, quote: "The Comptroller and Auditor-General shall hold office for a term of six years from the date on which he assumes such office", url: "https://cag.gov.in/en/page-duties-power-and-conditions-of-services-act" },
+      { label: "CAG's Act 1971, section 4", article: null, quote: "The Comptroller and Auditor-General shall hold office for a term of six years from the date on which he assumes such office: Provided that where he attains the age of sixty-five years before the expiry of the said term of six years, he shall vacate such office on the date on which he attains the said Age", url: "https://cag.gov.in/en/page-duties-power-and-conditions-of-services-act" },
     ] },
   },
   upsc: {

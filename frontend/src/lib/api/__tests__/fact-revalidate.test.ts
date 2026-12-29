@@ -16,7 +16,7 @@ const files = (readdirSync(APP, { recursive: true }) as string[])
   .map(norm)
   .filter((f) => /\.(tsx?)$/.test(f) && !f.includes("__tests__"))
   .map((f) => ({ f, src: readFileSync(join(APP, f), "utf8") }))
-  .filter(({ src }) => /\bapiGet(Or)?\s*[<(]/.test(src));
+  .filter(({ src }) => /\bapiGet(Or|Soon)?\s*[<(]/.test(src));
 const factFiles = files.filter(({ f }) => !(f in NOT_FACT));
 
 describe("Fact pages revalidate within 10 minutes", () => {

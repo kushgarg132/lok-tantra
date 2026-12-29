@@ -1,4 +1,4 @@
-import { OFFICE_CARDS, officeByTitle, type OfficeCard, type OfficeId } from "@/data/office-cards";
+import { OFFICE_CARDS, OFFICE_SHORT, officeByTitle, type OfficeCard, type OfficeId } from "@/data/office-cards";
 import { OFFICE_FACTS, OFFICE_LINKS, type LinkKind, type OfficeLink } from "@/data/office-links";
 import { resolveOfficeState } from "@/data/tenure-rules";
 import { isRealIsoDate } from "@shared/dates";
@@ -29,6 +29,10 @@ const KINDS: Record<LinkKind, { from: string; to: string; acts: "from" | "to" }>
   "reports-to": { from: "Reports to", to: "Gets reports from", acts: "to" },
 };
 
+/** The Constitution's own first day: no Article made a link, a removal or a term before it. */
+export const CONSTITUTION_FROM = "1950-01-26";
+export const rulesApply = (id: OfficeId, date: string) => date >= CONSTITUTION_FROM && date >= OFFICE_FACTS[id].existsFrom.date;
+
 type Group = "job" | "answers" | "acts";
 /** The parts of an office's panel: how the holder gets the job, who they answer to, what they do to others. */
 export function linkGroups(id: OfficeId, date: string): Record<Group, { other: OfficeId; label: string; link: OfficeLink }[]> {
@@ -44,10 +48,12 @@ export function linkGroups(id: OfficeId, date: string): Record<Group, { other: O
 /** One entry per linked office, in the order of the links file; the first link gives the direction. */
 export function linksOf(id: OfficeId, date: string): BoardLink[] {
   const byOffice = new Map<OfficeId, BoardLink>();
+  if (!rulesApply(id, date)) return [];
   for (const l of OFFICE_LINKS) {
     if ((l.from !== id && l.to !== id) || (l.start && date < l.start) || (l.end && date > l.end)) continue;
     const end = l.from === id ? "from" : "to";
     const other = end === "from" ? l.to : l.from;
+    if (!rulesApply(other, date)) continue;
     const entry = byOffice.get(other) ?? { other, direction: KINDS[l.kind].acts === end ? "out" as const : "in" as const, labels: [], links: [] };
     entry.links.push(l);
     if (!entry.labels.includes(KINDS[l.kind][end])) entry.labels.push(KINDS[l.kind][end]);
@@ -56,7 +62,8 @@ export function linksOf(id: OfficeId, date: string): BoardLink[] {
   return Array.from(byOffice.values());
 }
 
-export interface Stop { date: string; label: string; detail: string | null }
+/** `about`: what to show in place of the day, for an event our record dates only to a year. */
+export interface Stop { date: string; label: string; detail: string | null; about?: string }
 
 /** Every dated event and change of holder up to today, one per date; the last is today. */
 export function stops(view: PowerView, today: string): Stop[] {
@@ -73,7 +80,7 @@ export function stops(view: PowerView, today: string): Stop[] {
       byDate.set(date, { date, label: had ? `${had.label}; ${label}` : label, detail: null });
     });
   }
-  for (const e of view.events) byDate.set(e.date, { date: e.date, label: e.title, detail: e.description });
+  for (const e of view.events) byDate.set(e.date, { date: e.date, label: e.title, detail: e.description, ...(!/^\d{1,2} /.test(e.displayDate) && { about: e.displayDate }) });
   const now = byDate.get(today);
   byDate.set(today, { date: today, label: "Today", detail: now?.label ?? null });
   return Array.from(byDate.values()).filter((s) => s.date <= today).sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -104,18 +111,12 @@ export function powerHref({ office, on }: { office: OfficeId | null; on: string 
   return q ? `/power?${q}` : "/power";
 }
 
-// The short names people type.
-const SHORT: Partial<Record<OfficeId, string[]>> = {
-  pm: ["pm"], "council-of-ministers": ["cabinet"], "attorney-general": ["ag"], "vice-president": ["vp"], "lok-sabha": ["ls"], "rajya-sabha": ["rs"],
-  "supreme-court": ["cji", "sci"], eci: ["eci", "cec"], cag: ["cag"], upsc: ["upsc"],
-};
-
 /** Offices whose name, holder title or short name matches; then those whose holder on `date` does. */
 export function findOffices(q: string, view: PowerView, date: string): { id: OfficeId; match: "office" | "holder" }[] {
   const needle = q.trim().toLowerCase();
   if (!needle) return [];
   const has = (s: string) => s.toLowerCase().includes(needle);
-  const byName = (c: OfficeCard) => has(c.name) || (c.holderRole !== null && has(c.holderRole)) || !!SHORT[c.id]?.includes(needle);
+  const byName = (c: OfficeCard) => has(c.name) || (c.holderRole !== null && has(c.holderRole)) || !!OFFICE_SHORT[c.id]?.includes(needle);
   const byHolder = (c: OfficeCard) => {
     const h = holderAt(c.id, view.offices.find((o) => o.id === c.id), date, date);
     return h.kind === "held" && has(h.term.name);

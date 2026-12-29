@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OFFICE_CARDS, type OfficeId } from "@/data/office-cards";
 import type { PowerOffice, PowerTerm, PowerView } from "@/types/views/power";
-import { findOffices, holderAt, linksOf, parseParams, powerHref, stopIndexAt, stops } from "../power-model";
+import { findOffices, holderAt, linksOf, rulesApply, parseParams, powerHref, stopIndexAt, stops } from "../power-model";
 
 const today = "2026-12-29";
 const term = (name: string, startDate: string, endDate: string | null = null): PowerTerm =>
@@ -58,14 +58,28 @@ describe("linksOf", () => {
     expect(to("pm", "cabinet-secretary")).toMatchObject({ direction: "out", labels: ["Gets reports from"] });
     expect(to("cabinet-secretary", "pm")).toMatchObject({ direction: "in", labels: ["Reports to"] });
   });
+  it("no link before the Constitution, or before both offices exist", () => {
+    for (const c of OFFICE_CARDS) expect(linksOf(c.id, "1948-01-01"), c.id).toEqual([]);
+    expect(linksOf("rajya-sabha", "1951-01-01")).toEqual([]);
+    expect(linksOf("president", "1951-01-01").map((l) => l.other)).not.toContain("rajya-sabha");
+    expect(to("lok-sabha", "council-of-ministers", "1951-01-01")).toBeUndefined(); // a provisional Parliament sat then
+    expect(to("president", "pm", "1950-01-26")).toMatchObject({ labels: ["Appoints"] });
+    expect(linksOf("rajya-sabha", "1952-04-17")).not.toEqual([]);
+  });
+  it("removal and term rules hold only from the Constitution and the office's own start", () => {
+    expect([rulesApply("pm", "1948-01-01"), rulesApply("pm", "1950-01-26"), rulesApply("rajya-sabha", "1951-01-01"), rulesApply("eci", today)]).toEqual([false, true, false, true]);
+  });
 });
 
 describe("stops", () => {
   const s = stops(view, today);
   it("one per date, event title wins over a change of holder, ends today", () => {
     expect(s.map((x) => x.date)).toEqual(Array.from(new Set(s.map((x) => x.date))).sort());
-    expect(s.find((x) => x.date === "2014-05-26")).toEqual({ date: "2014-05-26", label: "New government", detail: "Sworn in." });
+    expect(s.find((x) => x.date === "2014-05-26")).toEqual({ date: "2014-05-26", label: "New government", detail: "Sworn in.", about: "2014" });
     expect(s.at(-1)).toEqual({ date: today, label: "Today", detail: null });
+  });
+  it("an event we know only by its year carries that year; an exact one carries nothing extra", () => {
+    expect(s.find((x) => x.date === "1947-08-15")).toEqual({ date: "1947-08-15", label: "Independence", detail: "India becomes independent." });
   });
   it("a stop from a change of holder names the person and office", () => {
     expect(s.find((x) => x.date === "2022-07-25")?.label).toBe("Droupadi Murmu becomes President");

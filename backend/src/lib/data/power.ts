@@ -13,8 +13,9 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
  * keeps its card and loses what we know about it.
  */
 export async function getPowerView(now = new Date()): Promise<PowerView> {
-  const s = await loadSuppressions(["Institution", "Position", "Tenure", "Person", "TimelineEvent"]);
-  const [institutions, positions, events] = await Promise.all([
+  const s = await loadSuppressions(["Institution", "Position", "Tenure", "Person", "TimelineEvent", "PoliticalParty"]);
+  const hiddenParties = s.hidden("PoliticalParty");
+  const [institutions, positions, events, parties] = await Promise.all([
     prisma.institution.findMany({
       where: { slug: { in: OFFICE_CARDS.map((c) => c.id) } }, select: { id: true, slug: true, powerStatements: true },
     }),
@@ -38,7 +39,10 @@ export async function getPowerView(now = new Date()): Promise<PowerView> {
     prisma.timelineEvent.findMany({
       select: { id: true, date: true, displayDate: true, title: true, description: true }, orderBy: { date: "asc" },
     }),
+    hiddenParties.length ? prisma.politicalParty.findMany({ where: { id: { in: hiddenParties } }, select: { name: true, abbreviation: true } }) : [],
   ]);
+  // A term keeps its party as the Source's text, so a hidden party is matched by name.
+  const partyHidden = new Set(parties.flatMap((p) => [p.name, p.abbreviation]));
   const bySlug = new Map(withSuppression(s, "Institution", institutions).map((i) => [i.slug, i]));
   const byTitle = new Map(withSuppression(s, "Position", positions).filter((p) => !s.has("Institution", p.institutionId)).map((p) => [p.title, p]));
 
@@ -59,7 +63,7 @@ export async function getPowerView(now = new Date()): Promise<PowerView> {
         vacantSince: vacancy ? ymd(vacancy.startsOn) : null,
         powers: powers.length || !inst ? powers : parseStatements(inst.powerStatements, inst.id),
         terms: terms.map((t) => ({
-          id: t.id, name: t.person.name, photoUrl: t.person.photoUrl, party: t.partyName,
+          id: t.id, name: t.person.name, photoUrl: t.person.photoUrl, party: s.has("Person", t.person.id, "partyId") || (t.partyName && partyHidden.has(t.partyName)) ? null : t.partyName,
           startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate, endDate: t.endDate ? ymd(t.endDate) : null,
           sourceUrl: t.endDate ? null : t.sourceUrl ?? t.source?.url ?? null,
         })),

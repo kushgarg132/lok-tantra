@@ -33,6 +33,14 @@ describe("office links (release gate: every fact has a source)", () => {
     }
   });
 
+  it("a quote says what its text says about age and pleasure", () => {
+    for (const f of Object.values(OFFICE_FACTS).flatMap((x) => [x.removal, x.term])) {
+      const quotes = f.sources.map((s) => s.quote).join(" ");
+      if (/age of 65/.test(f.text)) expect(quotes, f.text).toMatch(/sixty-five/);
+      if (/pleasure/.test(f.text)) expect(quotes, f.text).toMatch(/pleasure/);
+    }
+  });
+
   it("links to our Article page exactly when that page shows the quote", () => {
     for (const s of sources) {
       const n = /^Article (\d+[A-Z]*)/.exec(s.label)?.[1];

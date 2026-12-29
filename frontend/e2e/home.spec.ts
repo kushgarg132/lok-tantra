@@ -18,7 +18,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       const q = "Who appoints the Chief Election Commissioner?";
       await page.route("**/api/ask", (r) => r.fulfill({ json: { status: "answered", card: {
         slug: "cec", question: q, shortAnswer: "The President appoints the Chief Election Commissioner.", why: "", followUps: [],
-        block: { type: "holder", office: { id: "x", title: "Chief Election Commissioner of India" }, holders: [], vacant: null, beta: false },
+        block: { type: "article", ref: "Art. 324", quote: "The appointment shall be made by the President", highlight: "" }, // what the backend sends for this question
         citations: [{ ref: "324", label: "Article 324(2)", text: "The appointment shall be made by the President", source: "Constitution of India" }],
         provenance: { asOf: "2026-12-29", sources: ["Constitution of India"], neutralityChecked: true } } } }));
       await stubPin(page, [mp("1", "Lumbaram Choudhary", "Jalore")]);

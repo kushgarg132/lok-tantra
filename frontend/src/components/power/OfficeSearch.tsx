@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n";
 import { holderText } from "./OfficeCardButton";
 
 /** Finds an office, or a person in office on the date shown, and selects the card. */
-export function OfficeSearch({ view, date, onSelect }: { view: PowerView; date: string; onSelect: (id: OfficeId) => void }) {
+export function OfficeSearch({ view, date, today, onSelect }: { view: PowerView; date: string; today: string; onSelect: (id: OfficeId) => void }) {
   const [q, setQ] = useState("");
   const found = findOffices(q, view, date);
   const pick = (id: OfficeId) => { setQ(""); onSelect(id); };
@@ -33,7 +33,7 @@ export function OfficeSearch({ view, date, onSelect }: { view: PowerView; date: 
                   <li key={id}>
                     <button type="button" onClick={() => pick(id)} className={`min-h-11 w-full cursor-pointer rounded-xl px-3 py-2 text-start hover:bg-chip ${focusRing}`}>
                       <span className="block font-semibold leading-5">{card.name}</span>
-                      {office && <span className="block text-sm text-ink-muted">{holderText(card, holderAt(id, office, date, date))}</span>}
+                      {office && <span className="block text-sm text-ink-muted">{holderText(card, holderAt(id, office, date, today))}</span>}
                     </button>
                   </li>
                 );

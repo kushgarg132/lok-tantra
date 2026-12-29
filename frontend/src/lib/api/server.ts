@@ -45,6 +45,10 @@ export function apiGet<T>(path: string, { revalidate }: { revalidate: number }):
   return unstable_cache(() => fetchJson<T>(path), ["api", build, path], { revalidate, tags: [API_CACHE_TAG, `api:${path}`] })();
 }
 
+/** apiGetOr with null, also when the backend takes over 3 seconds: for a page that is still useful without this data. */
+export const apiGetSoon = <T>(path: string, opts: { revalidate: number }): Promise<T | null> =>
+  Promise.race([apiGetOr<T | null>(path, null, opts), new Promise<null>((done) => { setTimeout(() => done(null), 3000); })]);
+
 /** apiGet that answers `fallback` (and logs) when the backend is unreachable or answers an error. */
 export async function apiGetOr<T>(path: string, fallback: T, opts: { revalidate: number }): Promise<T> {
   try {

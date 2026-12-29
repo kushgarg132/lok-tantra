@@ -1,5 +1,5 @@
 import type { AnswerBlock, AnswerCard } from "@/types/answer-card";
-import { officeByTitle } from "@/data/office-cards";
+import { officeByTitle, officeNamed } from "@/data/office-cards";
 import { t } from "@/lib/i18n";
 
 export function provenanceLine(card: AnswerCard): string {
@@ -31,14 +31,17 @@ export function exploreHref(card: AnswerCard): string {
   const b: AnswerBlock = card.block;
   const on = card.provenance.asOf;
   if (b.type === "relation") {
-    const focus = b.nodes.find((n) => n.kind === "office" || n.kind === "institution");
-    if (focus) return `/power?focus=${encodeURIComponent(focus.id)}&on=${on}`;
+    // By name: the node ids are the model's own words, not our ids.
+    const office = [card.question, ...b.nodes.map((n) => n.label)].map(officeNamed).find(Boolean);
+    if (office) return `/power?office=${office}&on=${on}`;
   }
   if (b.type === "holder") {
     const office = officeByTitle(b.office.title);
     return office ? `/power?office=${office}&on=${on}` : `/o/${b.office.id}`;
   }
   if (b.type === "record" || b.type === "table") return b.href;
+  const asked = b.type === "article" && /\b(who|appoint\w*|remov\w*|impeach\w*)\b/i.test(card.question) ? officeNamed(card.question) : null;
+  if (asked) return `/power?office=${asked}&on=${on}`; // the Article itself opens in place, under the answer
   if (b.type === "article") return `/constitution?article=${encodeURIComponent(articleNumber(b.ref))}`;
   return `/power?on=${on}`;
 }
