@@ -1,13 +1,10 @@
 import { Suspense } from "react";
 import SignInForm from "./SignInForm";
+import { SignInPanel } from "./SignInPanel";
 
 export default function SignInPage() {
   return (
-    <Suspense fallback={
-      <main className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="text-slate-400 text-sm">Loading…</div>
-      </main>
-    }>
+    <Suspense fallback={<SignInPanel />}>
       <SignInForm />
     </Suspense>
   );

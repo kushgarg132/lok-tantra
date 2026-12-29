@@ -3,9 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { useTheme } from "@/components/providers/ThemeProvider";
+import { t } from "@/lib/i18n";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { afterSignIn } from "@/lib/auth/callback";
+import { SignInPanel } from "./SignInPanel";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 
@@ -32,7 +36,7 @@ async function postJson(url: string, body: unknown): Promise<PostResult> {
     const data = await res.json().catch(() => ({}));
     return { ok: res.ok, status: res.status, data };
   } catch {
-    return { ok: false, status: 0, data: { error: "Network error. Please check your connection and try again." } };
+    return { ok: false, status: 0, data: { error: t("signin.offline") } };
   }
 }
 
@@ -40,8 +44,9 @@ export default function SignInForm() {
   const router       = useRouter();
   const searchParams = useSearchParams();
   const { refresh }  = useAuth();
+  const { resolvedTheme } = useTheme();
 
-  const [tab,      setTab]      = useState<"signin" | "register">("signin");
+  const [creating, setCreating] = useState(false);
   const [email,    setEmail]    = useState("");
   const [password, setPassword] = useState("");
   const [name,     setName]     = useState("");
@@ -68,7 +73,7 @@ export default function SignInForm() {
     try {
       const res = await postJson("/api/auth/login", { email, password });
       if (res.ok) await finish();
-      else setError(res.data.error ?? "Sign-in failed. Please try again.");
+      else setError(res.data.error ?? t("signin.failed"));
     } finally {
       setLoading(false);
     }
@@ -80,15 +85,15 @@ export default function SignInForm() {
     try {
       const res = await postJson("/api/auth/register", { name, email, password });
       if (!res.ok) {
-        setError(res.data.error ?? "Registration failed.");
+        setError(res.data.error ?? t("signin.registerFailed"));
       } else if (res.status === 201) {
-        setSuccess("Account created! Signing you in…");
+        setSuccess(t("signin.created"));
         await finish();
       } else {
         // The generic answer for an email that may already exist: try these credentials, as before.
         const login = await postJson("/api/auth/login", { email, password });
         if (login.ok) await finish();
-        else setSuccess(res.data.message ?? "If this email is available, your account has been created.");
+        else setSuccess(res.data.message ?? t("signin.maybeCreated"));
       }
     } finally {
       setLoading(false);
@@ -96,12 +101,12 @@ export default function SignInForm() {
   }
 
   const handleGoogleCredential = useCallback(async (credential?: string) => {
-    if (!credential) { setError("Google sign-in failed. Please try again."); return; }
+    if (!credential) { setError(t("signin.googleFailed")); return; }
     setLoading(true); setError(null);
     try {
       const res = await postJson("/api/auth/google", { credential });
       if (res.ok) await finish();
-      else setError(res.data.error ?? "Google sign-in failed. Please try again.");
+      else setError(res.data.error ?? t("signin.googleFailed"));
     } finally {
       setLoading(false);
     }
@@ -109,102 +114,61 @@ export default function SignInForm() {
 
   useEffect(() => {
     const gis = window.google?.accounts.id;
-    if (!gisReady || !gis || !googleButton.current || !GOOGLE_CLIENT_ID) return;
+    if (!gisReady || !gis || !GOOGLE_CLIENT_ID) return;
     gis.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => void handleGoogleCredential(r.credential), ux_mode: "popup" });
-    gis.renderButton(googleButton.current, { theme: "filled_black", size: "large", text: "continue_with", width: 320 });
   }, [gisReady, handleGoogleCredential]);
 
+  useEffect(() => {
+    const gis = window.google?.accounts.id;
+    const el = googleButton.current;
+    if (!gisReady || !gis || !el || !GOOGLE_CLIENT_ID) return;
+    el.replaceChildren(); // drawn again when the theme changes
+    gis.renderButton(el, {
+      theme: resolvedTheme === "dark" ? "filled_black" : "outline",
+      size: "large",
+      text: "continue_with",
+      width: Math.min(320, el.clientWidth),
+    });
+  }, [gisReady, resolvedTheme]);
+
+  const title = t(creating ? "signin.create" : "account.signIn");
   return (
-    <main className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="text-3xl font-bold text-orange-500 mb-1">⚖ LokTantra</div>
-          <p className="text-slate-400 text-sm">Indian Democracy Platform</p>
-        </div>
+    <SignInPanel>
+      <h1 className="m-0 mb-5 font-display text-2xl font-semibold text-ink">{title}</h1>
 
-        <div className="rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
-          <div className="flex rounded-lg bg-slate-800 p-1 mb-6">
-            {(["signin", "register"] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => { setTab(t); setError(null); setSuccess(null); }}
-                className={`flex-1 py-1.5 text-sm rounded-md font-medium transition-colors ${
-                  tab === t ? "bg-slate-700 text-slate-100" : "text-slate-400 hover:text-slate-300"
-                }`}
-              >
-                {t === "signin" ? "Sign in" : "Create account"}
-              </button>
-            ))}
-          </div>
+      <form onSubmit={creating ? handleRegister : handleSignIn} className="flex flex-col gap-4">
+        {creating && <Input label={t("signin.name")} name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
+        <Input label={t("signin.email")} name="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input
+          key={creating ? "new" : "current"} // a new field, so password managers read its autocomplete again
+          label={t(creating ? "signin.newPassword" : "signin.password")}
+          name="password"
+          type="password"
+          autoComplete={creating ? "new-password" : "current-password"}
+          minLength={creating ? 10 : undefined}
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {error && <p role="alert" className="m-0 text-sm font-semibold text-signal">{error}</p>}
+        {success && <p role="status" className="m-0 text-sm text-ink">{success}</p>}
+        <Button type="submit" size="lg" className="w-full" disabled={loading}>{loading ? t("signin.wait") : title}</Button>
+      </form>
 
-          {error   && <div className="mb-4 px-3 py-2 rounded-lg bg-red-950/50 border border-red-800 text-red-300 text-sm">{error}</div>}
-          {success && <div className="mb-4 px-3 py-2 rounded-lg bg-emerald-950/50 border border-emerald-800 text-emerald-300 text-sm">{success}</div>}
+      {GOOGLE_CLIENT_ID && (
+        <>
+          <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onReady={() => setGisReady(true)} />
+          <p className="my-4 text-center text-sm text-ink-muted">{t("signin.or")}</p>
+          <div ref={googleButton} className="flex min-h-11 justify-center" />
+        </>
+      )}
 
-          {tab === "signin" && (
-            <form onSubmit={handleSignIn} className="space-y-4">
-              <Field label="Email" type="email" value={email} onChange={setEmail} required />
-              <Field label="Password" type="password" value={password} onChange={setPassword} required />
-              <SubmitButton loading={loading} label="Sign in" />
-            </form>
-          )}
-
-          {tab === "register" && (
-            <form onSubmit={handleRegister} className="space-y-4">
-              <Field label="Full name (optional)" type="text" value={name} onChange={setName} />
-              <Field label="Email" type="email" value={email} onChange={setEmail} required />
-              <Field label="Password (10+ characters)" type="password" value={password} onChange={setPassword} required />
-              <SubmitButton loading={loading} label="Create account" />
-            </form>
-          )}
-
-          {GOOGLE_CLIENT_ID && (
-            <>
-              <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onReady={() => setGisReady(true)} />
-              <div className="flex items-center gap-3 my-5">
-                <div className="flex-1 h-px bg-slate-700" />
-                <span className="text-xs text-slate-600">or</span>
-                <div className="flex-1 h-px bg-slate-700" />
-              </div>
-              <div ref={googleButton} className="flex justify-center min-h-[44px]" />
-            </>
-          )}
-        </div>
-
-        <p className="text-center text-xs text-slate-600 mt-6">
-          LokTantra is a politically neutral civic information platform.{" "}
-          <Link href="/" className="text-slate-500 hover:text-slate-400">Back to home</Link>
-        </p>
-      </div>
-    </main>
-  );
-}
-
-function Field({ label, type, value, onChange, required }: {
-  label: string; type: string; value: string;
-  onChange: (v: string) => void; required?: boolean;
-}) {
-  return (
-    <div>
-      <label className="block text-xs font-medium text-slate-400 mb-1.5">{label}</label>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        className="w-full px-3 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-sm placeholder:text-slate-600 focus:outline-hidden focus:border-orange-500 transition-colors"
-      />
-    </div>
-  );
-}
-
-function SubmitButton({ loading, label }: { loading: boolean; label: string }) {
-  return (
-    <button
-      type="submit"
-      disabled={loading}
-      className="w-full py-2.5 rounded-lg bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white font-semibold text-sm transition-colors"
-    >
-      {loading ? "Please wait…" : label}
-    </button>
+      <p className="m-0 mt-4 flex flex-wrap items-center justify-center text-sm text-ink-muted">
+        {t(creating ? "signin.haveAccount" : "signin.newHere")}
+        <Button variant="ghost" className="px-3 text-accent" onClick={() => { setCreating(!creating); setError(null); setSuccess(null); }}>
+          {t(creating ? "account.signIn" : "signin.create")}
+        </Button>
+      </p>
+    </SignInPanel>
   );
 }

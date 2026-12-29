@@ -53,7 +53,7 @@ async function extremes(file: string): Promise<Rgb[]> {
   return [dark, light];
 }
 
-const TEXT = { ink: "--color-text-primary", "ink-muted": "--color-text-secondary", accent: "--color-accent" };
+const TEXT = { ink: "--color-text-primary", "ink-muted": "--color-text-secondary", accent: "--color-accent", signal: "--color-signal" };
 
 for (const mode of ["light", "dark"] as const) {
   for (const size of ["wide", "phone"] as const) {
@@ -65,7 +65,7 @@ for (const mode of ["light", "dark"] as const) {
       };
 
       it("is under 40 KB", () => expect(statSync(scene(mode, size)).size).toBeLessThan(40 * 1024));
-      it.each(["ink", "ink-muted", "accent"] as const)("%s reads on glass and on clear", async (text) => {
+      it.each(["ink", "ink-muted", "accent", "signal"] as const)("%s reads on glass and on clear", async (text) => {
         expect(await worst(text, "--glass")).toBeGreaterThanOrEqual(4.5);
         expect(await worst(text, "--clear")).toBeGreaterThanOrEqual(4.5);
       });
