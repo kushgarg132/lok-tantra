@@ -5,7 +5,7 @@ import { ApiError, apiFetch } from "@/lib/api/client";
 import { t, type MessageKey } from "@/lib/i18n";
 import { usePowerExplorerStore } from "@/store/powerExplorerStore";
 import type { OfficeProfile, PersonProfile } from "@/types/power-explorer";
-import { Sheet } from "@/components/ui/Sheet";
+import { Sheet } from "./ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Skeleton } from "@/components/ui/Skeleton";

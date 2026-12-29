@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { SNAP_HEIGHT, nextSnap, snapAfterDrag, pushSheet, popSheet } from "@/components/ui/sheet-model";
+import { SNAP_HEIGHT, nextSnap, snapAfterDrag, pushSheet, popSheet } from "../ui/sheet-model";
 
 describe("sheet snap points (peek 120px / half 50vh / full 92vh)", () => {
   it("heights", () => {

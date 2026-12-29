@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { labelCaps } from "@/components/ui/focus";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { GraphSkeleton } from "./GraphSkeleton";
-import { SheetStack } from "@/components/ui/sheet-stack";
+import { SheetStack } from "./ui/sheet-stack";
 import { CANVAS_BG, canvasTheme } from "./graph-model";
 import { TimeTravelScrubber } from "./TimeTravelScrubber";
 

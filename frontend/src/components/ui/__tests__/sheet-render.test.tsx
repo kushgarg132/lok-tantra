@@ -1,14 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Sheet } from "../Sheet";
-import { SIDE_PANEL_W } from "../sheet-model";
 
-// Story 4.3, AC 1 and 4: one component, laid out by CSS: a right side panel from md, the drag handle below md only.
-describe("Sheet layout (Story 4.3)", () => {
-  it("is a 400 px right-docked panel from md, with the snap handle hidden there", () => {
-    const html = renderToStaticMarkup(<Sheet open onClose={() => {}} label="Profile"><p>body</p></Sheet>);
-    expect(html).toContain("md:right-0");
-    expect(html).toContain(`md:w-[${SIDE_PANEL_W}px]`); // the graph's inset reads SIDE_PANEL_W: keep them equal
-    expect(html).toMatch(/<span aria-hidden="true" class="[^"]*md:hidden/);
+describe("Sheet", () => {
+  it("docked and open, it is in the first HTML: a named, non-modal dialog with Close, footer and body", () => {
+    const html = renderToStaticMarkup(<Sheet docked open onClose={() => {}} label="President" footer={<b>foot</b>}><p>body</p></Sheet>);
+    expect(html).toMatch(/role="dialog"[^>]*aria-modal="false"[^>]*aria-label="President"/);
+    expect(html).toContain('aria-label="Close President"');
+    expect(html).toContain("<p>body</p>");
+    expect(html).toContain("foot");
   });
+  it("closed, it renders nothing", () => expect(renderToStaticMarkup(<Sheet docked open={false} onClose={() => {}} label="x">y</Sheet>)).toBe(""));
 });

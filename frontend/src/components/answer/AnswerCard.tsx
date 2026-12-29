@@ -61,7 +61,7 @@ function CitationChip({ c, wide }: { c: AnswerCitation; wide: boolean }) {
   return (
     <>
       <button type="button" className={chipCls} onClick={() => setOpen(true)}>{c.label}</button>
-      <Sheet open={open} onClose={() => setOpen(false)} label={c.label} initialSnap="peek">{body}</Sheet>
+      <Sheet open={open} onClose={() => setOpen(false)} label={c.label}>{body}</Sheet>
     </>
   );
 }

@@ -3,6 +3,7 @@
     "collect": {
       "url": [
         "http://127.0.0.1:3100/",
+        "http://127.0.0.1:3100/power",
         "http://127.0.0.1:3100/power-explorer",
         "http://127.0.0.1:3100/representatives",
         "http://127.0.0.1:3100/constitution",
@@ -35,7 +36,7 @@
           }
         },
         {
-          "matchingUrlPattern": "/(representatives|elections)?$",
+          "matchingUrlPattern": "/(power|representatives|elections)?$",
           "assertions": {
             "total-byte-weight": [
               "error",

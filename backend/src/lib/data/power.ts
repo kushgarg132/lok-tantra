@@ -59,7 +59,7 @@ export async function getPowerView(now = new Date()): Promise<PowerView> {
         vacantSince: vacancy ? ymd(vacancy.startsOn) : null,
         powers: powers.length || !inst ? powers : parseStatements(inst.powerStatements, inst.id),
         terms: terms.map((t) => ({
-          name: t.person.name, photoUrl: t.person.photoUrl, party: t.partyName,
+          id: t.id, name: t.person.name, photoUrl: t.person.photoUrl, party: t.partyName,
           startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate, endDate: t.endDate ? ymd(t.endDate) : null,
           sourceUrl: t.endDate ? null : t.sourceUrl ?? t.source?.url ?? null,
         })),

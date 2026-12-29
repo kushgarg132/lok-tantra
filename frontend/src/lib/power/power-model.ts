@@ -29,6 +29,18 @@ const KINDS: Record<LinkKind, { from: string; to: string; acts: "from" | "to" }>
   "reports-to": { from: "Reports to", to: "Gets reports from", acts: "to" },
 };
 
+type Group = "job" | "answers" | "acts";
+/** The parts of an office's panel: how the holder gets the job, who they answer to, what they do to others. */
+export function linkGroups(id: OfficeId, date: string): Record<Group, { other: OfficeId; label: string; link: OfficeLink }[]> {
+  const groups: ReturnType<typeof linkGroups> = { job: [], answers: [], acts: [] };
+  for (const { other, links } of linksOf(id, date)) for (const link of links) {
+    const end = link.from === id ? "from" : "to";
+    const group = KINDS[link.kind].acts === end ? "acts" : link.kind === "appoints" || link.kind === "elects" ? "job" : "answers";
+    groups[group].push({ other, label: KINDS[link.kind][end], link });
+  }
+  return groups;
+}
+
 /** One entry per linked office, in the order of the links file; the first link gives the direction. */
 export function linksOf(id: OfficeId, date: string): BoardLink[] {
   const byOffice = new Map<OfficeId, BoardLink>();
@@ -113,3 +125,6 @@ export function findOffices(q: string, view: PowerView, date: string): { id: Off
     ...OFFICE_CARDS.filter((c) => !byName(c) && byHolder(c)).map((c) => ({ id: c.id, match: "holder" as const })),
   ];
 }
+
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export const longDate = (ymd: string) => DAY.format(new Date(ymd));

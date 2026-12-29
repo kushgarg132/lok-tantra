@@ -1,5 +1,5 @@
 import type { GraphEdgeData, GraphNodeData, TemporalGraph } from "@/types/power-explorer";
-import { SIDE_PANEL_W } from "@/components/ui/sheet-model";
+import { SIDE_PANEL_W } from "./ui/sheet-model";
 
 /** Story 4.3: px a side panel takes from the canvas's right edge (only at `md`, only while one is open). */
 export const panelInset = (mdUp: boolean, panelOpen: boolean, width = SIDE_PANEL_W) => (mdUp && panelOpen ? width : 0);

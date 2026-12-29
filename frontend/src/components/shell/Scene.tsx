@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const SCENE_PATHS = ["/power-explorer", "/auth/signin"];
+const SCENE_PATHS = ["/power", "/power-explorer", "/auth/signin"];
 
 /** Home (which turns into /a/<slug> once answered), Power and sign-in; reading pages keep the plain ground. */
 export const hasScene = (pathname: string) => pathname === "/" || pathname.startsWith("/a/") || SCENE_PATHS.includes(pathname);

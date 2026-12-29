@@ -5,7 +5,7 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api/client";
 import { usePowerExplorerStore } from "@/store/powerExplorerStore";
 import type { ConstitutionArticleSummary } from "@/types/constitution";
-import { Sheet } from "@/components/ui/Sheet";
+import { Sheet } from "./ui/Sheet";
 import { articleReference, chunks, citationProvenance } from "./citation-model";
 
 // Explainers don't change within a visit: one fetch per article number per session; null = not in the records.
