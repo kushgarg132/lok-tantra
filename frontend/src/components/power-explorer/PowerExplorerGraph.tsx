@@ -136,7 +136,7 @@ function stylesheet(theme: Theme): cytoscape.StylesheetJson {
 export function PowerExplorerGraph() {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
-  const { theme: themeSetting } = useTheme();
+  const { resolvedTheme } = useTheme();
   const { nodes, edges, rootId, focusedNodeId, activeDate, tenureCache, baseNodeIds, expansions, expandingNodeIds, collapse, scrubDate, scrubLite, unverifiedDate, corrected, centreSeq, profile, citation } = usePowerExplorerStore();
   const panelOpen = !!(profile || citation);
   // The base graph of the last full layout; any other change is an incremental update (expand/collapse).
@@ -144,7 +144,7 @@ export function PowerExplorerGraph() {
   // The node the camera is on (set by a full layout or a traverse).
   const centredRef = useRef<string | null>(null);
   const [cyReady, setCyReady] = useState<cytoscape.Core | null>(null);
-  const theme = canvasTheme(themeSetting);
+  const theme = canvasTheme(resolvedTheme);
   const themeRef = useRef(theme);
   themeRef.current = theme;
   // Whether nodes are currently tap-disabled; null = unknown (forces the next zoom event to apply it).

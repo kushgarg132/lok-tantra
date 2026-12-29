@@ -7,6 +7,7 @@ import { HoverCard } from "@/components/ui/HoverCard";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { Tabs } from "@/components/ui/Tabs";
 import { Dialog } from "@/components/ui/Dialog";
+import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { SampleCards } from "./SampleCards";
 
 function Specimen() {
@@ -46,9 +47,9 @@ export default function DevUi() {
   if (process.env.NODE_ENV === "production") notFound();
   return (
     <main>
+      <ThemeChoice />
       <Specimen />
       <SampleCards />
-      <div className="dark"><Specimen /></div>
     </main>
   );
 }

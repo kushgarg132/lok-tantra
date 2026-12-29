@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { focusRing } from "@/components/ui/focus";
 import { cn } from "@/lib/utils";
+import { ThemeChoice } from "./ThemeChoice";
 import { t, type MessageKey } from "@/lib/i18n";
 
 export const LEGAL_LINKS: { href: string; label: MessageKey }[] = [
@@ -13,13 +14,16 @@ export const LEGAL_LINKS: { href: string; label: MessageKey }[] = [
 export function SiteFooter({ className }: { className?: string }) {
   return (
     <footer className={cn("border-t border-line px-4 py-4 font-body text-sm text-ink-muted", className)}>
-      <nav aria-label={t("footer.label")} className="mx-auto max-w-5xl">
-        <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0">
+      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-8 gap-y-2">
+      <nav aria-label={t("footer.label")}>
+        <ul className="m-0 flex list-none flex-wrap gap-x-6 p-0">
           {LEGAL_LINKS.map((l) => (
-            <li key={l.href}><Link href={l.href} className={`underline ${focusRing}`}>{t(l.label)}</Link></li>
+            <li key={l.href}><Link href={l.href} className={`inline-flex min-h-11 items-center underline ${focusRing}`}>{t(l.label)}</Link></li>
           ))}
         </ul>
       </nav>
+      <ThemeChoice />
+      </div>
     </footer>
   );
 }

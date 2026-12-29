@@ -5,7 +5,7 @@ import { CANVAS_BG, canvasTheme } from "./graph-model";
 
 /** Cold-open placeholder (UX-DR12): shimmer cards in a PM-centred tree while the graph loads. */
 export function GraphSkeleton() {
-  const theme = canvasTheme(useTheme().theme);
+  const theme = canvasTheme(useTheme().resolvedTheme);
   const rows = [1, 3, 4];
   return (
     <div

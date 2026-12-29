@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import AuthProvider from "@/components/auth/AuthProvider";
 import { AppShell } from "@/components/shell/AppShell";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { coveragePublic } from "@shared/flags";
 import { Funnel_Display, Funnel_Sans, Noto_Sans_Devanagari, Wix_Madefor_Display, Wix_Madefor_Text } from "next/font/google";
 import "./globals.css";
@@ -47,6 +48,7 @@ export default function RootLayout({
   return (
     <html lang="en" data-astryx-theme="loktantra" className={fontVars} suppressHydrationWarning>
       <body className="min-h-screen flex flex-col">
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <AuthProvider>
           <ThemeProvider>
             <AppShell coveragePublic={coveragePublic()}>{children}</AppShell>

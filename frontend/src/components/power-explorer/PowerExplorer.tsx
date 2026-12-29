@@ -68,7 +68,7 @@ export function PowerExplorer() {
   // Read after mount: the server render has no "today" in the browser's sense, so no hydration mismatch.
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(todayInIndia()), []);
-  const bg = { backgroundColor: CANVAS_BG[canvasTheme(useTheme().theme)] };
+  const bg = { backgroundColor: CANVAS_BG[canvasTheme(useTheme().resolvedTheme)] };
 
   useEffect(() => {
     // Back from /constitution: the graph for this date is still in the store, keep it (focus, expansions).
