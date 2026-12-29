@@ -13,12 +13,15 @@ import { CURRENT_LS, seatKey, stateKey } from "./sansad-ls";
 // Final results from the Election Commission's statistical reports (Lok Sabha: Story 10.8, Assemblies: Story 10.9), uploaded by
 // hand. The report gives neither the date of the result nor who holds the seat now, so both come from the key and our own rows.
 // Everything per candidate is eci-results' code: the same ids, so a result read by both is one row, and these figures win.
-// Checked against the 21 files of 2023 to 2026 listed in story 10-9. Reports before 2023 could not be read from here: not checked.
+// Checked against the 21 files of 2023 to 2026 listed in story 10-9. The 11 of 2022 and 2023 that followed read the same. Older reports: not checked.
 
 export const ID = "eci-stats";
 type House = { no: number; years: number[]; from: string; to: string | null };
 const HOUSES = houseData.houses as House[];
 const PARTIES = partyNames as Record<string, string>;
+
+/** Abbreviations are reused over the years: only those of the lists of 2022 and later are written out. */
+export const partyName = (abbreviation: string | null, year: number) => (abbreviation && year >= 2022 ? PARTIES[abbreviation.toUpperCase()] ?? abbreviation : abbreviation);
 
 interface Key { ref: ElectionRef; on: string | null; until: string | null; state: string; house: House | null }
 const DAY = "\\d{4}-\\d{2}-\\d{2}";
@@ -123,10 +126,8 @@ function seatOf(p: Place, k: Key): Seat | null {
     }
   }
   if (winners.length !== n) throw new ImportInvalid(`eci-stats: ${p.seat.name}: ${winners.length} winners for ${n} seat(s)`);
-  // Abbreviations are reused over the years: only those of the lists of 2023 and later are written out.
-  const party = (s: string | null) => (s && k.ref.year >= 2023 ? PARTIES[s.toUpperCase()] ?? s : s);
   return { seat: p.code, declaredOn: k.on ?? k.house!.from, candidates: p.seat.rows.map((r) => ({
-    name: r.name, party: party(r.party), votes: r.votes, status: r.nota ? "nota" as const : winners.includes(r) ? "won" as const : "lost" as const,
+    name: r.name, party: partyName(r.party, k.ref.year), votes: r.votes, status: r.nota ? "nota" as const : winners.includes(r) ? "won" as const : "lost" as const,
   })) };
 }
 

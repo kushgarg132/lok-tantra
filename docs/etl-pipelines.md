@@ -441,7 +441,7 @@ Manual import only. On 2026-12-27 a candidate page of `affidavit.eci.gov.in` sho
 
 **Limits.** The reports do not list bye-elections of the term, so a closed Tenure runs to the end of the House or Assembly even if the member left earlier. Lok Sabha 1985 and 1992 State polls take the House's start date. Scanned PDFs cannot be read.
 
-**Checked** on 2026-12-27 against the detailed results of 20 Assemblies of 2023 to 2026 (xlsx and PDF) and, for three States, of Lok Sabha 2024 (PDF). **No report before 2023 has been read.** Party abbreviations are written out only for 2023 and later (`parties.json`, from the "List of Political Parties Participated" reports).
+**Checked** on 2026-12-27 against the detailed results of 20 Assemblies of 2023 to 2026 (xlsx and PDF) and, for three States, of Lok Sabha 2024 (PDF). On 2026-12-29 the 11 Assemblies of 2022 and 2023 that were missing also read (xlsx), and their winners match ECI's "List of Successful Candidates". **No report before 2022 has been read.** An uncontested seat printed with 0 votes (Akuluto, Nagaland 2023) is skipped: send it as `eci-results` JSON. Party abbreviations are written out only for 2022 and later (`parties.json`, from the "List of Political Parties Participated" reports).
 
 ### `lgd`: Districts (Story 11.1) {#lgd}
 

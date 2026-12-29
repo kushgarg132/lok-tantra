@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanName } from "../eci-results";
+import { partyName } from "../eci-stats";
 import { readReport } from "../eci-stats/read";
 import { HEADINGS, line, pdf, xlsx } from "./eci-report";
 
@@ -42,5 +43,12 @@ describe("eci-stats reader", () => {
     expect(cleanName("PRADIP KUMAR SAHU S/O-LAXMIDHAR SAHU")).toBe("Pradip Kumar Sahu");
     expect(cleanName("Himanshu Sahoo F-late Ramesh Sahoo")).toBe("Himanshu Sahoo");
     expect(cleanName("Amarnath-patel Uraf-w-bhiya")).toBe("Amarnath-patel Uraf-w-bhiya");
+  });
+});
+
+describe("eci-stats party names", () => {
+  it("writes abbreviations out from 2022 on, and keeps unknown and older ones", () => {
+    expect([partyName("GFP", 2022), partyName("bjp", 2022), partyName("SP", 2023)]).toEqual(["Goa Forward Party", "Bharatiya Janata Party", "Samajwadi Party"]);
+    expect([partyName("BJP", 2017), partyName("NOPE", 2022), partyName(null, 2022)]).toEqual(["BJP", "NOPE", null]);
   });
 });
