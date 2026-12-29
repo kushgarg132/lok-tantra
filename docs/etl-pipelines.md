@@ -305,6 +305,8 @@ One engine (`adapters/council-members.ts`), one adapter per State with a Council
 
 Weekly, Saturday 02:20. Wikipedia's lists of sitting members (`/wiki/<page>?action=raw`) say who holds which seat, Wikidata's query service names the Commons file (P18) of each article and of every person with a Wikidata id. It proposes `photoUrl` only, and only for a person without one. A member is matched by State, seat (Lok Sabha) and name; a member who only looks similar goes to the Review Queue with a `new_mapping` check, never by name alone. The API (`/w/api.php`) is disallowed by robots.txt and not used. The licence is checked later, when the photo is stored (`lib/media/person-photos.ts`).
 
+Storing (queue `store-photos`, daily 05:10 IST, or `npx tsx scripts/store-photos.ts` in the worker container): for every person with a `photoUrl` it reads the file's Commons page, refuses a file without a known author or an open licence and any photo that comes from Parliament's own sites, and writes two WebP sizes to the `media` volume. `MediaAsset` keeps the licence, author and file page, or the reason for a refusal. `GET /api/media/photo/<name>` serves only the photo a person shows now, so hiding `Person.photoUrl` also stops the file. `/photo-credits` lists them all.
+
 ### `union-bodies`: heads of constitutional and statutory bodies (Story 9.7) {#union-bodies}
 
 Runs weekly (Monday 04:15). It reads one holder from each body's own page and keeps that Office's one open Tenure in step.

@@ -56,8 +56,8 @@ frontend/
     elections/      # Election dashboard, ParliamentSeats (seat diagram + table, no map), CoalitionPanel
     home/           # Landing page components
     layout/         # Header, Footer, MobileSidebar
-    media/          # MediaImage, PartyLogo, EntityAvatar
-    power/            # Power board; logic in lib/power/power-model.ts (pure), office links with quotes in shared/src/data/office-links.ts
+    media/          # PartyLogo, InstitutionBadge (people: ui/PersonPhoto, our stored copy or initials)
+    power/            # Power board; logic in lib/power/power-model.ts (pure), office links with quotes in shared/src/data/office-links.ts. Hierarchy (/power/hierarchy): lib/power/hierarchy-model.ts, line labels with quotes in shared/src/data/hierarchy-links.ts
     constitution/     # Constitution explorer
     representatives/  # Representative discovery
     search/           # GovernanceSearch
