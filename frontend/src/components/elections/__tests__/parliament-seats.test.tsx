@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { LOK_SABHA_RESULTS } from "@shared/data/lok-sabha-results";
 import { ParliamentSeats, StateResultsGrid } from "../ParliamentSeats";
 import { ElectionDashboard } from "../ElectionDashboard";
 import type { PartyResult, StateResult } from "@/types/views/elections";
@@ -20,6 +21,14 @@ describe("ParliamentSeats", () => {
     expect(html).toContain('role="img"');
     expect(html).toContain('aria-label="Lok Sabha seats by party: BJP 240, INC 99"');
     expect(html).toContain("18th Lok Sabha — 339 Seats");
+  });
+
+  it("totals a full table to 543, with no alliance totals above the diagram", () => {
+    const full = LOK_SABHA_RESULTS.filter((r) => r.year === 2024) as PartyResult[];
+    const html = renderToStaticMarkup(<ParliamentSeats parties={full} stateResults={states} />);
+    expect(html).toContain("543 Seats");
+    expect(html).not.toContain("NDA");
+    expect(html).toContain("BJP 240");
   });
 
   it("gives State results as a table, largest State first, with every count as text", () => {

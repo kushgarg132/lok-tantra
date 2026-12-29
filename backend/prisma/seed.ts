@@ -1,4 +1,5 @@
 import { PrismaClient, type Prisma } from "@prisma/client";
+import { LOK_SABHA_RESULTS } from "@shared/data/lok-sabha-results";
 import { OFFICE_POWERS } from "./data/office-powers";
 
 const prisma = new PrismaClient();
@@ -391,17 +392,8 @@ async function main() {
     });
   }
 
-  const partyResults2024 = [
-    { year: 2024, type: "lok_sabha", party: "BJP", color: "#FF9933", seats: 240, voteShare: 36.56 },
-    { year: 2024, type: "lok_sabha", party: "INC", color: "#00BFFF", seats: 99, voteShare: 21.19 },
-    { year: 2024, type: "lok_sabha", party: "SP", color: "#FF0000", seats: 37, voteShare: 4.42 },
-    { year: 2024, type: "lok_sabha", party: "TMC", color: "#00FF00", seats: 29, voteShare: 4.03 },
-    { year: 2024, type: "lok_sabha", party: "DMK", color: "#FF0000", seats: 22, voteShare: 2.58 },
-    { year: 2024, type: "lok_sabha", party: "TDP", color: "#FFFF00", seats: 16, voteShare: 1.73 },
-    { year: 2024, type: "lok_sabha", party: "JDU", color: "#006400", seats: 12, voteShare: 1.32 },
-    { year: 2024, type: "lok_sabha", party: "Others", color: "#6B7280", seats: 88, voteShare: 28.17 },
-  ];
-  for (const r of partyResults2024) {
+  for (const row of LOK_SABHA_RESULTS) {
+    const r = { ...row, type: "lok_sabha" };
     await prisma.partyElectionResult.upsert({
       where: { year_type_party: { year: r.year, type: r.type, party: r.party } },
       update: r,
@@ -409,7 +401,7 @@ async function main() {
     });
   }
 
-  // Historical party results — 18 LS elections, INC / BJP / Left / SP
+  // Historical party results: INC / BJP / Left / SP only, 1952 to 2009 (later years are the full tables above)
   const historicalPartyResults = [
     { year: 1952, INC: 364, BJP: 3,   Left: 28, SP: 0,  incShare: 45.0, bjpShare: 3.1,  leftShare: 8.0  },
     { year: 1957, INC: 371, BJP: 4,   Left: 34, SP: 0,  incShare: 47.8, bjpShare: 5.9,  leftShare: 9.0  },
@@ -426,9 +418,6 @@ async function main() {
     { year: 1999, INC: 114, BJP: 182, Left: 64, SP: 26, incShare: 28.3, bjpShare: 23.8, leftShare: 12.5 },
     { year: 2004, INC: 145, BJP: 138, Left: 61, SP: 36, incShare: 26.5, bjpShare: 22.2, leftShare: 11.5 },
     { year: 2009, INC: 206, BJP: 116, Left: 24, SP: 23, incShare: 28.5, bjpShare: 18.8, leftShare: 7.5  },
-    { year: 2014, INC: 44,  BJP: 282, Left: 11, SP: 5,  incShare: 19.5, bjpShare: 31.0, leftShare: 4.1  },
-    { year: 2019, INC: 52,  BJP: 303, Left: 6,  SP: 5,  incShare: 19.5, bjpShare: 37.4, leftShare: 2.7  },
-    { year: 2024, INC: 99,  BJP: 240, Left: 5,  SP: 37, incShare: 21.2, bjpShare: 36.6, leftShare: 2.1  },
   ];
   const historicalRows = historicalPartyResults.flatMap((r) => [
     { year: r.year, type: "lok_sabha", party: "INC",  color: "#1565C0", seats: r.INC,  voteShare: r.incShare  },

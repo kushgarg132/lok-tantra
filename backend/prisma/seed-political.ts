@@ -205,51 +205,6 @@ async function main() {
   }
   console.log(`  Created ${casesCreated} landmark cases.`);
 
-  // ═══════════════════════════════════════════════════════════════
-  // ADDITIONAL ELECTION DATA — STATE-LEVEL 2024
-  // ═══════════════════════════════════════════════════════════════
-  console.log("  Seeding 2019 election results...");
-
-  const partyResults2019 = [
-    { year: 2019, type: "lok_sabha", party: "BJP",    color: "#FF9933", seats: 303, voteShare: 37.36 },
-    { year: 2019, type: "lok_sabha", party: "INC",    color: "#00BFFF", seats: 52,  voteShare: 19.49 },
-    { year: 2019, type: "lok_sabha", party: "DMK",    color: "#FF0000", seats: 23,  voteShare: 2.26 },
-    { year: 2019, type: "lok_sabha", party: "TMC",    color: "#00FF00", seats: 22,  voteShare: 4.07 },
-    { year: 2019, type: "lok_sabha", party: "YSRCP",  color: "#6699CC", seats: 22,  voteShare: 2.53 },
-    { year: 2019, type: "lok_sabha", party: "SS",     color: "#FF6600", seats: 18,  voteShare: 2.10 },
-    { year: 2019, type: "lok_sabha", party: "JDU",    color: "#006400", seats: 16,  voteShare: 1.46 },
-    { year: 2019, type: "lok_sabha", party: "BSP",    color: "#0000FF", seats: 10,  voteShare: 3.63 },
-    { year: 2019, type: "lok_sabha", party: "TDP",    color: "#FFFF00", seats: 3,   voteShare: 1.38 },
-    { year: 2019, type: "lok_sabha", party: "Others", color: "#6B7280", seats: 74,  voteShare: 25.72 },
-  ];
-
-  for (const r of partyResults2019) {
-    await prisma.partyElectionResult.upsert({
-      where:  { year_type_party: { year: r.year, type: r.type, party: r.party } },
-      update: r,
-      create: r,
-    });
-  }
-
-  const partyResults2014 = [
-    { year: 2014, type: "lok_sabha", party: "BJP",    color: "#FF9933", seats: 282, voteShare: 31.0 },
-    { year: 2014, type: "lok_sabha", party: "INC",    color: "#00BFFF", seats: 44,  voteShare: 19.3 },
-    { year: 2014, type: "lok_sabha", party: "AAP",    color: "#0066CC", seats: 4,   voteShare: 2.1 },
-    { year: 2014, type: "lok_sabha", party: "TMC",    color: "#00FF00", seats: 34,  voteShare: 3.8 },
-    { year: 2014, type: "lok_sabha", party: "AIADMK", color: "#F5A623", seats: 37,  voteShare: 3.3 },
-    { year: 2014, type: "lok_sabha", party: "SP",     color: "#FF0000", seats: 5,   voteShare: 3.4 },
-    { year: 2014, type: "lok_sabha", party: "BSP",    color: "#0000FF", seats: 0,   voteShare: 4.2 },
-    { year: 2014, type: "lok_sabha", party: "Others", color: "#6B7280", seats: 137, voteShare: 32.9 },
-  ];
-
-  for (const r of partyResults2014) {
-    await prisma.partyElectionResult.upsert({
-      where:  { year_type_party: { year: r.year, type: r.type, party: r.party } },
-      update: r,
-      create: r,
-    });
-  }
-
   console.log("Political seed complete!");
 }
 

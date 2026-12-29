@@ -42,11 +42,6 @@ export function ParliamentSeats({ parties, stateResults }: Props) {
   const dots = useMemo(() => generateParliamentDots(parties), [parties]);
 
   const totalSeats = parties.reduce((s, p) => s + p.seats, 0);
-  const ndaParties = ["BJP", "JDU", "TDP", "SS", "LJP", "NDA"];
-  const indiaParties = ["INC", "SP", "TMC", "DMK", "AAP", "Left", "INDIA"];
-  const ndaSeats = parties.filter(p => ndaParties.includes(p.party)).reduce((s, p) => s + p.seats, 0);
-  const indiaSeats = parties.filter(p => indiaParties.includes(p.party)).reduce((s, p) => s + p.seats, 0);
-  const otherSeats = totalSeats - ndaSeats - indiaSeats;
 
   return (
     <div className="space-y-4">
@@ -61,14 +56,7 @@ export function ParliamentSeats({ parties, stateResults }: Props) {
 
       {view === "parliament" ? (
         <div className="card p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-display font-bold text-lg text-slate-900 dark:text-slate-100">18th Lok Sabha — {totalSeats} Seats</h3>
-            <div className="flex gap-4 text-xs">
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#FF9933]" /><b>NDA {ndaSeats}</b></span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1565C0]" /><b>INDIA {indiaSeats}</b></span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#9CA3AF]" /><b>Others {otherSeats}</b></span>
-            </div>
-          </div>
+          <h3 className="mb-4 font-display font-bold text-lg text-slate-900 dark:text-slate-100">18th Lok Sabha — {totalSeats} Seats</h3>
 
           <svg viewBox="0 0 560 295" className="w-full max-w-2xl mx-auto" role="img"
             aria-label={`Lok Sabha seats by party: ${parties.map(p => `${p.party} ${p.seats}`).join(", ")}`}>

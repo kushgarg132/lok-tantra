@@ -1,0 +1,36 @@
+/**
+ * Lok Sabha seats by party for the three latest general elections. Every year totals 543; "Others" is the rest, so
+ * a party split out of it must lower it. Not yet checked against Election Commission reports.
+ */
+export const LOK_SABHA_RESULTS: { year: 2014 | 2019 | 2024; party: string; color: string; seats: number; voteShare: number | null }[] = [
+  { year: 2014, party: "BJP", color: "#FF9933", seats: 282, voteShare: 31 },
+  { year: 2014, party: "INC", color: "#1565C0", seats: 44, voteShare: 19.5 },
+  { year: 2014, party: "AIADMK", color: "#F5A623", seats: 37, voteShare: 3.3 },
+  { year: 2014, party: "TMC", color: "#00FF00", seats: 34, voteShare: 3.8 },
+  { year: 2014, party: "Left", color: "#B91C1C", seats: 11, voteShare: 4.1 },
+  { year: 2014, party: "SP", color: "#EF4444", seats: 5, voteShare: null },
+  { year: 2014, party: "AAP", color: "#0066CC", seats: 4, voteShare: 2.1 },
+  { year: 2014, party: "BSP", color: "#0000FF", seats: 0, voteShare: 4.2 },
+  { year: 2014, party: "Others", color: "#6B7280", seats: 126, voteShare: null },
+  { year: 2019, party: "BJP", color: "#FF9933", seats: 303, voteShare: 37.4 },
+  { year: 2019, party: "INC", color: "#1565C0", seats: 52, voteShare: 19.5 },
+  { year: 2019, party: "DMK", color: "#FF0000", seats: 23, voteShare: 2.26 },
+  { year: 2019, party: "TMC", color: "#00FF00", seats: 22, voteShare: 4.07 },
+  { year: 2019, party: "YSRCP", color: "#6699CC", seats: 22, voteShare: 2.53 },
+  { year: 2019, party: "SS", color: "#FF6600", seats: 18, voteShare: 2.1 },
+  { year: 2019, party: "JDU", color: "#006400", seats: 16, voteShare: 1.46 },
+  { year: 2019, party: "BSP", color: "#0000FF", seats: 10, voteShare: 3.63 },
+  { year: 2019, party: "Left", color: "#B91C1C", seats: 6, voteShare: 2.7 },
+  { year: 2019, party: "SP", color: "#EF4444", seats: 5, voteShare: null },
+  { year: 2019, party: "TDP", color: "#FFFF00", seats: 3, voteShare: 1.38 },
+  { year: 2019, party: "Others", color: "#6B7280", seats: 63, voteShare: null },
+  { year: 2024, party: "BJP", color: "#FF9933", seats: 240, voteShare: 36.6 },
+  { year: 2024, party: "INC", color: "#1565C0", seats: 99, voteShare: 21.2 },
+  { year: 2024, party: "SP", color: "#EF4444", seats: 37, voteShare: null },
+  { year: 2024, party: "TMC", color: "#00FF00", seats: 29, voteShare: 4.03 },
+  { year: 2024, party: "DMK", color: "#FF0000", seats: 22, voteShare: 2.58 },
+  { year: 2024, party: "TDP", color: "#FFFF00", seats: 16, voteShare: 1.73 },
+  { year: 2024, party: "JDU", color: "#006400", seats: 12, voteShare: 1.32 },
+  { year: 2024, party: "Left", color: "#B91C1C", seats: 5, voteShare: 2.1 },
+  { year: 2024, party: "Others", color: "#6B7280", seats: 83, voteShare: null },
+];
