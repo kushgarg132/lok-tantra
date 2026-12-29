@@ -31,7 +31,7 @@ describe("PIN", () => {
     expect(pinState("3070011").hint).toBe("six-digits");
     expect(pinState("30700a").hint).toBe("six-digits");
   });
-  const mp = (id: string, chamber = "lok_sabha") => ({ id, name: `MP ${id}`, party: "BJP", constituency: `Seat ${id}`, state: "Delhi", chamber, designation: "", photoUrl: null });
+  const mp = (id: string, chamber = "lok_sabha") => ({ id, name: `MP ${id}`, party: "BJP", constituency: `Seat ${id}`, state: "Delhi", chamber, designation: "", photo: null });
   it("two constituencies give two MPs, and MLAs are left out", () => {
     const r = pinResult(200, { data: [mp("1"), mp("2"), mp("3", "state_assembly")] });
     expect(r).toEqual({ kind: "mps", mps: ["1", "2"].map((id) => ({ id, name: `MP ${id}`, party: "BJP", constituency: `Seat ${id}`, state: "Delhi" })) });

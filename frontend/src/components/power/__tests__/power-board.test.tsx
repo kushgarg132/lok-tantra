@@ -9,7 +9,7 @@ import { OfficePanel } from "../OfficePanel";
 const today = "2026-12-29";
 const none: PowerParams = { office: null, on: null, notice: null };
 const term = (id: string, name: string, startDate: string, over = {}) =>
-  ({ id, name, photoUrl: null, party: null, startDate, startDateApproximate: false, endDate: null, sourceUrl: "https://example.gov.in/a", ...over });
+  ({ id, name, photo: null, party: null, startDate, startDateApproximate: false, endDate: null, sourceUrl: "https://example.gov.in/a", ...over });
 const terms: Partial<Record<string, PowerOffice["terms"]>> = {
   president: [term("t1", "Droupadi Murmu", "2022-07-25")],
   "supreme-court": [term("t2", "Surya Kant", "2025-11-24")],

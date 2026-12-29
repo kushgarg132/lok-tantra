@@ -3,7 +3,8 @@
 import { Fragment, useState } from "react";
 import type { CriminalCases, DeclaredAssets } from "@/types/power-explorer";
 import { getPartyColor } from "@/lib/utils";
-import { EntityAvatar } from "@/components/media/EntityAvatar";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
+import type { Photo } from "@/types/photo";
 import { PartyLogo } from "@/components/media/PartyLogo";
 
 interface RepDTO {
@@ -12,7 +13,7 @@ interface RepDTO {
   designation: string;
   party: string;
   partyColor: string;
-  photoUrl?: string | null;
+  photo?: Photo | null;
   constituency: string;
   state: string;
   level: string;
@@ -86,8 +87,8 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
       const json = await res.json();
       if (json.data) {
         // The profile adds to the row: its `party` is a record, not a name, and it has no seat for most people.
-        const { profile, socialLinks, assets, criminalCases, photoUrl } = json.data;
-        setSelectedRepData({ ...rep, profile: profile ?? {}, socialLinks, assets, criminalCases, photoUrl });
+        const { profile, socialLinks, assets, criminalCases } = json.data;
+        setSelectedRepData({ ...rep, profile: profile ?? {}, socialLinks, assets, criminalCases });
       }
     } catch (e) {
       console.error("Failed to fetch full profile", e);
@@ -173,12 +174,7 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
               }`}
             >
               <div className="flex items-start gap-4">
-                <EntityAvatar
-                  name={rep.name}
-                  photoUrl={rep.photoUrl}
-                  color={getPartyColor(rep.party)}
-                  size="lg"
-                />
+                <PersonPhoto name={rep.name} photo={rep.photo ?? null} size="md" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <h4 className="font-display font-bold text-slate-900 dark:text-slate-100">
@@ -245,13 +241,7 @@ function RepDetailPanel({ rep, isLoading }: { rep: RepDTO; isLoading: boolean })
       {/* Header */}
       <div className="p-6" style={{ background: `linear-gradient(135deg, ${getPartyColor(rep.party)}15, transparent)` }}>
         <div className="flex items-center gap-4">
-          <EntityAvatar
-            name={rep.name}
-            photoUrl={rep.photoUrl}
-            color={getPartyColor(rep.party)}
-            size="xl"
-            priority
-          />
+          <PersonPhoto name={rep.name} photo={rep.photo ?? null} size="lg" />
           <div className="flex-1 min-w-0">
             <h3 className="text-xl font-display font-bold text-slate-900 dark:text-slate-100 truncate">
               {rep.name}

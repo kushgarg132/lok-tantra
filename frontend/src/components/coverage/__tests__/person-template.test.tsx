@@ -49,9 +49,9 @@ describe("PersonTemplate", () => {
   });
 
   it("a photo carries its author and licence", () => {
-    const html = render({ photo: { url: "https://img/x.jpg", licence: "CC BY-SA 4.0", author: "A. Photographer", page: "https://commons/x" } });
-    expect(html).toContain('alt="Photo of Asha Verma"');
-    expect(html).toMatch(/A\. Photographer, <a href="https:\/\/commons\/x"[^>]*>CC BY-SA 4\.0/);
+    const html = render({ photo: { small: "/api/media/photo/s.webp", large: "/api/media/photo/l.webp", licence: "CC BY-SA 4.0", author: "A. Photographer", page: "https://commons.wikimedia.org/wiki/File:A.jpg" } });
+    expect(html).toContain('src="/api/media/photo/l.webp"');
+    expect(html).toMatch(/A\. Photographer, <a href="https:\/\/commons\.wikimedia\.org\/wiki\/File:A\.jpg"[^>]*>CC BY-SA 4\.0/);
   });
 
   it("a joined party spell lists each Source; a stored javascript: address is never a link", () => {

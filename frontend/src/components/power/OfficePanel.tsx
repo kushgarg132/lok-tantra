@@ -1,12 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { OFFICE_CARDS, type OfficeId } from "@/data/office-cards";
 import { OFFICE_FACTS, type OfficeLink, type Source, type SourcedText } from "@/data/office-links";
 import type { PowerOffice, PowerTerm } from "@/types/views/power";
 import { CONSTITUTION_FROM, holderAt, linkGroups, longDate, rulesApply } from "@/lib/power/power-model";
+import { PersonPhoto } from "@/components/ui/PersonPhoto";
 import { factRef } from "@/components/coverage/report-model";
 import { focusRing } from "@/components/ui/focus";
 import { t } from "@/lib/i18n";
@@ -69,7 +69,7 @@ export function OfficePanel({ id, office, date, today, loaded, onSelect }: Props
     <>
       <h2 className="m-0 pr-10 font-display text-2xl font-medium leading-tight tracking-[-0.02em]">{card.name}</h2>
       <div className="mt-2 flex items-start gap-3">
-        {term?.photoUrl && <Image key={term.id} src={term.photoUrl} alt="" width={56} height={56} className="h-14 w-14 shrink-0 rounded-xl object-cover" onError={(e) => { e.currentTarget.hidden = true; }} />}
+        {term && <PersonPhoto key={term.id} name={term.name} photo={term.photo} size="md" />}
         <div>
           <p className="m-0">{holderText(card, holder)}{term?.party && ` (${term.party})`}</p>
           {term && (

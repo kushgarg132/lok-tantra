@@ -5,7 +5,7 @@ import { findOffices, holderAt, linksOf, rulesApply, parseParams, powerHref, sto
 
 const today = "2026-12-29";
 const term = (name: string, startDate: string, endDate: string | null = null): PowerTerm =>
-  ({ id: `${name}-${startDate}`, name, photoUrl: null, party: null, startDate, startDateApproximate: false, endDate, sourceUrl: null });
+  ({ id: `${name}-${startDate}`, name, photo: null, party: null, startDate, startDateApproximate: false, endDate, sourceUrl: null });
 const office = (id: OfficeId, terms: PowerTerm[] = [], over: Partial<PowerOffice> = {}): PowerOffice =>
   ({ id, focusIds: [id], vacantSince: null, powers: [], terms, ...over });
 

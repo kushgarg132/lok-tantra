@@ -8,6 +8,7 @@ export const LEGAL_LINKS: { href: string; label: MessageKey }[] = [
   { href: "/terms", label: "footer.terms" },
   { href: "/privacy", label: "footer.privacy" },
   { href: "/takedown", label: "footer.takedown" },
+  { href: "/photo-credits", label: "footer.photoCredits" },
 ];
 
 /** Every page's footer (Story 13.7, CV-FR-20). `className` carries the mobile space for the fixed bars. */

@@ -270,6 +270,7 @@ const FACT_READERS: Record<string, Check> = {
   "parties.getPartiesForView": { visible: [() => parties.getPartiesForView()] },
   "person.getPersonView": { visible: [() => person_.getPersonView("v-person")], hidden: [() => person_.getPersonView("h-person")] }, // field hides: person-view.test.ts
   "photo.photoOf": { visible: [], hidden: [() => photo.photoOf("h-person"), () => photo.photoOf("v-person")] }, // v-person's photoUrl is hidden; visible ones: media.test.ts
+  "photo.getPhotoCredits": { visible: [] }, // lists and hidden ones left out: views-photo-credits.test.ts
   "power.getPowerView": { visible: [() => power.getPowerView()] }, // offices, terms and photos: views-power.test.ts
   "profiles.getOfficeProfile": {
     visible: [() => profiles.getOfficeProfile("v-pos", D), () => profiles.getOfficeProfile("v-inst", D)],

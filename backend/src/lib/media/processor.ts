@@ -47,7 +47,9 @@ export async function generateVariant(
     ? { r: 0, g: 0, b: 0, alpha: 0 }
     : { r: 255, g: 255, b: 255, alpha: 1 };
 
-  const result = await sharp(inputBuffer)
+  // A cut-out portrait gets a plain ground, so nothing behind the picture shows through it.
+  const input = isLogo ? sharp(inputBuffer) : sharp(inputBuffer).flatten({ background });
+  const result = await input
     .resize({ width, height, fit, background, ...(isLogo ? {} : { position: "attention" }) }) // keeps the face, not the middle
     .webp({ quality: 80 })
     .toBuffer({ resolveWithObject: true });

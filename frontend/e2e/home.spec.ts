@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 // Needs e2e/power-seed.sql in the backend's database; the Ask answer and the PIN reply are stubbed.
-const mp = (id: string, name: string, constituency: string) => ({ id, name, constituency, party: "BJP", state: "Delhi", chamber: "lok_sabha", designation: "", photoUrl: null });
+const mp = (id: string, name: string, constituency: string) => ({ id, name, constituency, party: "BJP", state: "Delhi", chamber: "lok_sabha", designation: "", photo: null });
 const stubPin = (page: Page, data: unknown[], status = 200) => page.route("**/api/representatives/discover?*", (r) => r.fulfill({ status, json: { data } }));
 const pinBox = (page: Page) => page.getByRole("textbox", { name: "PIN code" });
 async function open(page: Page) {
