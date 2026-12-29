@@ -97,6 +97,13 @@ describe("storePersonPhoto", () => {
     expect(await storePersonPhoto("p2")).toBe("stored");
   });
 
+  it("leaves out a picture that does not show clearly who it is", async () => {
+    seed([{ id: "p1", photoUrl: url("Himalayan%20University%20-%20Prize%20Distribution%20by%20Chief%20Guest%2C%20Shri%20Tapir%20Gao%20Ji.jpg") }]);
+    answer("cc-by");
+    expect(await storePersonPhoto("p1")).toBe("refused");
+    expect(assets()[0].variants).toEqual({ refused: "the person is not clearly shown" });
+  });
+
   it("replaces the photo when the file changes, and shows neither meanwhile", async () => {
     seed([{ id: "p1", photoUrl: url("A.jpg") }]);
     answer("cc-by");
