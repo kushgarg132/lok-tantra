@@ -65,7 +65,7 @@ So the 200 KB limit and "Astryx for every button and field" cannot both hold. Th
 **Interfaces:**
 - Produces: npm script `theme:build`; Tailwind names `bg`, `surface`, `ink`, `ink-muted`, `line`, `line-soft`, `chip`, `accent`, `accent-ink`, `cite` (same names, new values) and new `signal`; CSS variables `--lt-font-display`, `--lt-font-body`, `--lt-radius-card`; fonts `font-display`, `font-body`.
 
-- [ ] **Step 1: Install and add the script**
+- [x] **Step 1: Install and add the script**
 
 ```bash
 npm i -E -w frontend @astryxdesign/core@0.7.36 @stylexjs/stylex@0.19.2 && npm i -DE -w frontend @astryxdesign/cli@0.7.36
@@ -73,7 +73,7 @@ npm i -E -w frontend @astryxdesign/core@0.7.36 @stylexjs/stylex@0.19.2 && npm i 
 
 `"theme:build": "astryx theme build theme/loktantra.ts"`. Do not run `astryx init`: it rewrites `AGENTS.md`.
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 ```ts
 const globals = readFileSync("src/app/globals.css", "utf8");
@@ -89,9 +89,9 @@ it("holds the spec's pairs", () => {
 it("one source of colour: globals.css has no .dark overrides of our tokens", () => expect(globals).not.toMatch(/\.dark\s*\{[^}]*--color-/));
 ```
 
-- [ ] **Step 3: Run** `npm test -w frontend -- theme`. Expected: FAIL, `theme/loktantra.ts` not found.
+- [x] **Step 3: Run** `npm test -w frontend -- theme`. Expected: FAIL, `theme/loktantra.ts` not found.
 
-- [ ] **Step 4: Write `theme/loktantra.ts`** with `defineTheme({ name: "loktantra", … })`
+- [x] **Step 4: Write `theme/loktantra.ts`** with `defineTheme({ name: "loktantra", … })`
 
 Body family `var(--lt-font-body)`, heading family `var(--lt-font-display)` at weight 500, scale base 16 and ratio 1.2. Besides the four pairs above:
 
@@ -107,7 +107,7 @@ Body family `var(--lt-font-body)`, heading family `var(--lt-font-display)` at we
 
 Components: `button` radius `9999px`; `dialog` radius `var(--lt-radius-card)`; `dropdown-menu-item` and `dropdown-menu-radio` minimum height `44px` (the default is 36). Then run `npm run theme:build -w frontend`.
 
-- [ ] **Step 5: Wire `globals.css`**
+- [x] **Step 5: Wire `globals.css`**
 
 ```css
 @layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
@@ -123,15 +123,15 @@ Do not import `astryx.css` here: Task 5 loads it with the first component.
 
 Map the old names in `@theme inline`: `bg` to `--color-background-body`, `surface` to `-surface`, `ink` to `--color-text-primary`, `ink-muted` to `-secondary`, `line` and `line-soft` to `--color-border`, `chip` to `--color-background-muted`, `accent-ink` to `--color-on-accent`, `cite` to `--color-accent`, `signal` to `light-dark(oklch(50% .13 45), oklch(84% .10 62))`. `--color-accent` has the same name in both systems, so leave it in plain `@theme` with the light value; the Astryx layer wins. Delete the `--color-*` lines in `.dark`. `--radius-card` becomes `var(--lt-radius-card)`, `--radius-chip` `9999px`, `--dur-move` `320ms`. The body uses `bg-bg text-ink font-body`.
 
-- [ ] **Step 6: Fonts and wrappers**
+- [x] **Step 6: Fonts and wrappers**
 
 In `layout.tsx`, replace the four fonts with Funnel Display, Funnel Sans, Wix Madefor Display and Wix Madefor Text (latin), and Noto Sans Devanagari (400 and 600), all with `display: "swap"` and `preload: false`, so the browser fetches only what the page uses. Set `data-astryx-theme="loktantra"` on `<html>`.
 
 `labelCaps` keeps its name for its 25 users and becomes `"text-sm font-semibold"`. `Button` and `Chip` use pill corners. Props do not change.
 
-- [ ] **Step 7: Verify.** `npm test -w frontend && npm run typecheck -w frontend && npm run build -w frontend`. Expected: all pass.
+- [x] **Step 7: Verify.** `npm test -w frontend && npm run typecheck -w frontend && npm run build -w frontend`. Expected: all pass.
 
-- [ ] **Step 8: Commit** `feat(ui): Refract and Dusk tokens from one Astryx theme file [skip ci]`
+- [x] **Step 8: Commit** `feat(ui): Refract and Dusk tokens from one Astryx theme file [skip ci]`
 
 ### Task 2: A theme that follows the device
 
@@ -143,7 +143,7 @@ In `layout.tsx`, replace the four fonts with Funnel Display, Funnel Sans, Wix Ma
 **Interfaces:**
 - Produces: `type ThemeSetting = "system" | "light" | "dark"`; `THEME_KEY = "lt-theme"`; `readTheme(stored: string | null): ThemeSetting`; `resolveTheme(s: ThemeSetting, deviceDark: boolean): "light" | "dark"`; `THEME_SCRIPT: string`. `useTheme()` keeps `{ theme, setTheme, resolvedTheme }`. `<ThemeChoice />` is a labelled group of three native radios.
 
-- [ ] **Step 1: Write the failing unit tests**
+- [x] **Step 1: Write the failing unit tests**
 
 ```ts
 it.each([[null, "system"], ["dark", "dark"], ["light", "light"], ["purple", "system"]])("reads %s as %s", (v, want) => expect(readTheme(v)).toBe(want));
@@ -159,7 +159,7 @@ it.each([
 ])("inline script: %j, device dark %s, gives %s", (store, deviceDark, want) => expect(runScript(THEME_SCRIPT, store, deviceDark)).toEqual({ dataTheme: want, darkClass: want === "dark" }));
 ```
 
-- [ ] **Step 2: Write the failing browser test** in `e2e/theme.spec.ts`
+- [x] **Step 2: Write the failing browser test** in `e2e/theme.spec.ts`
 
 ```ts
 for (const device of ["light", "dark"] as const) test(`no choice, ${device} device: right theme before any app code, right fonts`, async ({ page }) => {
@@ -176,13 +176,13 @@ test("Hindi text uses Noto Sans Devanagari in both themes", …);   // set h1 to
 test("Power canvas is light on a light device with no choice", …);   // its background is CANVAS_BG.light
 ```
 
-- [ ] **Step 3: Run both.** Expected: FAIL, module not found; `data-theme` missing.
+- [x] **Step 3: Run both.** Expected: FAIL, module not found; `data-theme` missing.
 
-- [ ] **Step 4: Implement.** `THEME_SCRIPT` goes in a `<script>` as the first child of `<body>`. It sets `document.documentElement.dataset.theme` and the `dark` class (old pages use `dark:`), with storage access in `try/catch`. `ThemeProvider` starts from `"system"`, reads the key after mount, writes it only inside `setTheme`, and sets the same two attributes. A failed read or write is caught, and the choice then lasts for the visit. The three Power files pass `resolvedTheme` to `canvasTheme`. `ThemeChoice` goes in the footer for everyone, with `theme.label` "Theme", `theme.system` "System", `theme.light` "Light", `theme.dark` "Dark". `/dev/ui` drops its nested `.dark` copy and shows `ThemeChoice` instead.
+- [x] **Step 4: Implement.** `THEME_SCRIPT` goes in a `<script>` as the first child of `<body>`. It sets `document.documentElement.dataset.theme` and the `dark` class (old pages use `dark:`), with storage access in `try/catch`. `ThemeProvider` starts from `"system"`, reads the key after mount, writes it only inside `setTheme`, and sets the same two attributes. A failed read or write is caught, and the choice then lasts for the visit. The three Power files pass `resolvedTheme` to `canvasTheme`. `ThemeChoice` goes in the footer for everyone, with `theme.label` "Theme", `theme.system` "System", `theme.light` "Light", `theme.dark` "Dark". `/dev/ui` drops its nested `.dark` copy and shows `ThemeChoice` instead.
 
-- [ ] **Step 5: Run both again.** Expected: PASS on phone and desktop.
+- [x] **Step 5: Run both again.** Expected: PASS on phone and desktop.
 
-- [ ] **Step 6: Commit** `feat(theme): follow the device, no flash, choice in the footer [skip ci]`
+- [x] **Step 6: Commit** `feat(theme): follow the device, no flash, choice in the footer [skip ci]`
 
 ### Task 3: Glass and the two scenes
 
@@ -194,7 +194,7 @@ test("Power canvas is light on a light device with no choice", …);   // its ba
 **Interfaces:**
 - Produces: utilities `glass`, `glass-liquid` (added to `glass`), `surface-clear`, `surface-solid`; `<Scene />`; `hasScene(pathname: string): boolean`.
 
-- [ ] **Step 1: Write the failing contrast test**
+- [x] **Step 1: Write the failing contrast test**
 
 Read each scene with `sharp` (add it to the frontend dev dependencies at the backend's version), find its lightest and darkest pixel by luminance, lay the veil and then the surface over it, and assert:
 
@@ -208,7 +208,7 @@ for (const mode of ["light", "dark"] as const) for (const size of ["wide", "phon
 
 `worst` reads the values from `globals.css` and `theme/loktantra.css`, so changing a colour re-runs the check on the real numbers.
 
-- [ ] **Step 2: Write the failing browser test**
+- [x] **Step 2: Write the failing browser test**
 
 ```ts
 test("no more than three blurred surfaces", …);  // Home and /elections: count elements whose computed backdrop-filter is not "none"
@@ -216,9 +216,9 @@ test("solid when asked", …);  // CDP Emulation.setEmulatedMedia, once with pre
 test("scene on Home, Power and sign-in only", …);  // /elections has none
 ```
 
-- [ ] **Step 3: Run.** Expected: FAIL, files and utilities missing.
+- [x] **Step 3: Run.** Expected: FAIL, files and utilities missing.
 
-- [ ] **Step 4: Implement in `globals.css`**
+- [x] **Step 4: Implement in `globals.css`**
 
 | | Light | Dark |
 |---|---|---|
@@ -235,9 +235,9 @@ Dark glass is `.64`, not the comp's `.56`: at `.56` the accent is 4.24:1 over th
 - `Scene` is a fixed, `aria-hidden`, `-z-10` element. CSS chooses the image per theme and per width (phone below 768 px), so only one file downloads. `hasScene` is true for `/`, `/a/*`, `/power-explorer` and `/auth/signin`.
 - `AskHome`: the form becomes one glass pill, suggestions `surface-solid`, and the lead uses `text-ink`. Its layout waits for phase 3.
 
-- [ ] **Step 5: Run again.** Expected: PASS.
+- [x] **Step 5: Run again.** Expected: PASS.
 
-- [ ] **Step 6: Commit** `feat(ui): glass surfaces and the two scenes [skip ci]`
+- [x] **Step 6: Commit** `feat(ui): glass surfaces and the two scenes [skip ci]`
 
 ### Task 4: Floating navigation
 
@@ -250,7 +250,7 @@ Dark glass is `.64`, not the comp's `.56`: at `.56` the accent is 4.24:1 over th
 - Consumes: `glass`, `glass-liquid` (Task 3).
 - Produces: hub order Home, Power, Your area, Constitution, Elections, with today's `href`s; keys `nav.home` "Home", `nav.me` "Your area" (`nav.ask` goes).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 test.describe("320 px phone", () => {
@@ -270,9 +270,9 @@ test("the footer's last link is not covered", …);            // scrolled to th
 
 In `account.spec.ts`, the date-slider test at 839, 667 and 600 px compares the slider with the bottom navigation instead of the Ask bar. Keep its 375 px width check.
 
-- [ ] **Step 2: Run.** Expected: FAIL on the names and the missing phone search button.
+- [x] **Step 2: Run.** Expected: FAIL on the names and the missing phone search button.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - **Top bar:** sticky, 12 px from the top, pill shaped, `glass glass-liquid`, at most 1200 px wide with 16 px side margins. It holds the name, the five places (from 768 px), search and the account button. On phones search is a 44 px icon button (`Search` from `lucide-react`) labelled "Search"; from 1024 px it shows "Ctrl K". The theme button goes: the choice is in the footer and the account menu.
 - **Bottom bar (below 768 px):** a fixed pill 10 px from the edges plus the safe area, `glass`, text of 12 to 13 px.
@@ -280,9 +280,9 @@ In `account.spec.ts`, the date-slider test at 839, 667 and 600 px compares the s
 - **Space:** the footer keeps `calc(5.5rem + env(safe-area-inset-bottom))` clear on phones. The Power canvas height is recalculated, because the Ask bar is gone and the bars float; the three slider tests decide the number.
 - **On `/auth/signin`** the "Sign in" link is not shown. Today it drops the `callbackUrl` the person arrived with.
 
-- [ ] **Step 4: Run** `npm run e2e -w frontend -- nav account a11y`. Expected: PASS.
+- [x] **Step 4: Run** `npm run e2e -w frontend -- nav account a11y`. Expected: PASS.
 
-- [ ] **Step 5: Commit** `feat(shell): floating navigation, search in the top bar, no second Ask bar [skip ci]`
+- [x] **Step 5: Commit** `feat(shell): floating navigation, search in the top bar, no second Ask bar [skip ci]`
 
 ### Task 5: Account menu and dialog on Astryx
 
@@ -296,7 +296,7 @@ In `account.spec.ts`, the date-slider test at 839, 667 and 600 px compares the s
 - Consumes: `useTheme()` (Task 2).
 - Produces: `AccountMenu({ user, onSignOut }: { user: AuthUser; onSignOut: () => Promise<void> })`, default export, with `AuthUser` the type `useAuth()` returns; `Dialog({ open, onOpenChange, title, description?, children })`, without `trigger`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `astryx-lazy.test.ts` keeps the first load small:
 
@@ -320,18 +320,18 @@ test("theme from the account menu", async ({ page }) => {   // signed in as USER
 });
 ```
 
-- [ ] **Step 2: Run.** Expected: FAIL, files missing and roles not found.
+- [x] **Step 2: Run.** Expected: FAIL, files missing and roles not found.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - `UserMenu` keeps its loading placeholder and `SignInLink`, and loads `AccountMenu` with `dynamic(…, { ssr: false })` only for a signed-in person, using the same placeholder.
 - `AccountMenu`: `DropdownMenu` with `renderTrigger` (44 px round button, initials, label "User menu"), `alignment="end"`, and `header` with name and email. Its children are the two admin links for `ADMIN`, a `DropdownMenuRadioGroup` for the theme, a divider and "Sign out". The coloured role badge goes. Wrap it in `LinkProvider component={NextLink}` from `@astryxdesign/core/Link`, so links do not reload the page.
 - `Dialog`: Astryx `Dialog` with `DialogHeader title subtitle onOpenChange`. Both files import `@astryxdesign/core/astryx.css` themselves.
 - `ReportError` and `SearchOverlay` keep `@radix-ui/react-dialog`, and the answer card keeps its hover card, until phases 3 and 4 rebuild them.
 
-- [ ] **Step 4: Run** `npm test -w frontend && npm run e2e -w frontend -- account a11y nav`. Expected: PASS, including Ctrl K, Escape and focus return.
+- [x] **Step 4: Run** `npm test -w frontend && npm run e2e -w frontend -- account a11y nav`. Expected: PASS, including Ctrl K, Escape and focus return.
 
-- [ ] **Step 5: Commit** `feat(ui): account menu and dialog on Astryx, loaded on use [skip ci]`
+- [x] **Step 5: Commit** `feat(ui): account menu and dialog on Astryx, loaded on use [skip ci]`
 
 ### Task 6: Sign-in page
 
@@ -342,7 +342,7 @@ test("theme from the account menu", async ({ page }) => {   // signed in as USER
 **Interfaces:**
 - Consumes: `Button`, `Input`, `glass`, `useTheme()`. `postJson`, `finish` and the three handlers stay as they are.
 
-- [ ] **Step 1: Write the failing tests**, for each theme, with `/api/auth/*` answered by the test
+- [x] **Step 1: Write the failing tests**, for each theme, with `/api/auth/*` answered by the test
 
 ```ts
 test("admin signs in and lands in the console", …);        // login 200, me = ADMIN; assert the URL sent to is /admin
@@ -352,28 +352,28 @@ test("password managers can fill it", …);                  // email: username;
 test("one main landmark, no serious axe findings", …);     // today the page puts a <main> inside a <main>
 ```
 
-- [ ] **Step 2: Run.** Expected: FAIL on autocomplete, the alert role and the second `<main>`.
+- [x] **Step 2: Run.** Expected: FAIL on autocomplete, the alert role and the second `<main>`.
 
-- [ ] **Step 3: Implement.** One centred glass panel at most 420 px wide on the scene: heading "Sign in", the fields, a full-width button, the Google button, then the switch "New here? Create an account" (and back). Everything uses `t()`. The scales emoji, the tagline and the slate and orange classes go. Google's button is `outline` in light and `filled_black` in dark, is drawn again when the theme changes, and is as wide as the panel up to 320 px. The Suspense fallback is the empty panel at the same size, so nothing jumps.
+- [x] **Step 3: Implement.** One centred glass panel at most 420 px wide on the scene: heading "Sign in", the fields, a full-width button, the Google button, then the switch "New here? Create an account" (and back). Everything uses `t()`. The scales emoji, the tagline and the slate and orange classes go. Google's button is `outline` in light and `filled_black` in dark, is drawn again when the theme changes, and is as wide as the panel up to 320 px. The Suspense fallback is the empty panel at the same size, so nothing jumps.
 
-- [ ] **Step 4: Run again.** Expected: PASS on phone and desktop, both themes.
+- [x] **Step 4: Run again.** Expected: PASS on phone and desktop, both themes.
 
-- [ ] **Step 5: Commit** `feat(auth): new sign-in page [skip ci]`
+- [x] **Step 5: Commit** `feat(auth): new sign-in page [skip ci]`
 
 ### Task 7: Limits, review and release
 
 **Files:**
 - Modify: `frontend/lighthouserc.json`, `frontend/e2e/aman.spec.ts-snapshots/*`, `docs/deployment.md`, the spec (measured sizes in section 8)
 
-- [ ] **Step 1: Widen the Lighthouse check** to `/`, `/power-explorer`, `/representatives`, `/constitution` and `/elections`, with `assertMatrix`: largest paint 2,500 ms, layout shift 0.1 and 600,000 bytes in total everywhere. Script is 204,800 bytes, except Constitution at 250,000 and Power at 335,000: they are over the limit today and must not grow. Power loads 153 KB of photos today, so it may miss the total or the largest paint. If it does and is no worse than `main`, set its limit to the measured value and note it for phase 3.
+- [x] **Step 1: Widen the Lighthouse check** to `/`, `/power-explorer`, `/representatives`, `/constitution` and `/elections`, with `assertMatrix`: largest paint 2,500 ms, layout shift 0.1 and 600,000 bytes in total everywhere. Script is 204,800 bytes, except Constitution at 250,000 and Power at 335,000: they are over the limit today and must not grow. Power loads 153 KB of photos today, so it may miss the total or the largest paint. If it does and is no worse than `main`, set its limit to the measured value and note it for phase 3.
 
-- [ ] **Step 2: Run everything.** `npm test`, `npm run typecheck`, `npm run lint -w frontend`, `npm run check:boundaries -w frontend`, `npm run build -w frontend`, then the full e2e run and `npm run lhci -w frontend`. Expected: all pass, apart from the outdated `answer-card.png`. Look at the new picture, then record it again with `--update-snapshots`; the full run then passes.
+- [x] **Step 2: Run everything.** `npm test`, `npm run typecheck`, `npm run lint -w frontend`, `npm run check:boundaries -w frontend`, `npm run build -w frontend`, then the full e2e run and `npm run lhci -w frontend`. Expected: all pass, apart from the outdated `answer-card.png`. Look at the new picture, then record it again with `--update-snapshots`; the full run then passes.
 
-- [ ] **Step 3: Look at it.** Screenshots at 390, 768 and 1440 px in both themes of `/`, an answer page, `/power-explorer`, `/representatives`, `/constitution`, `/elections`, `/learn`, `/terms`, `/auth/signin` and `/admin`. Look for overflow, unreadable old cards, and anything hidden by the floating bars. Then run the Unslop audit on Home and sign-in, and fix spacing, colour, type, layout and copy in that order.
+- [x] **Step 3: Look at it.** Screenshots at 390, 768 and 1440 px in both themes of `/`, an answer page, `/power-explorer`, `/representatives`, `/constitution`, `/elections`, `/learn`, `/terms`, `/auth/signin` and `/admin`. Look for overflow, unreadable old cards, and anything hidden by the floating bars. Then run the Unslop audit on Home and sign-in, and fix spacing, colour, type, layout and copy in that order.
 
-- [ ] **Step 4: Write it down.** Measured sizes in spec section 8; `npm run theme:build` and "edit the theme file, not the pages" in `docs/deployment.md`. Commit `docs: phase 2 sizes and theme build [skip ci]`.
+- [x] **Step 4: Write it down.** Measured sizes in spec section 8; `npm run theme:build` and "edit the theme file, not the pages" in `docs/deployment.md`. Commit `docs: phase 2 sizes and theme build [skip ci]`.
 
-- [ ] **Step 5: Release.** Review the whole branch, merge to `main` and push. Vercel builds the frontend; the backend does not change. Then check the live site on a phone size and a desktop size: theme follows the device, sign-in works, CDN answers `HIT` as in `docs/deployment.md`.
+- [x] **Step 5: Release.** Review the whole branch, merge to `main` and push. Vercel builds the frontend; the backend does not change. Then check the live site on a phone size and a desktop size: theme follows the device, sign-in works, CDN answers `HIT` as in `docs/deployment.md`.
 
 ## Not in this phase
 
