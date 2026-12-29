@@ -131,7 +131,7 @@
 - [x] **Step 3:** Failing page tests: list grouped as "Do something", "How it works", "Learn the basics"; steps numbered; template with a copy button that says "Copied"; a question answers in place, by keyboard, and says why; unknown slug is a 404.
 - [x] **Step 4:** Build, PASS. `/citizen-action`, `/learn` and `/simulator` redirect to `/guides`. Commit.
 - [x] **Step 5:** Checks of spec section 10 on the new pages; pictures at 390, 768 and 1440 px in both themes; Unslop pass; sizes into spec section 8.
-- [ ] **Step 6:** Show the owner pages and the list of facts left out. Release 5a only after a yes.
+- [x] **Step 6:** Show the owner pages and the list of facts left out. Release 5a only after a yes.
 
 ### Task 6: Person, office, place and group pages
 
