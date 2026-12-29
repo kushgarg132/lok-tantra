@@ -83,6 +83,13 @@ describe("storePersonPhoto", () => {
     expect(http.get).toHaveBeenCalledTimes(1);
   });
 
+  it("refuses a photo the national portal shows on its Parliament pages", async () => {
+    seed([{ id: "p1", photoUrl: url("A.jpg") }]);
+    http.get.mockResolvedValue({ body: page("lssapi").replaceAll("https://lssapi.nic.in/MemberProfile/biodata_1_12/1762.gif", "https://www.india.gov.in/my-government/indian-parliament/a") });
+    expect(await storePersonPhoto("p1")).toBe("refused");
+    expect(assets()[0].variants).toEqual({ refused: "Parliament's photo" });
+  });
+
   it("refuses Parliament's photo by its file name too, but not a photo about an election", async () => {
     seed([{ id: "p1", photoUrl: url("Asha%20Lok%20Sabha%20photo.jpg") }, { id: "p2", photoUrl: url("Schedule%20for%20the%20Lok%20Sabha%20polls.jpg") }]);
     answer("cc-by");

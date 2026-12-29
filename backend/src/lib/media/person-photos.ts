@@ -41,7 +41,7 @@ export function readFilePage(html: string): FilePage {
 }
 
 /** Parliament's own photos may not be reused, whatever licence an uploader put on them. */
-const parliaments = (p: FilePage, page: string) => /sansad|(lok|rajya)[^a-z]?sabha|lssapi|parliamentofindia|164\.100\.(24|47)\./i.test(`${p.from} ${p.author ?? ""}`)
+const parliaments = (p: FilePage, page: string) => /sansad|(lok|rajya)[^a-z]?sabha|lssapi|parliamentofindia|indian-parliament|164\.100\.(24|47)\./i.test(`${p.from} ${p.author ?? ""}`)
   || /(lok|rajya)[ _]sabha[ _](photo|portrait)/i.test(decodeURIComponent(page));
 
 const refusal = (p: FilePage, page: string) =>

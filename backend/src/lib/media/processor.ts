@@ -49,8 +49,12 @@ export async function generateVariant(
 
   // A cut-out portrait gets a plain ground, so nothing behind the picture shows through it.
   const input = isLogo ? sharp(inputBuffer) : sharp(inputBuffer).flatten({ background });
+  // The head is at the top of an upright portrait; "attention" often picks the hands or a sash instead. rotate() applies EXIF.
+  const { width: w = 0, height: h = 0, orientation = 1 } = await sharp(inputBuffer).metadata();
+  const upright = orientation > 4 ? w > h : h > w;
   const result = await input
-    .resize({ width, height, fit, background, ...(isLogo ? {} : { position: "attention" }) }) // keeps the face, not the middle
+    .rotate()
+    .resize({ width, height, fit, background, ...(isLogo ? {} : { position: upright ? "top" : "attention" }) })
     .webp({ quality: 80 })
     .toBuffer({ resolveWithObject: true });
 
