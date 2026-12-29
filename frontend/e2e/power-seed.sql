@@ -13,3 +13,11 @@ SELECT 'e2e-t' || n, 'e2e-' || n, o.id, s::date, e::date FROM (VALUES
   (9, 'Comptroller and Auditor General of India', '2024-11-21', NULL), (10, 'Cabinet Secretary of India', '2024-08-30', NULL)) AS t(n, title, s, e)
 JOIN "Position" o ON o.title = t.title AND o."seatNo" IS NULL
 ON CONFLICT (id) DO NOTHING;
+-- One Cabinet Minister and one Minister of State of the same ministry, for e2e/hierarchy.spec.ts.
+INSERT INTO "Person" (id, name, "updatedAt") VALUES ('e2e-11', 'Amit Shah', now()), ('e2e-12', 'Nityanand Rai', now()) ON CONFLICT (id) DO NOTHING;
+INSERT INTO "Tenure" (id, "personId", "positionId", "startDate")
+SELECT 'e2e-t' || n, 'e2e-' || n, o.id, '2024-06-09' FROM (VALUES (11, 'union.cabinet-minister'), (12, 'union.minister-of-state')) AS t(n, k)
+JOIN "Position" o ON o."catalogueKey" = t.k ON CONFLICT (id) DO NOTHING;
+INSERT INTO "Portfolio" (id, "tenureId", ministry, "startDate")
+SELECT 'e2e-p' || t.n, 'e2e-t' || t.n, t.m, '2024-06-09' FROM (VALUES (11, 'Minister of Home Affairs'), (12, 'Minister of State in the Ministry of Home Affairs')) AS t(n, m)
+JOIN "Tenure" x ON x.id = 'e2e-t' || t.n ON CONFLICT (id) DO NOTHING;

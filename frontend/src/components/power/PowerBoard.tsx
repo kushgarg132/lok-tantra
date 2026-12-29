@@ -14,6 +14,7 @@ import { BoardLines } from "./BoardLines";
 import { DateSlider } from "./DateSlider";
 import { OfficeCardButton } from "./OfficeCardButton";
 import { OfficeSearch } from "./OfficeSearch";
+import { PowerTabs } from "./PowerTabs";
 
 const OfficePanel = dynamic(() => import("./OfficePanel").then((m) => m.OfficePanel));
 
@@ -71,7 +72,8 @@ export function PowerBoard({ view, initial, today }: { view: PowerView | null; i
   return (
     <div className={cn("mx-auto max-w-[1200px] px-4 py-8 font-body md:py-12", office && "max-lg:pb-[60dvh]")}>
       <h1 className="m-0 max-w-[18ch] text-balance font-display text-[34px] font-medium leading-[1.1] tracking-[-0.02em] md:text-5xl">{t("power.title")}</h1>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 lg:me-[384px]">
+      <div className="mt-5"><PowerTabs current="board" /></div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 lg:me-[384px]">
         <p className="m-0 text-lg">{t("power.lead")}</p>
         <OfficeSearch view={data} date={date} today={today} onSelect={select} />
       </div>

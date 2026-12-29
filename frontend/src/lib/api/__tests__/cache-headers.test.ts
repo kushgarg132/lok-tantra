@@ -4,7 +4,7 @@ import { FACT_REVALIDATE } from "../server";
 
 // Story 13.7 AC 3 (CV-FR-20, V3): the CDN may keep a Fact page (people, places, the Fact hubs) at most s-maxage +
 // stale-while-revalidate <= 600 s, so the Takedown page's "cached pages clear within 10 minutes" holds.
-type Rule = { source: string; headers: { key: string; value: string }[] };
+type Rule = { source: string; missing?: { type: string; key: string }[]; headers: { key: string; value: string }[] };
 
 async function rules(coveragePublic: string): Promise<Rule[]> {
   vi.resetModules();
@@ -62,6 +62,13 @@ describe("Fact page Cache-Control", () => {
 
   it("an error report's status page (Story 13.5): never shared, whatever the flag", async () => {
     for (const flag of ["true", "false"]) expect(cacheControl(await rules(flag), "/report/abc"), flag).toBe("private, no-store");
+  });
+
+  it("the hierarchy: the Union chart is shared; the other charts differ for an admin, so only once public", async () => {
+    const rule = async (flag: string) => (await rules(flag)).filter((r) => r.source === "/power/hierarchy");
+    const headers = [{ key: "Vercel-CDN-Cache-Control", value: expect.stringMatching(/^public, s-maxage=60/) }];
+    expect(await rule("false")).toEqual([{ source: "/power/hierarchy", missing: [{ type: "query", key: "chart" }], headers }]);
+    expect(await rule("true")).toEqual([{ source: "/power/hierarchy", headers }]);
   });
 
   it("covers every coverage page (COVERAGE_PAGES)", async () => {

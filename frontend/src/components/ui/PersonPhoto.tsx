@@ -27,7 +27,7 @@ export function PersonPhoto({ name, photo, size, className }: { name: string; ph
       {initialsOf(name)}
       {photo && (
         // eslint-disable-next-line @next/next/no-img-element -- stored at the size shown, on our own server
-        <img key={photo.small} src={size === "sm" ? photo.small : photo.large} alt="" width={px} height={px} loading={size === "lg" ? "eager" : "lazy"} decoding="async"
+        <img key={photo.small} src={size === "lg" ? photo.large : photo.small} alt="" width={px} height={px} loading={size === "lg" ? "eager" : "lazy"} decoding="async"
           className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.hidden = true; }} />
       )}
     </span>

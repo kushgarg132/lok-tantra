@@ -96,6 +96,12 @@ nextConfig.headers = async () => [
       { key: "Vercel-CDN-Cache-Control", value: FACT_CACHE },
     ],
   },
+  // The hierarchy's Union chart (no ?chart=). The Courts and State charts show an admin more until COVERAGE_PUBLIC is on.
+  {
+    source: "/power/hierarchy",
+    ...(process.env.COVERAGE_PUBLIC !== "true" && { missing: [{ type: "query", key: "chart" }] }),
+    headers: [{ key: "Vercel-CDN-Cache-Control", value: FACT_CACHE }],
+  },
   // People and place pages (Story 13.7 AC 3). Cached by the CDN only once they are public: while COVERAGE_PUBLIC
   // is off they are ADMIN-only per request, and a shared cache would hand an admin's page to anyone.
   // Every COVERAGE_PAGES entry (shared/src/flags.ts; cache-headers.test.ts keeps the two lists equal).

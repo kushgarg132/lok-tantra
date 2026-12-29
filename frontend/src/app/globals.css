@@ -277,6 +277,8 @@ html[data-theme="dark"] .scene { --picture: url('/scene-dark-wide.webp'); }
 
 /* A page change cross-fades the page; the navigation has its own layers above it and does not fade. */
 ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur-page); }
+/* Hierarchy chart: a person moves from the old place to the new one. */
+::view-transition-group(.person), ::view-transition-old(.person), ::view-transition-new(.person) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-standard); }
 ::view-transition-group(top-nav), ::view-transition-group(bottom-nav) { z-index: 1; }
 ::view-transition-old(top-nav), ::view-transition-old(bottom-nav) { display: none; }
 ::view-transition-new(top-nav), ::view-transition-new(bottom-nav) { animation: none; }

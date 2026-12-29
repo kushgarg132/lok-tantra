@@ -73,7 +73,7 @@ test("slider to 2015 changes the President, moves no card, writes ?on=, sends no
   const before = await boxes();
   await expect(card(page, "president")).toContainText("Droupadi Murmu");
   const requests: string[] = [];
-  page.on("request", (r) => { if (!/\/(terms|privacy|takedown)\?/.test(r.url())) requests.push(r.url()); }); // the footer links prefetch when they scroll into view
+  page.on("request", (r) => { if (!/\/(terms|privacy|takedown|photo-credits)\?/.test(r.url())) requests.push(r.url()); }); // the footer links prefetch when they scroll into view
   const slider = page.getByRole("slider", { name: "Date" });
   await slider.focus();
   for (let i = 0; i < 60 && !/201[45]/.test((await slider.getAttribute("aria-valuetext"))!); i++) await page.keyboard.press("ArrowLeft");
@@ -111,17 +111,17 @@ test("/power?office=nonsense&on=2031-02-30 opens on today with the notice", asyn
   await expect(card(page, "president")).toContainText("Droupadi Murmu");
 });
 
-test("Power in the navigation starts the board again, also after a tap", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the open panel covers the bottom bar on a phone");
-  for (const start of ["/power?office=pm", "/power"]) {
+for (const start of ["/power?office=pm", "/power"]) {
+  test(`Power in the navigation starts the board again, from ${start}`, async ({ page, isMobile }) => {
+    test.skip(isMobile, "the open panel covers the bottom bar on a phone");
     await open(page, start);
     if (start === "/power") await page.locator('[data-office="pm"]').click();
     await expect(page.locator('[data-office="pm"]')).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("link", { name: "Power", exact: true }).first().click();
     await expect(page.locator('[aria-pressed="true"][data-office]')).toHaveCount(0);
     await expect(page).toHaveURL(/\/power$/);
-  }
-});
+  });
+}
 
 test("closing the panel of a shared link leaves focus on its card", async ({ page }) => {
   await open(page, "/power?office=eci");
