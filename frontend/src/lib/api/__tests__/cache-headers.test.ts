@@ -14,13 +14,13 @@ async function rules(coveragePublic: string): Promise<Rule[]> {
   return (await config.headers!()) as Rule[];
 }
 
-/** The Cache-Control a path gets: Next applies every matching rule in order, so the last match wins. */
-function cacheControl(all: Rule[], path: string): string | undefined {
+/** The Cache-Control (or `header`) a path gets: Next applies every matching rule in order, so the last match wins. */
+function cacheControl(all: Rule[], path: string, header = "cache-control"): string | undefined {
   let value: string | undefined;
   for (const r of all) {
     // path-to-regexp subset used in next.config: "(a|b)" groups and a trailing "/:path*".
     const re = new RegExp(`^${r.source.replace("/:path*", "(/.*)?").replace(/:\w+/g, "[^/]+")}$`);
-    const h = r.headers.find((x) => x.key.toLowerCase() === "cache-control");
+    const h = r.headers.find((x) => x.key.toLowerCase() === header);
     if (h && re.test(path)) value = h.value;
   }
   return value;
@@ -67,5 +67,29 @@ describe("Fact page Cache-Control", () => {
   it("covers every coverage page (COVERAGE_PAGES)", async () => {
     const all = await rules("false");
     for (const page of COVERAGE_PAGES) expect(cacheControl(all, `/${page}/x`), page).toBe("private, no-store");
+  });
+});
+
+// Dynamic pages answer `private, no-store` themselves, which beats the rule above; Vercel reads this header first.
+describe("Vercel-CDN-Cache-Control", () => {
+  const cdn = (all: Rule[], path: string) => cacheControl(all, path, "vercel-cdn-cache-control");
+  const HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/coverage", "/representatives", "/bureaucracy", "/timeline", "/acts", "/learn"];
+
+  it("the public hub pages: the same short cache as the Fact pages", async () => {
+    const all = await rules("false");
+    for (const path of HUBS) {
+      const v = cdn(all, path);
+      expect(v, path).toBe(cacheControl(all, "/elections"));
+      expect(FACT_REVALIDATE + 2 * (seconds(v!, "s-maxage") + seconds(v!, "stale-while-revalidate")), path).toBeLessThanOrEqual(600);
+    }
+  });
+
+  it("nothing personal or private, whatever the flag", async () => {
+    for (const flag of ["true", "false"]) {
+      const all = await rules(flag);
+      for (const path of ["/", "/admin", "/admin/updates", "/auth/signin", "/report/abc", ...COVERAGE_PAGES.flatMap((p) => [`/${p}`, `/${p}/x`])]) {
+        expect(cdn(all, path), `${flag} ${path}`).toBeUndefined();
+      }
+    }
   });
 });
