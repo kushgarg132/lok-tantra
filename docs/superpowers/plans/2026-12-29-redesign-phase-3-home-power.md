@@ -459,13 +459,15 @@ it("home without holders or Article still shows the Ask box and PIN", ...)
 - [x] **Step 2: Unslop audit** of Home and Power. Show the findings, then fix spacing, colour, type, layout and copy in that order.
 - [x] **Step 3: Full checks,** independent suites side by side: backend tests, frontend tests, typecheck, lint, boundaries, build; Playwright on phone and desktop; Lighthouse on all listed pages. Expected: PASS and within limits. Write the sizes into spec section 8.
 - [x] **Step 4: Whole-branch review** against the spec, this plan's Review Focus and the dropped-content table.
-- [ ] **Step 5: Backend first.** Merge and push the commits of Tasks 1 to 3 (nothing visible changes), with `[skip ci]` on HEAD. In `/home/ubuntu/deploys/lok-tantra`: `git pull --ff-only`, then build and start `backend` and `worker` as in `docs/deployment.md`. No migration. Check `/api/views/power` returns 12 offices.
-- [ ] **Step 6: Then the pages.** Merge and push the rest with `[skip ci]` on HEAD; Vercel builds it. Pull and rebuild the backend once more for the Ask link in `routes/ask.ts`.
-- [ ] **Step 7: Live data, after a verified `backup-db.sh pre-power-offices`.** Run the office catalogue seed (upserts), then the two hand-entry imports. Save the current office links of the live graph to a file in `~/backups/loktantra/`, run `fix-office-links.ts` without `--apply`, read the counts, then run it with `--apply`. Do not run `seed-neo4j.ts`. Expected: no `REPORTS_TO` left between institutions except those in the list; `/api/graph/temporal` still answers.
-- [ ] **Step 8: Check live:** the 4.3 journey with a real question and a real PIN, on phone and desktop widths and in both themes; all six old addresses; `/acts` shows the bills; no console errors; CDN HIT on `/` and `/power`.
-- [ ] **Step 9: Tell the owner** what shipped, what was left out for want of a source, and that the five-person test of goal 2 is theirs to arrange. It does not block.
+- [x] **Step 5: Backend first.** Merge and push the commits of Tasks 1 to 3 (nothing visible changes), with `[skip ci]` on HEAD. In `/home/ubuntu/deploys/lok-tantra`: `git pull --ff-only`, then build and start `backend` and `worker` as in `docs/deployment.md`. No migration. Check `/api/views/power` returns 12 offices.
+- [x] **Step 6: Then the pages.** Merge and push the rest with `[skip ci]` on HEAD; Vercel builds it. Pull and rebuild the backend once more for the Ask link in `routes/ask.ts`.
+- [x] **Step 7: Live data, after a verified `backup-db.sh pre-power-offices`.** Run the office catalogue seed (upserts), then the two hand-entry imports. Save the current office links of the live graph to a file in `~/backups/loktantra/`, run `fix-office-links.ts` without `--apply`, read the counts, then run it with `--apply`. Do not run `seed-neo4j.ts`. Expected: no `REPORTS_TO` left between institutions except those in the list; `/api/graph/temporal` still answers.
+- [x] **Step 8: Check live:** the 4.3 journey with a real question and a real PIN, on phone and desktop widths and in both themes; all six old addresses; `/acts` shows the bills; no console errors; CDN HIT on `/` and `/power`.
+- [x] **Step 9: Tell the owner** what shipped, what was left out for want of a source, and that the five-person test of goal 2 is theirs to arrange. It does not block.
 
 ---
+
+**Released 2026-12-29.** The backend and pages went out from one commit (backend first), because `main` had moved. Attorney General and the 37 office links are live. The UPSC Chairman waits in the Review Queue: 26 other people on our record are named Ajay Kumar, and a person must confirm he is a new one.
 
 ## Not in this phase
 
