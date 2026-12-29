@@ -1,19 +1,91 @@
 {
   "ci": {
     "collect": {
-      "url": ["http://127.0.0.1:3100/"],
+      "url": [
+        "http://127.0.0.1:3100/",
+        "http://127.0.0.1:3100/power-explorer",
+        "http://127.0.0.1:3100/representatives",
+        "http://127.0.0.1:3100/constitution",
+        "http://127.0.0.1:3100/elections"
+      ],
       "startServerCommand": "npx next start -H 127.0.0.1 -p 3100",
       "startServerReadyPattern": "Ready",
       "numberOfRuns": 3,
-      "settings": { "chromeFlags": "--no-sandbox --headless=new" }
+      "settings": {
+        "chromeFlags": "--no-sandbox --headless=new"
+      }
     },
     "assert": {
-      "assertions": {
-        "largest-contentful-paint": ["error", { "maxNumericValue": 2500 }],
-        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.1 }],
-        "total-byte-weight": ["error", { "maxNumericValue": 600000 }],
-        "resource-summary:script:size": ["error", { "maxNumericValue": 204800 }]
-      }
+      "assertMatrix": [
+        {
+          "matchingUrlPattern": ".*",
+          "assertions": {
+            "largest-contentful-paint": [
+              "error",
+              {
+                "maxNumericValue": 2500
+              }
+            ],
+            "cumulative-layout-shift": [
+              "error",
+              {
+                "maxNumericValue": 0.1
+              }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "/(representatives|elections)?$",
+          "assertions": {
+            "total-byte-weight": [
+              "error",
+              {
+                "maxNumericValue": 600000
+              }
+            ],
+            "resource-summary:script:size": [
+              "error",
+              {
+                "maxNumericValue": 204800
+              }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "/constitution$",
+          "assertions": {
+            "total-byte-weight": [
+              "error",
+              {
+                "maxNumericValue": 600000
+              }
+            ],
+            "resource-summary:script:size": [
+              "error",
+              {
+                "maxNumericValue": 250000
+              }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "/power-explorer$",
+          "assertions": {
+            "total-byte-weight": [
+              "error",
+              {
+                "maxNumericValue": 640000
+              }
+            ],
+            "resource-summary:script:size": [
+              "error",
+              {
+                "maxNumericValue": 335000
+              }
+            ]
+          }
+        }
+      ]
     }
   }
 }

@@ -198,6 +198,18 @@ No emoji as icons, no tracked capitals, no coloured badge rows above headings, n
 
 After phase 1, on the live site on 2026-12-29 (Pixel 7 size, 4 times CPU slowdown, no network slowdown, 3 loads each, so not the same method as "Now"): Power painted its largest item in 256 to 684 ms and blocked the main thread for 191 to 1,019 ms; Elections 692 to 824 ms and 165 to 217 ms. A tap from one hub to another shows the loading state in under 100 ms. Phase 3 still has to fix the Power blocking.
 
+After phase 2, Lighthouse on a local build with real data on 2026-12-29 (simulated mid-range phone, middle of 3 loads):
+
+| Page | Largest paint | Layout shift | Script | Everything |
+|---|---|---|---|---|
+| Home | 1.07 s | 0.041 | 182 KB | 310 KB |
+| Your area | 1.07 s | 0.001 | 191 KB | 306 KB |
+| Elections | 1.22 s | 0.002 | 194 KB | 306 KB |
+| Constitution | 1.37 s | 0.001 | 241 KB, over the limit, phase 4 | 394 KB |
+| Power | 1.07 s | 0.004 | 322 KB, over the limit, phase 3 | 611 KB, was 898 KB |
+
+Saffron and slate classes on old pages still fall under 4.5:1 in places (white on saffron 2.8:1, small slate text on dark cards 3.3:1), as before phase 2. They go with the pages in phases 3 to 5. axe leaves some of them undecided instead of failing them, so do not trust a clean axe run there.
+
 - Each hub route gets a `loading.tsx`. Pages that answer 404 (`/p`, `/o`, `/place`, `/me`, `/groups`, `/a`, `/report`) do not, because a loading state sends status 200 before the page can say 404. Their links show a pending state instead (phase 4).
 - Public pages without personal data become cacheable at the CDN. Two rules hold: a hidden Fact leaves every cached page within 10 minutes, and `next build` never calls the backend. How to do this on Vercel is tested first in phase 1, because `next.config.mjs` headers were seen not to apply to dynamic pages.
 - The blocked Google Fonts `@import` in `globals.css` is removed.

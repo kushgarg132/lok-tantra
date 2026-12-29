@@ -11,7 +11,7 @@ const chip = `min-h-11 cursor-pointer rounded-chip border border-line bg-surface
 function Frame({ question, title, children }: { question: string; title: string; children: ReactNode }) {
   return (
     <section className="border border-line bg-surface p-4 font-body text-ink">
-      <p className="m-0 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{question}</p>
+      <p className="m-0 text-sm font-semibold text-ink-muted">{question}</p>
       <h2 className="m-0 mt-2 font-display text-2xl leading-tight">{title}</h2>
       {children}
     </section>

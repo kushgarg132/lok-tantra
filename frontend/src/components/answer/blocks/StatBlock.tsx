@@ -7,7 +7,7 @@ export function StatBlock({ block }: { block: Extract<AnswerBlock, { type: "stat
         {block.value}
         <span className="ml-2 text-lg text-ink-muted">{block.unit}</span>
       </p>
-      <p className="m-0 mt-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{block.label}</p>
+      <p className="m-0 mt-2 text-sm font-semibold text-ink-muted">{block.label}</p>
     </div>
   );
 }

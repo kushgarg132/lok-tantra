@@ -126,6 +126,7 @@ export default function SignInForm() {
     gis.renderButton(el, {
       theme: resolvedTheme === "dark" ? "filled_black" : "outline",
       size: "large",
+      shape: "pill",
       text: "continue_with",
       width: Math.min(320, el.clientWidth),
     });

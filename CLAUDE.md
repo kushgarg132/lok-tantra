@@ -7,7 +7,7 @@ LokTantra is an interactive civic intelligence platform for understanding Indian
 - **Workspaces**: npm workspaces `backend/` (Fastify 5 API + worker), `frontend/` (Next.js), `shared/` (types + static content)
 - **Frontend**: Next.js 14 (App Router, TypeScript)
 - **API**: Fastify 5 + `fastify-type-provider-zod` 4 (zod 3), `@fastify/rate-limit` on Redis (`backend/src/app.ts`)
-- **Styling**: Tailwind CSS with custom design system (saffron/navy/chakra theme) + Framer Motion
+- **Styling**: Tailwind CSS on Astryx tokens, one theme file `frontend/theme/loktantra.ts` (Refract light, Dusk dark; `npm run theme:build -w frontend` after an edit). Astryx components load only on use, behind `dynamic()` (`astryx-lazy.test.ts`). `saffron`/`navy`/`chakra`/`slate` classes are old pages waiting for redesign phases 3 to 5: do not use them in new code
 - **State**: Zustand
 - **Visualization**: D3.js, Cytoscape.js, Recharts (planned); no geographic maps (Story 13.8, D32: no official outline in the repo; `maplibre-gl` and `react-map-gl` removed)
 - **Database**: PostgreSQL + Prisma ORM (schema in `backend/prisma/schema.prisma`)
@@ -90,7 +90,7 @@ infra/              # LEGACY (not used by the VM deploy), as is the root Dockerf
 - **Politically neutral** — no party advocacy, constitutional grounding only
 - **Source-verifiable** — every fact cites a constitutional article or official source
 - **Mobile-first** — responsive design, works on all devices
-- **Dark mode** — full dark mode support via `class` strategy
+- **Dark mode** — `data-theme` on `<html>`, follows the device until the visitor picks (`lt-theme`); the `dark` class is still set for old pages
 - **Beginner-friendly** — reduce jargon, explain visually first
 
 ## API Route Requirements (mandatory after audit 2026-06-05)

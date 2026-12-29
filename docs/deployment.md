@@ -154,6 +154,19 @@ The `imports` volume (`/data/imports`, `IMPORT_DIR`) is shared by `backend` and 
 
 Run `migrate deploy` and `up -d` back to back: between them the old backend runs against the new schema. The migration is a separate step, not part of the container start, so a failed migration never leaves a half-started backend. Check the state any time with `... run --rm --no-deps backend npx prisma migrate status`.
 
+### Colours, fonts and corners (the theme)
+
+`frontend/theme/loktantra.ts` is the one place for them: Refract (light) and Dusk (dark), on Astryx. To change a colour, edit that file, not the pages, then:
+
+```bash
+npm run theme:build -w frontend   # writes theme/loktantra.css and .js; commit them with the .ts
+npm test -w frontend              # fails if the files are out of step or text drops under 4.5:1 on glass
+```
+
+Glass, scene and per-theme font values that the theme file cannot hold are the `--glass`, `--clear`, `--scene-veil` and `--lt-*` lines in `src/app/globals.css`.
+
+`npm run lhci -w frontend` checks five pages. Build with `API_BASE_URL` and `BACKEND_URL` on a backend that has real data first: with an empty database the Power graph fails to load, its script is never fetched, and the check passes without testing anything.
+
 ### Off-VM backup and restore drill (Story 13.9, D38)
 
 `backend/scripts/backup-offsite.sh` runs nightly from the deploy clone. It takes the `backup-db.sh` pg_dump of `loktantra` and a Neo4j `neo4j-admin database dump`. For the Neo4j dump it stops the `neo4j` service only (about a minute; graph calls fail, everything else serves) and starts it again, also on failure. It encrypts both files with `gpg --symmetric --cipher-algo AES256` and deletes the plaintext. Then it uploads them to OCI Object Storage at `<remote>:<bucket>/loktantra/<UTC stamp>/` with `rclone` and deletes remote files older than 14 days (only after that night's upload succeeded). It never runs `docker compose up`.

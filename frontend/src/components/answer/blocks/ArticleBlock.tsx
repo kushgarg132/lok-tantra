@@ -9,7 +9,7 @@ export function ArticleBlock({ block }: { block: Extract<AnswerBlock, { type: "a
           p.marked ? <mark key={i} className="bg-chip px-0.5 text-ink underline decoration-accent decoration-2 underline-offset-2">{p.text}</mark> : <span key={i}>{p.text}</span>,
         )}
       </blockquote>
-      <figcaption className="mt-2 font-body text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{block.ref}</figcaption>
+      <figcaption className="mt-2 font-body text-sm font-semibold text-ink-muted">{block.ref}</figcaption>
     </figure>
   );
 }
