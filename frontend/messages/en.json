@@ -71,6 +71,8 @@
   "error.generic": "Something went wrong.",
   "error.timeout": "This is taking too long.",
   "error.rateLimited": "Too many questions right now. Wait a minute and try again.",
+  "error.noPage": "There is no page at this address",
+  "error.noPageHelp": "The address may have a typing mistake, or the page may have moved. The menu leads to every part of the site.",
   "error.retry": "Retry",
   "error.notFound": "We could not find that page.",
   "ui.close": "Close",

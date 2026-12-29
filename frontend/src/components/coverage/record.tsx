@@ -7,8 +7,6 @@ import { ReportError } from "./ReportError";
 import type { ReportField } from "./report-model";
 
 // The look of a record page (person, Office, place, group): one layout for every person, party and State (CV-NFR-1).
-export const page = "mx-auto max-w-[1200px] px-4 py-8 font-body text-ink md:py-12";
-export const title = "m-0 text-balance font-display text-[34px] font-medium leading-[1.1] tracking-[-0.02em] md:text-5xl";
 export const link = `text-accent underline underline-offset-4 ${focusRing}`;
 export const muted = "m-0 text-ink-muted";
 export const list = "m-0 list-none p-0";

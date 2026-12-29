@@ -3,6 +3,7 @@ import { copy } from "@shared/copy";
 import type { JurisdictionView, PlaceOffice, Seat } from "@/types/views/jurisdiction";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { page, title } from "@/components/ui/page";
 import { t, type MessageKey } from "@/lib/i18n";
 import { todayInIndia } from "@shared/dates";
 import { BetaBadge, StaleFlag } from "./badges";
@@ -10,7 +11,7 @@ import { CandidateTable } from "./elections";
 import { formatDate } from "./format";
 import { OfficeHolders } from "./OfficeTemplate";
 import { ProvenanceLine } from "./ProvenanceLine";
-import { card, cards, FactFoot, link, linkGrid, page, RecordSection, title } from "./record";
+import { card, cards, FactFoot, link, linkGrid, RecordSection } from "./record";
 import { factRef } from "./report-model";
 
 /** A place link keeps the date being looked at (D30). */

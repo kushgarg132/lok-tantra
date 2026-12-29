@@ -2,10 +2,10 @@ import Link from "next/link";
 import type { GroupSort, GroupSortKey, GroupView } from "@/types/views/group";
 import { Button } from "@/components/ui/Button";
 import { focusRing, labelCaps } from "@/components/ui/focus";
+import { page, title } from "@/components/ui/page";
 import { t, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { GroupTable } from "./GroupTable";
-import { page, title } from "./record";
 
 /** Longest time in office, highest figure first; names from A. A second press turns it round. */
 const FIRST: Record<GroupSortKey, GroupSort> = { name: "name", party: "party", constituency: "constituency", tenure: "-tenure", assets: "-assets", attendance: "-attendance" };

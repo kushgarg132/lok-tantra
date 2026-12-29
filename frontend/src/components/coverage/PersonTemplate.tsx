@@ -4,13 +4,14 @@ import { copy } from "@shared/copy";
 import type { PositionLayer } from "@/types/provenance";
 import type { PersonTenure, PersonView } from "@/types/views/person";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
+import { page, title } from "@/components/ui/page";
 import { t, type MessageKey } from "@/lib/i18n";
 import { AffidavitCases } from "./AffidavitCases";
 import { BetaBadge, StaleFlag } from "./badges";
 import { candidateFields, electionName, FIGURES } from "./elections";
 import { formatDate, formatRupees, ordinal, safeHref } from "./format";
 import { ProvenanceLine } from "./ProvenanceLine";
-import { FactFoot, item, link, list, page, RecordSection, title } from "./record";
+import { FactFoot, item, link, list, RecordSection } from "./record";
 import { ReportError } from "./ReportError";
 import { factRef, type ReportField } from "./report-model";
 

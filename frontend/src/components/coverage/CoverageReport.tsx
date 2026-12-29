@@ -1,8 +1,9 @@
 import type { PositionLayer, PositionTier } from "@/types/provenance";
 import type { AccuracyResult, CoverageFigures, CoverageView } from "@/types/views/coverage";
-import { labelCaps } from "@/components/ui/focus";
+import { page, title } from "@/components/ui/page";
 import { t, type MessageKey } from "@/lib/i18n";
 import { formatDate } from "./format";
+import { card, cards, RecordSection } from "./record";
 
 // Story 13.1 (CV-FR-17, UX-DR33): every Layer and Tier gets the same card, whether it has Offices or not, so District
 // and Tier B are as visible as Parliament. Local Body is always "not covered" until Epic 11 adds its feeds.
@@ -16,11 +17,11 @@ const TIME = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", 
 export const share = (c: number | null) => (c === null ? "–" : `${Math.floor(c * 1000) / 10}%`);
 
 function Figures({ f, layer, oldest }: { f?: CoverageFigures; layer: PositionLayer; oldest?: string | null }) {
-  if (layer === "LOCAL_BODY") return <><p className="m-0 font-display text-2xl font-semibold">{t("coverage.notCovered")}</p><p className="m-0 text-sm text-ink-muted">{t("coverage.localBody")}</p></>;
-  if (!f || !f.positions) return <p className="m-0 font-display text-2xl font-semibold">{t("coverage.none")}</p>;
+  if (layer === "LOCAL_BODY") return <><p className="m-0 text-lg text-ink-muted">{t("coverage.notCovered")}</p><p className="m-0 text-sm text-ink-muted">{t("coverage.localBody")}</p></>;
+  if (!f || !f.positions) return <p className="m-0 text-lg text-ink-muted">{t("coverage.none")}</p>;
   return (
     <>
-      <p className="m-0 font-display text-2xl font-semibold">{share(f.coverage)}</p>
+      <p className="m-0 font-display text-3xl font-medium tracking-[-0.02em] tabular-nums">{share(f.coverage)}</p>
       <p className="m-0 text-sm">{t("coverage.ratio", { covered: f.covered, total: f.positions - f.vacant })}{f.vacant ? ` · ${t("coverage.vacant", { n: f.vacant })}` : ""}</p>
       {oldest && <p className="m-0 text-sm text-ink-muted">{t("coverage.oldest", { date: formatDate(oldest) })}</p>}
     </>
@@ -32,10 +33,10 @@ const MONTH = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric",
 /** Accuracy audit of one Layer (Story 13.2). No completed month: says so, with no figure. */
 function Accuracy({ a, layer }: { a?: AccuracyResult; layer: PositionLayer }) {
   if (layer === "LOCAL_BODY" && !a) return <Figures layer={layer} />;
-  if (!a) return <p className="m-0 font-display text-2xl font-semibold">{t("coverage.accuracyNone")}</p>;
+  if (!a) return <p className="m-0 text-lg text-ink-muted">{t("coverage.accuracyNone")}</p>;
   return (
     <>
-      <p className="m-0 font-display text-2xl font-semibold">{a.interval ? share(a.correct / a.checked) : t("coverage.accuracyAllUnverified")}</p>
+      <p className="m-0 font-display text-3xl font-medium tracking-[-0.02em] tabular-nums">{a.interval ? share(a.correct / a.checked) : t("coverage.accuracyAllUnverified")}</p>
       {a.interval && (
         <>
           {/* Rounded outward: the interval is never shown narrower than it is. */}
@@ -52,35 +53,26 @@ function Accuracy({ a, layer }: { a?: AccuracyResult; layer: PositionLayer }) {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <li className="rounded-lg border border-line p-4">
-      <h3 className={`m-0 mb-2 text-ink-muted ${labelCaps}`}>{title}</h3>
+    <li className={card}>
+      <h3 className="m-0 mb-2 text-base font-semibold">{title}</h3>
       {children}
     </li>
   );
 }
 
-function Section({ id, heading, children }: { id: string; heading: MessageKey; children: React.ReactNode }) {
-  return (
-    <section aria-labelledby={`coverage-${id}`} className="mt-8 border-t border-line pt-3">
-      <h2 id={`coverage-${id}`} className={`m-0 mb-3 text-ink-muted ${labelCaps}`}>{t(heading)}</h2>
-      {children}
-    </section>
-  );
-}
-
-const grid = "m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3";
+const Section = ({ id, heading, children }: { id: string; heading: MessageKey; children: React.ReactNode }) => <RecordSection id={`coverage-${id}`} heading={t(heading)} wide>{children}</RecordSection>;
 
 export function CoverageReport({ view: v }: { view: CoverageView }) {
   const cell = "border-t border-line-soft px-2 py-2 text-left align-top";
   return (
-    <article className="mx-auto max-w-5xl px-4 py-8 font-body text-ink md:py-12">
-      <h1 className="m-0 font-display text-3xl font-semibold md:text-4xl">{t("coverage.title")}</h1>
-      <p className="m-0 mt-2 max-w-3xl">{t("coverage.lead")}</p>
+    <article className={page}>
+      <h1 className={title}>{t("coverage.title")}</h1>
+      <p className="m-0 mt-4 max-w-[68ch] text-lg">{t("coverage.lead")}</p>
       <p className="m-0 mt-2 text-sm text-ink-muted">
         {v.generatedAt ? t("coverage.updated", { time: TIME.format(new Date(v.generatedAt)) }) : t("coverage.pending")}
       </p>
       <Section id="layers" heading="coverage.layers">
-        <ul className={grid}>
+        <ul className={cards}>
           {LAYERS.map((l) => {
             const f = v.layers.find((x) => x.layer === l);
             return <Card key={l} title={layerName(l)}><Figures f={f} layer={l} oldest={f?.oldestLastChecked} /></Card>;
@@ -88,7 +80,7 @@ export function CoverageReport({ view: v }: { view: CoverageView }) {
         </ul>
       </Section>
       <Section id="tiers" heading="coverage.tiers">
-        <ul className={grid}>
+        <ul className={cards}>
           {LAYERS.flatMap((l) => TIERS.map((tier) => (
             <Card key={`${l}-${tier}`} title={`${layerName(l)} · ${t("coverage.tier", { tier })}`}>
               <Figures f={v.tiers.find((x) => x.layer === l && x.tier === tier)} layer={l} />
@@ -97,8 +89,8 @@ export function CoverageReport({ view: v }: { view: CoverageView }) {
         </ul>
       </Section>
       <Section id="accuracy" heading="coverage.accuracy">
-        <p className="m-0 mb-3 max-w-3xl text-sm">{t("coverage.accuracyLead")}</p>
-        <ul className={grid}>
+        <p className="m-0 mb-4 max-w-[68ch]">{t("coverage.accuracyLead")}</p>
+        <ul className={cards}>
           {/* `?? []`: a response cached or sent by a backend from before Story 13.2 has no `accuracy`. */}
           {LAYERS.map((l) => <Card key={l} title={layerName(l)}><Accuracy a={(v.accuracy ?? []).find((x) => x.layer === l)} layer={l} /></Card>)}
         </ul>
@@ -109,7 +101,7 @@ export function CoverageReport({ view: v }: { view: CoverageView }) {
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr>
-                  {(["coverage.colPlace", "coverage.colLevel", "coverage.colCovered", "coverage.colShare"] as const).map((k) => <th key={k} scope="col" className={`${cell} border-t-0 ${labelCaps} text-ink-muted`}>{t(k)}</th>)}
+                  {(["coverage.colPlace", "coverage.colLevel", "coverage.colCovered", "coverage.colShare"] as const).map((k) => <th key={k} scope="col" className={`${cell} border-t-0 text-ink-muted`}>{t(k)}</th>)}
                 </tr>
               </thead>
               <tbody>

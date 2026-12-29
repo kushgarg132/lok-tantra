@@ -3,11 +3,12 @@ import { copy } from "@shared/copy";
 import type { OfficeHolder, OfficeView } from "@/types/views/office";
 import { Chip } from "@/components/ui/Chip";
 import { focusRing } from "@/components/ui/focus";
+import { page, title } from "@/components/ui/page";
 import { t, type MessageKey } from "@/lib/i18n";
 import { BetaBadge, StaleFlag } from "./badges";
 import { basisLabel, formatDate } from "./format";
 import { ProvenanceLine } from "./ProvenanceLine";
-import { item, link, list, muted, page, RecordSection, title } from "./record";
+import { item, link, list, muted, RecordSection } from "./record";
 
 const period = (h: OfficeHolder) =>
   `${formatDate(h.startDate)}${h.startDateApproximate ? ` (${copy.approximate})` : ""} – ${h.endDate ? formatDate(h.endDate) : t("person.present")}`;

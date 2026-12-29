@@ -146,8 +146,8 @@
 
 **Files:** Modify `frontend/src/components/coverage/CoverageReport.tsx`, `components/legal/*`, `app/a/[slug]/page.tsx`, `app/report/[token]/page.tsx`, `app/photo-credits/page.tsx`, `app/error.tsx`, `components/moderation/FlagContent.tsx`
 
-- [ ] **Step 1:** Run the picture, axe, overflow and tap-size check on each. List every fault in the ledger.
-- [ ] **Step 2:** For each fault a failing test where one is possible, then the fix. `FlagContent` moves to the new tokens. Commit.
+- [x] **Step 1:** Run the picture, axe, overflow and tap-size check on each. List every fault in the ledger.
+- [x] **Step 2:** For each fault a failing test where one is possible, then the fix. `FlagContent` moves to the new tokens. Commit.
 
 ### Task 8: Admin
 
