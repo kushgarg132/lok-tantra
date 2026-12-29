@@ -71,9 +71,6 @@ const INDIA_STATES = [
   "Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal",
 ];
 
-// Simulate which states ratify — based on whether they are BJP-ruled
-const BJP_RULED_STATES = ["Uttar Pradesh","Madhya Pradesh","Rajasthan","Gujarat","Maharashtra","Assam","Goa","Himachal Pradesh","Uttarakhand","Arunachal Pradesh","Tripura","Manipur","Nagaland","Meghalaya","Sikkim"];
-
 // ─── Stage steps ──────────────────────────────────────────────────────────────
 
 const STAGE_INFO: Record<AmendStage, { title: string; icon: string; article: string; description: string }> = {
@@ -118,7 +115,7 @@ const STAGES_ORDER: AmendStage[] = ["ls-vote", "rs-vote", "state-ratification", 
 
 export function ConstitutionalAmendmentSim() {
   const [state, setState] = useState<AmendState | null>(null);
-  const [selectedStates, setSelectedStates] = useState<Set<string>>(new Set(BJP_RULED_STATES));
+  const [selectedStates, setSelectedStates] = useState<Set<string>>(new Set());
   const [showAllStates, setShowAllStates] = useState(false);
   const [basicStructureDefence, setBasicStructureDefence] = useState<string | null>(null);
 
@@ -201,7 +198,7 @@ export function ConstitutionalAmendmentSim() {
 
   function reset() {
     setState(null);
-    setSelectedStates(new Set(BJP_RULED_STATES));
+    setSelectedStates(new Set());
     setBasicStructureDefence(null);
   }
 
@@ -342,7 +339,7 @@ export function ConstitutionalAmendmentSim() {
             <div className="text-xs font-semibold text-slate-500 uppercase mb-3">Lok Sabha Composition</div>
             <div className="space-y-3 text-sm">
               <div className="flex justify-between"><span className="text-slate-600 dark:text-slate-400">Total seats</span><strong>{scenario.totalLS}</strong></div>
-              <div className="flex justify-between"><span className="text-slate-600 dark:text-slate-400">Government coalition</span><strong className="text-emerald-600">{scenario.govSeatsLS}</strong></div>
+              <div className="flex justify-between"><span className="text-slate-600 dark:text-slate-400">Votes for the amendment (made up)</span><strong className="text-emerald-600">{scenario.govSeatsLS}</strong></div>
               <div className="flex justify-between"><span className="text-slate-600 dark:text-slate-400">Opposition</span><strong className="text-red-500">{scenario.totalLS - scenario.govSeatsLS}</strong></div>
               <div className="border-t border-slate-200 dark:border-slate-700 pt-3">
                 <div className="text-xs text-slate-500 mb-2">Special majority threshold (2/3 of present + absolute majority):</div>
@@ -385,7 +382,7 @@ export function ConstitutionalAmendmentSim() {
           <div className="card p-4">
             <div className="text-xs font-semibold text-slate-500 uppercase mb-2">State Legislature Votes</div>
             <p className="text-xs text-slate-500 mb-3">
-              {statesRequired} of {INDIA_STATES.length} state legislatures must pass a resolution ratifying the amendment. States shown in <strong>green</strong> have ruling party governments.
+              {statesRequired} of {INDIA_STATES.length} state legislatures must pass a resolution ratifying the amendment. Pick the States that ratify.
             </p>
             <div className="flex justify-between text-xs mb-3">
               <span>Ratified: <strong className={selectedStates.size >= statesRequired ? "text-emerald-600" : "text-amber-500"}>{selectedStates.size}</strong>/{INDIA_STATES.length}</span>
@@ -393,7 +390,6 @@ export function ConstitutionalAmendmentSim() {
             </div>
             <div className="grid grid-cols-2 gap-1.5 max-h-64 overflow-y-auto">
               {(showAllStates ? INDIA_STATES : INDIA_STATES).map((st) => {
-                const bjpRuled = BJP_RULED_STATES.includes(st);
                 const checked = selectedStates.has(st);
                 return (
                   <label key={st} className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer text-xs transition-colors ${checked ? "bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800" : "bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700"}`}>
@@ -407,7 +403,6 @@ export function ConstitutionalAmendmentSim() {
                       }}
                       className="rounded-sm" />
                     <span className={checked ? "text-emerald-700 dark:text-emerald-300" : "text-slate-600 dark:text-slate-400"}>{st}</span>
-                    {bjpRuled && <span className="ml-auto text-[9px] text-orange-500 font-bold shrink-0">NDA</span>}
                   </label>
                 );
               })}

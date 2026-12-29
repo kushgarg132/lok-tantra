@@ -157,19 +157,6 @@ const STAGE_QUESTIONS: Record<Stage, StageQuestion[]> = {
         { id: "voice",    label: "Voice vote — quick, aye/no chorus",                consequence: "Opposition demands division. Speaker must allow. Minor procedural delay and optics issue.", ideal: false, scoreDeltas: { constitutional: -3, public: -3 } },
       ],
     },
-    {
-      id: "coalition",
-      question: "Three coalition partners (18 seats total) are wavering. What do you do?",
-      context:
-        "Anti-Defection Law (10th Schedule) means MPs voting against party whip risk disqualification. But coalition partners can be managed through persuasion and assurances.",
-      article: "10th Schedule — Anti-Defection Law (added by 52nd Amendment, 1985); Art. 102 — Disqualification",
-      choices: [
-        { id: "assurance", label: "Personal assurance from the PM — address their specific bill concerns",  consequence: "Partners satisfied. They vote with the government. All 18 seats secured. Goodwill built.", ideal: true,  scoreDeltas: { political: 10, public: 5 }, govVotesDelta: 18 },
-        { id: "whip-3",    label: "Issue three-line whip — invoke Anti-Defection Law as warning",           consequence: "Partners comply but resentfully. 12 seats secured. Trust damaged. Coalition tensions rise.", ideal: false, scoreDeltas: { political: -3 }, govVotesDelta: 12 },
-        { id: "abstain",   label: "Allow partners to abstain (neither support nor oppose)",                  consequence: "12 seats absent from division. Government's effective majority increases slightly (opposing side not boosted) but total supportive votes reduced.", ideal: false, scoreDeltas: { political: -5, public: 3 }, govVotesDelta: 0 },
-        { id: "negotiate", label: "Offer policy concession — amend a specific clause partners object to",   consequence: "Partners fully committed. 18 seats secured. Bill slightly modified but improved constitutionally.", ideal: false, scoreDeltas: { political: 8, constitutional: 3 }, govVotesDelta: 18 },
-      ],
-    },
   ],
   president: [
     {

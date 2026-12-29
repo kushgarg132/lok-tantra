@@ -2,30 +2,19 @@
 
 import { useState } from "react";
 import { BillPipelineSim } from "./BillPipelineSim";
-import { CoalitionNegotiationSim } from "./CoalitionNegotiationSim";
 import { ConstitutionalAmendmentSim } from "./ConstitutionalAmendmentSim";
-import { ConfidenceMotionSim } from "./ConfidenceMotionSim";
 
-type Tab = "pipeline" | "coalition" | "amendment" | "confidence";
+type Tab = "pipeline" | "amendment";
 
 const TABS: { id: Tab; label: string; icon: string; description: string; difficulty: string; time: string; diffColor: string }[] = [
   {
     id: "pipeline",
     label: "Bill Pipeline",
     icon: "📋",
-    description: "Guide a real bill through all 6 stages — introduction, committee, debate, voting, presidential assent, and judicial review. Every choice affects the outcome.",
+    description: "Guide a bill through all 6 stages — introduction, committee, debate, voting, presidential assent, and judicial review. Every choice affects the outcome.",
     difficulty: "Beginner",
     time: "10 min",
     diffColor: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
-  },
-  {
-    id: "coalition",
-    label: "Coalition Negotiation",
-    icon: "🤝",
-    description: "Your party won 240 seats — 32 short of majority. Negotiate with 6 regional partners. Allocate cabinet berths, accept demands, build a coalition government.",
-    difficulty: "Intermediate",
-    time: "8 min",
-    diffColor: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
   },
   {
     id: "amendment",
@@ -36,15 +25,6 @@ const TABS: { id: Tab; label: string; icon: string; description: string; difficu
     time: "12 min",
     diffColor: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300",
   },
-  {
-    id: "confidence",
-    label: "Confidence Motion",
-    icon: "🚨",
-    description: "The opposition has tabled a no-confidence motion. Your minority government needs 14 more votes in 10 days. Manage floor partners before the Speaker calls the vote.",
-    difficulty: "Advanced",
-    time: "10 min",
-    diffColor: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
-  },
 ];
 
 const LEARNING_CONTEXT: Record<Tab, { articles: string[]; keyPrinciples: string[] }> = {
@@ -52,17 +32,9 @@ const LEARNING_CONTEXT: Record<Tab, { articles: string[]; keyPrinciples: string[
     articles: ["Art. 107 — Stages of Bills", "Art. 108 — Joint Sitting", "Art. 110 — Money Bills", "Art. 111 — Presidential Assent", "10th Schedule — Anti-Defection"],
     keyPrinciples: ["Government bills vs Private Member Bills", "Committee scrutiny strengthens legitimacy", "Special majority not needed for ordinary bills", "President can return bill once (not Money Bills)", "SC can strike down law under Art. 13"],
   },
-  coalition: {
-    articles: ["Art. 75 — PM appointed by President", "Art. 74 — Cabinet advice binding", "Art. 93 — Speaker election", "10th Schedule — Anti-Defection Law"],
-    keyPrinciples: ["PM must command Lok Sabha majority", "Coalition government: Common Minimum Programme", "Anti-defection applies to coalition MPs too", "President invites largest party/coalition first", "Floor test settles disputes about majority"],
-  },
   amendment: {
     articles: ["Art. 368 — Power to amend", "Art. 13 — Laws void if inconsistent with rights", "Art. 143 — SC advisory jurisdiction"],
     keyPrinciples: ["Special majority = 2/3 present & voting + 50%+ total", "No joint sitting for constitutional amendments", "14 states must ratify federal amendments", "President cannot withhold assent to amendments", "Basic structure cannot be amended (Kesavananda 1973)"],
-  },
-  confidence: {
-    articles: ["Art. 75(3) — Collective responsibility", "Art. 85 — Dissolution of Lok Sabha", "Rule 198 — No-confidence motion", "10th Schedule — Anti-Defection"],
-    keyPrinciples: ["Motion admitted if 50+ MPs support", "Speaker fixes date within 10 days", "Government must resign if motion passes", "President can dissolve house or invite opposition", "Abstentions lower effective majority threshold"],
   },
 };
 
@@ -75,7 +47,7 @@ export function LawmakingSimulator() {
   return (
     <div className="space-y-6">
       {/* Simulator selector */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid sm:grid-cols-2 gap-3">
         {TABS.map((tab) => (
           <button
             key={tab.id}
@@ -133,9 +105,7 @@ export function LawmakingSimulator() {
       {/* Active simulator */}
       <div>
         {activeTab === "pipeline" && <BillPipelineSim />}
-        {activeTab === "coalition" && <CoalitionNegotiationSim />}
         {activeTab === "amendment" && <ConstitutionalAmendmentSim />}
-        {activeTab === "confidence" && <ConfidenceMotionSim />}
       </div>
     </div>
   );
