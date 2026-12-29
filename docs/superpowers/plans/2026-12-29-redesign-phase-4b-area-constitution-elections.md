@@ -16,7 +16,7 @@
 
 | Page | Problem |
 |---|---|
-| Funding, "MP Affidavits" | 15 entries that belong to no real person ("MP, Western UP (BJP)", assets 612 crore, criminal cases). The page calls them "composite/illustrative" in 10-pixel text and names ADR as the source |
+| Funding, "MP Affidavits" | 15 entries that belong to no real person ("MP, Western UP (BJP)", assets 612 crore). Removed from the live site on 2026-12-29, with the influence map and the constituency table. The page calls them "composite/illustrative" in 10-pixel text and names ADR as the source |
 | Funding, "Influence Map" | Lines from parties to policies ("Awarded contracts", "Clearances") without a source |
 | Elections, "Constituencies" | Typed by hand, with errors. It says Nikhil Kumaraswamy won Mandya; the Election Commission's report says H. D. Kumaraswamy, 851,881 votes. Votes for Azamgarh and Indore are wrong too |
 | Elections, "Rajya Sabha" | Typed by hand; it says 88 BJP members, our own member record has 117 |
