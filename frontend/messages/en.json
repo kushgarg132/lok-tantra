@@ -31,6 +31,7 @@
   "card.explore": "Explore this",
   "card.provenance": "LokTantra · as of {date} · Sources: {sources} · Neutrality checked",
   "shell.search": "Search",
+  "shell.loading": "Loading page",
   "shell.themeDark": "Dark",
   "shell.themeLight": "Light",
   "account.signIn": "Sign in",
