@@ -19,7 +19,7 @@ What the scan on 2026-12-29 found:
 | Looks half-finished | Only the shell and Ask use the December tokens; 110 components still use the older slate, saffron or glass classes |
 | Pages cannot be found | About a dozen routes are not in the main navigation |
 | No sign-in on phones | `TopNav` is `hidden md:block` and is the only place `UserMenu` is shown |
-| GPS search cannot work | `middleware.ts` sends `Permissions-Policy: geolocation=()` |
+| GPS search cannot work | `middleware.ts` sends `Permissions-Policy: geolocation=()`, and there is no constituency boundary data to look a point up in |
 | Seat totals disagree | `/elections` adds up `PartyElectionResult` (548 seats) with alliance lists typed into `ParliamentSeats.tsx`; `/graph` shows 543 from other numbers |
 | Power graph is confusing | See section 5 |
 
@@ -132,7 +132,7 @@ What the scan on 2026-12-29 found:
 ## 6. Other places
 
 - **Home:** the Ask box, two suggested questions, "Who represents you" (PIN code), "In office today" (three holders, always the same three offices), one Article picked by date from a fixed list. No news and no trending list.
-- **Your area:** PIN code, State or name leads to your MP, MLA, Chief Minister and Governor as four equal cards. MPs already work for the public by State and PIN. MLAs and place pages stay behind `COVERAGE_PUBLIC`; until it is on, those cards say "Not published yet" and link to the coverage page. The current-location option is repaired by allowing `geolocation=(self)`.
+- **Your area:** PIN code, State or name leads to your MP, MLA, Chief Minister and Governor as four equal cards. MPs already work for the public by State and PIN. MLAs and place pages stay behind `COVERAGE_PUBLIC`; until it is on, those cards say "Not published yet" and link to the coverage page. The current-location option is removed; PIN code covers it.
 - **Constitution:** a reader first (Parts on the left, text in the middle, linked cases and amendments on the right; one column on a phone), with Preamble, Rights, Amendments, Cases and Doctrines as filters rather than nine tabs.
 - **Elections:** opens on the latest Lok Sabha result, then history, States and funding. One dataset feeds every seat figure, and a test fails if a House total is not its real strength. (Cause of the 548: `seed.ts` adds a separate "Left" row for 2014, 2019 and 2024 without taking those seats out of "Others". Phase 1 corrects it.) The three sets of alliance totals now on the site disagree: 293/234/16 on `/graph`, 298/232/13 in the State table, 268/192/88 on the hemicycle. Alliance totals are shown only where the data has a dated source.
 - **Party colour:** parties appear as text plus the neutral violet dots already defined. The orange and blue fills go.
@@ -205,7 +205,7 @@ No emoji as icons, no tracked capitals, no coloured badge rows above headings, n
 
 Each phase ships on its own, with its own plan.
 
-1. **Repairs on today's app:** account button on phones, `loading.tsx`, caching, GPS header, seat totals, font import.
+1. **Repairs on today's app:** account button on phones, `loading.tsx`, caching, removal of the dead GPS search, seat totals, font import.
 2. **Foundation:** tokens, both scenes, fonts, theme switch, components, new navigation and sign-in page.
 3. **Home and Power:** including the checked links file and the Neo4j correction.
 4. **Your area, Constitution, Elections.**

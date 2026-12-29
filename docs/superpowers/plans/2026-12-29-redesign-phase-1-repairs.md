@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make today's app usable before the redesign: sign-in on phones, instant feedback on taps, cached pages, working location search and correct seat totals.
+**Goal:** Make today's app usable before the redesign: sign-in on phones, instant feedback on taps, cached pages, no dead buttons and correct seat totals.
 
 **Architecture:** Small fixes in the current frontend and seeds, using the current look. No Astryx yet: it arrives in phase 2, and these fixes survive it.
 
@@ -26,7 +26,7 @@
 2. A signed-in admin who opened a deep admin link: they return to that link, not to `/admin` (Task 1).
 3. `/p/unknown` still answers status 404 after loading states are added (Task 2).
 4. A coverage page seen by an admin is never stored by the CDN (Task 3).
-5. A person refuses location access: a message on the page, and the search button works again (Task 4).
+5. The seat correction is run twice, or on a database already corrected: nothing changes (Task 5).
 
 ---
 
@@ -106,21 +106,20 @@ Background: these pages are dynamic, so Next answers `private, no-store` and tha
 - [ ] **Step 6: Check failure behaviour** if the header is kept: when the backend is down, a page renders its empty state, and the CDN may keep it for up to 2 minutes. Write that limit in `docs/deployment.md`.
 - [ ] **Step 7: Commit** `perf(cache): CDN keeps public hub pages for up to two minutes [skip ci]`
 
-### Task 4: Location search and the dead font request
+### Task 4: Take away location search and the dead font request
+
+The "By Current Location (GPS)" button can never work: the browser is blocked by our own `geolocation=()` header, and the live endpoint answers an empty list for a point in Jaipur because there is no constituency boundary data (maps are out of scope, decision D32). PIN code search covers the need.
 
 **Files:**
-- Modify: `frontend/src/middleware.ts`, `frontend/src/components/representatives/RepresentativeDiscovery.tsx`, `frontend/src/app/globals.css`, `frontend/messages/en.json`
-- Test: `frontend/src/__tests__/middleware.test.ts`, `frontend/e2e/location.spec.ts`
+- Modify: `frontend/src/components/representatives/RepresentativeDiscovery.tsx`, `frontend/src/app/representatives/page.tsx` (its intro mentions GPS and local councillors), `frontend/src/app/globals.css`
+- Test: `frontend/src/components/representatives/__tests__/representative-discovery.test.tsx`
 
-- [ ] **Step 1: Write the failing test:** the middleware's answer for `/representatives` has `Permissions-Policy: camera=(), microphone=(), geolocation=(self)`.
-- [ ] **Step 2: Run** `npm test -w frontend -- middleware`. Expected: FAIL, `geolocation=()`.
-- [ ] **Step 3: Change the header,** and run again. Expected: PASS.
-- [ ] **Step 4: Replace `alert(...)`** with a `role="alert"` paragraph, `t("reps.locationDenied")` = "Location is off or not allowed. Search by PIN code or State instead." A failed fetch inside the location callback also ends the loading state.
-- [ ] **Step 5: Write `e2e/location.spec.ts`:** permission granted at 26.91, 75.79 with the discover call stubbed to one MP shows that MP; permission refused shows the message and an enabled Search button.
-- [ ] **Step 6: Try the real endpoint** `GET /api/representatives/discover?lat=26.91&lng=75.79`. If it cannot resolve a point to a constituency, remove the "By Current Location (GPS)" option and `location.spec.ts` in this task instead of shipping a button that finds nothing, and keep the header closed.
-- [ ] **Step 7: Delete the `@import url('https://fonts.googleapis.com/...')`** at the top of `globals.css`. The security policy already blocks it, so nothing changes on screen.
-- [ ] **Step 8: Run** `npm test -w frontend && npm run e2e -w frontend -- location`. Expected: PASS.
-- [ ] **Step 9: Commit** `fix(representatives): location search works or is not offered; drop the blocked font import [skip ci]`
+- [ ] **Step 1: Write the failing test:** the rendered component contains "By PIN Code", "By Constituency" and "By State", and does not contain "GPS".
+- [ ] **Step 2: Run** `npm test -w frontend -- representative-discovery`. Expected: FAIL, "GPS" found.
+- [ ] **Step 3: Remove the `gps` search mode** and its geolocation code. The page intro becomes "Find your Member of Parliament by PIN code, constituency or State." The `Permissions-Policy` header and the backend route stay as they are.
+- [ ] **Step 4: Run** the test. Expected: PASS.
+- [ ] **Step 5: Delete the `@import url('https://fonts.googleapis.com/...')`** at the top of `globals.css`. The security policy already blocks it, so nothing changes on screen.
+- [ ] **Step 6: Commit** `fix(representatives): remove location search that could not work; drop the blocked font import [skip ci]`
 
 ### Task 5: Seat totals add up
 
@@ -138,7 +137,7 @@ Cause: the full tables for 2014, 2019 and 2024 total 543. The history block in `
 - [ ] **Step 2: Run** `npm test -w backend -- lok-sabha-results`. Expected: FAIL, module missing.
 - [ ] **Step 3: Move the three tables** into the shared file, with the Left rows (11, 6, 5) and the corrected Others. Both seeds import it, and the history block skips these three years. Keep the live colours and vote shares. "Others" vote share becomes `null`, because the stored share still includes the Left.
 - [ ] **Step 4: Run** the test. Expected: PASS.
-- [ ] **Step 5: Write `fix-others-seats.ts`:** in one transaction it updates only the three "Others" rows, and only where the seats still equal 137, 74 and 88. It prints before and after, and stops without writing if any year would not total 543. Running it twice changes nothing.
+- [ ] **Step 5: Write `fix-others-seats.ts`:** in one transaction it updates only the three "Others" rows, and only where the seats still equal 137, 74 and 88. It prints before and after, and stops without writing if any year would not total 543. Running it twice changes nothing: export `correctOthers(rows)` as a pure function and test that its output, fed back in, gives no updates.
 - [ ] **Step 6: Remove the alliance totals above the hemicycle** (NDA, INDIA, Others). They come from party lists typed into the component and are wrong. Test: the markup contains "543 Seats" for a full table and does not contain "NDA". The party legend stays.
 - [ ] **Step 7: Run** `npm test -w frontend -- parliament-seats`. Expected: PASS.
 - [ ] **Step 8: Commit** `fix(elections): Lok Sabha party totals add up to 543 [skip ci]`
