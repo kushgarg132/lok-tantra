@@ -24,6 +24,8 @@ export type Suppressions = {
   hidden(entity: FactEntity): string[];
   /** True when any row of `entity` has a suppression. */
   any(entity: FactEntity): boolean;
+  /** Is this the name of a hidden party? A term or candidacy keeps its party as the Source's text, not as a key. */
+  hidesParty(name: string): boolean;
 };
 
 const ALL = "*";
@@ -45,7 +47,11 @@ export const wholeRow = (e: string, field: string) => WHOLE_ROW_ANY.has(field) |
 const TWINS: Record<string, string[]> = { photoUrl: ["thumbnailUrl"] };
 const twinsOf = (field: string) => [...(TWINS[field] ?? []), ...(field.length > 2 && field.endsWith("Id") ? [field.slice(0, -2)] : [])];
 
-export function suppressionsOf(rows: { entityType: string; entityId: string; field: string }[]): Suppressions {
+const foldParty = (name: string) => name.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+const NAMES_PARTY: ReadonlySet<FactEntity> = new Set<FactEntity>(["Tenure", "CandidateRecord"]);
+
+export function suppressionsOf(rows: { entityType: string; entityId: string; field: string }[], hiddenPartyNames: (string | null)[] = []): Suppressions {
+  const parties = new Set(hiddenPartyNames.flatMap((n) => (n ? [foldParty(n)] : [])));
   const byKey = new Map<string, Set<string>>();
   for (const r of rows) {
     const key = `${r.entityType}:${r.entityId}`;
@@ -58,16 +64,22 @@ export function suppressionsOf(rows: { entityType: string; entityId: string; fie
     has: (e, id, field = ALL) => { const f = fields(e, id); return f.has(ALL) || f.has(field); },
     hidden: (e) => Array.from(byKey).filter(([k, f]) => k.startsWith(`${e}:`) && f.has(ALL)).map(([k]) => k.slice(e.length + 1)),
     any: (e) => Array.from(byKey.keys()).some((k) => k.startsWith(`${e}:`)),
+    hidesParty: (name) => parties.size > 0 && parties.has(foldParty(name)),
   };
 }
 
-/** One query for the Suppressions of `entities`; none asked, no query. */
+/** One query for the Suppressions of `entities`; none asked, no query. With terms or candidacies, the hidden parties too: a second query only when there are any. */
 export async function loadSuppressions(entities: FactEntity[]): Promise<Suppressions> {
   if (!entities.length) return suppressionsOf([]);
-  return suppressionsOf(await prisma.suppression.findMany({
-    where: { entityType: { in: entities } },
+  const asked = entities.some((e) => NAMES_PARTY.has(e)) ? Array.from(new Set<FactEntity>([...entities, "PoliticalParty"])) : entities;
+  const rows = await prisma.suppression.findMany({
+    where: { entityType: { in: asked } },
     select: { entityType: true, entityId: true, field: true },
-  }));
+  });
+  const s = suppressionsOf(rows), ids = s.hidden("PoliticalParty");
+  if (!ids.length || !asked.some((e) => NAMES_PARTY.has(e))) return s;
+  const parties = await prisma.politicalParty.findMany({ where: { id: { in: ids } }, select: { name: true, abbreviation: true } });
+  return suppressionsOf(rows, parties.flatMap((p) => [p.name, p.abbreviation]));
 }
 
 type IdOf<T> = (r: T) => string | null | undefined;
@@ -82,10 +94,13 @@ function one<T extends object>(s: Suppressions, entity: FactEntity, row: T, idOf
   }
   const f = s.fields(entity, id);
   if (f.has(ALL)) return null;
-  if (!f.size) return row;
+  const party = NAMES_PARTY.has(entity) && (row as { partyName?: string | null }).partyName;
+  const noParty = !!party && s.hidesParty(party);
+  if (!f.size && !noParty) return row;
   // Shallow copy: the input may be a cached object (GraphService).
   const copy = { ...row } as Record<string, unknown>;
   f.forEach((k) => { if (k in copy) copy[k] = null; });
+  if (noParty) copy.partyName = null;
   return copy as T;
 }
 

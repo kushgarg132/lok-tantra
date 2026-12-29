@@ -97,3 +97,12 @@ describe("loadSuppressions", () => {
     expect(prisma.suppression.findMany).not.toHaveBeenCalled();
   });
 });
+
+it("a hidden party's name leaves terms and candidacies, whoever reads them; nothing else changes", () => {
+  const s = suppressionsOf([{ entityType: "PoliticalParty", entityId: "pp", field: "*" }], ["Hidden Party", "HP"]);
+  const row = (partyName: string | null) => ({ id: "x", partyName, votes: 5 });
+  for (const e of ["Tenure", "CandidateRecord"] as const) {
+    expect(withSuppression(s, e, [row("Hidden  party"), row("HP"), row("Other"), row(null)])).toEqual([row(null), row(null), row("Other"), row(null)]);
+  }
+  expect(withSuppression(s, "Person", row("HP"))).toEqual(row("HP")); // not a party field there
+});

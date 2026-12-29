@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-const db = vi.hoisted(() => ({ position: vi.fn(), tenures: vi.fn(), source: vi.fn(), suppressions: vi.fn(), draws: vi.fn() }));
+const db = vi.hoisted(() => ({ position: vi.fn(), tenures: vi.fn(), source: vi.fn(), suppressions: vi.fn(), draws: vi.fn(), parties: vi.fn() }));
 vi.mock("@/lib/db", () => ({ prisma: {
-  position: { findUnique: db.position }, tenure: { findMany: db.tenures }, source: { findUnique: db.source }, suppression: { findMany: db.suppressions }, auditSample: { groupBy: db.draws },
+  position: { findUnique: db.position }, tenure: { findMany: db.tenures }, source: { findUnique: db.source }, suppression: { findMany: db.suppressions }, auditSample: { groupBy: db.draws }, politicalParty: { findMany: db.parties },
 } }));
 
 import { getOfficeView, officeHolders, PAST_LIMIT } from "@/lib/data/office";
@@ -63,6 +63,14 @@ describe("getOfficeView", () => {
     ]);
     const o = await view({ constitutionalBasis: "Art. 53", powerStatements: [statement("Own power")] });
     expect([o.citation, o.powers]).toEqual([null, []]);
+  });
+
+  it("a hidden party is not named beside a holder, now or before; the holders and other parties stay", async () => {
+    db.suppressions.mockResolvedValue([{ entityType: "PoliticalParty", entityId: "pp", field: "*" }]);
+    db.parties.mockResolvedValue([{ name: "Hidden Party", abbreviation: "HP" }]);
+    rows([ten("t2", "p2", "2022-07-25", null, { portfolios: [], partyName: "HIDDEN PARTY" })], [ten("t1", "p1", "2017-07-25", "2022-07-24", { partyName: "HP" }), ten("t0", "p0", "2012-07-25", "2017-07-24", { partyName: "Other Party" })]);
+    const o = await view();
+    expect([...o.current, ...o.past].map((h) => [h.person.id, h.party])).toEqual([["p2", null], ["p1", null], ["p0", "Other Party"]]);
   });
 
   it("a past date asked about: freshness is measured by the clock, and an ended term does not go stale", async () => {
