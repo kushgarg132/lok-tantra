@@ -175,7 +175,7 @@ export interface HierarchyView { chart: "union" | "courts" | "state"; title: str
 - [x] **Step 2:** One whole-branch review by a fresh reviewer; one fix pass.
 - [x] **Step 3: Backend live.** `backup-db.sh pre-photos`, deploy with the `media` volume, queue `commons-photos`. If the run is held by the update guard, read its counts before approving. Then the store job.
 - [x] **Step 4: Owner's gate.** Send the photo sheet and the label table. No page goes live before approval. A wrong face is hidden at `/admin/suppressions`.
-- [ ] **Step 5:** Push the pages, then check live: the walk in Task 5 step 6, photos on `/representatives` and `/power`, `/photo-credits`, no console errors, CDN HIT.
+- [x] **Step 5:** Push the pages, then check live: the walk in Task 5 step 6, photos on `/representatives` and `/power`, `/photo-credits`, no console errors, CDN HIT.
 - [ ] **Step 6:** Tell the owner how many people have a photo in each group, and what stayed out.
 
 ---
