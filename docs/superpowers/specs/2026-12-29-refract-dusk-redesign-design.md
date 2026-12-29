@@ -196,6 +196,8 @@ No emoji as icons, no tracked capitals, no coloured badge rows above headings, n
 | Layout shift | up to 0.035 | 0.1 |
 | Script on first load | 179 to 405 KB (compressed) | 200 KB |
 
+After phase 1, on the live site on 2026-12-29 (Pixel 7 size, 4 times CPU slowdown, no network slowdown, 3 loads each, so not the same method as "Now"): Power painted its largest item in 256 to 684 ms and blocked the main thread for 191 to 1,019 ms; Elections 692 to 824 ms and 165 to 217 ms. A tap from one hub to another shows the loading state in under 100 ms. Phase 3 still has to fix the Power blocking.
+
 - Each hub route gets a `loading.tsx`. Pages that answer 404 (`/p`, `/o`, `/place`, `/me`, `/groups`, `/a`, `/report`) do not, because a loading state sends status 200 before the page can say 404. Their links show a pending state instead (phase 4).
 - Public pages without personal data become cacheable at the CDN. Two rules hold: a hidden Fact leaves every cached page within 10 minutes, and `next build` never calls the backend. How to do this on Vercel is tested first in phase 1, because `next.config.mjs` headers were seen not to apply to dynamic pages.
 - The blocked Google Fonts `@import` in `globals.css` is removed.
