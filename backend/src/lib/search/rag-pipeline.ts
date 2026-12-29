@@ -1,8 +1,9 @@
 import { search } from "./retriever";
+import { askLlm, isLlmOff } from "@/lib/ai/ask-llm";
+import { takeAskLlmCall } from "@/lib/answer/cap";
+import { autoCheckResponse } from "@/lib/moderation/service";
 import { parseCitations } from "@/lib/rag/generator";
 import type { SearchHit, SearchAnswer, SearchDomain } from "./types";
-
-const CLAUDE_API = "https://api.anthropic.com/v1/messages";
 
 // ── Context builder ────────────────────────────────────────────────────────────
 function buildRAGContext(hits: SearchHit[]): string {
@@ -77,9 +78,7 @@ export async function searchAndAnswer(
   const context = buildRAGContext(hits);
   const sources = hits.slice(0, 6).map((h) => ({ id: h.id, title: h.title, domain: h.domain }));
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-
-  if (!apiKey) {
+  if (isLlmOff() || !(await takeAskLlmCall("search"))) {
     // Local fallback answer from top hit
     const top = hits[0];
     const text = top
@@ -106,24 +105,8 @@ export async function searchAndAnswer(
   ];
 
   try {
-    const res = await fetch(CLAUDE_API, {
-      method: "POST",
-      headers: {
-        "x-api-key":        apiKey,
-        "anthropic-version": "2023-06-01",
-        "content-type":     "application/json",
-      },
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 900,
-        system: context ? `${SYSTEM}\n\n${context}` : SYSTEM,
-        messages,
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
-
-    const data = await res.json();
-    const text: string = data.content?.[0]?.text ?? "";
+    const text = await askLlm({ system: context ? `${SYSTEM}\n\n${context}` : SYSTEM, messages, timeoutMs: 20_000 });
+    if (!text || !autoCheckResponse(text).safe) throw new Error("no usable answer");
     const confidence = hits.length >= 3 ? "high" : hits.length >= 1 ? "medium" : "low";
 
     return {
@@ -139,7 +122,7 @@ export async function searchAndAnswer(
       intent: result.intent,
     };
   } catch {
-    // Claude timeout / error — return best local answer
+    // LLM timeout, error or unusable answer — return best local answer
     const top = hits[0];
     const text = top
       ? `**${top.title}**\n\n${top.content.slice(0, 500)}`

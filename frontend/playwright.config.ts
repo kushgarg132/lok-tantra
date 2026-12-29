@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /*
  * Prerequisites (nothing here starts the backend or the database):
- *  1. Backend running WITHOUT ANTHROPIC_API_KEY (deterministic local answers), with a Postgres
+ *  1. Backend running WITHOUT OMNIROUTE_URL (deterministic local answers), with a Postgres
  *     that has the schema applied (`npm run db:push -w backend`). Default URL: http://127.0.0.1:4000
  *     Override with E2E_BACKEND_URL.
  *  2. Frontend built against that backend: `BACKEND_URL=$E2E_BACKEND_URL npm run build -w frontend`

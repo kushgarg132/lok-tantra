@@ -11,12 +11,12 @@ const chunk = { id: "c21", title: "Article 21", content: "No person shall be dep
 let fetchMock: ReturnType<typeof vi.fn<unknown[], Promise<Response>>>;
 
 beforeEach(() => {
-  process.env.ANTHROPIC_API_KEY = "k";
+  for (const k of ["URL", "API_KEY", "MODEL"]) vi.stubEnv(`OMNIROUTE_${k}`, "x");
   take.mockReset();
-  fetchMock = vi.fn<unknown[], Promise<Response>>(async () => new Response(JSON.stringify({ content: [{ text: "From the model [Art. 21]." }] }), { status: 200 }));
+  fetchMock = vi.fn<unknown[], Promise<Response>>(async () => new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: "From the model [Art. 21]." } }] }), { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);
 });
-afterEach(() => { delete process.env.ANTHROPIC_API_KEY; vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("generateResponse and the Ask LLM cap", () => {
   it("calls the model under the cap", async () => {
@@ -35,8 +35,8 @@ describe("generateResponse and the Ask LLM cap", () => {
     expect(r.citations).toEqual([{ type: "article", ref: "21", label: "Article 21" }]);
   });
 
-  it("does not count a call when there is no API key", async () => {
-    delete process.env.ANTHROPIC_API_KEY;
+  it("does not count a call when OmniRoute is not configured", async () => {
+    vi.stubEnv("OMNIROUTE_API_KEY", "");
     await generateResponse("q", [], [chunk]);
     expect(take).not.toHaveBeenCalled();
   });

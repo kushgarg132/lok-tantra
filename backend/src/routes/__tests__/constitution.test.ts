@@ -10,6 +10,8 @@ const prisma = vi.hoisted(() => ({
   writ:                { findMany: vi.fn() },
   $transaction:        vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
 }));
+const take = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/answer/cap", () => ({ takeAskLlmCall: take }));
 vi.mock("@/lib/db", () => ({ prisma }));
 
 import { testApp } from "./helpers";
@@ -152,19 +154,20 @@ describe("GET /api/constitution/search", () => {
 
 describe("POST /api/constitution/explain", () => {
   const fetchMock = vi.fn();
-  const savedKey = process.env.ANTHROPIC_API_KEY;
+  const llmOn = () => { vi.stubEnv("OMNIROUTE_URL", "http://omni/v1"); vi.stubEnv("OMNIROUTE_API_KEY", "sk-test"); vi.stubEnv("OMNIROUTE_MODEL", "p/m"); };
+  const says = (content: string) => fetchMock.mockResolvedValue({ ok: true, json: async () => ({ choices: [{ finish_reason: "stop", message: { content } }] }) });
   const post = (payload: string, contentType = "application/json") =>
     app.inject({ method: "POST", url: "/api/constitution/explain", payload, headers: { "content-type": contentType } });
 
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
-    delete process.env.ANTHROPIC_API_KEY;
+    take.mockReset().mockResolvedValue(true);
+    vi.stubEnv("OMNIROUTE_URL", "");
   });
   afterEach(() => {
     vi.unstubAllGlobals();
-    if (savedKey === undefined) delete process.env.ANTHROPIC_API_KEY;
-    else process.env.ANTHROPIC_API_KEY = savedKey;
+    vi.unstubAllEnvs();
   });
 
   it.each([
@@ -188,7 +191,7 @@ describe("POST /api/constitution/explain", () => {
       expect(res.json()).toEqual({ error: "Query is required" });
     });
 
-  it("without ANTHROPIC_API_KEY explains from static data, without calling the API", async () => {
+  it("without OmniRoute explains from static data, without calling the API", async () => {
     const res = await post(JSON.stringify({ query: " What is Article 21? " }));
     expect(res.statusCode).toBe(200);
     const body = res.json();
@@ -217,29 +220,41 @@ describe("POST /api/constitution/explain", () => {
     expect(res.json()).toEqual({ error: "Invalid request body" });
   });
 
-  it("with a key calls Claude and returns its text", async () => {
-    process.env.ANTHROPIC_API_KEY = "sk-test";
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ content: [{ text: "Right to life." }] }) });
+  it("with OmniRoute calls the model and returns its text", async () => {
+    llmOn();
+    says("Right to life.");
     const res = await post(JSON.stringify({ query: "Explain Article 21" }));
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ explanation: "Right to life.", source: "claude", query: "Explain Article 21" });
+    expect(res.json()).toEqual({ explanation: "Right to life.", source: "ai", query: "Explain Article 21" });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://api.anthropic.com/v1/messages");
-    expect(init.headers).toMatchObject({ "x-api-key": "sk-test", "anthropic-version": "2023-06-01" });
+    expect(url).toBe("http://omni/v1/chat/completions");
+    expect(init.headers).toMatchObject({ authorization: "Bearer sk-test" });
     const sent = JSON.parse(init.body);
-    expect(sent).toMatchObject({ model: "claude-haiku-4-5-20251001", max_tokens: 600, messages: [{ role: "user", content: "Explain Article 21" }] });
-    expect(sent.system).toContain("Reference material");
+    expect(sent).toMatchObject({ model: "p/m", messages: [{ role: "system", content: expect.stringContaining("Reference material") }, { role: "user", content: "Explain Article 21" }] });
   });
 
-  it("falls back to static data when Claude answers non-2xx", async () => {
-    process.env.ANTHROPIC_API_KEY = "sk-test";
+  it("past the Ask LLM cap explains from static data, without calling the model", async () => {
+    llmOn();
+    take.mockResolvedValue(false);
+    expect((await post(JSON.stringify({ query: "Article 21" }))).json()).toMatchObject({ source: "local" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not serve an answer that fails the neutrality check", async () => {
+    llmOn();
+    says("The BJP is corrupt, criminal, fascist, evil, dangerous, divisive and authoritarian.");
+    expect((await post(JSON.stringify({ query: "Article 21" }))).json()).toMatchObject({ source: "local_fallback" });
+  });
+
+  it("falls back to static data when the model answers non-2xx", async () => {
+    llmOn();
     fetchMock.mockResolvedValue({ ok: false, status: 529, json: async () => ({}) });
     const res = await post(JSON.stringify({ query: "Article 21" }));
     expect(res.json()).toEqual({ explanation: expect.stringMatching(/^\*\*Article 21 — /), source: "local_fallback", query: "Article 21" });
   });
 
-  it("falls back with the unavailable message when Claude throws and nothing matches", async () => {
-    process.env.ANTHROPIC_API_KEY = "sk-test";
+  it("falls back with the unavailable message when the model throws and nothing matches", async () => {
+    llmOn();
     fetchMock.mockRejectedValue(new Error("timeout"));
     const res = await post(JSON.stringify({ query: "zzqx" }));
     expect(res.statusCode).toBe(200);

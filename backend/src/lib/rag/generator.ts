@@ -1,7 +1,6 @@
 import type { KnowledgeChunk, Citation, AssistantResponse } from "@/types/rag";
+import { askLlm, isLlmOff } from "@/lib/ai/ask-llm";
 import { takeAskLlmCall } from "@/lib/answer/cap";
-
-const CLAUDE_API = "https://api.anthropic.com/v1/messages";
 
 const SYSTEM_PROMPT = `You are LokTantra's governance assistant — an expert on Indian democracy, constitutional law, governance, and public institutions. You answer questions accurately, citing specific constitutional articles, laws, and landmark Supreme Court cases.
 
@@ -126,15 +125,14 @@ export async function generateResponse(
   history: Array<{ role: "user" | "assistant"; content: string }>,
   chunks: KnowledgeChunk[]
 ): Promise<AssistantResponse> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
   const context = buildContext(chunks);
   const sources = chunks.map((c) => ({ id: c.id, title: c.title, category: c.category }));
 
   // Local fallback answer
   const fallbackAnswer = generateLocalAnswer(query, chunks);
 
-  // No key, or the Ask LLM daily cap spent / Redis down (Story 12.5): the local answer, no LLM call.
-  if (!apiKey || !(await takeAskLlmCall("assistant"))) {
+  // No LLM configured, or the Ask LLM daily cap spent / Redis down (Story 12.5): the local answer, no LLM call.
+  if (isLlmOff() || !(await takeAskLlmCall("assistant"))) {
     return {
       answer: fallbackAnswer,
       citations: parseCitations(fallbackAnswer),
@@ -154,45 +152,9 @@ export async function generateResponse(
   ];
 
   try {
-    // Estimate input token budget: (chars / 4) is a rough approximation
-    const historyChars   = history.slice(-6).reduce((s, m) => s + m.content.length, 0);
-    const contextChars   = context.length;
-    const estimatedInput = Math.ceil((SYSTEM_PROMPT.length + contextChars + historyChars + query.length) / 4);
-    // Leave headroom: clamp output budget between 200 and 900 tokens
-    const maxOutputTokens = Math.max(200, Math.min(900, 4096 - estimatedInput));
-
-    // Build system content with cache_control on the static system prompt to save ~90% of
-    // the 500-token system prompt cost across repeated requests (5-minute Anthropic cache TTL)
-    const systemBlocks: object[] = [
-      { type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } },
-    ];
-    if (context) {
-      systemBlocks.push({ type: "text", text: context });
-    }
-
-    const response = await fetch(CLAUDE_API, {
-      method: "POST",
-      headers: {
-        "x-api-key":            apiKey,
-        "anthropic-version":    "2023-06-01",
-        "anthropic-beta":       "prompt-caching-2024-07-31",
-        "content-type":         "application/json",
-      },
-      body: JSON.stringify({
-        model:      "claude-haiku-4-5-20251001",
-        max_tokens: maxOutputTokens,
-        system:     systemBlocks,
-        messages,
-      }),
-      signal: AbortSignal.timeout(20000),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Claude API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const answer: string = data.content?.[0]?.text || fallbackAnswer;
+    const answer = (await askLlm({
+      system: context ? `${SYSTEM_PROMPT}\n\n${context}` : SYSTEM_PROMPT, messages, timeoutMs: 20_000,
+    })) ?? fallbackAnswer;
 
     return {
       answer,

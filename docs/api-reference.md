@@ -263,7 +263,7 @@ Unified search across all entity types using Elasticsearch.
 
 ### `POST /api/assistant`
 
-Generates a civic governance response via Anthropic Claude with RAG retrieval.
+Generates a civic governance response via the LLM behind OmniRoute with RAG retrieval.
 
 **Auth**: Optional — authenticated users receive higher rate limits.
 
@@ -300,7 +300,7 @@ Generates a civic governance response via Anthropic Claude with RAG retrieval.
 
 ### `GET /api/constitution/explain`
 
-Generates a simplified, politically neutral explanation of a specific constitutional article using Claude.
+Generates a simplified, politically neutral explanation of a specific constitutional article using the LLM behind OmniRoute.
 
 **Query params**: article `id` or `number`.
 

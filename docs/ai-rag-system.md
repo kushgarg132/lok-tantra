@@ -1,6 +1,6 @@
 # AI & RAG System
 
-LokTantra features a politically neutral governance AI assistant powered by Anthropic Claude and a Retrieval-Augmented Generation (RAG) pipeline grounded in constitutional text and official civic data.
+LokTantra features a politically neutral governance AI assistant powered by an LLM behind the OmniRoute gateway and a Retrieval-Augmented Generation (RAG) pipeline grounded in constitutional text and official civic data.
 
 ---
 
@@ -17,7 +17,7 @@ Retrieve Knowledge Chunks (src/lib/rag/knowledge.ts)
     │  Fuse.js fuzzy search over 200+ pre-built article chunks
     ▼
 Generate Response (src/lib/rag/generator.ts)
-    │  Anthropic Claude API — system prompt + retrieved context + conversation history
+    │  LLM through OmniRoute (`askLlm`) — system prompt + retrieved context + conversation history
     ▼
 Neutrality Check (src/lib/moderation/service.ts)
     │  auto-scan for political bias keywords; score < threshold → rewrite with safe fallback
@@ -66,7 +66,7 @@ The RAG pipeline in `src/lib/search/rag-pipeline.ts` handles embedding generatio
 ## 4. Response Generation (`src/lib/rag/generator.ts`)
 
 ### Model
-Anthropic Claude (model selected by `ANTHROPIC_API_KEY` availability; falls back to graceful error if key is absent).
+`OMNIROUTE_MODEL` through OmniRoute (`src/lib/ai/ask-llm.ts`); without `OMNIROUTE_URL`, `OMNIROUTE_API_KEY` and `OMNIROUTE_MODEL`, or past `ASK_LLM_DAILY_CAP`, the answer is local text.
 
 ### System Prompt (~500 tokens)
 ```
@@ -84,8 +84,8 @@ Rules:
 ### Request Structure
 ```typescript
 {
-  model: "claude-haiku-4-5-20251001",
-  max_tokens: 900,
+  model: process.env.OMNIROUTE_MODEL,
+  max_tokens: 4000,
   system: SYSTEM_PROMPT,
   messages: [
     ...history,  // up to 12 prior turns
@@ -95,8 +95,6 @@ Rules:
 ```
 
 **Current limitation**: Responses are fully buffered before returning to the client. For 600+ token responses, this creates a 3–8 second wait with no progressive feedback. Planned fix: stream via SSE (`text/event-stream`).
-
-**Cost note**: The ~500-token system prompt is sent on every request. Using Anthropic's prompt caching (`cache_control: { type: "ephemeral" }`) on the system block would cache it for 5 minutes and reduce repeated token costs by ~90% for busy periods (see AUDIT.md).
 
 ---
 
@@ -133,14 +131,14 @@ Rate limit headers: `X-RateLimit-Remaining`, `Retry-After`.
 
 ## 7. Constitution Explain Route (`/api/constitution/explain`)
 
-A specialized Claude route for generating simplified explanations of individual constitutional articles:
+A specialized LLM route for generating simplified explanations of individual constitutional articles:
 
 1. Fetches the article text from PostgreSQL
 2. Retrieves related amendment history and landmark cases
 3. Builds a focused prompt: "Explain Article X in plain language, citing [Y amendments] and [Z cases]"
 4. Returns `{ explanation, sources, simplified, layman_summary }`
 
-Falls back to a local template explanation if `ANTHROPIC_API_KEY` is not set.
+Falls back to a local template explanation if OmniRoute is not configured.
 
 ---
 
@@ -165,7 +163,6 @@ See [AUDIT.md](../AUDIT.md) for the full roadmap. Key AI improvements:
 | Improvement | Impact | Effort |
 |-------------|--------|--------|
 | Stream responses via SSE | Eliminates 3–8s wait; better UX | Medium |
-| Anthropic prompt caching on system block | ~90% token cost reduction | Low |
 | Upgrade retrieval to Voyage AI KNN (Elasticsearch) | Semantic "right to live" → Article 21 matching | High |
 | LRU cache for repeated Fuse.js queries | Avoid re-searching identical questions | Low |
 | Dynamic `max_tokens` based on estimated input size | Prevents truncated responses on long inputs | Low |
