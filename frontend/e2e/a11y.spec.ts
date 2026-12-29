@@ -37,7 +37,7 @@ test("axe: command dialog open", async ({ page }) => {
 test("keyboard path: type, Enter, reach Share", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  const box = page.getByRole("textbox");
+  const box = page.getByRole("textbox", { name: "Ask about Indian democracy" });
   await box.focus();
   await page.keyboard.type(Q);
   await page.keyboard.press("Enter");

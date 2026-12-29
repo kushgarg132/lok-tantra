@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { longDate, stopIndexAt, type Stop } from "@/lib/power/power-model";
 import { Button } from "@/components/ui/Button";
@@ -31,7 +32,7 @@ export function DateSlider({ stops, date, today, onMove, onRelease }: { stops: S
         {date !== today && <Button variant="secondary" onClick={() => jump(last)}>{t("power.date.today")}</Button>}
       </div>
       <div className="flex items-center gap-1">
-        <Button variant="ghost" className="px-0 text-xl" aria-label={t("power.date.previous")} disabled={i === 0} onClick={() => jump(stop.date < date ? i : i - 1)}><span aria-hidden>‹</span></Button>
+        <Button variant="ghost" className="px-0" aria-label={t("power.date.previous")} disabled={i === 0} onClick={() => jump(stop.date < date ? i : i - 1)}><ChevronLeft aria-hidden className="size-5" strokeWidth={1.75} /></Button>
         <input
           ref={input}
           type="range"
@@ -44,7 +45,7 @@ export function DateSlider({ stops, date, today, onMove, onRelease }: { stops: S
           aria-valuetext={`${longDate(date)}, ${label}`}
           className={`h-11 min-w-0 flex-1 cursor-pointer rounded-full accent-accent ${focusRing}`}
         />
-        <Button variant="ghost" className="px-0 text-xl" aria-label={t("power.date.next")} disabled={i === last} onClick={() => jump(i + 1)}><span aria-hidden>›</span></Button>
+        <Button variant="ghost" className="px-0" aria-label={t("power.date.next")} disabled={i === last} onClick={() => jump(i + 1)}><ChevronRight aria-hidden className="size-5" strokeWidth={1.75} /></Button>
       </div>
       {/* Room for the longest event, so the page does not jump while the slider moves. */}
       <div className="min-h-24 text-sm sm:min-h-14">

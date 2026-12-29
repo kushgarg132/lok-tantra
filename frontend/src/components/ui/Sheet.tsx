@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -79,9 +80,9 @@ export function Sheet({ open, onClose, label, docked, footer, returnFocus, focus
         type="button"
         onClick={onClose}
         aria-label={`${t("ui.close")} ${label}`}
-        className={`absolute right-2 top-2 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-xl hover:bg-chip ${motionColors} ${focusRing}`}
+        className={`absolute right-2 top-2 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full hover:bg-chip ${motionColors} ${focusRing}`}
       >
-        <span aria-hidden>×</span>
+        <X aria-hidden className="size-5" strokeWidth={1.75} />
       </button>
       <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]", !docked && "pt-14")}>{children}</div>
       {footer && <div className="shrink-0 border-t border-line px-5 py-2">{footer}</div>}

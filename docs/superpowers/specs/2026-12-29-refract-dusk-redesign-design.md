@@ -210,6 +210,18 @@ After phase 2, Lighthouse on a local build with real data on 2026-12-29 (simulat
 
 Saffron and slate classes on old pages still fall under 4.5:1 in places (white on saffron 2.8:1, small slate text on dark cards 3.3:1), as before phase 2. They go with the pages in phases 3 to 5. axe leaves some of them undecided instead of failing them, so do not trust a clean axe run there.
 
+After phase 3, the same method on a local build with test data on 2026-12-29 (one load for Home, Power and Your area; the middle of 3 for Constitution and of 5 for Elections):
+
+| Page | Largest paint | Layout shift | Main thread blocked | Script | Everything |
+|---|---|---|---|---|---|
+| Home | 1.1 s | 0.041 | 60 ms | 182 KB | 296 KB |
+| Power | 1.1 s | 0.012 | 50 ms | 184 KB, was 322 KB | 293 KB, was 611 KB |
+| Your area | 1.1 s | 0.002 | 40 ms | 183 KB | 291 KB |
+| Elections | 1.2 s | 0.001 | 60 ms | 186 KB | 295 KB |
+| Constitution | 1.4 s | 0.003 | 40 ms | 234 KB, over the limit, phase 4 | 380 KB |
+
+Elections and Constitution sometimes score 2.9 to 3.2 s (2 of 5 loads without the page fade, 1 of 5 with it, for Elections). In those loads the loading placeholder painted first; the real paint was under 0.5 s.
+
 - Each hub route gets a `loading.tsx`. Pages that answer 404 (`/p`, `/o`, `/place`, `/me`, `/groups`, `/a`, `/report`) do not, because a loading state sends status 200 before the page can say 404. Their links show a pending state instead (phase 4).
 - Public pages without personal data become cacheable at the CDN. Two rules hold: a hidden Fact leaves every cached page within 10 minutes, and `next build` never calls the backend. How to do this on Vercel is tested first in phase 1, because `next.config.mjs` headers were seen not to apply to dynamic pages.
 - The blocked Google Fonts `@import` in `globals.css` is removed.
