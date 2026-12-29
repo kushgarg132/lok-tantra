@@ -181,7 +181,7 @@ What the scan on 2026-12-29 found:
 - Used for: buttons, fields, dialogs, bottom sheet, menus, tabs, tooltips, tables, slider, skeletons, empty states and the Ctrl K palette. Change a component's look in the theme file, not on pages.
 - Built by us: the scene, the glass surface, the Power board and the answer card. Astryx has no equivalent.
 - The present wrappers in `frontend/src/components/ui/` move to Astryx one at a time and keep their names and props where possible, so pages need few changes. Radix packages are removed when their last user goes.
-- **Cost to watch:** the Astryx stylesheet is about 55 KB compressed. Phase 2 measures Home before and after; the limits in section 8 still hold.
+- **Cost, measured on 2026-12-29:** Home has 19 KB of script left under the limit in section 8, and one Astryx button costs 56 KB in the first load. So its tokens are used everywhere, its components load only when a person opens something (menus, dialogs), and first-load buttons and fields stay our own small wrappers drawn with the same tokens. The numbers are in the phase 2 plan.
 - 21st.dev and Hairline are used for single pieces, matched to these tokens.
 
 No emoji as icons, no tracked capitals, no coloured badge rows above headings, no technology names shown to visitors.
