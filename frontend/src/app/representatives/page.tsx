@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Find Your Representatives",
   description:
-    "Discover your MP, MLA, and local officials by location, PIN code, constituency, or state",
+    "Find your Member of Parliament by PIN code, constituency or State.",
 };
 
 export default async function RepresentativesPage() {
@@ -32,8 +32,7 @@ export default async function RepresentativesPage() {
             Find Your Representatives
           </h1>
           <p className="mt-3 text-lg text-slate-600 dark:text-slate-400 max-w-3xl">
-            Discover who represents you — from your local councillor to your Member of Parliament.
-            Search using your PIN code or exact GPS location to find officials at every tier.
+            Find your Member of Parliament by PIN code, constituency or State.
           </p>
         </div>
       </section>

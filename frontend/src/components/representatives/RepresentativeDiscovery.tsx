@@ -23,7 +23,8 @@ interface RepDTO {
   criminalCases?: CriminalCases | null;
 }
 
-type SearchMode = "pincode" | "gps" | "constituency" | "state";
+const MODE_LABEL = { pincode: "By PIN Code", constituency: "By Constituency", state: "By State" } as const;
+type SearchMode = keyof typeof MODE_LABEL;
 
 interface Props {
   initialRepresentatives: RepDTO[];
@@ -46,19 +47,7 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
     let url = "/api/representatives/discover?";
 
     try {
-      if (searchMode === "gps") {
-        navigator.geolocation.getCurrentPosition(async (position) => {
-          url += `lat=${position.coords.latitude}&lng=${position.coords.longitude}`;
-          const res = await fetch(url);
-          const json = await res.json();
-          setReps(json.data || []);
-          setIsLoading(false);
-        }, (err) => {
-          alert("Location access denied or unavailable.");
-          setIsLoading(false);
-        });
-        return; // wait for callback
-      } else if (searchMode === "pincode" && searchValue) {
+      if (searchMode === "pincode" && searchValue) {
         url += `pincode=${encodeURIComponent(searchValue)}`;
       } else if (searchMode === "constituency" && searchValue) {
         url += `constituency=${encodeURIComponent(searchValue)}`;
@@ -116,60 +105,55 @@ export function RepresentativeDiscovery({ initialRepresentatives, states }: Prop
         </h3>
 
         <div className="flex flex-wrap gap-2 mb-4">
-          {(["pincode", "gps", "constituency", "state"] as SearchMode[]).map((mode) => (
+          {(Object.keys(MODE_LABEL) as SearchMode[]).map((mode) => (
             <button
               key={mode}
-              onClick={() => {
-                setSearchMode(mode);
-                if (mode === "gps") handleSearch();
-              }}
-              className={`px-4 py-2 text-sm font-medium rounded-lg capitalize transition-colors ${
+              onClick={() => setSearchMode(mode)}
+              className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
                 searchMode === mode
                   ? "bg-saffron-500 text-white"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
               }`}
             >
-              By {mode === "pincode" ? "PIN Code" : mode === "gps" ? "Current Location (GPS)" : mode}
+              {MODE_LABEL[mode]}
             </button>
           ))}
         </div>
 
-        {searchMode !== "gps" && (
-          <div className="flex flex-col sm:flex-row gap-3">
-            {searchMode === "state" ? (
-              <select
-                value={selectedState}
-                onChange={(e) => setSelectedState(e.target.value)}
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400"
-              >
-                <option value="">Select a State</option>
-                {states.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            ) : (
-              <input
-                type="text"
-                value={searchValue}
-                onChange={(e) => setSearchValue(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                placeholder={
-                  searchMode === "pincode"
-                    ? "Enter your PIN code (e.g., 110001)"
-                    : "Enter constituency name"
-                }
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400"
-              />
-            )}
-            <button 
-              onClick={handleSearch}
-              disabled={isLoading}
-              className="px-6 py-2.5 rounded-xl bg-saffron-500 text-white font-medium text-sm hover:bg-saffron-600 transition-colors disabled:opacity-50"
+        <div className="flex flex-col sm:flex-row gap-3">
+          {searchMode === "state" ? (
+            <select
+              value={selectedState}
+              onChange={(e) => setSelectedState(e.target.value)}
+              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400"
             >
-              {isLoading ? "Searching..." : "Search"}
-            </button>
-          </div>
-        )}
+              <option value="">Select a State</option>
+              {states.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              value={searchValue}
+              onChange={(e) => setSearchValue(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+              placeholder={
+                searchMode === "pincode"
+                  ? "Enter your PIN code (e.g., 110001)"
+                  : "Enter constituency name"
+              }
+              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-hidden focus:border-saffron-400"
+            />
+          )}
+          <button 
+            onClick={handleSearch}
+            disabled={isLoading}
+            className="px-6 py-2.5 rounded-xl bg-saffron-500 text-white font-medium text-sm hover:bg-saffron-600 transition-colors disabled:opacity-50"
+          >
+            {isLoading ? "Searching..." : "Search"}
+          </button>
+        </div>
       </div>
 
       {/* Results */}
