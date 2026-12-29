@@ -114,7 +114,8 @@ test("/power?office=nonsense&on=2031-02-30 opens on today with the notice", asyn
 test("no sideways scroll at 390, 768 and 1440", async ({ page }) => {
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await open(page, "/power?office=president");
+    await page.goto("/power?office=president"); // no wait for a quiet network: `next start` leaves prefetches open on a second load
+    await expect(page.getByRole("dialog", { name: "President" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}`).toBe(0);
   }
 });
