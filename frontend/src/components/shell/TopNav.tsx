@@ -8,12 +8,13 @@ import { cn } from "@/lib/utils";
 import { focusRing, motionColors } from "@/components/ui/focus";
 import UserMenu from "@/components/auth/UserMenu";
 import { hubActive, hubs } from "./hubs";
+import { Logo } from "./Logo";
 
 export function TopNav({ onSearch, coveragePublic = false }: { onSearch: () => void; coveragePublic?: boolean }) {
   const pathname = usePathname();
   return (
     <header style={{ viewTransitionName: "top-nav" }} className="glass glass-liquid sticky top-3 z-40 mx-auto mt-3 flex h-14 w-[calc(100%-2rem)] max-w-[1200px] items-center gap-1 rounded-full py-1.5 pl-5 pr-1.5">
-      <Link href="/" className={`mr-auto flex min-h-11 items-center rounded-full font-display text-xl font-medium tracking-[-0.02em] text-ink no-underline ${focusRing}`}>LokTantra</Link>
+      <Link href="/" aria-label={t("brand.name")} className={`mr-auto flex min-h-11 shrink-0 items-center rounded-full ${focusRing}`}><Logo className="h-4 w-auto min-[360px]:h-5 md:h-4 lg:h-5" /></Link>
       <nav aria-label={t("nav.label")} className="hidden gap-0.5 md:flex">
         {hubs(coveragePublic).map((h) => {
           const current = hubActive(h, pathname);

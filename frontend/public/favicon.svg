@@ -1,32 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- Gazette mark: accent red ground, paper-white Ashoka Chakra (24 spokes) -->
-  <rect width="32" height="32" rx="3" fill="#C8331B"/>
-  <circle cx="16" cy="16" r="9.6" fill="none" stroke="#FBFAF6" stroke-width="1.9"/>
-  <g stroke="#FBFAF6" stroke-width="0.9" stroke-linecap="round">
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(0 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(15 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(30 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(45 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(60 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(75 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(90 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(105 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(120 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(135 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(150 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(165 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(180 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(195 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(210 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(225 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(240 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(255 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(270 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(285 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(300 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(315 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(330 16 16)"/>
-    <line x1="16" y1="13.6" x2="16" y2="7.6" transform="rotate(345 16 16)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- LokTantra mark, small cut: five seats around one citizen. Source: Figma "LokTantra logo", Favicon / light -->
+  <rect width="1024" height="1024" rx="236" fill="#006091"/>
+  <g transform="translate(89.6 237) scale(1.1)">
+    <path fill="#FCFDFE" d="M97.3 202.9A40 40 0 0 0 37.7 218A384 384 0 0 0 2.6 339.4A40 40 0 0 0 42.3 384L133.2 384A40 40 0 0 0 172.7 350.3A214 214 0 0 1 185.4 304.3A40 40 0 0 0 171.8 257ZM258.5 69A40 40 0 0 0 201.5 46.2A384 384 0 0 0 119.1 106A40 40 0 0 0 123.2 167.3L197.7 221.4A40 40 0 0 0 246.8 219.8A214 214 0 0 1 270.2 202.8A40 40 0 0 0 287 156.5ZM644.8 167.3A40 40 0 0 0 648.9 106A384 384 0 0 0 566.5 46.2A40 40 0 0 0 509.5 69L481 156.5A40 40 0 0 0 497.8 202.8A214 214 0 0 1 521.2 219.8A40 40 0 0 0 570.3 221.4ZM725.7 384A40 40 0 0 0 765.4 339.4A384 384 0 0 0 730.3 218A40 40 0 0 0 670.7 202.9L596.2 257A40 40 0 0 0 582.6 304.3A214 214 0 0 1 595.3 350.3A40 40 0 0 0 634.8 384Z"/>
+    <path fill="#7FE4F7" d="M467.6 55.4A40 40 0 0 0 434.9 3.4A384 384 0 0 0 333.1 3.4A40 40 0 0 0 300.4 55.4L328.8 142.9A40 40 0 0 0 369.6 170.5A214 214 0 0 1 398.4 170.5A40 40 0 0 0 439.2 142.9Z"/>
+    <circle cx="384" cy="384" r="116" fill="#7FE4F7"/>
   </g>
-  <circle cx="16" cy="16" r="2.6" fill="#FBFAF6"/>
 </svg>

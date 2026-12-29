@@ -123,6 +123,9 @@
   --glass: light-dark(oklch(100% 0 0 / .58), oklch(24% .025 268 / .64));
   --clear: light-dark(oklch(100% 0 0 / .84), oklch(24% .022 268 / .86));
   --scene-veil: light-dark(oklch(98.2% .006 95 / 0), oklch(19% .02 268 / .34));
+  /* The logo: seats, and the seat that shares the citizen's colour (Figma "LokTantra logo"). */
+  --logo-seat: light-dark(#006091, var(--color-text-primary));
+  --logo-lit: light-dark(#00A5C8, var(--color-accent));
   --glass-blur: 16px;
   --edge: inset 0 1px 0 oklch(100% 0 0 / .95), inset 0 0 0 1px oklch(100% 0 0 / .6);
   --cast: 18px 28px 48px -26px oklch(45% .09 220 / .42), 0 2px 6px -2px oklch(40% .05 230 / .16);
