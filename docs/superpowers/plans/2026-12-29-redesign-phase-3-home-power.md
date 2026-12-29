@@ -145,7 +145,7 @@ The Election Commission link's `note`: "Since the 2023 Act, a committee of the P
 
 Official text: the PDF linked from `https://legislative.gov.in/constitution-of-india/`. The page fills its links with script, so open it in a browser.
 
-- [ ] **Step 1: Write the failing tests** in `frontend/src/lib/power/__tests__/office-links.test.ts`
+- [x] **Step 1: Write the failing tests** in `frontend/src/lib/power/__tests__/office-links.test.ts`
 
 ```ts
 const sources = [...OFFICE_LINKS.map((l) => l.source),
@@ -188,11 +188,11 @@ it("the old seed's errors are gone", () => {
 });
 ```
 
-- [ ] **Step 2: Run** `npm test -w frontend -- office-links`. Expected: FAIL, the data files do not exist.
-- [ ] **Step 3: Read each fact in the official text, then write both files.** A fact with no official source is left out of the links, or its `text` says "Not set out in the Constitution" with the source that shows it. A `ConstitutionArticle` text that is condensed or misses clause numbers is fine: the test ignores clause marks.
-- [ ] **Step 4: Run** the same command. Expected: PASS. Then check the live table agrees with `ARTICLES_DATA` for every cited Article (read-only `select number, text from "ConstitutionArticle" where number in (...)`). A difference is reported, not silently fixed.
-- [ ] **Step 5: Write `print-office-links.ts`**: prints a Markdown table of every link, removal, term and start date with label, quote and URL, for the owner. Run `npx tsx scripts/print-office-links.ts` in `backend/`. Expected: one row per fact.
-- [ ] **Step 6: Commit** `feat(power): twelve offices and their links, each with a quote and a source`
+- [x] **Step 2: Run** `npm test -w frontend -- office-links`. Expected: FAIL, the data files do not exist.
+- [x] **Step 3: Read each fact in the official text, then write both files.** A fact with no official source is left out of the links, or its `text` says "Not set out in the Constitution" with the source that shows it. A `ConstitutionArticle` text that is condensed or misses clause numbers is fine: the test ignores clause marks.
+- [x] **Step 4: Run** the same command. Expected: PASS. Then check the live table agrees with `ARTICLES_DATA` for every cited Article (read-only `select number, text from "ConstitutionArticle" where number in (...)`). A difference is reported, not silently fixed.
+- [x] **Step 5: Write `print-office-links.ts`**: prints a Markdown table of every link, removal, term and start date with label, quote and URL, for the owner. Run `npx tsx scripts/print-office-links.ts` in `backend/`. Expected: one row per fact.
+- [x] **Step 6: Commit** `feat(power): twelve offices and their links, each with a quote and a source`
 
 ---
 
@@ -214,7 +214,7 @@ export interface PowerView { offices: PowerOffice[]; events: PowerEvent[] }
 export function getPowerView(now?: Date): Promise<PowerView>; // lib/data/power.ts
 ```
 
-- [ ] **Step 1: Write the failing tests** through `buildApp({ rateLimit: false })` with the Prisma stand-in the neighbouring view tests use:
+- [x] **Step 1: Write the failing tests** through `buildApp({ rateLimit: false })` with the Prisma stand-in the neighbouring view tests use:
 
 ```ts
 it("returns the twelve offices in board order, even with an empty database", ...) // ids equal OFFICE_CARDS ids, terms []
@@ -226,11 +226,11 @@ it("gives the powers of the Office, or of its Institution when the Office has no
 it("answers 400 to an unknown query parameter", ...) // schema { querystring: z.object({}).strict() }
 ```
 
-- [ ] **Step 2: Run** `npm test -w backend -- views-power suppression.contract`. Expected: FAIL.
-- [ ] **Step 3: Implement.** One `position.findMany` by `title in` the holder titles, with `HOLDER_SELECT`-style narrow selects, plus `getTimelineViewEvents` widened to return `date`. Hide with `loadSuppressions`/`withSuppression` as in `lib/data/office.ts`. A hidden Institution returns its card with no terms.
-- [ ] **Step 4: Run** the same command, then `npm run typecheck -w backend`. Expected: PASS.
-- [ ] **Step 5: Measure** the JSON with a read-only call of `getPowerView` on the live database. Expected: under 60 KB before compression; if larger, drop `sourceUrl` for ended terms.
-- [ ] **Step 6: Commit** `feat(power): one view with the twelve offices, their terms and dated events`
+- [x] **Step 2: Run** `npm test -w backend -- views-power suppression.contract`. Expected: FAIL.
+- [x] **Step 3: Implement.** One `position.findMany` by `title in` the holder titles, with `HOLDER_SELECT`-style narrow selects, plus `getTimelineViewEvents` widened to return `date`. Hide with `loadSuppressions`/`withSuppression` as in `lib/data/office.ts`. A hidden Institution returns its card with no terms.
+- [x] **Step 4: Run** the same command, then `npm run typecheck -w backend`. Expected: PASS.
+- [x] **Step 5: Measure** the JSON with a read-only call of `getPowerView` on the live database. Expected: under 60 KB before compression; if larger, drop `sourceUrl` for ended terms.
+- [x] **Step 6: Commit** `feat(power): one view with the twelve offices, their terms and dated events`
 
 ---
 
@@ -244,7 +244,7 @@ it("answers 400 to an unknown query parameter", ...) // schema { querystring: z.
 - Consumes: `OFFICE_LINKS`.
 - Produces: `plannedEdges(links: OfficeLink[], date: string): { from: OfficeId; to: OfficeId; type: "APPOINTS" | "ELECTS" | "ANSWERS_TO" | "CHAIRS" | "REPORTS_TO"; basis: string }[]` in `office-edges.ts`, imported by the script and the seed.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it("maps each kind to one relationship type, for links in force on the date", ...)
@@ -252,12 +252,12 @@ it("carries the Article label as the basis", ...) // "Article 75(1)"
 it("is idempotent: planning twice gives the same edges", ...)
 ```
 
-- [ ] **Step 2: Run** `npm test -w backend -- office-edges`. Expected: FAIL.
-- [ ] **Step 3: Implement.** The script runs in one transaction. It deletes only `REPORTS_TO` between two `Institution` nodes, and `APPOINTS` between two of the twelve slugs, then merges `plannedEdges`. It prints counts before and after, and does nothing without `--apply`. In the seed: links come from the same function, `parentId` creates only `PART_OF`, and the State-level appointments (Governor, Chief Minister, High Courts) keep their edges with the spelling "Conventional" corrected and "supreme-court appoints high-courts" removed (Article 217: the President appoints).
-- [ ] **Step 4: Prove the old API still answers.** On a throwaway Neo4j seeded by the new code (`NEO4J_TEST_URI`), run the temporal graph integration tests. Expected: PASS, and the graph from `pm` still reaches the President. Today's live counts for comparison: 19 `REPORTS_TO`, 12 `APPOINTS`, 3 `PART_OF` between institutions.
-- [ ] **Step 5: Add "Attorney General for India"** to the office catalogue (key `union.attorney-general`, institution `attorney-general`, layer `UNION`, tier `A`, basis `Art. 76`, single holder), and run the catalogue's tests. Expected: PASS; update any fixed count of 338 to 339.
-- [ ] **Step 6: Prepare two hand-entry files** (format in `docs/etl-pipelines.md`) for the current Attorney General and UPSC Chairman, with name, start date and the official page (`legalaffairs.gov.in`, `upsc.gov.in`). Do not write either name from memory. If an official page gives no start date, leave that holder out and report it.
-- [ ] **Step 7: Commit** `fix(graph): office links come from the checked list, not from parent records`
+- [x] **Step 2: Run** `npm test -w backend -- office-edges`. Expected: FAIL.
+- [x] **Step 3: Implement.** The script runs in one transaction. It deletes only `REPORTS_TO` between two `Institution` nodes, and `APPOINTS` between two of the twelve slugs, then merges `plannedEdges`. It prints counts before and after, and does nothing without `--apply`. In the seed: links come from the same function, `parentId` creates only `PART_OF`, and the State-level appointments (Governor, Chief Minister, High Courts) keep their edges with the spelling "Conventional" corrected and "supreme-court appoints high-courts" removed (Article 217: the President appoints).
+- [x] **Step 4: Prove the old API still answers.** On a throwaway Neo4j seeded by the new code (`NEO4J_TEST_URI`), run the temporal graph integration tests. Expected: PASS, and the graph from `pm` still reaches the President. Today's live counts for comparison: 19 `REPORTS_TO`, 12 `APPOINTS`, 3 `PART_OF` between institutions.
+- [x] **Step 5: Add "Attorney General for India"** to the office catalogue (key `union.attorney-general`, institution `attorney-general`, layer `UNION`, tier `A`, basis `Art. 76`, single holder), and run the catalogue's tests. Expected: PASS; update any fixed count of 338 to 339.
+- [x] **Step 6: Prepare two hand-entry files** (format in `docs/etl-pipelines.md`) for the current Attorney General and UPSC Chairman, with name, start date and the official page (`legalaffairs.gov.in`, `upsc.gov.in`). Do not write either name from memory. If an official page gives no start date, leave that holder out and report it.
+- [x] **Step 7: Commit** `fix(graph): office links come from the checked list, not from parent records`
 
 Live writes happen in Task 8, not here.
 
@@ -288,7 +288,7 @@ export function findOffices(q: string, view: PowerView, date: string): { id: Off
 
 Labels, first form when this office acts and second when it is acted on: Appoints / Appointed by; Elects (for the two Houses: "Helps elect") / Elected by; Answers to / Holds to account; Chairs / Chaired by; Reports to / Gets reports from. `direction` is "out" when the selected office acts on the other: appoints, elects, chairs, and holds to account. A pair with links both ways is one entry with two labels, coloured by the first link in the file.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it("CAG in 1990: exists, but we hold no term", () => expect(holderAt("cag", cagFrom2024, "1990-01-01", today)).toEqual({ kind: "no-record" }));
@@ -309,10 +309,10 @@ it("params: a repeated or empty parameter does not throw", ...)
 it("search finds 'murmu', 'election' and 'cag', ignores case, and returns [] for 'zzz' and ''", ...)
 ```
 
-- [ ] **Step 2: Run** `npm test -w frontend -- power-model`. Expected: FAIL.
-- [ ] **Step 3: Implement.** `holderAt` checks `existsFrom` first, so the "not-established" answer of `resolveOfficeState` (which only means "before our first term") becomes "no-record". `findOffices` matches the short names people type (CAG, CEC, PM, CJI, UPSC) through a constant in this file.
-- [ ] **Step 4: Run** the same command. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(power): holders, links and stops for any date`
+- [x] **Step 2: Run** `npm test -w frontend -- power-model`. Expected: FAIL.
+- [x] **Step 3: Implement.** `holderAt` checks `existsFrom` first, so the "not-established" answer of `resolveOfficeState` (which only means "before our first term") becomes "no-record". `findOffices` matches the short names people type (CAG, CEC, PM, CJI, UPSC) through a constant in this file.
+- [x] **Step 4: Run** the same command. Expected: PASS.
+- [x] **Step 5: Commit** `feat(power): holders, links and stops for any date`
 
 ---
 
@@ -337,7 +337,7 @@ Fixed behaviour:
 - Slider: a native `<input type="range">` over stop indexes, with `aria-valuetext` of date and label, previous and next buttons, and a "Today" button when off today. The stop's detail text shows under it. No request is made while moving.
 - Panel order: holder and since (approximate dates as "about 1950"), how they get the job, who they answer to, what they do to others, removal, term, powers (first three, then a "Show all" button), sources. Each Article chip links to `/constitution?article=N` or the official page. "Report a mistake" uses the existing `ReportError`.
 
-- [ ] **Step 1: Write the failing render tests** (`react-dom/server`)
+- [x] **Step 1: Write the failing render tests** (`react-dom/server`)
 
 ```tsx
 it("shows twelve offices and 'Tap an office' with nothing dimmed", ...)
@@ -347,7 +347,7 @@ it("shows the notice for an unknown office", ...)
 it("an office that did not exist yet says so", ...)
 ```
 
-- [ ] **Step 2: Write the failing browser tests** in `e2e/power.spec.ts`, phone and desktop, both themes
+- [x] **Step 2: Write the failing browser tests** in `e2e/power.spec.ts`, phone and desktop, both themes
 
 ```ts
 test("tap Election Commission: President is labelled, UPSC is dim, panel gives removal and Article", ...)
@@ -360,11 +360,11 @@ test("no sideways scroll at 390, 768 and 1440; axe finds nothing serious", ...)
 test("reduced motion: selection has no transition", ...)
 ```
 
-- [ ] **Step 3: Run** `npm test -w frontend -- power-board` and the browser spec. Expected: FAIL.
-- [ ] **Step 4: Rewrite `Sheet`**, then build the board, panel, slider and search. Follow the comp's Power layout for each theme; spacing on the 4 px grid.
-- [ ] **Step 5: Run** both. Expected: PASS. Look at screenshots at 390, 768 and 1440 px in both themes and compare them with the comp.
-- [ ] **Step 6: Measure** `/power` with Lighthouse CI on a production build. Expected: script at most 204,800 bytes, blocked time at most 200 ms.
-- [ ] **Step 7: Commit** `feat(power): the office board with links, removal, dates and search`
+- [x] **Step 3: Run** `npm test -w frontend -- power-board` and the browser spec. Expected: FAIL.
+- [x] **Step 4: Rewrite `Sheet`**, then build the board, panel, slider and search. Follow the comp's Power layout for each theme; spacing on the 4 px grid.
+- [x] **Step 5: Run** both. Expected: PASS. Look at screenshots at 390, 768 and 1440 px in both themes and compare them with the comp.
+- [x] **Step 6: Measure** `/power` with Lighthouse CI on a production build. Expected: script at most 204,800 bytes, blocked time at most 200 ms.
+- [x] **Step 7: Commit** `feat(power): the office board with links, removal, dates and search`
 
 ---
 
@@ -380,7 +380,7 @@ test("reduced motion: selection has no transition", ...)
 - Consumes: `officeByTitle`, `powerHref`.
 - Produces: `exploreHref(card)` returns `/power?...` for the relation, holder and default cases.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 // answer-model.test.ts
@@ -393,14 +393,14 @@ it.each(["/power-explorer", "/power-structure", "/graph", "/atlas", "/timeline",
 
 and in `e2e/power.spec.ts`: `/power-explorer?focus=<eci institution id>&on=2015-01-01` ends on `/power` with Election Commission selected in 2015.
 
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Move the bills.** `BillsList` shows title, status, ministry, dates, summary with its AI note and source, from `/api/views/bills`, in a "Bills in Parliament" section on `/acts`. Reuse the wording of `ParliamentPanel`; no hard-coded sessions come along. Check every field the old panel showed for a stored bill is still shown.
-- [ ] **Step 4: Switch the links and add the redirects.** Next keeps the query on a redirect, so `focus` and `on` survive. `/power-structure` points straight to `/power`.
-- [ ] **Step 5: Replace the last small users.** The citation chip opens `Sheet` at every width, so `HoverCard` goes. `ReportError` uses the Astryx `Dialog` behind `dynamic()`.
-- [ ] **Step 6: Delete the files listed**, after `grep -rn` shows no importer for each. Two known ones: `backend/src/lib/data/__tests__/temporal-parity.test.ts` imports the client resolver and its fixtures, so delete the resolver only with that test and only if `power-model.ts` does not use it; `backend/src/lib/search/indexers/elections.indexer.ts` imports `shared/src/data/atlas/india.ts`, so that file stays.
-- [ ] **Step 7: Remove packages with no importer left:** expected `cytoscape`, `d3`, `recharts`, `motion`, `@radix-ui/react-dialog`, `@radix-ui/react-hover-card` and their types. Check each with `grep`; run `npm install` and commit the lock file.
-- [ ] **Step 8: Run** `npm test`, `npm run typecheck -w frontend`, `npm run lint -w frontend`, `npm run check:boundaries -w frontend`, `npm run build -w frontend`. Expected: PASS. `grep -rn "power-explorer\|democracy-live" frontend/src backend/src shared/src` finds only the redirects, old type and API file names, and comments that still hold true.
-- [ ] **Step 9: Update `CLAUDE.md`** (structure, visualisation line, Known Gaps) and commit `feat(power): /power replaces the graph, atlas, timeline and live pages`
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Move the bills.** `BillsList` shows title, status, ministry, dates, summary with its AI note and source, from `/api/views/bills`, in a "Bills in Parliament" section on `/acts`. Reuse the wording of `ParliamentPanel`; no hard-coded sessions come along. Check every field the old panel showed for a stored bill is still shown.
+- [x] **Step 4: Switch the links and add the redirects.** Next keeps the query on a redirect, so `focus` and `on` survive. `/power-structure` points straight to `/power`.
+- [x] **Step 5: Replace the last small users.** The citation chip opens `Sheet` at every width, so `HoverCard` goes. `ReportError` uses the Astryx `Dialog` behind `dynamic()`.
+- [x] **Step 6: Delete the files listed**, after `grep -rn` shows no importer for each. Two known ones: `backend/src/lib/data/__tests__/temporal-parity.test.ts` imports the client resolver and its fixtures, so delete the resolver only with that test and only if `power-model.ts` does not use it; `backend/src/lib/search/indexers/elections.indexer.ts` imports `shared/src/data/atlas/india.ts`, so that file stays.
+- [x] **Step 7: Remove packages with no importer left:** expected `cytoscape`, `d3`, `recharts`, `motion`, `@radix-ui/react-dialog`, `@radix-ui/react-hover-card` and their types. Check each with `grep`; run `npm install` and commit the lock file.
+- [x] **Step 8: Run** `npm test`, `npm run typecheck -w frontend`, `npm run lint -w frontend`, `npm run check:boundaries -w frontend`, `npm run build -w frontend`. Expected: PASS. `grep -rn "power-explorer\|democracy-live" frontend/src backend/src shared/src` finds only the redirects, old type and API file names, and comments that still hold true.
+- [x] **Step 9: Update `CLAUDE.md`** (structure, visualisation line, Known Gaps) and commit `feat(power): /power replaces the graph, atlas, timeline and live pages`
 
 The graph API (`/api/graph/*`), Neo4j and its sync stay. They have no page user after this phase; retiring them is a separate decision for the owner.
 
@@ -432,7 +432,7 @@ Fixed behaviour:
 - Clear cards are not blurred. `/` is static today; once it is `force-dynamic` it needs its own entry with `FACT_CACHE` in `next.config.mjs`, or the CDN stops keeping it. The cache-headers test covers it.
 - Page transitions: wrap the page content in React's `<ViewTransition>`, a 200 ms cross-fade on opacity; the navigation has its own transition name so it stays still. No `next.config` flag is needed in 16.5 (the flag was removed in 16.3); confirm in `node_modules/next/dist/docs/`. Under reduced motion the duration is 0.
 
-- [ ] **Step 1: Write the failing unit tests**
+- [x] **Step 1: Write the failing unit tests**
 
 ```ts
 it("the Article is the same all day and every listed one comes up", ...) // 21 consecutive days give 21 different numbers
@@ -442,11 +442,11 @@ it("pin: two constituencies give two MPs, MLAs are left out, an empty list and a
 it("home without holders or Article still shows the Ask box and PIN", ...)
 ```
 
-- [ ] **Step 2: Write the failing browser test** of spec 4.3, phone and desktop, both themes, with the Ask answer and the PIN reply stubbed at the network: ask who appoints the Chief Election Commissioner; the answer shows its Article; "See it in Power" opens the board with Election Commission selected; the panel states who appoints and who can remove; back on Home a PIN gives the MP. Add: five digits send no request.
-- [ ] **Step 3: Run** both. Expected: FAIL.
-- [ ] **Step 4: Implement**, following layout A in both themes. The answer card's button text becomes "See it in Power" when it leads to `/power`.
-- [ ] **Step 5: Run** both, and re-record screenshots that changed on purpose. Expected: PASS. Look at 390, 768 and 1440 px in both themes.
-- [ ] **Step 6: Commit** `feat(home): your MP by PIN, three holders and one Article under the Ask box`
+- [x] **Step 2: Write the failing browser test** of spec 4.3, phone and desktop, both themes, with the Ask answer and the PIN reply stubbed at the network: ask who appoints the Chief Election Commissioner; the answer shows its Article; "See it in Power" opens the board with Election Commission selected; the panel states who appoints and who can remove; back on Home a PIN gives the MP. Add: five digits send no request.
+- [x] **Step 3: Run** both. Expected: FAIL.
+- [x] **Step 4: Implement**, following layout A in both themes. The answer card's button text becomes "See it in Power" when it leads to `/power`.
+- [x] **Step 5: Run** both, and re-record screenshots that changed on purpose. Expected: PASS. Look at 390, 768 and 1440 px in both themes.
+- [x] **Step 6: Commit** `feat(home): your MP by PIN, three holders and one Article under the Ask box`
 
 ---
 
@@ -455,10 +455,10 @@ it("home without holders or Article still shows the Ask box and PIN", ...)
 **Files:**
 - Modify: spec section 8 (measured sizes), this plan (ticks), `docs/deployment.md` if a step changed
 
-- [ ] **Step 1: Owner's gate.** Send the owner the output of `print-office-links.ts`. Do not release before they approve it. Fix what they correct, with a source.
-- [ ] **Step 2: Unslop audit** of Home and Power. Show the findings, then fix spacing, colour, type, layout and copy in that order.
-- [ ] **Step 3: Full checks,** independent suites side by side: backend tests, frontend tests, typecheck, lint, boundaries, build; Playwright on phone and desktop; Lighthouse on all listed pages. Expected: PASS and within limits. Write the sizes into spec section 8.
-- [ ] **Step 4: Whole-branch review** against the spec, this plan's Review Focus and the dropped-content table.
+- [x] **Step 1: Owner's gate.** Send the owner the output of `print-office-links.ts`. Do not release before they approve it. Fix what they correct, with a source.
+- [x] **Step 2: Unslop audit** of Home and Power. Show the findings, then fix spacing, colour, type, layout and copy in that order.
+- [x] **Step 3: Full checks,** independent suites side by side: backend tests, frontend tests, typecheck, lint, boundaries, build; Playwright on phone and desktop; Lighthouse on all listed pages. Expected: PASS and within limits. Write the sizes into spec section 8.
+- [x] **Step 4: Whole-branch review** against the spec, this plan's Review Focus and the dropped-content table.
 - [ ] **Step 5: Backend first.** Merge and push the commits of Tasks 1 to 3 (nothing visible changes), with `[skip ci]` on HEAD. In `/home/ubuntu/deploys/lok-tantra`: `git pull --ff-only`, then build and start `backend` and `worker` as in `docs/deployment.md`. No migration. Check `/api/views/power` returns 12 offices.
 - [ ] **Step 6: Then the pages.** Merge and push the rest with `[skip ci]` on HEAD; Vercel builds it. Pull and rebuild the backend once more for the Ask link in `routes/ask.ts`.
 - [ ] **Step 7: Live data, after a verified `backup-db.sh pre-power-offices`.** Run the office catalogue seed (upserts), then the two hand-entry imports. Save the current office links of the live graph to a file in `~/backups/loktantra/`, run `fix-office-links.ts` without `--apply`, read the counts, then run it with `--apply`. Do not run `seed-neo4j.ts`. Expected: no `REPORTS_TO` left between institutions except those in the list; `/api/graph/temporal` still answers.
