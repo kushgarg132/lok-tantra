@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Election Intelligence — LokTantra",
-  description: "Lok Sabha & Rajya Sabha analytics, parliament diagrams, coalition maps, vote share analysis, state election results, turnout heatmaps, and constituency data from 1952 to 2024.",
+  description: "Lok Sabha & Rajya Sabha analytics, parliament diagrams, coalition maps, vote share analysis, state election results, and turnout heatmaps from 1952 to 2024.",
 };
 
 const EMPTY: ElectionsView = {
@@ -31,10 +31,10 @@ export default async function ElectionsPage() {
           </h1>
           <p className="mt-3 text-lg text-slate-600 dark:text-slate-400 max-w-3xl">
             Parliament diagrams, coalition analysis, vote share vs seat share, state election heatmaps,
-            Rajya Sabha composition, turnout analytics, and constituency deep-dives — all in one place.
+            Rajya Sabha composition and turnout analytics — all in one place.
           </p>
           <div className="flex flex-wrap gap-2 mt-4">
-            {["Parliament Diagram", "Coalition Map", "Party History", "Turnout Heatmap", "Vote Share", "Rajya Sabha", "State Elections", "Constituencies"].map((f) => (
+            {["Parliament Diagram", "Coalition Map", "Party History", "Turnout Heatmap", "Vote Share", "Rajya Sabha", "State Elections"].map((f) => (
               <span key={f} className="px-3 py-1 text-xs rounded-full bg-purple-100 dark:bg-white/10 text-purple-700 dark:text-slate-300 border border-purple-200 dark:border-white/10">{f}</span>
             ))}
           </div>

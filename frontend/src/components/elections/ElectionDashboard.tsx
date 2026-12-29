@@ -8,7 +8,6 @@ import { TurnoutPanel } from "./TurnoutPanel";
 import { VoteSharePanel } from "./VoteSharePanel";
 import { RajyaSabhaPanel } from "./RajyaSabhaPanel";
 import { StateElectionPanel } from "./StateElectionPanel";
-import { ConstituencyPanel } from "./ConstituencyPanel";
 
 import type { AssemblyElection, ElectionHistoryItem, PartyResult, PartyYearRow, StateResult } from "@/types/views/elections";
 
@@ -23,7 +22,7 @@ interface Props {
   latestYear: number;
 }
 
-type TabId = "parliament" | "states" | "coalitions" | "history" | "voteShare" | "turnout" | "rajyaSabha" | "constituencies";
+type TabId = "parliament" | "states" | "coalitions" | "history" | "voteShare" | "turnout" | "rajyaSabha";
 
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: "parliament",     label: "Parliament",    icon: "🏛️" },
@@ -33,7 +32,6 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: "voteShare",      label: "Vote Share",    icon: "📊" },
   { id: "turnout",        label: "Turnout",       icon: "🔢" },
   { id: "rajyaSabha",     label: "Rajya Sabha",   icon: "🪑" },
-  { id: "constituencies", label: "Constituencies",icon: "🔍" },
 ];
 
 export function ElectionDashboard({ currentResults, electionHistory, partyHistory, stateElectionResults, assemblyElections, latestYear }: Props) {
@@ -91,7 +89,6 @@ export function ElectionDashboard({ currentResults, electionHistory, partyHistor
       {activeTab === "voteShare"      && <VoteSharePanel currentResults={currentResults} partyHistory={partyHistory} latestYear={latestYear} />}
       {activeTab === "turnout"        && <TurnoutPanel stateResults={stateElectionResults} electionHistory={electionHistory} />}
       {activeTab === "rajyaSabha"     && <RajyaSabhaPanel />}
-      {activeTab === "constituencies" && <ConstituencyPanel />}
     </div>
   );
 }

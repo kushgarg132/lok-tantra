@@ -3,10 +3,8 @@
 import { useState } from "react";
 import { ElectoralBondPanel } from "./ElectoralBondPanel";
 import { DonationFlowPanel } from "./DonationFlowPanel";
-import { AffidavitPanel } from "./AffidavitPanel";
-import { InfluenceMapPanel } from "./InfluenceMapPanel";
 
-type Tab = "bonds" | "flow" | "affidavit" | "influence";
+type Tab = "bonds" | "flow";
 
 const TABS: { id: Tab; label: string; icon: string; description: string; badge: string; badgeColor: string }[] = [
   {
@@ -24,22 +22,6 @@ const TABS: { id: Tab; label: string; icon: string; description: string; badge: 
     description: "Sector-wise funding flows from corporates to political parties — Sankey and matrix views",
     badge: "ADR + SBI data",
     badgeColor: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
-  },
-  {
-    id: "affidavit",
-    label: "MP Affidavits",
-    icon: "📄",
-    description: "Declared assets, liabilities, criminal cases, and wealth growth of elected representatives",
-    badge: "18th Lok Sabha",
-    badgeColor: "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300",
-  },
-  {
-    id: "influence",
-    label: "Influence Map",
-    icon: "🕸️",
-    description: "Network visualization: donors → parties → policy domains — follow the money trail",
-    badge: "Interactive",
-    badgeColor: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
   },
 ];
 
@@ -61,7 +43,7 @@ export function FundingDashboard() {
   return (
     <div className="space-y-6">
       {/* Tab selector */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid sm:grid-cols-2 gap-3">
         {TABS.map((tab) => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)}
             className={`p-4 rounded-2xl border-2 text-left transition-all ${activeTab === tab.id ? "border-indigo-400 shadow-xs bg-indigo-50 dark:bg-indigo-900/20" : "border-transparent bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-800"}`}>
@@ -105,8 +87,6 @@ export function FundingDashboard() {
       <div>
         {activeTab === "bonds"     && <ElectoralBondPanel />}
         {activeTab === "flow"      && <DonationFlowPanel />}
-        {activeTab === "affidavit" && <AffidavitPanel />}
-        {activeTab === "influence" && <InfluenceMapPanel />}
       </div>
     </div>
   );
