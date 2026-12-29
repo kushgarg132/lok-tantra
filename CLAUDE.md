@@ -55,10 +55,9 @@ frontend/
     elections/      # Elections page: SeatChart (dots, one accent, no party colours), SeatFinder, ResultTable; figures from lib/data/house-parties.ts, shared/src/data/{ls-history,electoral-bonds}.ts
     home/           # Landing page components
     layout/         # Header, Footer, MobileSidebar
-    media/          # PartyLogo, InstitutionBadge (people: ui/PersonPhoto, our stored copy or initials)
     power/            # Power board; logic in lib/power/power-model.ts (pure), office links with quotes in shared/src/data/office-links.ts. Hierarchy (/power/hierarchy): lib/power/hierarchy-model.ts, line labels with quotes in shared/src/data/hierarchy-links.ts
     constitution/     # Constitution explorer
-    representatives/  # Representative discovery
+    area/             # Your area: finder and cards of /representatives and /me; GET /api/views/area (lib/data/my-area.ts), names no MLA
     search/           # GovernanceSearch
     simulator/        # Governance simulator
     providers/        # ThemeProvider

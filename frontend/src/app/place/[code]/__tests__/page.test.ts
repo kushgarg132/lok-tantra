@@ -6,7 +6,7 @@ vi.mock("@/lib/api/coverage", () => ({ coverageGet: m.get }));
 vi.mock("@/lib/api/server", () => ({ apiGetOr: async (_p: string, empty: unknown) => empty, FACT_REVALIDATE: 600 }));
 vi.mock("@/components/coverage/PlaceTemplate", () => ({ PlaceTemplate: () => null }));
 vi.mock("@/components/coverage/PlacePicker", () => ({ PlacePicker: () => null }));
-vi.mock("@/components/representatives/RepresentativeDiscovery", () => ({ RepresentativeDiscovery: () => null }));
+vi.mock("@/components/area/Area", async (real) => ({ ...(await real<object>()), Area: () => null }));
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NOT_FOUND"); },
   redirect: (to: string) => { throw new Error(`307 ${to}`); },
@@ -59,19 +59,22 @@ describe("/place/[code]", () => {
   });
 });
 
+const ask = (search: Record<string, string> = {}) => ({ searchParams: Promise.resolve(search) });
+
 it("/me: not found without the India view; otherwise the picker", async () => {
   m.get.mockResolvedValue(null);
-  await expect(MePage()).rejects.toThrow("NOT_FOUND");
+  await expect(MePage(ask())).rejects.toThrow("NOT_FOUND");
   m.get.mockResolvedValue({ children: [{ code: "IN-KL", name: "Kerala", kind: "STATE" }] });
-  const html = renderToStaticMarkup(await MePage());
+  const html = renderToStaticMarkup(await MePage(ask()));
   expect(m.get).toHaveBeenCalledWith("/api/views/jurisdiction/IN");
   expect(html).toContain('href="/place/IN-KL"'); // every State is a plain link, for when scripts do not run
 });
 
 it("/representatives stays until the flag is on, then goes to /me; the Me hub follows the flag", async () => {
-  await expect(RepresentativesPage()).resolves.toBeTruthy();
+  await expect(RepresentativesPage(ask())).resolves.toBeTruthy();
   vi.stubEnv("COVERAGE_PUBLIC", "true");
-  await expect(RepresentativesPage()).rejects.toThrow("307 /me");
+  await expect(RepresentativesPage(ask())).rejects.toThrow("307 /me");
+  await expect(RepresentativesPage(ask({ pin: "695 001" }))).rejects.toThrow("307 /me?pin=695001"); // a shared link keeps its place
   expect([hubs(false), hubs(true)].map((h) => h.find((x) => x.id === "me")!.href)).toEqual(["/representatives", "/me"]);
   const me = hubs(false).find((x) => x.id === "me")!;
   expect(["/me", "/place/IN-KL", "/representatives", "/p/x", "/"].map((p) => hubActive(me, p))).toEqual([true, true, true, false, false]);

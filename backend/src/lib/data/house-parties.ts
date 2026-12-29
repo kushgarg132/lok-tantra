@@ -18,7 +18,8 @@ function tally(names: (string | null)[], hidden: Set<string>): PartySeats[] {
   return Array.from(seats, ([name, n]) => ({ name, seats: n })).sort((a, b) => b.seats - a.seats || a.name.localeCompare(b.name, "en"));
 }
 
-async function hiddenPartyNames(s: Suppressions): Promise<Set<string>> {
+/** Folded names of the parties an admin has hidden. */
+export async function hiddenPartyNames(s: Suppressions): Promise<Set<string>> {
   const ids = s.hidden("PoliticalParty");
   return new Set(ids.length ? (await prisma.politicalParty.findMany({ where: { id: { in: ids } }, select: { name: true } })).map((p) => foldName(p.name)) : []);
 }

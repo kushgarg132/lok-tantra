@@ -51,17 +51,6 @@ export async function getStateByCode(code: string) {
   return withSuppression(s, "StateUT", await prisma.stateUT.findUnique({ where: { code } }));
 }
 
-/** GET /views/representatives: names of States/UTs with an assembly. */
-export async function getAssemblyStateNames() {
-  const s = await loadSuppressions(["StateUT"]);
-  const rows = await prisma.stateUT.findMany({
-    where: { assemblySeats: { gt: 0 } },
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-  });
-  return withSuppression(s, "StateUT", rows).map((r) => r.name);
-}
-
 // ── Admin (Story 10.1): Election rows per Jurisdiction and their status ──
 
 export const ELECTION_STATUSES = ["scheduled", "counting", "declared"] as const;

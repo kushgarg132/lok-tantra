@@ -1,46 +1,15 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { coveragePublic } from "@shared/flags";
-import { apiGetOr, FACT_REVALIDATE } from "@/lib/api/server";
-import { RepresentativeDiscovery } from "@/components/representatives/RepresentativeDiscovery";
-import type { RepresentativesView } from "@/types/views/representatives";
+import { Area, parseArea, type AreaSearch } from "@/components/area/Area";
+import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: t("area.metaTitle"), description: t("area.lead") };
 
-export const metadata: Metadata = {
-  title: "Find Your Representatives",
-  description:
-    "Find your Member of Parliament by PIN code, constituency or State.",
-};
-
-export default async function RepresentativesPage() {
+export default async function RepresentativesPage({ searchParams }: { searchParams: Promise<AreaSearch> }) {
+  const search = await searchParams;
   // Story 8.15 (M21): /me replaces this page once the coverage pages are public. Temporary: the flag can go off again.
-  if (coveragePublic()) redirect("/me");
-  // Only the state names; representatives load on search. Cached at most FACT_REVALIDATE (10 min).
-  const { states: stateNames } = await apiGetOr<RepresentativesView>(
-    "/api/views/representatives", { states: [] }, { revalidate: FACT_REVALIDATE },
-  );
-
-  return (
-    <div className="min-h-screen">
-      <section className="bg-linear-to-b from-emerald-50 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10">
-          <div className="flex items-center gap-2 mb-4">
-            <span className="badge-chakra">Discovery</span>
-          </div>
-          <h1 className="text-3xl md:text-4xl font-display font-extrabold tracking-tight">
-            Find Your Representatives
-          </h1>
-          <p className="mt-3 text-lg text-slate-600 dark:text-slate-400 max-w-3xl">
-            Find your Member of Parliament by PIN code, constituency or State.
-          </p>
-        </div>
-      </section>
-
-      <RepresentativeDiscovery
-        initialRepresentatives={[]}
-        states={stateNames}
-      />
-    </div>
-  );
+  if (coveragePublic()) redirect(`/me${parseArea(search).query}`);
+  return <div className="mx-auto max-w-[1200px] px-4 py-8 font-body text-ink md:py-12"><Area action="/representatives" search={search} /></div>;
 }

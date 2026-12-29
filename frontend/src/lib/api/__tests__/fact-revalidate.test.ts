@@ -12,8 +12,8 @@ const NOT_FACT: Record<string, string> = {
 const APP = join(__dirname, "../../../app");
 const norm = (f: string) => f.split(/[\\/]/).join("/");
 
-const files = (readdirSync(APP, { recursive: true }) as string[])
-  .map(norm)
+// Pages, and server components that fetch for them ("../components/area/Area.tsx").
+const files = ["", "../components/"].flatMap((dir) => (readdirSync(join(APP, dir), { recursive: true }) as string[]).map((f) => dir + norm(f)))
   .filter((f) => /\.(tsx?)$/.test(f) && !f.includes("__tests__"))
   .map((f) => ({ f, src: readFileSync(join(APP, f), "utf8") }))
   .filter(({ src }) => /\bapiGet(Or|Soon)?\s*[<(]/.test(src));
@@ -22,8 +22,8 @@ const factFiles = files.filter(({ f }) => !(f in NOT_FACT));
 describe("Fact pages revalidate within 10 minutes", () => {
   it("covers the known Fact pages and lists only real exceptions", () => {
     expect(FACT_REVALIDATE).toBeLessThanOrEqual(600);
-    expect(factFiles.map((x) => x.f.split("/")[0])).toEqual(
-      expect.arrayContaining(["bureaucracy", "constitution", "elections", "judiciary", "representatives", "power"]),
+    expect(factFiles.map((x) => x.f.replace("../components/", "").split("/")[0])).toEqual(
+      expect.arrayContaining(["bureaucracy", "constitution", "elections", "judiciary", "area", "power"]),
     );
     for (const f of Object.keys(NOT_FACT)) expect(files.some((x) => x.f === f), `stale NOT_FACT entry ${f}`).toBe(true);
   });

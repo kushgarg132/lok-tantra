@@ -240,7 +240,6 @@ const FACT_READERS: Record<string, Check> = {
   "elections.getRecentPartyResults": { visible: [() => elections.getRecentPartyResults(10)] },
   "elections.getStateUTs": { visible: [() => elections.getStateUTs()] },
   "elections.getStateByCode": { visible: [() => elections.getStateByCode("VS")], hidden: [() => elections.getStateByCode("HS")] },
-  "elections.getAssemblyStateNames": { visible: [() => elections.getAssemblyStateNames()] },
   // Story 12.8: hidden holders, Offices and a hidden State; with Sources and case data: group.test.ts.
   "group.getGroup": { visible: [() => group.getGroup("mps", "IN-VJ", { limit: 50, offset: 0 })], hidden: [() => group.getGroup("mps", "IN-HJ", { limit: 50, offset: 0 })] },
   "group.findParties": { visible: [() => group.findParties("Visible party")], hidden: [() => group.findParties("HIDDEN party")] },
@@ -271,6 +270,7 @@ const FACT_READERS: Record<string, Check> = {
   "photo.photoOf": { visible: [], hidden: [() => photo.photoOf("h-person"), () => photo.photoOf("v-person")] }, // v-person's photoUrl is hidden; visible ones: media.test.ts
   "hierarchy.getHierarchy": { visible: [] }, // hidden people and terms left out: views-hierarchy.test.ts
   "house-parties.getHouseParties": { visible: [] }, // hidden terms, people, States and parties left out: views-elections.test.ts
+  "my-area.getMyArea": { visible: [] }, // hidden people, places and parties not named: views-area.test.ts
   "house-parties.findLsSeats": { visible: [] }, // hidden people not named: views-elections.test.ts
   "hierarchy.getStateHierarchy": { visible: [], hidden: [() => hierarchy.getStateHierarchy("h-IN-TN")] },
   "photo.getPhotoCredits": { visible: [] }, // lists and hidden ones left out: views-photo-credits.test.ts
@@ -301,6 +301,7 @@ const FACT_READERS: Record<string, Check> = {
 };
 const EDITORIAL = "editorial explainer written by the project (not a Fact, Open Question 1)";
 const NOT_FACT: Record<string, string> = {
+  "house-parties.hiddenPartyNames": "names used to leave parties out, never sent",
   "citizen.getCitizenActions": EDITORIAL, "citizen.getCitizenActionBySlug": EDITORIAL,
   "learn.getLearningPaths": EDITORIAL, "learn.getLearningPathBySlug": EDITORIAL,
   "simulator.getGovernanceProcesses": EDITORIAL, "simulator.getGovernanceProcessBySlug": EDITORIAL,
@@ -599,6 +600,7 @@ describe("routes", () => {
     "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
     "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",
     "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person",
+    "/api/views/area?state=IN-VJ", "/api/views/area?q=Visible",
     "/api/coverage", // Story 13.1
     "/api/search?type=people&q=Visible", "/api/places/lookup?q=Visible", "/api/places/lookup?pin=800001"]; // Story 12.1
   it.each([...views, ...API])("GET %s leaves out hidden Facts", async (url) => {

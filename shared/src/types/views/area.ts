@@ -1,0 +1,26 @@
+import type { Photo } from "../photo";
+
+/** A Lok Sabha constituency to pick; `mp` is who sits for it now, null when vacant, unknown or hidden. */
+export interface AreaChoice { code: string; name: string; state: string; mp: string | null }
+
+export interface AreaCard {
+  role: "mp" | "mla" | "cm" | "governor";
+  /** The office as our record names it ("Lieutenant Governor of Delhi"). */
+  title: string;
+  /** `unpublished`: MLAs before COVERAGE_PUBLIC. `choose`: after it, a Lok Sabha constituency has several MLAs. */
+  status: "held" | "vacant" | "unknown" | "unpublished" | "choose";
+  name: string | null;
+  slug: string | null;
+  party: string | null;
+  photo: Photo | null;
+  since: string | null; // YYYY-MM-DD; null when we only know it roughly
+  sourceUrl: string | null;
+}
+
+/** GET /api/views/area?pin=|pc=|state=|q= : one constituency gives cards, several give choices, none gives neither. */
+export interface AreaView {
+  states: { code: string; name: string }[];
+  choices: AreaChoice[];
+  place: { code: string; name: string; state: string; stateCode: string } | null;
+  cards: AreaCard[];
+}

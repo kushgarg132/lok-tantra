@@ -50,6 +50,16 @@ describe("GET /api/representatives", () => {
     }));
   });
 
+  it("before launch lists only people the first pages show, not the MLAs", async () => {
+    m.findMany.mockResolvedValue([]); m.count.mockResolvedValue(0);
+    await get("/api/representatives");
+    expect(m.findMany.mock.calls[0][0].where.AND[0]).toEqual({ chamber: { not: null } });
+    vi.stubEnv("COVERAGE_PUBLIC", "true");
+    await get("/api/representatives");
+    vi.unstubAllEnvs();
+    expect(m.findMany.mock.calls[1][0].where.AND[0]).toEqual({});
+  });
+
   it("resolves party by abbreviation or name and searches with q", async () => {
     m.partyFindFirst.mockResolvedValue({ id: "party-1" });
     m.findMany.mockResolvedValue([]);
@@ -143,6 +153,15 @@ describe("GET /api/representatives/discover", () => {
       { id: "p1", name: "A", designation: "", party: "BJP", partyColor: "#f90", constituency: "Varanasi", state: "", photo: null, level: "central", chamber: "lok_sabha", profile: { x: 1 } },
       { id: "p2", name: "B", designation: "", party: "Party not recorded", partyColor: "#808080", constituency: "", state: "", photo: null, level: "central", chamber: "rajya_sabha", profile: {} },
     ] });
+  });
+
+  it("names no MLA before launch", async () => {
+    m.byState.mockResolvedValue([person, { ...person, id: "mla", name: "Hidden MLA", chamber: "state_assembly" }]);
+    const names = async () => (await get("/api/representatives/discover?state=UP")).json().data.map((p: { name: string }) => p.name);
+    expect(await names()).toEqual(["A"]);
+    vi.stubEnv("COVERAGE_PUBLIC", "true");
+    expect(await names()).toEqual(["A", "Hidden MLA"]);
+    vi.unstubAllEnvs();
   });
 
   it.each(["lat=abc&lng=def", "lat=91&lng=10", "lat=10&lng=-181"])("400 for bad coordinates (%s), not NaN downstream", async (q) => {

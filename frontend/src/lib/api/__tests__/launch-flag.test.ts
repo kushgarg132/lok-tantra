@@ -7,7 +7,6 @@ import { COVERAGE_PAGES } from "@shared/flags";
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); }, redirect: (to: string) => { throw new Error(`307 ${to}`); } }));
 vi.mock("@/lib/api/coverage", () => ({ coverageGet: async () => null }));
 vi.mock("@/lib/api/server", () => ({ apiGetOr: async () => ({ states: [] }), FACT_REVALIDATE: 360 }));
-vi.mock("@/components/representatives/RepresentativeDiscovery", () => ({ RepresentativeDiscovery: () => null }));
 vi.mock("@/components/coverage/GroupTemplate", () => ({ GroupTemplate: () => null }));
 
 import { middleware } from "@/middleware";
@@ -33,7 +32,7 @@ describe("COVERAGE_PUBLIC", () => {
       expect([h.get("x-robots-tag"), h.get("cache-control")], path).toEqual(["noindex", "private, no-store"]);
     }
     expect(await robots()).toEqual([{ index: false }, { index: false }]);
-    await expect(RepresentativesPage()).resolves.toBeTruthy();
+    await expect(RepresentativesPage({ searchParams: Promise.resolve({}) })).resolves.toBeTruthy();
   });
 
   it("on: no noindex, the build's cache rule stands, /representatives redirects to /me", async () => {
@@ -43,7 +42,7 @@ describe("COVERAGE_PUBLIC", () => {
       expect([h.get("x-robots-tag"), h.get("cache-control")], path).toEqual([null, null]);
     }
     expect(await robots()).toEqual([undefined, undefined]);
-    await expect(RepresentativesPage()).rejects.toThrow("307 /me");
+    await expect(RepresentativesPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("307 /me");
   });
 
   it("other pages get neither header", async () => {

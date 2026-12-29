@@ -18,7 +18,7 @@ const NONE: { districts: Place[]; pcs: Place[]; acs: Place[] } = { districts: []
 /** "Kalol (no. 38)": two seats of one State can share a name (Story 10.2). */
 const seatName = (a: Place) => t("me.assemblySeat", { name: a.name, no: a.code.slice(a.code.lastIndexOf("-") + 1) });
 
-/** UX-DR32: State, then District (Story 11.6, once the State has any on record), Lok Sabha or Assembly constituency (the PIN helper is PinHelper). */
+/** UX-DR32: State, then District (Story 11.6, once the State has any on record), Lok Sabha or Assembly constituency. */
 export function PlacePicker({ states }: { states: Place[] }) {
   const router = useRouter();
   const ids = { state: useId(), status: useId() };

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { canSeeAffidavits } from "@/lib/auth/guard";
+import { coveragePublic } from "@shared/flags";
 import { findPartyId, getRepresentativeById, listRepresentatives } from "@/lib/data/representatives";
 import { DiscoveryService } from "@/lib/services/discovery.service";
 
@@ -38,6 +39,7 @@ export const representativesRoutes: FastifyPluginAsyncZod = async (app) => {
     const where: Record<string, unknown> = {};
     if (state)   where.state   = state;
     if (chamber) where.chamber = chamber;
+    else if (!coveragePublic()) where.chamber = { not: null }; // the imported MLAs have none: their names wait for the launch
 
     if (party) {
       const partyId = await findPartyId(party);
@@ -80,7 +82,7 @@ export const representativesRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.code(400).send({ error: "No valid search parameters provided" });
       }
 
-      const data = representatives.map((p) => ({
+      const data = representatives.filter((p) => coveragePublic() || p.chamber !== "state_assembly").map((p) => ({
         id: p.id,
         name: p.name,
         designation: p.designation ?? "",
