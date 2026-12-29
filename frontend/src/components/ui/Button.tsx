@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { focusRing, labelCaps, motionColors } from "./focus";
 
 export const buttonVariants = cva(
-  `inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-card border border-line px-4 font-body ${labelCaps} no-underline disabled:cursor-not-allowed disabled:opacity-50 ${motionColors} ${focusRing}`,
+  `inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-line px-5 font-body ${labelCaps} no-underline disabled:cursor-not-allowed disabled:opacity-50 ${motionColors} ${focusRing}`,
   {
     variants: {
       variant: {
@@ -12,7 +12,7 @@ export const buttonVariants = cva(
         secondary: "bg-surface text-ink hover:bg-chip",
         ghost: "border-transparent bg-transparent text-ink hover:border-line hover:bg-chip",
       },
-      size: { md: "py-2", lg: "min-h-12 px-6 py-3 text-sm" },
+      size: { md: "py-2", lg: "min-h-12 px-6 py-3 text-base" },
     },
     defaultVariants: { variant: "primary", size: "md" },
   },

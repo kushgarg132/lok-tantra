@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "theme/**/*.test.ts"],
   },
   // .test.tsx files render components with react-dom/server (no jsdom), Story 2.4.
   esbuild: { jsx: "automatic" },

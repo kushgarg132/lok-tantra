@@ -1,4 +1,8 @@
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 @import 'tailwindcss';
+/* Generated from theme/loktantra.ts: every colour, as light-dark(Refract, Dusk). Edit that file, not this one's output.
+   Astryx's own component styles (astryx.css) come with the first component that loads, not here. */
+@import '../../theme/loktantra.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -36,22 +40,14 @@
   --color-chakra-800: #013117;
   --color-chakra-900: #001e0c;
 
-  --font-sans: Inter, system-ui, sans-serif;
-  --font-display: var(--font-fraunces), var(--font-noto-serif-deva), Georgia, serif;
-  --font-body: var(--font-source-sans), var(--font-noto-sans-deva), system-ui, sans-serif;
-  --font-mono: var(--font-source-sans), var(--font-noto-sans-deva), system-ui, sans-serif;
+  --font-sans: var(--lt-font-body), system-ui, sans-serif;
+  --font-display: var(--lt-font-display), system-ui, sans-serif;
+  --font-body: var(--lt-font-body), system-ui, sans-serif;
+  --font-mono: var(--lt-font-body), system-ui, sans-serif;
   --font-deva: var(--font-noto-sans-deva), system-ui, sans-serif;
 
-  --color-bg: #fbfaf6;
-  --color-surface: #ffffff;
-  --color-ink: #141414;
-  --color-ink-muted: #5c5a55;
-  --color-line: #1a1a1a;
-  --color-line-soft: #e7e3da;
-  --color-chip: #f3f0e8;
-  --color-accent: #c8331b;
-  --color-accent-ink: #ffffff;
-  --color-cite: #c8331b;
+  /* Astryx uses this name too, and its layer wins; the value here only makes Tailwind write bg-accent and friends. */
+  --color-accent: oklch(46% .12 236);
   --color-party-1: #62569f;
   --color-party-2: #76569f;
   --color-party-3: #89569f;
@@ -60,12 +56,12 @@
   --color-party-6: #9f567a;
   --color-party-overflow: #6b7280;
 
-  --radius-card: 2px;
-  --radius-chip: 2px;
+  --radius-card: var(--lt-radius-card);
+  --radius-chip: 9999px;
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --dur-fast: 150ms;
-  --dur-move: 400ms;
+  --dur-move: 320ms;
 
   --animate-fade-in: fadeIn 0.5s ease-out;
   --animate-slide-up: slideUp 0.5s ease-out;
@@ -101,6 +97,33 @@
     }
   }
 }
+
+/* The names pages use, on the theme's tokens. */
+@theme inline {
+  --color-bg: var(--color-background-body);
+  --color-surface: var(--color-background-surface);
+  --color-ink: var(--color-text-primary);
+  --color-ink-muted: var(--color-text-secondary);
+  --color-line: var(--color-border);
+  --color-line-soft: var(--color-border);
+  --color-chip: var(--color-background-muted);
+  --color-accent-ink: var(--color-on-accent);
+  --color-cite: var(--color-accent);
+  --color-signal: light-dark(oklch(50% .13 45), oklch(84% .10 62));
+}
+
+/* What light-dark() cannot switch: fonts and the card radius. Each theme downloads only the fonts it names. */
+:root {
+  --lt-font-display: var(--font-funnel-display), var(--font-noto-sans-deva);
+  --lt-font-body: var(--font-funnel-sans), var(--font-noto-sans-deva);
+  --lt-radius-card: 22px;
+}
+html[data-theme="dark"] {
+  --lt-font-display: var(--font-madefor-display), var(--font-noto-sans-deva);
+  --lt-font-body: var(--font-madefor-text), var(--font-noto-sans-deva);
+  --lt-radius-card: 18px;
+}
+.dark { color-scheme: dark; }
 
 /*
   The default border color has changed to `currentcolor` in Tailwind CSS v4,
@@ -185,22 +208,14 @@
   }
 
   body {
-    @apply bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-50 antialiased;
+    @apply bg-bg text-ink font-body antialiased;
   }
+
+  /* The theme styles bare text tags; here text takes its size and colour from its container. */
+  h1, h2, h3, h4, h5, h6, p, small { font-size: inherit; line-height: inherit; color: inherit; }
+  p, small { font-family: inherit; font-weight: inherit; }
 }
 
-.dark {
-  --color-bg: #121110;
-  --color-surface: #1b1a18;
-  --color-ink: #f1eee6;
-  --color-ink-muted: #a8a398;
-  --color-line: #d9d4c8;
-  --color-line-soft: #2e2c28;
-  --color-chip: #24221f;
-  --color-accent: #f0603f;
-  --color-accent-ink: #121110;
-  --color-cite: #f0603f;
-}
 
 @media (prefers-reduced-motion: reduce) {
   :root {

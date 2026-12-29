@@ -3,14 +3,16 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import AuthProvider from "@/components/auth/AuthProvider";
 import { AppShell } from "@/components/shell/AppShell";
 import { coveragePublic } from "@shared/flags";
-import { Fraunces, Source_Sans_3, Noto_Serif_Devanagari, Noto_Sans_Devanagari } from "next/font/google";
+import { Funnel_Display, Funnel_Sans, Noto_Sans_Devanagari, Wix_Madefor_Display, Wix_Madefor_Text } from "next/font/google";
 import "./globals.css";
 
-const fraunces = Fraunces({ subsets: ["latin"], axes: ["opsz"], variable: "--font-fraunces", display: "swap" });
-const sourceSans = Source_Sans_3({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-source-sans", display: "swap" });
-const notoSerifDeva = Noto_Serif_Devanagari({ subsets: ["devanagari"], weight: ["400", "600"], variable: "--font-noto-serif-deva", display: "swap" });
-const notoSansDeva = Noto_Sans_Devanagari({ subsets: ["devanagari"], weight: ["400", "600"], variable: "--font-noto-sans-deva", display: "swap" });
-const fontVars = [fraunces, sourceSans, notoSerifDeva, notoSansDeva].map((f) => f.variable).join(" ");
+// Not preloaded: the browser fetches only the active theme's pair, and the Hindi font only when Hindi is on the page.
+const funnelDisplay = Funnel_Display({ subsets: ["latin"], variable: "--font-funnel-display", display: "swap", preload: false });
+const funnelSans = Funnel_Sans({ subsets: ["latin"], variable: "--font-funnel-sans", display: "swap", preload: false });
+const madeforDisplay = Wix_Madefor_Display({ subsets: ["latin"], variable: "--font-madefor-display", display: "swap", preload: false });
+const madeforText = Wix_Madefor_Text({ subsets: ["latin"], variable: "--font-madefor-text", display: "swap", preload: false });
+const notoSansDeva = Noto_Sans_Devanagari({ subsets: ["devanagari"], weight: ["400", "600"], variable: "--font-noto-sans-deva", display: "swap", preload: false });
+const fontVars = [funnelDisplay, funnelSans, madeforDisplay, madeforText, notoSansDeva].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   title: {
@@ -43,7 +45,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={fontVars} suppressHydrationWarning>
+    <html lang="en" data-astryx-theme="loktantra" className={fontVars} suppressHydrationWarning>
       <body className="min-h-screen flex flex-col">
         <AuthProvider>
           <ThemeProvider>
