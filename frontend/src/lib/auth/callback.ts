@@ -8,6 +8,8 @@ export function safeCallback(raw: string | null | undefined, origin: string): st
   try {
     const url = new URL(raw, origin);
     if (url.origin !== new URL(origin).origin) return "/";
+    // "/.//evil.com" has our origin, but its path alone, "//evil.com", is another site.
+    if (url.pathname.startsWith("//")) return "/";
     return `${url.pathname}${url.search}${url.hash}` || "/";
   } catch {
     return "/";

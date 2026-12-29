@@ -14,6 +14,7 @@ describe("safeCallback", () => {
 
   it.each([
     null, "", "//evil.com", "/\\evil.com", "\\\\evil.com", "/\t/evil.com", "/\n/evil.com", "/\r\n/evil.com",
+    "/.//evil.com", "/x/..//evil.com", "/%2e//evil.com",
     "https://evil.com/admin", "javascript:alert(1)", "http://loktantra.example/admin",
   ])("falls back to / for %j", (raw) => {
     expect(safeCallback(raw, ORIGIN)).toBe("/");
