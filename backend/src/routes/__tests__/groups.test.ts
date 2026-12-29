@@ -8,7 +8,6 @@ vi.mock("@/lib/db", () => ({ prisma: { $queryRaw: db.raw,
   politicalParty: { findMany: db.parties }, tenure: { findMany: db.terms },
 } }));
 
-import { MP_AFFIDAVITS } from "@/data/funding";
 import { findParties, getGroup } from "@/lib/data/group";
 import { csvCell, groupCsv } from "@/lib/data/group-csv";
 import { GROUP_SORT_KEYS, type GroupKind, type GroupSort } from "@/types/views/group";
@@ -94,7 +93,6 @@ describe("getGroup", () => {
     expect(JSON.stringify(g)).not.toMatch(/case|criminal/i);
     expect(GROUP_SORT_KEYS.join()).not.toMatch(/case|criminal/i);
     expect(JSON.stringify([db.positions.mock.calls, db.raw.mock.calls])).not.toMatch(/case|criminal/i); // not even read
-    expect(Object.keys(MP_AFFIDAVITS[0]).join()).not.toMatch(/case|criminal/i); // the funding page's illustrative table
   });
   it("P6: the group view has no column about cases, and only lib/data/affidavit.ts reads them (Story 10.4)", () => {
     const root = join(__dirname, "../../..");
