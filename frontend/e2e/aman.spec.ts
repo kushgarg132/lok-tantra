@@ -25,9 +25,8 @@ test("Aman asks, reloads, explores", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("heading", { level: 2, name: shortAnswer })).toBeVisible();
 
-  const url = page.url();
-  await page.getByRole("link", { name: "Explore this" }).click();
-  await expect(page).not.toHaveURL(url);
+  await page.getByRole("link", { name: "See it in Power" }).click();
+  await expect(page.locator('[data-office="pm"]')).toHaveAttribute("aria-pressed", "true");
 });
 
 test("backend down: Retry shown and question kept", async ({ page }) => {
