@@ -39,6 +39,11 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       ext("position", "pos-spk", "wikidata", "Q3344881"), ext("position", "pos-cec", "wikidata", "Q3522413"),
     ] },
   },
+  "commons-photos": {
+    docs: [{ key: "wikidata-ids", url: "https://www.wikidata.org/", contentType: "application/json",
+      body: JSON.stringify({ items: [{ state: null, seat: null, article: null, qid: "Q1", file: "Member%20on%202018-01-17.jpg" }], open: [] }) }],
+    seed: { externalId: [ext("person", "p1", "wikidata", "Q1")], person: [{ id: "p1", name: "A Member", photoUrl: null }] },
+  },
   // fetch() itself drops the API's contact fields: sansad-ls.test.ts proves it with raw rows that carry them.
   "sansad-ls": {
     docs: [{ key: "ls-18", url: "https://sansad.in/ls/members", contentType: "application/json", body: JSON.stringify({

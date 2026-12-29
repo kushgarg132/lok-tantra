@@ -1,0 +1,131 @@
+==[[2024 Indian general election in the Andaman and Nicobar Islands|Andaman and Nicobar Islands]]==
+[[File:2024 Lok Sabha Andaman and Nicobar Islands Result Map.svg|thumb|180x180px]]
+
+'''Keys:'''
+:'''{{Party legend|National Democratic Alliance|1}}'''
+:*{{Party legend|Bharatiya Janata Party|1}}
+
+{|class="sortable wikitable"
+! No.
+! style="width:180px" | Constituency
+! style="width:180px" | Name
+! colspan="2" | Party
+! colspan="2" | Alliance
+|-
+! 1
+| [[Andaman and Nicobar Islands Lok Sabha constituency|Andaman and Nicobar Islands]]
+| [[Bishnu Pada Ray]]
+| {{Full party name with colour|Bharatiya Janata Party}}
+| {{Party name with colour|National Democratic Alliance}}
+|}
+
+==[[2024 Indian general election in Jammu and Kashmir|Jammu and Kashmir]]==
+[[File:Jammu and Kashmir Lok Sabha Partywise Map as of 2026.svg|thumb|140px|As of 2026]]
+[[File:2024 Lok Sabha Jammu and Kashmir Result Map.svg|thumb|140px|2024 Result]]
+'''Keys:'''
+:'''{{Party legend|National Democratic Alliance|2}}'''
+:*{{Party legend|Bharatiya Janata Party|2}}
+:'''{{Party legend|Indian National Developmental Inclusive Alliance|1}}'''
+:*{{Party legend|Jammu & Kashmir National Conference|1}}
+:'''{{Party legend|Others|1|shortname=Other|no_link=1}}'''
+:*{{Color box|#4AF336}} [[Jammu and Kashmir Awami Ittehad Party|JKAIP]] (1)
+:{{Party legend|Casual vacancy|1}}
+
+{| class="wikitable sortable"
+! #
+! style="width:120px" | Constituency
+! style="width:180px" | Name
+! colspan="2" | Party
+! colspan="2" | Alliance
+|-
+! 1
+| [[Baramulla Lok Sabha constituency|Baramulla]]
+| [[Sheikh Abdul Rashid]]
+| {{Full party name with colour|Jammu and Kashmir Awami Ittehad Party}}{{efn|Sheikh Abdul Rashid formed the Jammu and Kashmir Awami Ittehad Party.}}
+| {{party color cell|Others}}
+| align=left|None
+|-
+! rowspan="2"| 2
+| rowspan="2"| [[Srinagar Lok Sabha constituency|Srinagar]]
+| [[Aga Syed Ruhullah Mehdi]]<br><small>''(Resigned on 3 November 2026)''</small>
+| {{Full party name with colour|Jammu & Kashmir National Conference}}
+| {{Party name with colour|Indian National Developmental Inclusive Alliance}}
+|-
+! colspan=5|Vacant
+|-
+! 3
+| [[Anantnag–Rajouri Lok Sabha constituency|Anantnag–Rajouri]]
+| [[Mian Altaf Ahmed Larvi]]
+| {{Full party name with color|Jammu & Kashmir National Conference}}
+| {{Party name with color|Indian National Developmental Inclusive Alliance}}
+|-
+! 4
+| [[Udhampur Lok Sabha constituency|Udhampur]]
+| [[Jitendra Singh Rana|Jitendra Singh]]
+| {{Full party name with colour|Bharatiya Janata Party|rowspan=2}}
+| {{Party name with colour|National Democratic Alliance|rowspan=2}}
+|-
+! 5
+| [[Jammu Lok Sabha constituency|Jammu]]
+| [[Jugal Kishore Sharma]]
+|}
+
+==[[2024 Indian general election in Goa|Goa]]==
+[[File:2024 Goa Lok Sabha election results.svg|thumb|180px]]
+
+'''Keys:'''
+:'''{{Party legend|National Democratic Alliance|1}}'''
+:*{{Party legend|Bharatiya Janata Party|1}}
+:'''{{Party legend|Indian National Developmental Inclusive Alliance|1}}'''
+:*{{Party legend|Indian National Congress|1}}
+
+{| class="sortable wikitable"
+! No.
+! style="width:120px" | Constituency
+! style="width:180px" | Name
+! colspan="2" | Party
+! colspan="2" | Alliance
+|-
+! 1
+| [[North Goa Lok Sabha constituency|North Goa]]
+| [[Shripad Naik]]
+| {{Full party name with colour|Bharatiya Janata Party}}
+| {{Party name with colour|National Democratic Alliance}}
+|-
+! 2
+| [[South Goa Lok Sabha constituency|South Goa]]
+| [[Viriato Fernandes]]
+| {{Full party name with colour|Indian National Congress}}
+| {{Party name with colour|Indian National Developmental Inclusive Alliance}}
+|}
+
+==[[2024 Indian general election in Meghalaya|Meghalaya]]==
+[[File:2024 Lok Sabha Meghalaya Result Map.svg|thumb|300px]]
+
+'''Keys:'''
+:'''{{Party legend|Indian National Developmental Inclusive Alliance|1}}'''
+:*{{Party legend|Indian National Congress|1}}
+:{{Party legend|Casual vacancy|1}}
+{| class="sortable wikitable"
+! No.
+! style="width:120px" | Constituency
+! style="width:180px" | Name
+! colspan="2" | Party
+! colspan="2" | Alliance
+|-
+! rowspan="2"|1
+| rowspan="2"|[[Shillong Lok Sabha constituency|Shillong]] (ST) 
+| [[Ricky A. J. Syngkon]]<br />{{small|''(Died on 20 February 2026)''}}
+| {{Full party name with colour|Voice of the People Party (Meghalaya)}}
+|
+|
+|-
+! colspan=5 |Vacant
+|-
+! 2
+| [[Tura Lok Sabha constituency|Tura]] (ST) 
+| [[Saleng A. Sangma]]
+|{{Full party name with colour|Indian National Congress}}
+| {{Party name with colour|Indian National Developmental Inclusive Alliance}}
+|}
+

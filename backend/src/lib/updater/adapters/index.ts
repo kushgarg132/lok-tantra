@@ -6,6 +6,7 @@ import { districtOfficers } from "./district-officers";
 import { eciResults } from "./eci-results";
 import { eciStats } from "./eci-stats";
 import { districtConstituencies } from "./district-constituencies";
+import { commonsPhotos } from "./commons-photos";
 import { councilMembers } from "./council-members";
 import { handEntry } from "./hand-entry";
 import { indiaCode } from "./india-code";
@@ -39,6 +40,7 @@ export const ADAPTERS: readonly SourceAdapter[] = [wikidataOffices, sansadLs, sa
   districtConstituencies, // Story 11.2
   ...stateOffices, // Story 9.10: one per State or UT
   ...councilMembers, // Story 10.12: one per State with a Legislative Council
+  commonsPhotos, // Redesign phase 4a
   ...districtOfficers, // Stories 11.4, 11.5: one per State or UT
 ];
 

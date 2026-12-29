@@ -74,7 +74,7 @@ function compare(hint: PersonHint, p: PersonRow) {
 }
 
 /** "J.P. Nadda" and "Jagat Prakash Nadda": same last word, one side has only initials and they agree. The number of initials, else 0. */
-function sharedInitials(a: string, b: string): number {
+export function sharedInitials(a: string, b: string): number {
   const [x, y] = [a, b].map((n) => normalizeName(n).split(" "));
   if (x.length < 2 || y.length < 2 || x[x.length - 1] !== y[y.length - 1]) return 0;
   const [fx, fy] = [x.slice(0, -1), y.slice(0, -1)];

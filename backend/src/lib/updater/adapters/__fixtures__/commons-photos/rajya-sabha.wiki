@@ -1,0 +1,161 @@
+==Maharashtra==
+{{Main article|List of Rajya Sabha members from Maharashtra}}
+'''Keys:''' 
+{{Party legend|Bharatiya Janata Party|7}}
+{{Party legend|Nationalist Congress Party|4
+}}
+{{Party legend|Shiv Sena (2022–present)|2}}
+{{Party legend|Indian National Congress|2}}
+{{Party legend|Republican Party of India (A)|1}}
+{{Party legend|Nationalist Congress Party (Sharadchandra Pawar)|1}}
+{{Party legend|Shiv Sena (Uddhav Balasaheb Thackeray)|1}}
+{{Party legend|Casual vacancy|1}}
+
+{| class="wikitable sortable"
+|- bgcolor="#cccccc" Vacant(1)
+!#
+! style="width:200px" | Name<ref name="members" />
+!colspan="2"| Party
+!Term start
+!Term end
+|-
+|1
+|[[Vinod Tawde]]
+|{{party name with colour|BJP| rowspan=7}}
+|03-Apr-2026
+|02-Apr-2032
+|-
+|2
+|[[Maya Ivnate]]
+|03-Apr-2026
+|02-Apr-2032
+|-
+|3
+|[[Ashok Chavan]]
+|03-Apr-2024
+|02-Apr-2030
+|-
+|4
+|[[Medha Vishram Kulkarni|Medha Kulkarni]]
+|03-Apr-2024
+|02-Apr-2030
+|-
+|5
+|[[Ajit Gopchade]]
+|03-Apr-2024
+|02-Apr-2030
+|-
+|6
+|[[Anil Bonde]]
+|05-Jul-2022
+|04-Jul-2028
+|-
+|7
+|[[Dhananjay Mahadik]]
+|05-Jul-2022
+|04-Jul-2028
+|-
+|8
+|[[Parth Pawar]]
+|{{party name with colour|Nationalist Congress Party|rowspan=4}}
+|03-Apr-2026
+|02-Apr-2032
+|-
+|9
+|[[Praful Patel]]
+|03-Apr-2024
+|02-Apr-2030
+|-
+|10
+|[[Nitin Patil]]
+|28-Aug-2024
+|04-Jul-2028
+|-
+|11
+|[[Rajendra Jain]]
+|08-Jun-2026
+|04-Jul-2028
+|-
+|12
+|[[Jyoti Waghmare]]
+|{{party name with colour|Shiv Sena|rowspan=2}}
+|03-Apr-2026
+|02-Apr-2032
+|-
+|13
+|[[Milind Deora]]
+|03-Apr-2024
+|02-Apr-2030
+|-
+|14
+|[[Chandrakant Handore]]
+|{{party name with colour|Indian National Congress| rowspan=2}}
+|03-Apr-2024
+|02-Apr-2030
+|-
+|15
+|[[Imran Pratapgarhi]]
+|05-Jul-2022
+|04-Jul-2028
+|-
+|16
+|[[Ramdas Athawale]]
+|{{party name with colour|Republican Party of India (A)}}
+|03-Apr-2026
+|02-Apr-2032
+|-
+|17
+|[[Sharad Pawar]]
+|{{party name with colour|Nationalist Congress Party (Sharadchandra Pawar)}}
+|03-Apr-2026
+|02-Apr-2032
+|-
+|18
+|[[Sanjay Raut]]
+|{{party name with colour|Shiv Sena (UBT)}}
+|05-Jul-2022
+|04-Jul-2028
+|-
+|19
+|Colspan=4|'''Vacant Since 22-Nov-2026'''
+|02-Apr-2032
+|}
+
+==Arunachal Pradesh==
+{{Main article|List of Rajya Sabha members from Arunachal Pradesh}}
+'''Keys:'''
+{{Party legend|Bharatiya Janata Party|1}}
+
+{| class="wikitable sortable"
+!#
+! style="width:200px" | Name<ref name="members" />
+!colspan="2"| Party 
+!Term start
+!Term end
+|-
+|1
+|[[Tai Tagak]]
+|{{party name with colour|Bharatiya Janata Party}}
+|24-Jun-2026
+|23-Jun-2032
+|}
+
+==Goa==
+{{Main article|List of Rajya Sabha members from Goa}}
+'''Keys:'''
+{{Party legend|Bharatiya Janata Party|1}}
+
+{| class="wikitable sortable"
+!#
+! style="width:200px" | Name<ref name="members" />
+!colspan="2"| Party
+!Term start
+!Term end
+|-
+|1
+|[[Sadanand Tanavade]]
+|{{party name with colour|Bharatiya Janata Party}}
+|29-Jul-2023
+|28-Jul-2029
+|}
+

@@ -301,6 +301,10 @@ One engine (`adapters/council-members.ts`), one adapter per State with a Council
 
 `party`, `nominated`, `since`, `seat` (who elected them, shown to the reviewer) and `id` (the NeVA number) are optional. Two members of one name need an `id`, or an initial that tells them apart.
 
+### `commons-photos`: photos of office holders (redesign phase 4a) {#commons-photos}
+
+Weekly, Saturday 02:20. Wikipedia's lists of sitting members (`/wiki/<page>?action=raw`) say who holds which seat, Wikidata's query service names the Commons file (P18) of each article and of every person with a Wikidata id. It proposes `photoUrl` only, and only for a person without one. A member is matched by State, seat (Lok Sabha) and name; a member who only looks similar goes to the Review Queue with a `new_mapping` check, never by name alone. The API (`/w/api.php`) is disallowed by robots.txt and not used. The licence is checked later, when the photo is stored (`lib/media/person-photos.ts`).
+
 ### `union-bodies`: heads of constitutional and statutory bodies (Story 9.7) {#union-bodies}
 
 Runs weekly (Monday 04:15). It reads one holder from each body's own page and keeps that Office's one open Tenure in step.
