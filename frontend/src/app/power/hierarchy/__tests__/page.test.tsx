@@ -32,7 +32,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); });
 const props = (q: string) => { search = q; return { searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(q))) }; };
 const page = async (q = "") => renderToStaticMarkup(await HierarchyPage(props(q)));
-const tabs = (h: string) => /<nav aria-label="Charts">.*?<\/nav>/.exec(h)![0].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const tabs = (h: string) => /<nav aria-label="Charts"[^>]*>.*?<\/nav>/.exec(h)![0].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("before launch", () => {
   it("a visitor gets the Union and Courts charts, no States tab, no judges, and a 404 for a State", async () => {
