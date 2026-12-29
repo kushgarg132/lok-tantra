@@ -1,4 +1,5 @@
 import { OFFICE_CARDS, type OfficeId } from "@shared/data/office-cards";
+import { BASES, LINK_LABELS } from "@shared/data/hierarchy-links";
 import { OFFICE_FACTS, OFFICE_LINKS, type Source } from "@shared/data/office-links";
 
 // The full list of office facts as Markdown, for the owner to read once before release (redesign phase 3).
@@ -19,3 +20,6 @@ for (const [title, pick] of [["Removal", "removal"], ["Term", "term"]] as const)
 }
 console.log("\n## The office exists from\n\n| Office | Date | Source |\n|---|---|---|");
 for (const c of OFFICE_CARDS) console.log(`| ${c.name} | ${OFFICE_FACTS[c.id].existsFrom.date} | ${cell(cite([OFFICE_FACTS[c.id].existsFrom.source]))} |`);
+
+console.log(`\n## Hierarchy lines\n\n${Object.values(LINK_LABELS).map((l) => `- ${l}`).join("\n")}\n\n| For | Source |\n|---|---|`);
+for (const [id, source] of Object.entries(BASES)) console.log(`| ${id} | ${cell(cite([source]))} |`);

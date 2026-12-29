@@ -43,7 +43,7 @@
 | Chief Justice of India | Chief Justices of High Courts | Appeals go to the Supreme Court | Articles 132 to 136 |
 | Chief Justice of a High Court | Its judges | Same court | the court's own list |
 | President | Governor | Appointed by the President | Article 155 |
-| Governor | Chief Minister | Appointed by the Governor | Article 164(1) |
+| Governor | Chief Minister | Appointed by the Governor (Delhi, Puducherry: by the President; Jammu and Kashmir: by the Lieutenant Governor) | Article 164(1), 239AA(5), Act 20 of 1963 s. 45(1), Act 34 of 2019 s. 54(1) |
 | Chief Minister | State ministers | In the Council headed by the Chief Minister | Article 163(1) |
 
 ## Global Constraints
@@ -185,4 +185,4 @@ export interface HierarchyView { chart: "union" | "courts" | "state"; title: str
 - Photos of MLAs and judges beyond those we already have a Wikidata id for: one Wikipedia list per State, a data task that follows.
 - Loading State ministers: 30 States wait for their rosters.
 - Your area, Constitution, Elections (phase 4) and all other pages (phase 5): the next two plans.
-- The old `image-ingest` queue, which has no worker and guesses addresses: removed in phase 5.
+- The old `image-ingest` queue, which guesses addresses: removed in phase 5.

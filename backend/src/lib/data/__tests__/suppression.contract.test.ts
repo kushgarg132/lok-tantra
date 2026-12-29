@@ -80,6 +80,7 @@ import * as constitution from "../constitution";
 import * as coverage from "../coverage";
 import * as elections from "../elections";
 import * as group from "../group";
+import * as hierarchy from "../hierarchy";
 import * as photo from "../photo";
 import * as pin from "../pin";
 import * as institutions from "../institutions";
@@ -270,6 +271,8 @@ const FACT_READERS: Record<string, Check> = {
   "parties.getPartiesForView": { visible: [() => parties.getPartiesForView()] },
   "person.getPersonView": { visible: [() => person_.getPersonView("v-person")], hidden: [() => person_.getPersonView("h-person")] }, // field hides: person-view.test.ts
   "photo.photoOf": { visible: [], hidden: [() => photo.photoOf("h-person"), () => photo.photoOf("v-person")] }, // v-person's photoUrl is hidden; visible ones: media.test.ts
+  "hierarchy.getHierarchy": { visible: [] }, // hidden people and terms left out: views-hierarchy.test.ts
+  "hierarchy.getStateHierarchy": { visible: [], hidden: [() => hierarchy.getStateHierarchy("h-IN-TN")] },
   "photo.getPhotoCredits": { visible: [] }, // lists and hidden ones left out: views-photo-credits.test.ts
   "power.getPowerView": { visible: [() => power.getPowerView()] }, // offices, terms and photos: views-power.test.ts
   "profiles.getOfficeProfile": {
@@ -314,6 +317,7 @@ const NOT_FACT: Record<string, string> = {
   "tenure-rules.resolveActiveTenure": "pure date rule", "tenure-rules.windowState": "pure date rule",
   "tenure-rules.resolveOfficeState": "pure date rule", "tenure.resolvePersonActiveTenure": "pure (re-export of tenure-rules)",
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
+  "hierarchy.ministryOf": "reads the ministry out of a portfolio text",
   "photo.photosOf": "keyed by photoUrl of rows the caller already passed through withSuppression: person-photos.test.ts",
   "person.personSlug": "pure: a URL from an id and a name",
   "name-search.foldName": "pure: string fold (Story 12.1)", "name-search.skeleton": "pure: string fold (Story 12.1)",

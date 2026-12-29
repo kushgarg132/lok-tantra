@@ -5,6 +5,7 @@ import { bureaucracyView } from "./bureaucracy";
 import { citizenActionView } from "./citizen-action";
 import { constitutionView } from "./constitution";
 import { electionsView } from "./elections";
+import { hierarchyView } from "./hierarchy";
 import { judiciaryView } from "./judiciary";
 import { jurisdictionView } from "./jurisdiction";
 import { learnView } from "./learn";
@@ -30,6 +31,7 @@ export const viewRoutes: FastifyPluginAsyncZod = async (app) => {
     billsView, // Story 5.8
     officeView, // Story 9.11
     powerView, // redesign phase 3
+    hierarchyView, // redesign phase 4a
     photoCreditsView, // redesign phase 4a
   ]) {
     await app.register(view);
