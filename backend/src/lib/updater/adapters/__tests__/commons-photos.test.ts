@@ -74,9 +74,23 @@ describe("commons-photos", () => {
 
   it("matches a Rajya Sabha member by State and name; two members with that name get none", async () => {
     const rs = (id: string, name: string) => lsSeat(id, name, null as never, { house: "rajya-sabha" });
-    seed([rs("p1", "Sadanand Shet Tanavade"), rs("p2", "Ajay Kumar"), rs("p3", "Ajay Kumar")]);
+    seed([rs("p1", "Sadanand Tanavade"), rs("p2", "Ajay Kumar"), rs("p3", "Ajay Kumar")]);
     await run([item("Sadanand Tanavade", null), item("Ajay Kumar", null, "B.jpg"), item("Sadanand Tanavade", null, "C.jpg", "Maharashtra")], "rajya-sabha");
     expect(photos()).toEqual({ p1: FILE("A.jpg"), p2: null, p3: null });
+  });
+
+  it("in the Rajya Sabha, where the State is all we have, a name that only looks alike waits for a human", async () => {
+    seed([lsSeat("p1", "Sanjay Kumar Singh", null as never, { house: "rajya-sabha" })]);
+    await run([item("Sanjay Singh", null)], "rajya-sabha");
+    expect(photos()).toEqual({ p1: null });
+    expect(review()).toHaveLength(1);
+  });
+
+  it("proposes nothing for somebody who has another Wikidata id: that is another person", async () => {
+    seed([lsSeat("p1", "Shripad Naik", "North Goa")], { externalId: [{ id: "e1", entityType: "person", entityId: "p1", system: "wikidata", value: "Q-other" }] });
+    await run([item("Shripad Naik", "North Goa")]);
+    expect(photos()).toEqual({ p1: null });
+    expect(fake.current.rows("changeProposal")).toEqual([]);
   });
 
   it("matches a person by the Wikidata id on record", async () => {

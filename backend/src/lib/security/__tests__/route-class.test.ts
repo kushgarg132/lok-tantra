@@ -18,6 +18,8 @@ describe("classifyRoute", () => {
     ["/api/admin/queues",         "admin",  300],
     ["/api/moderation/flag",      "write",  20],
     ["/api/moderation/queue",     "api",    200],
+    ["/api/media/photo/p1-128-0123abcd.webp", "photo", 3000],
+    ["/api/media/entity/person/p1", "api", 200],
     ["/api/graph/temporal",       "api",    200],
     ["/power-structure",          "global", 500],
   ])("%s -> %s (%i/min)", (path, cls, limit) => {

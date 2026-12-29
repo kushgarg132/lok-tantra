@@ -12,6 +12,8 @@ export function classifyRoute(pathname: string): RouteClass {
   if (REPORT_ROUTE.test(pathname))                return { cls: "report", limit: 5   };
   if (pathname.startsWith("/api/assistant"))       return { cls: "ai",     limit: 10  };
   if (pathname.startsWith("/api/search") || pathname.startsWith("/api/places/lookup")) return { cls: "search", limit: 60 };
+  // Small files, many on one page, and every visitor behind Vercel shares its address: their own, high limit.
+  if (pathname.startsWith("/api/media/photo/"))    return { cls: "photo",  limit: 3000 };
   if (pathname.startsWith("/api/admin"))           return { cls: "admin",  limit: 300 };
   if (pathname.startsWith("/api/moderation/flag")) return { cls: "write",  limit: 20  };
   if (pathname.startsWith("/api"))                 return { cls: "api",    limit: 200 };

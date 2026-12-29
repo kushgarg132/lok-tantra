@@ -38,6 +38,13 @@ describe("readFilePage", () => {
     expect(readFilePage(page("parliament"))).toMatchObject({ author: "Sansad", source: "https://sansad.in/ls/members" });
     expect(readFilePage(page("unknown-author")).author).toBeNull();
   });
+  it("reads the name out of a creator box, not its style sheet or its links", () => {
+    expect(readFilePage(page("creator")).author).toBe("Sangram Keshari Senapati");
+    expect(readFilePage(page("secretariat")).author).toBe("Vice President's Secretariat");
+    const row = (a: string) => page("lssapi").replace(/(fileinfotpl(?:_|&#95;)aut"[\s\S]*?<td[^>]*>)[\s\S]*?<\/td>/, `$1${a}</td>`);
+    expect(readFilePage(row("<a>Institution:President's Office</a>")).author).toBe("President's Office");
+    expect(readFilePage(row("<style>.a{color:red}</style>")).author).toBeNull();
+  });
 });
 
 describe("licenceOk", () => {
@@ -67,13 +74,20 @@ describe("storePersonPhoto", () => {
     expect(http.get.mock.calls[0][0]).toBe("https://commons.wikimedia.org/wiki/File:A_B.jpg");
   });
 
-  it.each(["parliament", "unknown-author"])("refuses a file: %s; it is not asked for again", async (f) => {
+  it.each(["parliament", "lssapi", "unknown-author"])("refuses a file: %s; it is not asked for again", async (f) => {
     seed([{ id: "p1", photoUrl: url("A.jpg") }]);
     answer(f);
     expect(await storePersonPhoto("p1")).toBe("refused");
     expect((await photosOf([{ id: "p1", photoUrl: url("A.jpg") }])).size).toBe(0);
     expect(await storePersonPhoto("p1")).toBe("skipped");
     expect(http.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses Parliament's photo by its file name too, but not a photo about an election", async () => {
+    seed([{ id: "p1", photoUrl: url("Asha%20Lok%20Sabha%20photo.jpg") }, { id: "p2", photoUrl: url("Schedule%20for%20the%20Lok%20Sabha%20polls.jpg") }]);
+    answer("cc-by");
+    expect(await storePersonPhoto("p1")).toBe("refused");
+    expect(await storePersonPhoto("p2")).toBe("stored");
   });
 
   it("replaces the photo when the file changes, and shows neither meanwhile", async () => {
@@ -109,5 +123,16 @@ describe("storePhotos", () => {
     http.get.mockImplementation(refuse);
     await storePhotos();
     expect(http.get).toHaveBeenCalledTimes(3);
+  });
+  it("stops at once when asked to wait longer than two minutes, and after five failures in a row", async () => {
+    seed(["a", "b", "c", "d", "e", "f", "g"].map((id) => ({ id, photoUrl: url(`${id}.jpg`) })));
+    http.get.mockImplementation(() => Promise.reject(Object.assign(new Error("429"), { httpStatus: 429, retryAfterSec: 3600 })));
+    http.sleep.mockClear();
+    await storePhotos();
+    expect(http.get).toHaveBeenCalledTimes(1);
+    expect(http.sleep).not.toHaveBeenCalled();
+    http.get.mockReset().mockRejectedValue(Object.assign(new Error("503"), { httpStatus: 503 }));
+    expect(await storePhotos()).toMatchObject({ failed: 5 });
+    expect(http.get).toHaveBeenCalledTimes(5);
   });
 });

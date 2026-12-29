@@ -140,6 +140,7 @@ export const commonsPhotos: SourceAdapter = {
       prisma.stateUT.findMany({ select: { name: true, code: true } }), loadSuppressions(["Person"]),
     ]);
     const known = new Map(ids.map((i) => [i.value, i.entityId]));
+    const hasId = new Set(ids.map((i) => i.entityId));
     const codes = new Map(states.map((s) => [stateKey(s.name), s.code]));
     const names = new Map(states.map((s) => [s.code, s.name]));
     const linked = new Map((await prisma.person.findMany({ where: { id: { in: Array.from(known.values()) } }, select: { id: true, photoUrl: true } })).map((p) => [p.id, p]));
@@ -152,8 +153,11 @@ export const commonsPhotos: SourceAdapter = {
       const same = near.filter((m) => sameName(m.name, x.article!));
       const like = near.filter((m) => trigramSimilarity(m.name, x.article!) >= (x.seat ? 0.2 : 0.4));
       const mapped = known.get(x.qid);
-      const sure = mapped ? linked.get(mapped) : same.length === 1 ? same[0] : undefined;
-      const target = sure ?? (!same.length && like.length === 1 ? like[0] : undefined);
+      // A State alone does not tell "Sanjay Singh" from "Sanjay Kumar Singh": without a seat the names must be equal.
+      const exact = (m: Sitting) => !!x.seat || normalizeName(m.name) === normalizeName(x.article!) || sharedInitials(m.name, x.article!) > 0;
+      const sure = mapped ? linked.get(mapped) : same.length === 1 && exact(same[0]) ? same[0] : undefined;
+      const target = sure ?? (same.length === 1 ? same[0] : !same.length && like.length === 1 ? like[0] : undefined);
+      if (target && !mapped && hasId.has(target.id)) return []; // another id in the same system is another person
       if (!target || target.photoUrl || hidden.has("Person", target.id, "photoUrl")) return [];
       return [{
         entityType: "person", op: "update", matchKey: `wikidata:${x.qid}:photo`, entityId: target.id, group: "Photos",
