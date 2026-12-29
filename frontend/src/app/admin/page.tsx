@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const metadata = { title: "Admin — LokTantra" };
+export const metadata = { title: "Admin" };
 
 const CARDS = [
   {

@@ -6,7 +6,7 @@ import { JudiciaryDashboard } from "@/components/judiciary/JudiciaryDashboard";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Judiciary Intelligence — LokTantra",
+  title: "Judiciary Intelligence",
   description:
     "Supreme Court hierarchy, 25 High Courts, landmark judgments, constitutional benches, PIL workflows, appeals flow, judgment citation graph, and judicial review powers.",
 };

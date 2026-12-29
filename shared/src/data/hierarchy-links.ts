@@ -1,3 +1,4 @@
+import { CONSTITUTION_URL } from "@/data/constitution/source";
 import type { Source } from "./office-links";
 
 // What each line of the hierarchy chart means, and the text it rests on (redesign phase 4a). Most of these people are not
@@ -21,11 +22,10 @@ export const LINK_LABELS: Record<LinkId, string> = {
 };
 
 /** The Constitution of India, Ministry of Law and Justice, as on 1 May 2024. */
-const CONSTITUTION = "https://cdnbbsr.s3waas.gov.in/s380537a945c7aaa788ccfcdf1b99b5d8f/uploads/2024/07/20240716890312078.pdf";
 const JK_ACT = "https://cdnbbsr.s3waas.gov.in/s395192c98732387165bf8e396c0f2dad2/uploads/2019/10/2019102914.pdf";
 const UT_ACT = "https://dpar.py.gov.in/CCD/Section/UT_Act_1963.pdf";
 const law = (label: string, quote: string, url: string): Source => ({ label, article: null, quote, url });
-const article = (label: string, quote: string) => law(`Article ${label}`, quote, CONSTITUTION);
+const article = (label: string, quote: string): Source => ({ ...law(`Article ${label}`, quote, CONSTITUTION_URL), article: /^\d+[A-Z]*/.exec(label)![0] });
 
 export const BASES = {
   pm: article("75(1)", "The Prime Minister shall be appointed by the President"),

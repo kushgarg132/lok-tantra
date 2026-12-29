@@ -9,7 +9,7 @@ LokTantra is an interactive civic intelligence platform for understanding Indian
 - **API**: Fastify 5 + `fastify-type-provider-zod` 4 (zod 3), `@fastify/rate-limit` on Redis (`backend/src/app.ts`)
 - **Styling**: Tailwind CSS on Astryx tokens, one theme file `frontend/theme/loktantra.ts` (Refract light, Dusk dark; `npm run theme:build -w frontend` after an edit). Astryx components load only on use, behind `dynamic()` (`astryx-lazy.test.ts`). `saffron`/`navy`/`chakra`/`slate` classes are old pages waiting for redesign phases 3 to 5: do not use them in new code
 - **State**: Zustand
-- **Visualization**: the Power board is plain React and SVG; D3.js only on the Constitution graph; no geographic maps (Story 13.8, D32: no official outline in the repo; `maplibre-gl` and `react-map-gl` removed)
+- **Visualization**: plain React and SVG, no chart library; no geographic maps (Story 13.8, D32: no official outline in the repo; `maplibre-gl` and `react-map-gl` removed)
 - **Database**: PostgreSQL + Prisma ORM (schema in `backend/prisma/schema.prisma`)
 - **Graph DB**: Neo4j (driver in `backend/src/lib/neo4j/`, service in `backend/src/lib/services/graph.service.ts`)
 - **Search**: Fuse.js (client-side knowledge retrieval), Elasticsearch 9 (full-text + hybrid BM25+KNN)
@@ -39,7 +39,7 @@ frontend/
     app/              # Next.js App Router pages
     admin/            # Admin dashboard (moderation, observability)
     power/            # Power board: twelve offices, links, dates (/power-explorer, /graph, /atlas, /timeline, /democracy-live and /power-structure redirect here)
-    constitution/     # Interactive constitution browser
+    constitution/     # Constitution reader (?article=75, ?show=cases) and constitution/acts: Acts of Parliament and the stored bills (/acts redirects here)
     representatives/  # Find-your-representative
     elections/        # Election analytics dashboard
     simulator/        # Governance process simulator
@@ -47,7 +47,6 @@ frontend/
     learn/            # Learning paths (beginner to UPSC)
     judiciary/        # Court system and landmark cases
     bureaucracy/      # Administrative hierarchy
-    acts/             # Acts of Parliament and the stored bills
     auth/             # Sign-in page (calls the backend /api/auth/* routes)
   components/       # React components by feature
     admin/          # Observability dashboard, moderation queue, log stream, audit log
@@ -56,7 +55,7 @@ frontend/
     home/           # Landing page components
     layout/         # Header, Footer, MobileSidebar
     power/            # Power board; logic in lib/power/power-model.ts (pure), office links with quotes in shared/src/data/office-links.ts. Hierarchy (/power/hierarchy): lib/power/hierarchy-model.ts, line labels with quotes in shared/src/data/hierarchy-links.ts
-    constitution/     # Constitution explorer
+    constitution/     # Constitution reader; logic in lib/constitution/reader-model.ts (pure), reads /api/views/constitution/parts and /article/:number; notes on struck-down words in shared/src/data/constitution/source.ts
     area/             # Your area: finder and cards of /representatives and /me; GET /api/views/area (lib/data/my-area.ts), names no MLA
     search/           # GovernanceSearch
     simulator/        # Governance simulator

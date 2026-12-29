@@ -1,3 +1,4 @@
+import { CONSTITUTION_URL } from "@/data/constitution/source";
 import type { OfficeId } from "./office-cards";
 
 // What joins the twelve offices, how each holder can be removed, and how long they serve (redesign phase 3).
@@ -25,17 +26,13 @@ export interface OfficeLink {
 export interface SourcedText { text: string; sources: Source[] }
 export interface OfficeFacts { id: OfficeId; existsFrom: { date: string; source: Source }; removal: SourcedText; term: SourcedText }
 
-/** The Constitution of India, Ministry of Law and Justice, as on 1 May 2024 (linked from legislative.gov.in). */
-const CONSTITUTION = "https://cdnbbsr.s3waas.gov.in/s380537a945c7aaa788ccfcdf1b99b5d8f/uploads/2024/07/20240716890312078.pdf";
 const EC_ACT = "https://egazette.gov.in/WriteReadData/2023/250952.pdf";
 
-/** An Article whose quote our own Constitution page shows. */
-const art = (label: string, quote: string): Source => ({ label: `Article ${label}`, article: /^\d+[A-Z]*/.exec(label)![0], quote, url: CONSTITUTION });
-/** An Article, or a clause, that our page does not carry: the chip opens the official text. */
-const official = (label: string, quote: string): Source => ({ label: `Article ${label}`, article: null, quote, url: CONSTITUTION });
+/** An Article: our Constitution page shows the quote (constitution-text.test.ts checks every one). */
+const art = (label: string, quote: string): Source => ({ label: `Article ${label}`, article: /^\d+[A-Z]*/.exec(label)![0], quote, url: CONSTITUTION_URL });
 const ecAct = (section: string, quote: string): Source => ({ label: `Election Commissioners Act 2023, section ${section}`, article: null, quote, url: EC_ACT });
 
-const COMMENCEMENT = official("394", "the remaining provisions of this Constitution shall come into force on the twenty-sixth day of January, 1950");
+const COMMENCEMENT = art("394", "the remaining provisions of this Constitution shall come into force on the twenty-sixth day of January, 1950");
 const REPUBLIC = { date: "1950-01-26", source: COMMENCEMENT };
 const DOMINION = {
   date: "1947-08-15",
@@ -46,9 +43,9 @@ const PM_APPOINTED = art("75(1)", "The Prime Minister shall be appointed by the 
 const MINISTERS_PLEASURE = art("75(2)", "The Ministers shall hold office during the pleasure of the President.");
 const ANSWERS_TO_HOUSE = art("75(3)", "The Council of Ministers shall be collectively responsible to the House of the People.");
 const EC_APPOINTED = art("324(2)", "the appointment of the Chief Election Commissioner and other Election Commissioners shall, subject to the provisions of any law made in that behalf by Parliament, be made by the President");
-const JUDGE_REMOVED = official("124(4)", "A Judge of the Supreme Court shall not be removed from his office except by an order of the President passed after an address by each House of Parliament");
+const JUDGE_REMOVED = art("124(4)", "A Judge of the Supreme Court shall not be removed from his office except by an order of the President passed after an address by each House of Parliament");
 const MPS_ELECT_PRESIDENT = art("54", "The President shall be elected by the members of an electoral college consisting of the elected members of both Houses of Parliament");
-const MPS_ELECT_VP = official("66(1)", "members of an electoral college consisting of the members of both Houses of Parliament");
+const MPS_ELECT_VP = art("66(1)", "members of an electoral college consisting of the members of both Houses of Parliament");
 
 export const OFFICE_LINKS: OfficeLink[] = [
   { from: "president", to: "pm", kind: "appoints", source: PM_APPOINTED },
@@ -66,7 +63,7 @@ export const OFFICE_LINKS: OfficeLink[] = [
   { from: "president", to: "cag", kind: "appoints",
     source: art("148(1)", "There shall be a Comptroller and Auditor-General of India who shall be appointed by the President by warrant under his hand and seal") },
   { from: "president", to: "upsc", kind: "appoints", note: "The Chairman and the other members.",
-    source: official("316(1)", "The Chairman and other members of a Public Service Commission shall be appointed, in the case of the Union Commission or a Joint Commission, by the President") },
+    source: art("316(1)", "The Chairman and other members of a Public Service Commission shall be appointed, in the case of the Union Commission or a Joint Commission, by the President") },
   { from: "pm", to: "council-of-ministers", kind: "chairs",
     source: art("74(1)", "There shall be a Council of Ministers with the Prime Minister at the head to aid and advise the President") },
   { from: "council-of-ministers", to: "lok-sabha", kind: "answers-to", source: ANSWERS_TO_HOUSE },
@@ -89,10 +86,10 @@ export const OFFICE_FACTS: Record<OfficeId, OfficeFacts> = {
   president: {
     id: "president", existsFrom: REPUBLIC,
     removal: { text: "By impeachment, for violating the Constitution. Either House can bring the charge, and two-thirds of the total membership of each House must support it.", sources: [
-      official("61(4)", "a resolution is passed by a majority of not less than two-thirds of the total membership of the House by which the charge was investigated"),
-      official("56(1)(b)", "the President may, for violation of the Constitution, be removed from office by impeachment in the manner provided in article 61"),
+      art("61(4)", "a resolution is passed by a majority of not less than two-thirds of the total membership of the House by which the charge was investigated"),
+      art("56(1)(b)", "the President may, for violation of the Constitution, be removed from office by impeachment in the manner provided in article 61"),
     ] },
-    term: { text: "Five years.", sources: [official("56(1)", "The President shall hold office for a term of five years from the date on which he enters upon his office")] },
+    term: { text: "Five years.", sources: [art("56(1)", "The President shall hold office for a term of five years from the date on which he enters upon his office")] },
   },
   pm: {
     id: "pm", existsFrom: DOMINION,
@@ -108,7 +105,7 @@ export const OFFICE_FACTS: Record<OfficeId, OfficeFacts> = {
     id: "cabinet-secretary",
     existsFrom: { date: "1950-02-06", source: { label: "Cabinet Secretariat, former Cabinet Secretaries", article: null, quote: "Shri. N. R. Pillai 06/02/1950 13/05/1953", url: "https://cabsec.gov.in/about-us/former-cabinet-secretary-list" } },
     removal: { text: "A civil servant, who holds office during the pleasure of the President.", sources: [
-      official("310(1)", "every person who is a member of a defence service or of a civil service of the Union or of an all-India service or holds any post connected with defence or any civil post under the Union holds office during the pleasure of the President"),
+      art("310(1)", "every person who is a member of a defence service or of a civil service of the Union or of an all-India service or holds any post connected with defence or any civil post under the Union holds office during the pleasure of the President"),
     ] },
     term: { text: "Set by service rules, not by the Constitution. The rules allow extensions up to four years in the post, and up to three months more.", sources: [
       { label: "All India Services rules, 2019 amendment", article: null, quote: "not exceeding three months, beyond the period of four years to the Cabinet Secretary", url: "https://documents.doptcirculars.nic.in/D2/D02ser/412HuXze9.PDF" },
@@ -122,9 +119,9 @@ export const OFFICE_FACTS: Record<OfficeId, OfficeFacts> = {
   "vice-president": {
     id: "vice-president", existsFrom: REPUBLIC,
     removal: { text: "By a resolution of the Rajya Sabha, passed by a majority of all its members at the time and agreed to by the Lok Sabha. It needs fourteen days' notice.", sources: [
-      official("67(b)", "a Vice-President may be removed from his office by a resolution of the Council of States passed by a majority of all the then members of the Council and agreed to by the House of the People"),
+      art("67(b)", "a Vice-President may be removed from his office by a resolution of the Council of States passed by a majority of all the then members of the Council and agreed to by the House of the People"),
     ] },
-    term: { text: "Five years.", sources: [official("67", "The Vice-President shall hold office for a term of five years from the date on which he enters upon his office")] },
+    term: { text: "Five years.", sources: [art("67", "The Vice-President shall hold office for a term of five years from the date on which he enters upon his office")] },
   },
   "lok-sabha": {
     id: "lok-sabha",
@@ -132,7 +129,7 @@ export const OFFICE_FACTS: Record<OfficeId, OfficeFacts> = {
     existsFrom: { date: "1952-04-17", source: { label: "Parliament of India, Lok Sabha", article: null, quote: "Lok Sabha came into existence in 1952 April 17.", url: "https://sansad.in/ls" } },
     removal: { text: "The President can dissolve the House. The Speaker can be removed by a resolution passed by a majority of all its members at the time.", sources: [
       art("85(2)", "dissolve the House of the People"),
-      official("94(c)", "may be removed from his office by a resolution of the House of the People passed by a majority of all the then members of the House"),
+      art("94(c)", "may be removed from his office by a resolution of the House of the People passed by a majority of all the then members of the House"),
     ] },
     term: { text: "Five years, unless it is dissolved sooner.", sources: [art("83(2)", "The House of the People, unless sooner dissolved, shall continue for five years from the date appointed for its first meeting")] },
   },
@@ -172,11 +169,11 @@ export const OFFICE_FACTS: Record<OfficeId, OfficeFacts> = {
   upsc: {
     id: "upsc", existsFrom: REPUBLIC,
     removal: { text: "By an order of the President for misbehaviour, after the Supreme Court has held an inquiry and advised it. The President can also remove a member for insolvency, outside paid work or infirmity.", sources: [
-      official("317(1)", "shall only be removed from his office by order of the President on the ground of misbehaviour after the Supreme Court, on reference being made to it by the President, has, on inquiry held"),
-      official("317(3)", "Notwithstanding anything in clause (1), the President may by order remove from office the Chairman or any other member of a Public Service Commission"),
+      art("317(1)", "shall only be removed from his office by order of the President on the ground of misbehaviour after the Supreme Court, on reference being made to it by the President, has, on inquiry held"),
+      art("317(3)", "Notwithstanding anything in clause (1), the President may by order remove from office the Chairman or any other member of a Public Service Commission"),
     ] },
     term: { text: "Six years, or until the age of 65, whichever is earlier.", sources: [
-      official("316(2)", "shall hold office for a term of six years from the date on which he enters upon his office or until he attains, in the case of the Union Commission, the age of sixty-five years"),
+      art("316(2)", "shall hold office for a term of six years from the date on which he enters upon his office or until he attains, in the case of the Union Commission, the age of sixty-five years"),
     ] },
   },
 };

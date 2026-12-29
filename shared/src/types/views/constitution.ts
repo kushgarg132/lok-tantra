@@ -1,41 +1,29 @@
-/** GET /api/views/constitution: the props of the /constitution page (Story 6.4). */
-
-export interface ConstitutionArticleView {
+/** GET /api/views/constitution/parts: what the reader lists; the texts come one at a time (redesign phase 4b). */
+export interface ArticleRef { number: string; title: string }
+export interface ConstitutionPartView {
+  /** "IVA" */
   number: string;
-  title: string;
-  text: string;
-  explanation: string | null;
-  category: string;
-  partNum: number;
-  relatedArticles: string[];
-}
-
-export interface ConstitutionAmendmentView {
-  id: string;
-  number: number;
-  year: number;
-  /** "42nd Amendment" */
-  title: string;
-  description: string;
-  significance: string;
-  /** Article numbers. */
-  articlesAmended: string[];
-}
-
-export interface ConstitutionCaseView {
-  id: string;
   name: string;
-  citation: string | null;
-  year: number;
-  summary: string;
-  significance: string;
-  impact: string | null;
-  /** Article numbers. */
-  articlesInterpreted: string[];
+  articles: (ArticleRef & { repealed: boolean })[];
 }
+export interface AmendmentNote { number: number; year: number; description: string }
+export interface CaseNote { id: string; name: string; year: number; citation: string | null; summary: string }
 
 export interface ConstitutionView {
-  articles: ConstitutionArticleView[];
-  amendments: ConstitutionAmendmentView[];
-  cases: ConstitutionCaseView[];
+  parts: ConstitutionPartView[];
+  /** `articles`: Article numbers. */
+  amendments: (AmendmentNote & { articles: string[] })[];
+  cases: (CaseNote & { articles: string[] })[];
+}
+
+/** GET /api/views/constitution/article/:number */
+export interface ConstitutionArticleView extends ArticleRef {
+  /** One paragraph a line; tabs at its start say how deep a list item stands. */
+  text: string;
+  /** Ours, not part of the Constitution. */
+  explanation: string | null;
+  repealed: boolean;
+  amendments: AmendmentNote[];
+  cases: CaseNote[];
+  related: ArticleRef[];
 }

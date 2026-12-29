@@ -20,11 +20,11 @@ const ARTICLE_CHUNKS: KnowledgeChunk[] = ARTICLES_DATA.map((a) => ({
 const DOCTRINE_CHUNKS: KnowledgeChunk[] = DOCTRINES_DATA.map((d) => ({
   id: `doctrine-${d.id}`,
   title: d.name,
-  content: `${d.name}\n\n${d.description}\n\nDetailed explanation: ${d.detail}\n\nLandmark case: ${d.landmarkCase} (${d.caseYear})`,
+  content: `${d.name}\n\n${d.description}\n\nDetailed explanation: ${d.detail}${d.landmarkCase ? `\n\nLandmark case: ${d.landmarkCase} (${d.caseYear})` : ""}`,
   category: "constitutional" as const,
-  keywords: [...d.keywords, d.name.toLowerCase(), (d.shortName || "").toLowerCase(), d.landmarkCase.toLowerCase()],
+  keywords: [...d.keywords, d.name.toLowerCase(), (d.shortName || "").toLowerCase(), (d.landmarkCase || "").toLowerCase()],
   articleRefs: d.relatedArticles,
-  caseRefs: [d.landmarkCase],
+  caseRefs: d.landmarkCase ? [d.landmarkCase] : [],
   confidence: "high" as const,
 }));
 

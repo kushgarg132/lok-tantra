@@ -188,7 +188,7 @@ Object.assign(fake.rows, {
   pinCodeConstituency: [true, false].map((v) => ({ share: 50, lastCheckedAt: at(2026), source: null, jurisdiction: { id: v ? "v-j" : "h-j", code: "PC-IN-V-1", name: N(v), kind: "PC", validTo: null, parent: null } })),
   politicalParty: [party.v, party.h], institution: [inst.v, inst.h], position: [pos.v, pos.h], person: [person.v, person.h],
   tenure: Object.values(tenures), court: [court.v, court.h], landmarkCase: [lcase.v, lcase.h],
-  constitutionArticle: [{ id: "a1", number: "1", title: "Art", text: "t", category: "c", cases: [lcase.v, lcase.h], amendments: [], part: { id: "p1", number: 1 } }],
+  constitutionArticle: [{ id: "a1", number: "1", title: "Art", text: "t", relatedArticles: [], category: "c", cases: [lcase.v, lcase.h], amendments: [], part: { id: "p1", number: 1 } }],
   electionSummary: pair((v) => ({ type: "lok_sabha", year: 2024, majorWinner: N(v), totalSeats: 543, majorSeats: 1, turnout: 1 }), "es"),
   partyElectionResult: pair((v) => ({ type: "lok_sabha", year: 2024, party: N(v), color: "#000", seats: 1, voteShare: 1 }), "per"),
   stateElectionResult: pair((v) => ({ type: "lok_sabha", year: 2024, state: N(v), code: "X", seats: 1, alliance: "NDA" }), "ser"),
@@ -229,6 +229,8 @@ const FACT_READERS: Record<string, Check> = {
   "constitution.getLandmarkCaseList": { visible: [() => constitution.getLandmarkCaseList(10)] },
   "constitution.searchCasesBrief": { visible: [() => constitution.searchCasesBrief("x")] },
   "constitution.getLandmarkCasesForView": { visible: [() => constitution.getLandmarkCasesForView()] },
+  "constitution.getConstitutionIndex": { visible: [() => constitution.getConstitutionIndex()] },
+  "constitution.getConstitutionArticle": { visible: [() => constitution.getConstitutionArticle("1")] },
   "constitution.withVisibleCases": { visible: [() => constitution.withVisibleCases([{ id: "v-a", cases: [{ id: "v-case", name: "Visible case" }, { id: "h-case", name: "HIDDEN case" }] }])] },
   // The holders of v-pos are a Tenure with no Source and hidden ones, so only its counts and State name show.
   "coverage.getCoverage": { visible: [() => coverage.getCoverage(), () => coverage.getCoverage({ institution: "v" })], hidden: [() => coverage.getCoverage({ institution: "h" })] },
@@ -595,10 +597,10 @@ describe("routes", () => {
     expect(offenders).toEqual([]);
   });
 
-  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${({ "person.ts": "/v-person", "jurisdiction.ts": "/IN-VJ", "office.ts": "/v-pos", "elections.ts": "/overview" } as Record<string, string>)[f] ?? ""}`);
+  const views = readdirSync(join(SRC, "routes/views")).filter((f) => f !== "index.ts").map((f) => `/api/views/${f.replace(/\.ts$/, "")}${({ "person.ts": "/v-person", "jurisdiction.ts": "/IN-VJ", "office.ts": "/v-pos", "elections.ts": "/overview", "constitution.ts": "/parts" } as Record<string, string>)[f] ?? ""}`);
   const API = ["/api/representatives", "/api/representatives?party=H", "/api/parties", "/api/parties?abbr=V",
     "/api/parties?abbr=H", "/api/institutions", "/api/institutions?slug=v", "/api/timeline", "/api/judiciary", "/api/judiciary?type=cases",
-    "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases",
+    "/api/elections", "/api/elections?type=current", "/api/bureaucracy", "/api/constitution?type=cases", "/api/views/constitution/article/1",
     "/api/representatives/discover?state=S", "/api/representatives/v-person", "/api/graph/office/v-pos", "/api/graph/person/v-person",
     "/api/views/area?state=IN-VJ", "/api/views/area?q=Visible",
     "/api/coverage", // Story 13.1

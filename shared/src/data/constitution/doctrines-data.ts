@@ -4,8 +4,8 @@ export interface DoctrineData {
   shortName?: string;
   description: string;
   detail: string;
-  landmarkCase: string;
-  caseYear: number;
+  landmarkCase?: string;
+  caseYear?: number;
   relatedArticles: string[];
   keywords: string[];
   category: "interpretation" | "federalism" | "rights" | "procedure" | "sovereignty";
@@ -76,9 +76,9 @@ export const DOCTRINES_DATA: DoctrineData[] = [
       "When two provisions of the Constitution appear to conflict, they should be interpreted to give effect to both rather than making one redundant or subservient to the other.",
     detail:
       "Courts try to construe the Constitution as a harmonious whole. When two provisions conflict, interpretation must: (1) give effect to both; (2) avoid a conflict if possible; (3) avoid making any provision superfluous or inoperative. Applied especially to: conflicts between Fundamental Rights (Part III) and DPSP (Part IV), and between Union and State Lists. Example: Article 19(1)(f) (right to property) vs. Article 31 (power of compulsory acquisition) — both were read together till the 44th Amendment. In State of Madras v. Champakam Dorairajan (1951), the SC held that FRs prevail over DPSPs, but later Waman Rao (1981) refined this through harmonious reading. Also used to read Fundamental Rights inter se — e.g., Art 25 (religion) vs. Art 14 (equality) in Sabarimala.",
-    landmarkCase: "State of Madras v. Champakam Dorairajan",
-    caseYear: 1951,
-    relatedArticles: ["13", "19", "21", "37", "246"],
+    landmarkCase: "Sri Venkataramana Devaru v. State of Mysore",
+    caseYear: 1957,
+    relatedArticles: ["13", "19", "21", "25", "26", "37", "246"],
     keywords: [
       "harmonious construction",
       "conflict",
@@ -94,7 +94,7 @@ export const DOCTRINES_DATA: DoctrineData[] = [
     name: "Doctrine of Eclipse",
     shortName: "Eclipse",
     description:
-      "A pre-constitutional law that is inconsistent with a Fundamental Right is not void but merely becomes dormant (eclipsed). If the FR is later removed or amended, the law revives.",
+      "A pre-constitutional law that is inconsistent with a Fundamental Right is not void but dormant (eclipsed). If the right is later removed or amended, the law revives.",
     detail:
       "Under Article 13(1), pre-constitutional laws inconsistent with FRs become void 'to the extent of inconsistency.' The Supreme Court in Bhikaji Narain Dhakras v. State of MP (1955) held these laws are not dead but merely eclipsed — an eclipse casts a shadow but does not destroy the sun. If the FR is amended or repealed (removing the inconsistency), the law revives and becomes operative. This doctrine applies only to pre-constitutional laws, not to post-constitutional laws. For post-constitutional laws violating FRs, the Doctrine of Severability applies.",
     landmarkCase: "Bhikaji Narain Dhakras v. State of MP",
@@ -139,8 +139,6 @@ export const DOCTRINES_DATA: DoctrineData[] = [
       "Legislative and executive powers include not just what is expressly granted but also all powers necessary and incidental to carry out the granted powers effectively.",
     detail:
       "Derived from the principle that a grant of power carries with it all ancillary powers necessary to exercise it effectively. Example: Parliament's power over 'posts and telegraphs' (Union List Entry 31) implies power to regulate internet and digital communications, even if not explicitly mentioned. For executives: the President's power to promulgate ordinances implies power to withdraw them. Courts recognize implied powers when: (1) express power exists; (2) the implied power is necessary (not merely convenient); (3) no express provision covers the situation. Limits: implied powers cannot override explicit prohibitions or create new substantive rights.",
-    landmarkCase: "Union of India v. Maddangopal Kabra",
-    caseYear: 1954,
     relatedArticles: ["245", "246", "73", "162"],
     keywords: [
       "implied powers",

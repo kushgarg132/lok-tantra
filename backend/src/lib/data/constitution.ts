@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import type { ConstitutionArticleView, ConstitutionView } from "@/types/views/constitution";
 import { loadSuppressions, notHidden, withNested, withSuppression, type Suppressions } from "@/lib/data/suppression";
 
 // Constitution text, amendments and writs are editorial explainers (not Facts, Story 8.5); landmark cases and their
@@ -138,4 +139,54 @@ export async function getLandmarkCasesForView() {
 
 export async function getWrits() {
   return prisma.writ.findMany();
+}
+
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII"];
+/** Part IXA is stored as 9.1 and Part IXB as 9.2. */
+const partLabel = (n: number) => ROMAN[Math.floor(n)] + ["", "A", "B"][Math.round((n % 1) * 10)];
+/** The order of the Constitution: 21, 21A, 22; 239A, 239AA, 239B; 243Z, 243ZA. */
+const inOrder = (a: { number: string }, b: { number: string }) =>
+  parseInt(a.number, 10) - parseInt(b.number, 10) || (a.number < b.number ? -1 : a.number > b.number ? 1 : 0);
+
+/** GET /views/constitution/parts: the Parts with the number and title of every Article, and our notes on amendments and cases. */
+export async function getConstitutionIndex(): Promise<ConstitutionView> {
+  const [parts, amendments, cases] = await Promise.all([
+    prisma.constitutionPart.findMany({
+      select: { number: true, name: true, constitutionArticles: { select: { number: true, title: true, isRepealed: true } } },
+      orderBy: { number: "asc" },
+    }),
+    prisma.amendment.findMany({
+      select: { number: true, year: true, description: true, articlesAffected: { select: { number: true } } },
+      orderBy: { number: "asc" },
+    }),
+    getLandmarkCasesForView(),
+  ]);
+  return {
+    parts: parts.filter((p) => p.constitutionArticles.length).map((p) => ({
+      number: partLabel(p.number), name: p.name,
+      articles: [...p.constitutionArticles].sort(inOrder).map((a) => ({ number: a.number, title: a.title, repealed: a.isRepealed })),
+    })),
+    amendments: amendments.map(({ articlesAffected, ...a }) => ({ ...a, articles: [...articlesAffected].sort(inOrder).map((x) => x.number) })),
+    cases: cases.map((c) => ({ id: c.id, name: c.name, year: c.year, citation: c.citation, summary: c.summary, articles: [...c.articlesInterpreted].sort(inOrder).map((x) => x.number) })),
+  };
+}
+
+/** GET /views/constitution/article/:number: one Article with its text and what we hold about it, or null. */
+export async function getConstitutionArticle(number: string): Promise<ConstitutionArticleView | null> {
+  const s = await loadSuppressions(["LandmarkCase"]);
+  const a = await prisma.constitutionArticle.findUnique({
+    where: { number },
+    select: {
+      number: true, title: true, text: true, explanation: true, isRepealed: true, relatedArticles: true,
+      amendments: { select: { number: true, year: true, description: true }, orderBy: { number: "asc" } },
+      cases: { select: { id: true, name: true, year: true, citation: true, summary: true }, orderBy: { year: "asc" } },
+    },
+  });
+  if (!a) return null;
+  const related = a.relatedArticles.length
+    ? await prisma.constitutionArticle.findMany({ where: { number: { in: a.relatedArticles } }, select: { number: true, title: true } }) : [];
+  return {
+    number: a.number, title: a.title, text: a.text, explanation: a.explanation, repealed: a.isRepealed,
+    amendments: a.amendments, cases: withSuppression(s, "LandmarkCase", a.cases), related: related.sort(inOrder),
+  };
 }

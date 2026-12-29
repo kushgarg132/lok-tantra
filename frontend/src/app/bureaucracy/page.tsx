@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const EMPTY: BureaucracyView = { levels: [], services: [], ministryCount: 0 };
 
 export const metadata: Metadata = {
-  title: "Bureaucracy & Administration — LokTantra",
+  title: "Bureaucracy & Administration",
   description: "Understand India's administrative machinery — IAS hierarchy, IPS ranks, PMO structure, Cabinet Secretariat, district administration, and policy flow from PM to citizen.",
 };
 

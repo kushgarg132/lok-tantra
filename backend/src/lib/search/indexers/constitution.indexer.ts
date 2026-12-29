@@ -25,7 +25,7 @@ function doctrineText(d: (typeof DOCTRINES_DATA)[number]): string {
     d.name,
     d.description,
     `Detail: ${d.detail}`,
-    `Landmark case: ${d.landmarkCase} (${d.caseYear})`,
+    d.landmarkCase ? `Landmark case: ${d.landmarkCase} (${d.caseYear})` : "",
     d.keywords?.length ? `Keywords: ${d.keywords.join(", ")}` : "",
     d.relatedArticles?.length ? `Related articles: ${d.relatedArticles.join(", ")}` : "",
   ]

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { loadSuppressions, notHidden, withSuppression } from "@/lib/data/suppression";
 import type { BillsViewItem } from "@/types/views/bills";
 
-// Bills for /acts (Story 5.8, AC 5): each with its source link and last-updated date,
+// Bills for /constitution/acts (Story 5.8, AC 5): each with its source link and last-updated date,
 // read from the latest DataProvenance row the updater wrote for it.
 
 export const BILLS_VIEW_LIMIT = 100;

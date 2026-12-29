@@ -7,6 +7,6 @@ it.each(["/power-explorer", "/power-structure", "/graph", "/atlas", "/timeline",
   expect(all.some((r) => r.source === "/power")).toBe(false);
 });
 
-it.each([["/funding", "/elections#money"], ["/parties", "/elections"]])("%s goes to %s, permanently", async (source, destination) => {
+it.each([["/funding", "/elections#money"], ["/parties", "/elections"], ["/acts", "/constitution/acts"]])("%s goes to %s, permanently", async (source, destination) => {
   expect((await config.redirects!()).filter((r) => r.source === source)).toEqual([{ source, destination, permanent: true }]);
 });

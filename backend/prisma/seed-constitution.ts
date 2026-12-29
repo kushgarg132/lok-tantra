@@ -8,6 +8,7 @@
 
 import { PrismaClient } from "@prisma/client";
 import constitution from "./data/constitution.json";
+import { AMENDMENT_NOTES, CASE_NOTES } from "./data/constitution-notes";
 import { ARTICLES_DATA } from "@/data/constitution/articles-data";
 
 const prisma = new PrismaClient();
@@ -91,135 +92,13 @@ async function main() {
   console.log(`  Upserted ${articleCount} constitution articles`);
 
   // ─── Amendments ───────────────────────────────────────────────────────────────
-  const amendments = [
-    {
-      number: 1,
-      year: 1951,
-      description: "Added Ninth Schedule; allowed restrictions on FR for social good; validated land reform laws.",
-      significance: "landmark",
-    },
-    {
-      number: 7,
-      year: 1956,
-      description: "Reorganized states on linguistic basis; abolished A/B/C/D classes of states.",
-      significance: "landmark",
-    },
-    {
-      number: 10,
-      year: 1961,
-      description: "Added Dadra and Nagar Haveli as Union Territory.",
-      significance: "minor",
-    },
-    {
-      number: 12,
-      year: 1962,
-      description: "Added Goa, Daman, Diu, Dadra, Nagar Haveli, Pondicherry as Union Territories after liberation.",
-      significance: "major",
-    },
-    {
-      number: 24,
-      year: 1971,
-      description: "Affirmed Parliament's absolute power to amend any constitutional provision including Fundamental Rights.",
-      significance: "landmark",
-    },
-    {
-      number: 25,
-      year: 1971,
-      description: "Added Art 31C — laws implementing DPSP Art 39(b)(c) immune from challenge under Art 14 and 19.",
-      significance: "major",
-    },
-    {
-      number: 42,
-      year: 1976,
-      description: "The 'Mini-Constitution': added 'socialist', 'secular', 'integrity' to Preamble; Fundamental Duties (Art 51A); supremacy of DPSP over FRs; 10 more subjects to Concurrent List.",
-      significance: "landmark",
-    },
-    {
-      number: 44,
-      year: 1978,
-      description: "Removed right to property (Art 19(f) and Art 31) from FRs; added Art 300A; restored Presidential obligation to follow Cabinet advice.",
-      significance: "landmark",
-    },
-    {
-      number: 52,
-      year: 1985,
-      description: "Added Tenth Schedule — Anti-Defection Law; members defecting from party lose their seat.",
-      significance: "landmark",
-    },
-    {
-      number: 61,
-      year: 1988,
-      description: "Reduced voting age from 21 to 18 years for Lok Sabha and State Legislative Assemblies.",
-      significance: "major",
-    },
-    {
-      number: 73,
-      year: 1992,
-      description: "Added Part IX — constitutional status to Panchayati Raj; three-tier system; reservations for SC/ST/women.",
-      significance: "landmark",
-    },
-    {
-      number: 74,
-      year: 1992,
-      description: "Added Part IXA — constitutional status to Urban Local Bodies (Municipalities).",
-      significance: "landmark",
-    },
-    {
-      number: 86,
-      year: 2002,
-      description: "Added Art 21A — free and compulsory education (6-14 years) as a Fundamental Right; modified Art 45.",
-      significance: "landmark",
-    },
-    {
-      number: 91,
-      year: 2003,
-      description: "Capped Cabinet size at 15% of House strength; strengthened anti-defection law.",
-      significance: "major",
-    },
-    {
-      number: 97,
-      year: 2011,
-      description: "Added Part IXB — constitutional status to cooperative societies; right to form cooperatives added to Art 19.",
-      significance: "major",
-    },
-    {
-      number: 101,
-      year: 2016,
-      description: "Introduced Goods and Services Tax (GST); added Art 246A, Art 269A, Art 279A; created GST Council.",
-      significance: "landmark",
-    },
-    {
-      number: 103,
-      year: 2019,
-      description: "Added 10% reservation for Economically Weaker Sections (EWS) in education and public employment; added Art 15(6) and 16(6).",
-      significance: "landmark",
-    },
-    {
-      number: 104,
-      year: 2020,
-      description: "Extended SC/ST reservations in legislatures for 10 years; abolished Anglo-Indian nominated seats.",
-      significance: "major",
-    },
-    {
-      number: 105,
-      year: 2021,
-      description: "Added OBC (Other Backward Class) and EWS to States' power to maintain their own OBC lists.",
-      significance: "major",
-    },
-    {
-      number: 106,
-      year: 2023,
-      description: "Reserved 1/3 seats for women in Lok Sabha and State Assemblies (Nari Shakti Vandan Adhiniyam); effective after next delimitation.",
-      significance: "landmark",
-    },
-  ];
-
   let amendmentCount = 0;
-  for (const a of amendments) {
+  const ids = (numbers: string[]) => numbers.map((number) => ({ number }));
+  for (const { articles, number, ...note } of AMENDMENT_NOTES) {
     await prisma.amendment.upsert({
-      where: { number: a.number },
-      update: { year: a.year, description: a.description, significance: a.significance },
-      create: { number: a.number, year: a.year, description: a.description, significance: a.significance },
+      where: { number },
+      update: { ...note, articlesAffected: { set: ids(articles) } },
+      create: { number, ...note, articlesAffected: { connect: ids(articles) } },
     });
     amendmentCount++;
   }
@@ -426,6 +305,16 @@ async function main() {
     }
   }
   console.log(`  Upserted ${caseCount} new landmark cases`);
+
+  // One row per case with our checked note; the same case under an older name is merged into it.
+  for (const { was = [], articles, name, ...note } of CASE_NOTES) {
+    const rows = await prisma.landmarkCase.findMany({ where: { name: { in: [name, ...was] } }, select: { id: true, name: true } });
+    const keep = rows.find((r) => r.name === name) ?? rows[0];
+    if (!keep) continue; // seed-political adds the newer cases; run this seed again after it
+    await prisma.landmarkCase.update({ where: { id: keep.id }, data: { name, ...note, articlesInterpreted: { set: ids(articles) } } });
+    const { count } = await prisma.landmarkCase.deleteMany({ where: { id: { in: rows.filter((r) => r !== keep).map((r) => r.id) } } });
+    if (count) console.log(`  Merged ${count} duplicate of ${name}`);
+  }
 
   console.log("\nConstitutional data seeded successfully!");
   console.log("Run `npx tsx prisma/seed-constitution.ts` to reseed.");

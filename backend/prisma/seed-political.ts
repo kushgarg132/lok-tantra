@@ -118,7 +118,7 @@ async function main() {
 
   const newCases = [
     {
-      name: "Justice K.S. Puttaswamy v. Union of India (NJAC)", citation: "(2015) 11 SCC 1", year: 2015,
+      name: "Supreme Court Advocates-on-Record Association v. Union of India (NJAC Case)", citation: "AIR 2016 SC 117", year: 2015,
       summary: "5-judge bench struck down the National Judicial Appointments Commission (NJAC) Act and 99th Amendment. Restored the collegium system for judicial appointments.",
       significance: "Reaffirmed independence of judiciary. Held that judicial primacy in appointments is part of the basic structure. Parliament cannot remove the collegium system.",
       impact: "Collegium system for judicial appointments remains the law. NJAC declared unconstitutional.",
@@ -153,28 +153,28 @@ async function main() {
       articleNums: ["19", "21"],
     },
     {
-      name: "Janhit Abhiyan v. Union of India (EWS Reservation)", citation: "(2022) 8 SCC 1", year: 2022,
+      name: "Janhit Abhiyan v. Union of India (EWS Reservation)", citation: "2022 INSC 1175", year: 2022,
       summary: "5-judge bench (3:2) upheld the 103rd Constitutional Amendment providing 10% reservation for Economically Weaker Sections (EWS).",
       significance: "Majority held EWS reservation does not violate basic structure — reservation need not be based only on social backwardness. Justices Trivedi and Pardiwala dissented.",
       impact: "10% EWS reservation valid. Expanded scope of reservation beyond social discrimination.",
       articleNums: ["15", "16"],
     },
     {
-      name: "Association for Democratic Reforms v. Union of India (Electoral Bonds)", citation: "Writ Petition (C) No. 880 of 2017", year: 2024,
+      name: "Association for Democratic Reforms v. Union of India (Electoral Bonds)", citation: "2024 INSC 113", year: 2024,
       summary: "5-judge bench unanimously struck down the Electoral Bonds Scheme as unconstitutional.",
       significance: "Held anonymous political funding violates voters' right to information under Article 19(1)(a). SBI directed to submit all electoral bond data to Election Commission. Scheme struck down entirely.",
       impact: "Electoral Bonds Scheme declared unconstitutional. All bond data disclosed publicly. Major transparency reform.",
       articleNums: ["19", "14"],
     },
     {
-      name: "In Re: Article 370 (Mohammad Akbar Lone v. Union of India)", citation: "(2023) SCC 1261", year: 2023,
+      name: "In Re: Article 370 (Mohammad Akbar Lone v. Union of India)", citation: "2023 INSC 1058", year: 2023,
       summary: "5-judge bench unanimously upheld abrogation of Article 370 granting special status to J&K. Also directed EC to hold elections in J&K by September 2024.",
       significance: "Held President had power under Art. 370(3) to abrogate it through a Presidential Order. Dissolution of Constituent Assembly did not freeze Art. 370. Court directed elections within timeline.",
       impact: "Abrogation of J&K's special status upheld. J&K to remain Union Territory. Elections directed.",
       articleNums: ["356", "368"],
     },
     {
-      name: "Subhash Desai v. Principal Secretary, Governor of Maharashtra", citation: "(2023) 6 SCC 1", year: 2023,
+      name: "Subhash Desai v. Principal Secretary, Governor of Maharashtra", citation: "[2023] 8 SCR 857", year: 2023,
       summary: "SC ruled on Maharashtra political crisis — Speaker's power to disqualify MLAs, Governor's role in calling floor test, and anti-defection law.",
       significance: "Held Governor's direction for floor test was wrong. Speaker should have decided disqualification petitions first. Cannot recognize a faction without following correct procedure.",
       impact: "Important precedent on Governor's role, Speaker's powers, and anti-defection law in coalition governments.",
