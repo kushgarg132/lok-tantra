@@ -270,6 +270,7 @@ const FACT_READERS: Record<string, Check> = {
   "parties.listParties": { visible: [() => parties.listParties(10, 0)] },
   "person.getPersonView": { visible: [() => person_.getPersonView("v-person")], hidden: [() => person_.getPersonView("h-person")] }, // field hides: person-view.test.ts
   "photo.photoOf": { visible: [], hidden: [() => photo.photoOf("h-person"), () => photo.photoOf("v-person")] }, // v-person's photoUrl is hidden; visible ones: media.test.ts
+  "hierarchy.getCourtsView": { visible: [] }, // hidden people and terms left out: views-courts.test.ts
   "hierarchy.getHierarchy": { visible: [] }, // hidden people and terms left out: views-hierarchy.test.ts
   "house-parties.getHouseParties": { visible: [] }, // hidden terms, people, States and parties left out: views-elections.test.ts
   "my-area.getMyArea": { visible: [] }, // hidden people, places and parties not named: views-area.test.ts

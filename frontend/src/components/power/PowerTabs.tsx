@@ -6,15 +6,15 @@ import { focusRing } from "@/components/ui/focus";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** A row of links to sibling pages; the current one is filled. */
-export function LinkTabs({ label, tabs, current }: { label: string; tabs: { id: string; href: string; label: string }[]; current: string }) {
+/** A row of links to sibling pages; the current one is filled. `scroll`: one line that moves sideways on a phone. */
+export function LinkTabs({ label, tabs, current, scroll }: { scroll?: boolean; label: string; tabs: { id: string; href: string; label: string }[]; current: string }) {
   return (
-    <nav aria-label={label}>
-      <ul className="surface-solid m-0 inline-flex list-none flex-wrap gap-1 rounded-full p-1">
+    <nav aria-label={label} className="max-w-full">
+      <ul className={cn("surface-solid m-0 inline-flex list-none gap-1 rounded-full p-1", scroll ? "max-w-full overflow-x-auto" : "flex-wrap")}>
         {tabs.map((tab) => (
           <li key={tab.id}>
             <Link href={tab.href} aria-current={tab.id === current ? "page" : undefined}
-              className={cn("inline-flex min-h-11 items-center rounded-full px-4 text-[15px] font-semibold no-underline", focusRing, tab.id === current ? "bg-accent text-accent-ink" : "text-ink hover:bg-chip")}>
+              className={cn("inline-flex min-h-11 items-center whitespace-nowrap rounded-full font-semibold no-underline", scroll ? "px-2.5 text-sm sm:px-4 sm:text-[15px]" : "px-4 text-[15px]", focusRing, tab.id === current ? "bg-accent text-accent-ink" : "text-ink hover:bg-chip")}>
               {tab.label}
             </Link>
           </li>
@@ -24,10 +24,10 @@ export function LinkTabs({ label, tabs, current }: { label: string; tabs: { id: 
   );
 }
 
-export const PowerTabs = ({ current }: { current: "board" | "hierarchy" }) => (
-  <LinkTabs label={t("power.tabs.label")} current={current} tabs={[
-    { id: "board", href: "/power", label: t("power.tabs.board") }, { id: "hierarchy", href: "/power/hierarchy", label: t("power.tabs.hierarchy") },
-  ]} />
+const PAGES = { board: "/power", hierarchy: "/power/hierarchy", courts: "/power/courts", administration: "/power/administration" } as const;
+type Page = keyof typeof PAGES;
+export const PowerTabs = ({ current }: { current: Page }) => (
+  <LinkTabs scroll label={t("power.tabs.label")} current={current} tabs={(Object.keys(PAGES) as Page[]).map((id) => ({ id, href: PAGES[id], label: t(`power.tabs.${id}`) }))} />
 );
 
 const CHARTS = ["union", "courts", "state"] as const;

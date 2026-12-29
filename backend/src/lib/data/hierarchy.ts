@@ -3,6 +3,7 @@ import { personSlug } from "@/lib/data/person";
 import { photosOf } from "@/lib/data/photo";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
 import { BASES, type BasisId } from "@/data/hierarchy-links";
+import type { CourtChief, CourtsView } from "@/types/views/courts";
 import type { HierarchyNode, HierarchyView } from "@/types/views/hierarchy";
 
 const MINISTRY = /^(?:Minister of State (?:\(Independent Charge\) of|in) the |Minister of (?!State\b)|(?=Ministry of |Department of ))(?:Ministry of |Department of )?(.+)$/;
@@ -135,5 +136,21 @@ export async function getStateHierarchy(code: string, now = new Date()): Promise
         : [{ id: "governor", link: head === "governor" ? "appointed-governor" : "appointed-lt-governor", basis: cm }]),
       ...holdersOf(offices, key("minister")).map((h) => node(h.tenureId, offices.get(key("minister"))!.title, h, [{ id: "chief-minister", link: "council-cm", basis: own("state-council") }])),
     ],
+  };
+}
+
+/** Who heads the Supreme Court and each High Court, and how many judges each has on record. No other judge is named. */
+export async function getCourtsView(now = new Date()): Promise<CourtsView> {
+  const offices = await officesOf(["union.chief-justice"], now, "hc.");
+  const chief = (key: string): CourtChief | null => {
+    const h = offices.get(key)?.holders[0];
+    return h?.name && h.since ? { name: h.name, photo: h.photo, since: h.since, sourceUrl: h.sourceUrl } : null;
+  };
+  return {
+    supreme: chief("union.chief-justice"),
+    high: Array.from(offices.keys()).filter((k) => /^hc\.[^.]+\.chief-justice$/.test(k)).sort().map((k) => {
+      const key = k.slice(0, -".chief-justice".length);
+      return { key, chief: chief(k), judges: offices.get(`${key}.judges`)?.holders.length || null };
+    }),
   };
 }

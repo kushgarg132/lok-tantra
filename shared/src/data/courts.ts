@@ -19,6 +19,17 @@ const STRENGTH: Sourced = {
 };
 export const SUPREME_COURT = { strength: 34, source: STRENGTH };
 
+/** States and Union Territories by their code. */
+export const STATE_NAMES: Record<string, string> = {
+  "IN-AN": "Andaman and Nicobar Islands", "IN-AP": "Andhra Pradesh", "IN-AR": "Arunachal Pradesh", "IN-AS": "Assam", "IN-BR": "Bihar",
+  "IN-CG": "Chhattisgarh", "IN-CH": "Chandigarh", "IN-DH": "Dadra and Nagar Haveli and Daman and Diu", "IN-DL": "Delhi", "IN-GA": "Goa",
+  "IN-GJ": "Gujarat", "IN-HP": "Himachal Pradesh", "IN-HR": "Haryana", "IN-JH": "Jharkhand", "IN-JK": "Jammu and Kashmir", "IN-KA": "Karnataka",
+  "IN-KL": "Kerala", "IN-LA": "Ladakh", "IN-LD": "Lakshadweep", "IN-MH": "Maharashtra", "IN-ML": "Meghalaya", "IN-MN": "Manipur",
+  "IN-MP": "Madhya Pradesh", "IN-MZ": "Mizoram", "IN-NL": "Nagaland", "IN-OD": "Odisha", "IN-PB": "Punjab", "IN-PY": "Puducherry",
+  "IN-RJ": "Rajasthan", "IN-SK": "Sikkim", "IN-TN": "Tamil Nadu", "IN-TR": "Tripura", "IN-TS": "Telangana", "IN-UK": "Uttarakhand",
+  "IN-UP": "Uttar Pradesh", "IN-WB": "West Bengal",
+};
+
 export type HighCourt = { key: string; name: string; seat: string; states: string[]; strength: number | null; source: Sourced };
 const hc = (key: string, name: string, seat: string, states: string[], strength: number): HighCourt =>
   ({ key: `hc.${key}`, name: `${name} High Court`, seat, states, strength, source: STRENGTH });
@@ -34,7 +45,7 @@ export const HIGH_COURTS: HighCourt[] = [
   hc("gauhati", "Gauhati", "Guwahati", ["IN-AS", "IN-NL", "IN-MZ", "IN-AR"], 30),
   hc("gujarat", "Gujarat", "Ahmedabad", ["IN-GJ"], 52),
   hc("himachal-pradesh", "Himachal Pradesh", "Shimla", ["IN-HP"], 17),
-  hc("jammu-kashmir-ladakh", "Jammu & Kashmir and Ladakh", "Srinagar and Jammu", ["IN-JK", "IN-LA"], 25),
+  hc("jammu-kashmir-ladakh", "Jammu and Kashmir and Ladakh", "Srinagar and Jammu", ["IN-JK", "IN-LA"], 25),
   hc("jharkhand", "Jharkhand", "Ranchi", ["IN-JH"], 25),
   hc("karnataka", "Karnataka", "Bengaluru", ["IN-KA"], 62),
   hc("kerala", "Kerala", "Kochi", ["IN-KL", "IN-LD"], 47),
@@ -112,7 +123,7 @@ export const WRITS: Writ[] = [
     source: nios("an order to a lower court from a superior court to transfer the matter to it"),
   },
   {
-    name: "Quo warranto", meaning: "By what right?", use: "When someone holds a public office they may not be entitled to.",
+    name: "Quo warranto", meaning: "By what right", use: "When someone holds a public office they may not be entitled to.",
     source: nios("This writ is issued to restrain a person from acting in a public office to which he /she is not entitled"),
   },
 ];
