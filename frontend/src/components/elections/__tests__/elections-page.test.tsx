@@ -55,6 +55,13 @@ describe("the elections page", () => {
     expect(words(h)).toContain("12 April 2019 to 15 February 2024");
   });
 
+  it("gives the seats their source, says the bond scheme was struck down, and prints no parent's name", () => {
+    expect(page()).toContain("static.pib.gov.in/WriteReadData/userfiles/GE2024/files/basic-html/page25.html");
+    expect(words(page())).toContain("struck the scheme down on 15 February 2024");
+    const odd = ls.seats.flatMap((s) => [s.winner, s.runnerUp]).filter((n) => n && (/[SDW]\/O|son of|father/i.test(n) || /\.[a-z]/.test(n)));
+    expect(odd).toEqual([]);
+  });
+
   it("says what is not in a table", () => {
     const text = words(page());
     expect(text).toContain("1 seat is vacant");
@@ -81,6 +88,8 @@ describe("SeatRows", () => {
     expect(rows({ items: [surat], total: 1 })).toContain("Elected unopposed");
     expect(rows({ items: [], total: 0 })).toContain("No seat or winner matches");
     expect(rows("failed")).toContain("The results could not be loaded");
+    const kept = words(renderToStaticMarkup(<SeatRows page={{ items: [mandya], total: 9 }} asked="x" more="failed" onMore={() => {}} />));
+    expect(kept).toMatch(/Mandya.*The results could not be loaded/); // "Show more" failed: the rows stay
     const hidden = rows({ items: [{ ...mandya, winner: null }], total: 1 });
     expect(hidden).not.toContain("Kumaraswamy");
     expect(hidden).toContain("Name not shown");

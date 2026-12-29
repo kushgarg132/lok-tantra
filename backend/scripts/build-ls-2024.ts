@@ -14,7 +14,9 @@ const URL = "https://www.eci.gov.in/eci-backend/public/all_files/GE-2024-statist
 const OTHER_NAMES: Record<string, string> = { "NCT OF Delhi": "Delhi" };
 /** Names the party list lacks or spells in the wrong case. */
 const PARTY_NAMES: Record<string, string> = { ...partyNames, IND: "Independent", JnP: "Janasena Party", AJSUP: "AJSU Party" };
-const fixInitials = (s: string) => s.replace(/\b([a-z])\./g, (_, c: string) => `${c.toUpperCase()}.`);
+/** The report's own typing: "Dr.sanjay", "Naik.", and a parent's name after "S/O", which is nobody's business here. */
+export const cleanName = (s: string) => s.replace(/\s+(S\/O|D\/O|W\/O|Son Of|Father-).*$/i, "").replace(/\.([a-z])(?![a-z])/g, (_, c: string) => `.${c.toUpperCase()}`).replace(/\.([a-z])/g, (_, c: string) => `. ${c.toUpperCase()}`)
+  .replace(/\b([a-z])\./g, (_, c: string) => `${c.toUpperCase()}.`).replace(/\s+\.$/, "").replace(/\b(?!Adv|Smt)([A-Za-z]{3,})\.(?=\s|$)/g, "$1");
 
 async function main() {
   const places = await prisma.jurisdiction.findMany({ where: { kind: "PC", validTo: null }, select: { code: true, name: true, parent: { select: { name: true } } } });
@@ -30,7 +32,7 @@ async function main() {
     if (trigramSimilarity(place.name, r.name) < 0.4 && seatKey(state, place.name) !== seatKey(state, r.name)) console.log(`check: ${state} ${r.no}: ours ${place.name}, the report's ${r.name}`);
     for (const c of r.rows) { all += c.votes ?? 0; if (!c.nota) votes.set(c.party!, (votes.get(c.party!) ?? 0) + (c.votes ?? 0)); }
     const [won, next] = r.rows.filter((c) => !c.nota).sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0));
-    return { state, no: r.no!, name: place.name, winner: fixInitials(won.name), party: won.party!, votes: won.votes, runnerUp: fixInitials(next.name), runnerUpParty: next.party, margin: won.votes! - next.votes! };
+    return { state, no: r.no!, name: place.name, winner: cleanName(won.name), party: won.party!, votes: won.votes, runnerUp: cleanName(next.name), runnerUpParty: next.party, margin: won.votes! - next.votes! };
   });
   // Elected unopposed, so the report has no table for it. The name is the one of the member on sansad.in.
   seats.push({ state: "Gujarat", no: 24, name: "Surat", winner: "Mukeshkumar Chandrakaant Dalal", party: "BJP", votes: null, runnerUp: null, runnerUpParty: null, margin: null });

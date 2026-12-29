@@ -9,7 +9,7 @@ import { Area, parseArea } from "../Area";
 
 const card = (role: AreaCard["role"], over: Partial<AreaCard> = {}): AreaCard => ({ role, title: `Title ${role}`, status: "unknown", name: null, slug: null, party: null, photo: null, since: null, sourceUrl: null, ...over });
 const states = [{ code: "IN-KL", name: "Kerala" }];
-const none: AreaView = { states, choices: [], place: null, cards: [] };
+const none: AreaView = { states, choices: [], partial: false, place: null, cards: [] };
 const one: AreaView = { ...none, place: { code: "PC-IN-KL-20", name: "Thiruvananthapuram", state: "Kerala", stateCode: "IN-KL" }, cards: [
   card("mp", { status: "held", name: "Shashi Tharoor", slug: "x-tharoor", party: "Indian National Congress", since: "2024-06-04", sourceUrl: "https://sansad.in/ls" }),
   card("mla", { status: "unpublished" }), card("cm", { status: "vacant" }), card("governor"),
@@ -41,11 +41,15 @@ describe("Your area", () => {
     expect(h).not.toContain("/p/x-tharoor"); // before launch there is no such page
   });
   it("lists the choices as links that keep the address", async () => {
-    const h = await page({ pin: "110001" }, { ...none, choices: [{ code: "PC-IN-DL-4", name: "New Delhi", state: "Delhi", mp: "Bansuri Swaraj" }, { code: "PC-IN-DL-3", name: "East Delhi", state: "Delhi", mp: null }] });
+    const h = await page({ pin: "110001" }, { ...none, choices: [{ code: "PC-IN-DL-4", name: "New Delhi", state: "Delhi", mp: "Bansuri Swaraj", vacant: false }, { code: "PC-IN-DL-3", name: "East Delhi", state: "Delhi", mp: null, vacant: true }] });
     expect(h).toContain('href="/representatives?pc=PC-IN-DL-4"');
     expect(words(h)).toContain("more than one constituency");
     expect(h).not.toContain("<article");
+    expect(words(h)).toContain("Delhi · Vacant");
+    const [first] = [{ code: "PC-IN-DL-4", name: "New Delhi", state: "Delhi", mp: null, vacant: false }];
+    expect(words(await page({ pin: "110001" }, { ...none, partial: true, choices: [first] }))).toContain("also in a constituency we cannot show");
   });
+  it("says so when it cannot load, also before a question", async () => expect(words(await page({}, null))).toContain("could not look that up"));
   it("says so when nothing matches, when the PIN is wrong and when the lookup fails", async () => {
     expect(words(await page({ pin: "999999" }))).toContain("No constituency on our record for PIN code 999999");
     expect(words(await page({ q: "zzz" }))).toContain('No constituency or member matches "zzz"');

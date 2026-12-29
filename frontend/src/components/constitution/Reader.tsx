@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { ArticleRef, ConstitutionArticleView, ConstitutionView } from "@/types/views/constitution";
 import { DOCTRINES_DATA } from "@/data/constitution/doctrines-data";
-import { CONSTITUTION_URL, COURT_NOTES, PREAMBLE } from "@/data/constitution/source";
+import { AMENDMENT_107_URL, CONSTITUTION_URL, PREAMBLE, TEXT_NOTES } from "@/data/constitution/source";
 import { Chip } from "@/components/ui/Chip";
 import { focusRing } from "@/components/ui/focus";
 import { articleHref, LISTS, neighbours, paragraphs, START, type ListId, type ReaderAt } from "@/lib/constitution/reader-model";
@@ -10,7 +10,7 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { amendmentName, ArticleLinks, ArticleSide, CaseText } from "./ArticleSide";
 
-const AMENDMENTS_MADE = 106; // up to the edition's date, 1 May 2024
+const AMENDMENTS_MADE = 107; // up to December 2026
 const LIST_PARTS: Partial<Record<ListId, string[]>> = { rights: ["III"], duties: ["IV", "IVA"] };
 const h2 = "m-0 text-balance font-display text-2xl font-medium leading-[1.2] tracking-[-0.02em] md:text-[32px]";
 
@@ -35,11 +35,11 @@ function Filters({ view, show }: { view: ConstitutionView; show: ListId | null }
   );
 }
 
-const Official = () => (
+export const Official = () => (
   <p className="m-0 mt-8 text-sm text-ink-muted">{t("constitution.edition")} <a href={CONSTITUTION_URL} className={`inline-flex min-h-11 items-center text-accent underline underline-offset-4 ${focusRing}`}>{t("constitution.official")}</a></p>
 );
 
-function Text({ text }: { text: string }) {
+export function Text({ text }: { text: string }) {
   return (
     <div className="mt-6 flex max-w-[65ch] flex-col gap-3 text-lg leading-[1.7]">
       {paragraphs(text).map((p, i) => (
@@ -95,6 +95,7 @@ export function Reader({ view, at, article }: { view: ConstitutionView; at: Read
   const part = view.parts.find((p) => p.articles.some((a) => a.number === at.article));
   const listed = part?.articles.find((a) => a.number === at.article);
   const [previous, next] = neighbours(view.parts, at.article);
+  const note = listed && TEXT_NOTES[listed.number];
   return (
     <>
       <Filters view={view} show={at.show} />
@@ -108,7 +109,8 @@ export function Reader({ view, at, article }: { view: ConstitutionView; at: Read
                   <p className="m-0 mb-2 text-ink-muted">{t("constitution.part", { part: part.number })} · {part.name}</p>
                   <h2 className={h2}><span className="text-accent">{t("constitution.article", { number: listed.number })}</span> {listed.title}</h2>
                   {listed.repealed && <p className="m-0 mt-4"><Chip>{t("constitution.repealed")}</Chip></p>}
-                  {COURT_NOTES[listed.number] && <p className="surface-solid m-0 mt-5 max-w-[65ch] rounded-card px-4 py-3"><strong>{t("constitution.court")}</strong> {COURT_NOTES[listed.number]}</p>}
+                  {note && <p className="surface-solid m-0 mt-5 max-w-[65ch] rounded-card px-4 py-3"><strong>{t(`constitution.note.${note.kind}` as MessageKey)}</strong> {note.text}
+                    {note.kind === "changed" && <> <a href={AMENDMENT_107_URL} className={`text-accent underline underline-offset-4 ${focusRing}`}>{t("constitution.note.act")}</a></>}</p>}
                   {article ? <Text text={article.text} /> : <p role="alert" className="m-0 mt-6 text-lg">{t("constitution.textFailed")}</p>}
                 </>
               ) : <><h2 className={h2}>{t("constitution.preamble")}</h2><Text text={PREAMBLE} /></>}

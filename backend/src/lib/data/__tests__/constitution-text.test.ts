@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import text from "../../../../prisma/data/constitution.json";
 import { ARTICLES_DATA } from "@/data/constitution/articles-data";
+import { TEXT_NOTES } from "@/data/constitution/source";
 import * as office from "@/data/office-links";
 import * as hierarchy from "@/data/hierarchy-links";
 
@@ -17,14 +18,14 @@ function quotes(x: unknown, seen = new Set<unknown>()): Quote[] {
   return [...own, ...Object.values(x).flatMap((v) => quotes(v, seen))];
 }
 
-describe("the text of the Constitution, as on 1 May 2024", () => {
+describe("the text of the Constitution, as on 10 September 2026", () => {
   it("has every Article from 1 to 395, in order, or says it is repealed", () => {
     expect(new Set(text.articles.map((a) => a.number)).size).toBe(text.articles.length);
     const numbers = text.articles.map((a) => parseInt(a.number, 10));
     for (let n = 1; n <= 395; n++) expect(numbers, `Article ${n}`).toContain(n);
     expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
     for (const n of ["21A", "51A", "239AA", "243ZT", "300A", "342A", "371J", "394A"]) expect(by.get(n)?.repealed, n).toBe(false);
-    for (const n of ["2A", "31", "238", "242", "329A", "379"]) expect(by.get(n)?.repealed, n).toBe(true);
+    for (const n of ["2A", "31", "238", "242", "329A", "379", "386"]) expect(by.get(n)?.repealed, n).toBe(true);
   });
 
   it("has a title and the whole text of each, without the marks of the edition", () => {
@@ -61,6 +62,17 @@ describe("the text of the Constitution, as on 1 May 2024", () => {
     expect(all.length).toBeGreaterThan(20);
     const missing = all.filter((q) => !flat(by.get(q.article ?? "")?.text ?? "").includes(flat(q.quote)));
     expect(missing.map((q) => `${q.label}: ${q.quote}`)).toEqual([]);
+  });
+
+  it("warns above every Article whose printed words are not the law today", () => {
+    // From the edition's footnotes ("struck down", "declared invalid", "cease to be operative"), read on 2026-12-29, and the 107th Amendment Act.
+    for (const n of ["31C", "124", "124A", "124B", "124C", "127", "128", "217", "222", "224", "224A", "231", "243ZH", "323A", "323B", "368", "370", "371D"]) expect(TEXT_NOTES[n], n).toBeDefined();
+    expect(TEXT_NOTES["370"].kind).toBe("ended");
+    for (const n of Object.keys(TEXT_NOTES)) expect(by.get(n)?.repealed, n).toBe(false);
+    // The 107th's Articles still print the old words: a newer edition makes this fail, and then the notes go.
+    const old = { "54": "National Capital Territory of Delhi", "55": "after the year 2026", "81": "five hundred and thirty members", "82": "after the year 2026", "170": "not more than five hundred", "330": "after the year 2026", "332": "after the year 2026", "334A": "first census taken after" };
+    expect(Object.keys(TEXT_NOTES).filter((n) => TEXT_NOTES[n].kind === "changed").sort()).toEqual(Object.keys(old).sort());
+    for (const [n, words] of Object.entries(old)) expect(by.get(n)!.text, n).toContain(words);
   });
 
   it("has all the Articles we explain", () => {

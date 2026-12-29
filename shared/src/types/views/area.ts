@@ -1,7 +1,7 @@
 import type { Photo } from "../photo";
 
 /** A Lok Sabha constituency to pick; `mp` is who sits for it now, null when vacant, unknown or hidden. */
-export interface AreaChoice { code: string; name: string; state: string; mp: string | null }
+export interface AreaChoice { code: string; name: string; state: string; mp: string | null; vacant: boolean }
 
 export interface AreaCard {
   role: "mp" | "mla" | "cm" | "governor";
@@ -21,6 +21,8 @@ export interface AreaCard {
 export interface AreaView {
   states: { code: string; name: string }[];
   choices: AreaChoice[];
+  /** The PIN code also lies in a constituency we cannot show, so even one choice is only a choice. */
+  partial: boolean;
   place: { code: string; name: string; state: string; stateCode: string } | null;
   cards: AreaCard[];
 }

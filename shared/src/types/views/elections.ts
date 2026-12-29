@@ -15,7 +15,7 @@ export interface ElectionsView {
   bonds: Bonds;
 }
 
-/** `winner` or `runnerUp` is null when that person is hidden; `votes` is null when the winner was unopposed. */
-export type LsSeatRow = Omit<LsSeat, "winner"> & { winner: string | null };
+/** A name or party is null when it is hidden; `votes` is null when the winner was unopposed. */
+export type LsSeatRow = Omit<LsSeat, "winner" | "party"> & { winner: string | null; party: string | null };
 export interface LsSeatPage { items: LsSeatRow[]; total: number }
 export type { LsParty };

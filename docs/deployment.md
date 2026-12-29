@@ -118,15 +118,25 @@ docker compose -f docker-compose.vm.yml up -d backend worker
 curl -s https://loktantra.161.118.167.148.nip.io/api/health   # shows the new SHA
 ```
 
+### Order for a release that changes a page and its API or data
+
+Vercel builds as soon as `main` moves, so the backend and its data go first. Otherwise the new page asks an API that is not there yet.
+
+1. In the deploy clone, pull the branch from the working copy: `git pull --ff-only <worktree path> <branch>`.
+2. Build and deploy `backend` and `worker` as above, with `migrate deploy`.
+3. `backend/scripts/backup-db.sh pre-<name>`, then run the changed seeds (for the Constitution pages: `prisma/seed-constitution.ts`, after `backup-db.sh pre-constitution`).
+4. Check the new API routes with `curl`.
+5. Only now push to `main`, and check the pages once Vercel is done.
+
 ### What the CDN keeps
 
-The public hub pages (`/constitution`, `/elections`, `/judiciary`, `/coverage`, `/representatives`, `/bureaucracy`, `/timeline`, `/acts`, `/learn`) are dynamic, so Next answers `private, no-store` and that beats a `Cache-Control` set in `next.config.mjs`. A `Vercel-CDN-Cache-Control` header set there does reach the CDN: checked on production on 2026-12-29, the second request answers `x-vercel-cache: HIT`. Browsers still see `private, no-store`. `/me`, `/p`, `/o`, `/place`, `/groups`, `/admin` and `/report` never get this header (`cache-headers.test.ts`). Do not add a page that differs by visitor.
+The public hub pages (`/constitution`, `/elections`, `/judiciary`, `/coverage`, `/representatives`, `/bureaucracy`, `/learn`) are dynamic, so Next answers `private, no-store` and that beats a `Cache-Control` set in `next.config.mjs`. A `Vercel-CDN-Cache-Control` header set there does reach the CDN: checked on production on 2026-12-29, the second request answers `x-vercel-cache: HIT`. Browsers still see `private, no-store`. `/me`, `/p`, `/o`, `/place`, `/groups`, `/admin` and `/report` never get this header (`cache-headers.test.ts`). Do not add a page that differs by visitor.
 
 - After a data fix, a page can show the old value for up to 10 minutes (data cache, then CDN).
 - If the backend is down, a hub page renders its empty state and the CDN can keep that for up to 2 minutes.
 - Vercel previews of a branch do not build today: `API_BASE_URL` is set for Production only.
 
-Seeds are one-off, not part of every deploy. All upsert and are safe to re-run. When a story changes seed data, run it after `migrate deploy`, for example (Story 9.1):
+Seeds are one-off, not part of every deploy. All upsert and are safe to re-run (`seed.ts` only adds Articles and amendments; their official text and notes come from `seed-constitution.ts`, which `db:seed:all` runs last). When a story changes seed data, run it after `migrate deploy`, for example (Story 9.1):
 
 ```bash
 docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prisma/seed-constitution.ts   # Articles cited by power statements

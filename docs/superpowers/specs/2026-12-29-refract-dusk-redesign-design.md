@@ -236,6 +236,8 @@ After phase 4a, the same method on a local build with a copy of the real data on
 - The blocked Google Fonts `@import` in `globals.css` is removed.
 - The Lighthouse check covers Home, Power, Your area, Constitution and Elections, not only Home.
 
+After phase 4b, on a local build with test data on 2026-12-29: script on first load is Home 181 KB, Your area 173 KB, Constitution 174 KB, Acts and Bills 171 KB, Elections 173 KB (compressed; limit 200 KB). Before the last fixes, Constitution started to paint at 1.2 s and shifted by 0.02 at most.
+
 ## 9. Order of work
 
 Each phase ships on its own, with its own plan.

@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { ARTICLES_DATA } from "@/data/constitution/articles-data";
 import { HOME_ARTICLES } from "@/data/home-articles";
 import { AskHome } from "@/components/answer/AskHome";
-import { articleOfDay, excerpt, pinResult, pinState } from "../home-model";
+import { articleOfDay, excerpt } from "../home-model";
+import { PinLookup } from "../PinLookup";
 
+vi.mock("next/form", () => ({ default: ({ children, ...rest }: React.ComponentProps<"form">) => <form {...rest}>{children}</form> }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 
 describe("the Article of the day", () => {
@@ -24,23 +26,10 @@ describe("the Article of the day", () => {
 });
 
 describe("PIN", () => {
-  it("'30 7001' is complete, '30700' asks for six digits, '012345' is refused", () => {
-    expect(pinState("30 7001")).toEqual({ digits: "307001", hint: null });
-    expect(pinState("30700")).toEqual({ digits: "30700", hint: "six-digits" });
-    expect(pinState("012345")).toEqual({ digits: "012345", hint: "first-digit" });
-    expect(pinState("3070011").hint).toBe("six-digits");
-    expect(pinState("30700a").hint).toBe("six-digits");
-  });
-  const mp = (id: string, chamber = "lok_sabha") => ({ id, name: `MP ${id}`, party: "BJP", constituency: `Seat ${id}`, state: "Delhi", chamber, designation: "", photo: null });
-  it("two constituencies give two MPs, and MLAs are left out", () => {
-    const r = pinResult(200, { data: [mp("1"), mp("2"), mp("3", "state_assembly")] });
-    expect(r).toEqual({ kind: "mps", mps: ["1", "2"].map((id) => ({ id, name: `MP ${id}`, party: "BJP", constituency: `Seat ${id}`, state: "Delhi" })) });
-  });
-  it("an empty list, no MP, and a State-wide list are 'none'", () => {
-    for (const data of [[], [mp("1", "state_assembly")], Array.from({ length: 6 }, (_, i) => mp(String(i)))]) expect(pinResult(200, { data })).toEqual({ kind: "none" });
-  });
-  it("a 500, a 429 and a reply we cannot read are 'error'", () => {
-    for (const [status, body] of [[500, { error: "x" }], [429, {}], [200, null], [200, { data: "x" }]] as const) expect(pinResult(status, body)).toEqual({ kind: "error" });
+  it("sends the PIN code to Your area, which offers a choice when it cannot be sure", () => {
+    const h = renderToStaticMarkup(<PinLookup />);
+    expect(h).toMatch(/<form[^>]*action="\/representatives"[^>]*>.*name="pin"/);
+    expect(h).not.toContain("onsubmit");
   });
 });
 

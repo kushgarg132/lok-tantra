@@ -46,18 +46,20 @@ describe("GET /api/representatives", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: rows, total: 7, limit: 50, offset: 0 });
     expect(m.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { AND: [{ state: "Delhi", chamber: "lok_sabha" }, LISTED, { id: { notIn: ["gated"] } }] }, take: 50, skip: 0, orderBy: { name: "asc" },
+      where: { AND: [{ state: "Delhi", chamber: { in: ["lok_sabha"] } }, LISTED, { id: { notIn: ["gated"] } }] }, take: 50, skip: 0, orderBy: { name: "asc" },
     }));
   });
 
   it("before launch lists only people the first pages show, not the MLAs", async () => {
     m.findMany.mockResolvedValue([]); m.count.mockResolvedValue(0);
     await get("/api/representatives");
-    expect(m.findMany.mock.calls[0][0].where.AND[0]).toEqual({ chamber: { not: null } });
+    expect(m.findMany.mock.calls[0][0].where.AND[0]).toEqual({ chamber: { in: ["lok_sabha", "rajya_sabha"] } });
+    await get("/api/representatives?chamber=state_assembly"); // asking for them changes nothing
+    expect(m.findMany.mock.calls[1][0].where.AND[0]).toEqual({ chamber: { in: [] } });
     vi.stubEnv("COVERAGE_PUBLIC", "true");
     await get("/api/representatives");
     vi.unstubAllEnvs();
-    expect(m.findMany.mock.calls[1][0].where.AND[0]).toEqual({});
+    expect(m.findMany.mock.calls[2][0].where.AND[0]).toEqual({});
   });
 
   it("resolves party by abbreviation or name and searches with q", async () => {

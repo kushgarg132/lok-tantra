@@ -8,7 +8,8 @@
 
 import { PrismaClient } from "@prisma/client";
 import constitution from "./data/constitution.json";
-import { AMENDMENT_NOTES, CASE_NOTES } from "./data/constitution-notes";
+import { AMENDMENT_NOTES } from "./data/constitution-notes";
+import { mergeCases } from "./merge-cases";
 import { ARTICLES_DATA } from "@/data/constitution/articles-data";
 
 const prisma = new PrismaClient();
@@ -75,7 +76,7 @@ async function main() {
   console.log(`  Upserted ${partCount} constitution parts`);
 
   // ─── Articles ─────────────────────────────────────────────────────────────────
-  // Titles and texts are the official ones (scripts/read-constitution.ts); explanations and links are ours and stay as they are in the database.
+  // Titles and texts are the official ones (scripts/read-constitution.ts); the explanations of articles-data.ts are ours; links and categories stay as they are in the database.
   const parts = new Map((await prisma.constitutionPart.findMany()).map((p) => [p.number, p.id]));
   const ours = new Map(ARTICLES_DATA.map((a) => [a.number, a]));
   let articleCount = 0;
@@ -84,7 +85,7 @@ async function main() {
     const own = ours.get(number);
     await prisma.constitutionArticle.upsert({
       where: { number },
-      update: official,
+      update: { ...official, explanation: own?.explanation }, // undefined leaves the stored one
       create: { number, ...official, explanation: own?.explanation, category: own?.category ?? categoryOf(part, parseInt(number, 10)), relatedArticles: own?.relatedArticles ?? [] },
     });
     articleCount++;
@@ -159,7 +160,7 @@ async function main() {
       year: 1975,
       summary: "Struck down the 39th Amendment which sought to place election disputes of PM beyond judicial review.",
       significance: "Applied Basic Structure Doctrine for first time; free and fair elections held to be basic structure.",
-      impact: "Led to declaration of Emergency; established that courts can review constitutional amendments.",
+      impact: "Established that courts can review constitutional amendments.",
     },
     {
       name: "Maneka Gandhi v. Union of India",
@@ -306,15 +307,7 @@ async function main() {
   }
   console.log(`  Upserted ${caseCount} new landmark cases`);
 
-  // One row per case with our checked note; the same case under an older name is merged into it.
-  for (const { was = [], articles, name, ...note } of CASE_NOTES) {
-    const rows = await prisma.landmarkCase.findMany({ where: { name: { in: [name, ...was] } }, select: { id: true, name: true } });
-    const keep = rows.find((r) => r.name === name) ?? rows[0];
-    if (!keep) continue; // seed-political adds the newer cases; run this seed again after it
-    await prisma.landmarkCase.update({ where: { id: keep.id }, data: { name, ...note, articlesInterpreted: { set: ids(articles) } } });
-    const { count } = await prisma.landmarkCase.deleteMany({ where: { id: { in: rows.filter((r) => r !== keep).map((r) => r.id) } } });
-    if (count) console.log(`  Merged ${count} duplicate of ${name}`);
-  }
+  await mergeCases(prisma);
 
   console.log("\nConstitutional data seeded successfully!");
   console.log("Run `npx tsx prisma/seed-constitution.ts` to reseed.");

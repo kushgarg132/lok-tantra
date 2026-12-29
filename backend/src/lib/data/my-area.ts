@@ -28,12 +28,11 @@ async function lokSabhaSeats(now: Date): Promise<Seat[]> {
     const pc = p.jurisdiction && withSuppression(s, "Jurisdiction", p.jurisdiction), parent = pc?.parent && withSuppression(s, "Jurisdiction", pc.parent);
     if (!pc?.name || !parent?.name) return [];
     const mp = withSuppression(s, "Tenure", p.tenures).map((t) => withSuppression(s, "Person", t.person)).find(Boolean);
-    return [{ code: pc.code, name: pc.name, state: parent.name, stateCode: parent.code, mp: mp?.name ?? null }];
+    return [{ code: pc.code, name: pc.name, state: parent.name, stateCode: parent.code, mp: mp?.name ?? null, vacant: !p.tenures.length }];
   }).sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
-async function pick(seats: Seat[], { pin, pc, state, q }: AreaQuery, now: Date): Promise<Seat[]> {
-  if (pin) return (await lookupPin(pin, now)).results.flatMap((r) => seats.find((x) => x.code === r.code) ?? []);
+function pick(seats: Seat[], { pc, state, q }: AreaQuery): Seat[] {
   if (pc) return seats.filter((x) => x.code === pc);
   if (state) return seats.filter((x) => x.stateCode === state);
   const words = foldName(q ?? "").split(" ").filter(Boolean);
@@ -70,11 +69,14 @@ async function cardsOf(seat: Seat, now: Date): Promise<AreaCard[]> {
 /** One constituency gives its cards, several give choices, none gives neither. */
 export async function getMyArea(query: AreaQuery, now = new Date()): Promise<AreaView> {
   const seats = await lokSabhaSeats(now);
-  const found = await pick(seats, query, now);
-  const one = found.length === 1 ? found[0] : null;
+  const pin = query.pin ? await lookupPin(query.pin, now) : null;
+  const found = pin ? pin.results.flatMap((r) => seats.find((x) => x.code === r.code) ?? []) : pick(seats, query);
+  const partial = !!pin && found.length < pin.total;
+  const one = found.length === 1 && !partial ? found[0] : null;
   return {
     states: Array.from(new Map(seats.map((x) => [x.stateCode, x.state])), ([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name, "en")),
-    choices: one ? [] : found.map(({ code, name, state, mp }) => ({ code, name, state, mp })),
+    choices: one ? [] : found.map(({ code, name, state, mp, vacant }) => ({ code, name, state, mp, vacant })),
+    partial,
     place: one && { code: one.code, name: one.name, state: one.state, stateCode: one.stateCode },
     cards: one ? await cardsOf(one, now) : [],
   };

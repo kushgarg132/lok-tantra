@@ -18,11 +18,12 @@ export default async function ActsPage() {
     apiGetSoon<ActsView>("/api/views/acts?limit=100", { revalidate: FACT_REVALIDATE }),
     apiGetSoon<BillsView>("/api/views/bills", { revalidate: FACT_REVALIDATE }),
   ]);
+  const actsPart = <section aria-labelledby="acts" className="mt-12"><h2 id="acts" className={h2}>{t("acts.title")}</h2><p className="m-0 mt-2 text-lg">{t("acts.lead")}</p><ActsList view={acts} /></section>;
+  const billsPart = <section aria-labelledby="bills" className="mt-12"><h2 id="bills" className={`${h2} mb-5`}>{t("bills.title")}</h2><BillsList bills={bills?.bills ?? null} /></section>;
   return (
     <Head current="acts">
       <div className="max-w-3xl">
-        <section aria-labelledby="acts" className="mt-10"><h2 id="acts" className={h2}>{t("acts.title")}</h2><p className="m-0 mt-2 text-lg">{t("acts.lead")}</p><ActsList view={acts} /></section>
-        <section aria-labelledby="bills" className="mt-14"><h2 id="bills" className={`${h2} mb-5`}>{t("bills.title")}</h2><BillsList bills={bills?.bills ?? null} /></section>
+        {acts?.acts.length ? <>{actsPart}{billsPart}</> : <>{billsPart}{actsPart}</>}
       </div>
     </Head>
   );

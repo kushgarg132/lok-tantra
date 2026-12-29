@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { Reader } from "@/components/constitution/Reader";
+import { Official, Reader, Text } from "@/components/constitution/Reader";
 import { apiGetSoon, FACT_REVALIDATE } from "@/lib/api/server";
+import { PREAMBLE } from "@/data/constitution/source";
 import { readerAt, START } from "@/lib/constitution/reader-model";
 import { t, type MessageKey } from "@/lib/i18n";
 import type { ConstitutionArticleView, ConstitutionView } from "@/types/views/constitution";
@@ -20,7 +21,12 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function ConstitutionPage({ searchParams }: Props) {
   const [params, view] = await Promise.all([searchParams, getView()]);
-  if (!view?.parts.length) return <p role="alert" className="surface-solid m-0 rounded-card px-4 py-3">{t("constitution.failed")}</p>;
+  if (!view?.parts.length) return (
+    <>
+      <p role="alert" className="surface-solid m-0 mb-8 rounded-card px-4 py-3">{t("constitution.failed")}</p>
+      <h2 className="m-0 font-display text-2xl font-medium">{t("constitution.preamble")}</h2><Text text={PREAMBLE} /><Official />
+    </>
+  );
   const at = readerAt(view.parts, params);
   const article = at.show || at.article === START ? null
     : await apiGetSoon<ConstitutionArticleView>(`/api/views/constitution/article/${at.article}`, { revalidate: FACT_REVALIDATE });

@@ -42,7 +42,7 @@ describe("Reader", () => {
     expect(html).toMatch(/padding-inline-start:1.5rem"><span[^>]*>\(a\)/);
     expect(/<a[^>]*rel="prev"[^>]*>/.exec(html)![0]).toContain('href="/constitution"');
     expect(/<a[^>]*rel="next"[^>]*>/.exec(html)![0]).toContain('href="/constitution?article=21A"');
-    expect(html).toContain("as on 1 May 2024");
+    expect(html).toContain("as on 10 September 2026");
     expect(html).not.toContain("<aside");
   });
   it("shows what we hold beside it, marked as ours", () => {
@@ -53,6 +53,10 @@ describe("Reader", () => {
     expect(draw({ article: "31" }, article({ number: "31", text: "Omitted by the Constitution (Forty-fourth Amendment) Act, 1978.", repealed: true }))).toContain("Repealed: no longer part of the Constitution");
     expect(draw({ article: "124" }, article({ number: "124" }))).toContain("struck down the 99th Amendment");
     expect(draw({ article: "21" }, article())).not.toContain("Not all of this is law");
+    for (const n of ["370", "81"]) view.parts[3].articles.push(a(n, "T"));
+    expect(draw({ article: "370" }, article({ number: "370" }))).toMatch(/Not in force since 6 August 2019[^]*C\.O\. 273[^]*No person/); // above the text
+    expect(draw({ article: "81" }, article({ number: "81" }))).toMatch(/107th Amendment changed this Article[^]*815 members[^]*278682\.pdf/);
+    view.parts[3].articles.splice(1);
   });
   it("says when the text did not load, and keeps the official text in reach", () => {
     const html = draw({ article: "21" }, null);
@@ -64,7 +68,7 @@ describe("Reader", () => {
     for (const [name, n] of [["Rights", 2], ["Duties and principles", 2], ["Amendments", 20], ["Cases", 1]] as const) expect(html).toMatch(new RegExp(`>${name} <span[^>]*>${n}</span>`));
   });
   it("lists", () => {
-    expect(draw({ show: "amendments" })).toContain("20 of the 106 amendments made up to 1 May 2024");
+    expect(draw({ show: "amendments" })).toContain("20 of the 107 amendments made up to December 2026");
     expect(draw({ show: "amendments" })).toContain("11th Amendment, 1951");
     expect(draw({ show: "rights" })).toMatch(/31<\/span><span>Compulsory acquisition of property.*\(repealed\)/);
     expect(draw({ show: "rights" })).not.toContain(">36<");
@@ -96,7 +100,8 @@ describe("the page", () => {
   });
   it("says so when the backend is down", async () => {
     api.answers = {};
-    expect(await page({ article: "21" })).toContain("We could not load the Constitution");
+    const down = await page({ article: "21" });
+    expect(down).toMatch(/We could not load the Articles[^]*WE, THE PEOPLE OF INDIA[^]*Official text \(PDF\)/);
     expect(await title({})).toContain("The Constitution of India");
   });
 });

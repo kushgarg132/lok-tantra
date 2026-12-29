@@ -17,6 +17,7 @@ const ATLAS = "https://www.eci.gov.in/EBooks/atlas-2024/files/basic-html/page90.
  * The largest party is given only where an official paper was read (2026-12-29). The Commission's older reports are on a
  * site that asks programs to stay out, so 1951 to 2014 wait for someone to read them by hand.
  */
+export const SEATS_SOURCE = "https://static.pib.gov.in/WriteReadData/userfiles/GE2024/files/basic-html/page25.html";
 export const LS_HISTORY: LsElection[] = [
   { year: 1951, seats: 489, turnout: 45.67, source: ATLAS },
   { year: 1957, seats: 494, turnout: 47.74, source: ATLAS },

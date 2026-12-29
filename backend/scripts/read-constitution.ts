@@ -1,33 +1,36 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
-// Reads the official English text of the Constitution (Ministry of Law and Justice, as on 1 May 2024) into prisma/data/constitution.json.
+// Reads the official English text of the Constitution (Ministry of Law and Justice, as on 10 September 2026) into prisma/data/constitution.json.
 // The edition's own marks go: footnotes, their numbers in the text, the square brackets round amended words and the stars for omitted ones.
 // Article 238 is not printed in the edition ("Part VII: Omitted"), so its title and text come from that page.
 //   pdftohtml -xml -i -q constitution.pdf out     (poppler)
 //   npx tsx scripts/read-constitution.ts out.xml prisma/data/constitution.json
 
-const URL = "https://cdnbbsr.s3waas.gov.in/s380537a945c7aaa788ccfcdf1b99b5d8f/uploads/2024/07/20240716890312078.pdf";
+const URL = "https://www.legislative.gov.in/static/uploads/2025/07/95ef471035ee0b5e4e5b1cac3d3584c1.pdf";
 type Run = { top: number; left: number; right: number; text: string; styled: boolean; size: number };
 type Line = { page: number; top: number; left: number; right: number; runs: Run[]; text: string };
 
 const xml = readFileSync(process.argv[2], "utf8");
-const fonts = new Map(Array.from(xml.matchAll(/<fontspec id="(\d+)" size="(\d+)" family="([^"]*)"/g), (m) => [m[1], { size: +m[2], styled: !m[3].endsWith("+F3") }]));
-const plain = (s: string) => s.replace(/<[^>]*>/g, "").replace(/&#34;|&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const fonts = new Map(Array.from(xml.matchAll(/<fontspec id="(\d+)" size="(\d+)"/g), (m) => [m[1], +m[2]]));
+// The distances below were measured on the edition of 1 May 2024. This one prints the same pages larger and further to the left.
+const SCALE = 36 / 56.5, x = (left: number) => 243 + (left - 120) * SCALE;
+const plain = (s: string) => s.replace(/<[^>]*>/g, "").replace(/&#34;|&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/⎯/g, "—");
 
 function join(runs: Run[]): string {
   let out = "", right = 0;
-  for (const r of runs) { out += (out && r.left - right > 2 ? " " : "") + r.text; right = r.right; }
-  return out.replace(/\s+/g, " ").trim();
+  for (const r of runs) { out += (out && r.left - right > 1 ? " " : "") + r.text; right = r.right; }
+  return out.replace(/\uf02a/g, "*").replace(/\s+/g, " ").trim();
 }
 
 /** The lines of a page's body: no running head, footnotes or footnote numbers. */
 function linesOf(page: string, number: number, footnotes = true): Line[] {
-  const all = Array.from(page.matchAll(/<text top="(\d+)" left="(\d+)" width="(\d+)" height="(\d+)" font="(\d+)">([^\n]*?)<\/text>/g), (m): Run => {
-    const f = fonts.get(m[5])!;
-    return { top: +m[1], left: +m[2], right: +m[2] + +m[3], text: plain(m[6]), styled: f.styled, size: f.size };
-  }).filter((r) => r.text.trim());
-  const rule = !footnotes ? Infinity : Math.min(...all.filter((r) => /^_{10,}/.test(r.text.trim())).map((r) => r.top));
-  const runs = all.filter((r) => r.top > 310 && r.top < rule && !(r.size <= 11 && /^[\d\s,*]+$/.test(r.text) && !/\*/.test(r.text)));
+  const all = Array.from(page.matchAll(/<text top="(-?\d+)" left="(-?\d+)" width="(-?\d+)" height="(\d+)" font="(\d+)">([^\n]*?)<\/text>/g), (m): Run => {
+    const left = x(+m[2]);
+    return { top: 325 + (+m[1] - 171) * SCALE, left, right: left + +m[3] * SCALE, text: plain(m[6]), styled: /<[bi]>/.test(m[6]), size: Math.round(fonts.get(m[5])! * 0.667) };
+  });
+  // The line above the footnotes is a drawing; what is left of it in the XML is a blank of size 10 left of the margin. Some pages have none: there the first small "1." at the margin.
+  const rule = !footnotes ? Infinity : Math.min(...all.filter((r) => r.top > 340 && (r.text.trim() ? r.size <= 13 && Math.abs(r.left - 243) < 5 && /^1\.(\s|$)/.test(r.text) : r.size === 10 && r.left < 222 && all.some((x) => x.text.trim().length > 8 && x.size <= 13 && x.top > r.top && x.top < r.top + 45))).map((r) => r.top - 3));
+  const runs = all.filter((r) => r.text.trim() && r.top > 310 && r.top < rule && !(r.size <= 11 && /^[\d\s,\uf02a]+$/.test(r.text)));
   const lines: Run[][] = [];
   for (const r of runs.sort((a, b) => a.top - b.top || a.left - b.left)) {
     const line = lines.at(-1);
@@ -43,8 +46,8 @@ const pages = Array.from(xml.matchAll(/<page number="(\d+)"[^>]*>([^]*?)<\/page>
 
 // The contents list says which Articles there are, their titles and which are omitted.
 const contents: { number: string; title: string; repealed: boolean }[] = [];
-/** The edition prints 243-I, 243Z-O and 371-I, and once "371B .". */
-const number = (x: string) => x.replace(/^(\[?\d+[A-Z]*)-([A-Z]+)(?=\.)/, "$1$2").replace(/^(\[?\d+[A-Z]*) \./, "$1.");
+/** The edition prints 243-I, 243Z-O and 371-I, and once "371B ." and "380.Provision". */
+const number = (x: string) => x.replace(/^(\[?\d+[A-Z]*)-([A-Z]+)(?=\.)/, "$1$2").replace(/^(\[?\d+[A-Z]*) \./, "$1.").replace(/^(\[?\d+[A-Z]*\.)(?=[A-Z])/, "$1 ");
 let column = 319;
 const listed = pages.filter((p) => p.number < 32).flatMap((p) => linesOf(p.body, p.number, false));
 for (const l of listed.slice(listed.findIndex((x) => /^PREAMBLE/.test(x.text)), listed.findIndex((x) => /^SCHEDULES$/.test(x.text)))) {
@@ -58,7 +61,7 @@ for (const c of contents) {
 if (process.argv[4] === "contents") { for (const c of contents) console.log(c.number, c.repealed ? "R" : "", c.title); process.exit(); }
 
 /** Without the edition's marks: square brackets, and stars for omitted words. */
-const clean = (x: string) => x.replace(/[[\]]/g, "").replace(/[.…]{4,}/g, "").replace(/\s*\*(\s*\*)+/g, "").replace(/\*/g, "").replace(/[ ]+/g, " ").replace(/ ([,;.:)])/g, "$1").replace(/\( /g, "(").trim();
+const clean = (x: string) => x.replace(/[[\]]/g, "").replace(/(\. )?[.…]{4,}/g, "").replace(/\s*\*(\s*\*)+/g, "").replace(/\*/g, "").replace(/[ ]+/g, " ").replace(/ ([,;.:)])/g, "$1").replace(/\( /g, "(").trim();
 const MARK = /^(\(\w{1,5}\)|Provided|Explanation|Note)/;
 
 const articles: { number: string; part: string; title: string; text: string; repealed: boolean }[] = [];
@@ -134,5 +137,5 @@ articles.forEach((a, i) => {
   const level = levels();
   a.text = text.filter(Boolean).map((x) => "\t".repeat(level(x)) + x.replace(/^(\(\w+\))(?=\w)/, "$1 ")).join("\n");
 });
-writeFileSync(process.argv[3], JSON.stringify({ edition: "The Constitution of India, Ministry of Law and Justice, as on 1 May 2024", url: URL, articles }, null, 1) + "\n");
+writeFileSync(process.argv[3], JSON.stringify({ edition: "The Constitution of India, Ministry of Law and Justice, as on 10 September 2026", url: URL, articles }, null, 1) + "\n");
 console.log(articles.length, "of", contents.length, "missing from", contents[articles.length]?.number);

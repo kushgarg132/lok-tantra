@@ -211,7 +211,7 @@ export const POWER_ARTICLES: ArticleData[] = [
     number: "170",
     title: "Composition of the Legislative Assemblies",
     text: "(1) Subject to the provisions of article 333, the Legislative Assembly of each State shall consist of not more than five hundred, and not less than sixty, members chosen by direct election from territorial constituencies in the State. (2) For the purposes of clause (1), each State shall be divided into territorial constituencies in such manner that the ratio between the population of each constituency and the number of seats allotted to it shall, so far as practicable, be the same throughout the State. …",
-    explanation: "Each State Legislative Assembly has between 60 and 500 members, directly elected from constituencies of roughly equal population.",
+    explanation: "Each State Legislative Assembly may have up to 650 members since the 107th Amendment (2026; before it, 500), directly elected from constituencies of roughly equal population.",
     category: "elections", partNum: 6, relatedArticles: ["81", "326", "332"],
     keywords: ["Legislative Assembly", "MLA", "constituencies"],
   },

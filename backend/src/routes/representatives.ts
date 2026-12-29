@@ -38,8 +38,8 @@ export const representativesRoutes: FastifyPluginAsyncZod = async (app) => {
 
     const where: Record<string, unknown> = {};
     if (state)   where.state   = state;
-    if (chamber) where.chamber = chamber;
-    else if (!coveragePublic()) where.chamber = { not: null }; // the imported MLAs have none: their names wait for the launch
+    if (!coveragePublic()) where.chamber = { in: ["lok_sabha", "rajya_sabha"].filter((c) => !chamber || c === chamber) }; // the names of MLAs wait for the launch
+    else if (chamber) where.chamber = chamber;
 
     if (party) {
       const partyId = await findPartyId(party);

@@ -21,7 +21,7 @@ export const LINK_LABELS: Record<LinkId, string> = {
   "council-cm": "In the Council headed by the Chief Minister",
 };
 
-/** The Constitution of India, Ministry of Law and Justice, as on 1 May 2024. */
+/** The Constitution of India, Ministry of Law and Justice, as on 10 September 2026. */
 const JK_ACT = "https://cdnbbsr.s3waas.gov.in/s395192c98732387165bf8e396c0f2dad2/uploads/2019/10/2019102914.pdf";
 const UT_ACT = "https://dpar.py.gov.in/CCD/Section/UT_Act_1963.pdf";
 const law = (label: string, quote: string, url: string): Source => ({ label, article: null, quote, url });

@@ -40,6 +40,8 @@ export interface PinLookupResult {
   approximate: true;
   /** Largest part first; `share` is a percent of the PIN area. Empty for a PIN not on record, with a `message`. */
   results: (Omit<PlaceHit, "matched"> & { share: number })[];
+  /** How many constituencies the PIN area lies in, with those we may not name. */
+  total: number;
   message: string | null;
   provenance: Provenance | null;
 }

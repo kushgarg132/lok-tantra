@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { SEATS_SOURCE } from "@/data/ls-history";
 import type { ElectionsView, PartySeats } from "@/types/views/elections";
 import { focusRing } from "@/components/ui/focus";
 import { t, type MessageKey } from "@/lib/i18n";
@@ -108,6 +109,7 @@ export function Elections({ view }: { view: ElectionsView | null }) {
               </table>
             </div>
             <Source href={view.history[0].source}>{t("elections.earlierNote")}</Source>
+            <Source href={SEATS_SOURCE}>{t("elections.seatsSource")}</Source>
           </Section>
 
           <Section id="money" lead={t("elections.moneyLead", { from: longDate(view.bonds.from), to: longDate(view.bonds.to) })}>

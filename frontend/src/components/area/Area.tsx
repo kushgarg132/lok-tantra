@@ -25,8 +25,8 @@ export async function Area({ action, search }: { action: string; search: AreaSea
   const { asked, query, bad } = parseArea(search);
   const view = await apiGetSoon<AreaView>(`/api/views/area${query}`, { revalidate: FACT_REVALIDATE });
   const place = view?.place, choices = view?.choices ?? [];
-  const message = bad ? null : !query ? null : !view ? t("area.failed") : place ? null
-    : choices.length ? t(asked.pin ? "area.several" : "area.pick", { n: choices.length })
+  const message = bad && view ? null : !view ? t("area.failed") : !query ? null : place ? null
+    : choices.length ? t(view.partial ? "area.partial" : asked.pin ? "area.several" : "area.pick", { n: choices.length })
     : asked.pin ? t("area.nonePin", { pin: asked.pin }) : asked.q ? t("area.noneName", { query: asked.q }) : t("area.noneCode");
   return (
     <>
@@ -45,7 +45,7 @@ export async function Area({ action, search }: { action: string; search: AreaSea
               <li key={c.code}>
                 <Link prefetch={false} href={`${action}?pc=${c.code}`} className={`group block min-h-11 rounded-xl py-3 text-ink no-underline ${focusRing}`}>
                   <span className="block font-semibold leading-5 group-hover:underline">{c.name}</span>
-                  <span className="mt-0.5 block text-sm leading-5 text-ink-muted">{[!asked.state && c.state, c.mp].filter(Boolean).join(" · ") || t("area.unknown")}</span>
+                  <span className="mt-0.5 block text-sm leading-5 text-ink-muted">{[!asked.state && c.state, c.mp ?? (c.vacant && t("area.vacant"))].filter(Boolean).join(" · ") || t("area.unknown")}</span>
                 </Link>
               </li>
             ))}

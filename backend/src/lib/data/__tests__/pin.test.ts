@@ -17,7 +17,7 @@ beforeEach(() => { vi.resetAllMocks(); db.suppressions.mockResolvedValue([]); db
 describe("lookupPin", () => {
   it("every constituency of the area with its share and Source, marked approximate", async () => {
     expect(await lookupPin("800001", NOW)).toEqual({
-      pin: "800001", approximate: true, message: null,
+      pin: "800001", approximate: true, total: 2, message: null,
       results: [{ code: "PC-IN-BR-30", name: "Patna Sahib", kind: "PC", share: 86, parent: { code: "IN-BR", name: "Bihar" } }, { code: "PC-IN-BR-20", name: "Nalanda", kind: "PC", share: 14, parent: { code: "IN-BR", name: "Bihar" } }],
       provenance: { source: { id: "src_pin_areas", publisher: "Department of Posts", url: "https://www.data.gov.in/x", licence: "GODL" }, sourceUpdated: null, lastChecked: "2026-12-26T00:00:00.000Z" },
     });
@@ -25,12 +25,12 @@ describe("lookupPin", () => {
   });
   it("an unknown PIN is an empty result with a message", async () => {
     db.pairs.mockResolvedValue([]);
-    expect(await lookupPin("999999", NOW)).toEqual({ pin: "999999", approximate: true, results: [], message: "No constituency on record for this PIN code.", provenance: null });
+    expect(await lookupPin("999999", NOW)).toEqual({ pin: "999999", approximate: true, total: 0, results: [], message: "No constituency on record for this PIN code.", provenance: null });
   });
   it("a hidden constituency is left out; a hidden State is not named", async () => {
     db.suppressions.mockResolvedValue([{ entityType: "Jurisdiction", entityId: "j30", field: "*" }, { entityType: "Jurisdiction", entityId: "br", field: "*" }]);
     const r = await lookupPin("800001", NOW);
-    expect(r.results).toEqual([expect.objectContaining({ name: "Nalanda", parent: null })]); expect(JSON.stringify(r)).not.toMatch(/Patna|Bihar/);
+    expect(r).toMatchObject({ total: 2 }); expect(r.results).toEqual([expect.objectContaining({ name: "Nalanda", parent: null })]); expect(JSON.stringify(r)).not.toMatch(/Patna|Bihar/);
   });
 });
 

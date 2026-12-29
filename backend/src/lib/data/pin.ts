@@ -24,6 +24,6 @@ export async function lookupPin(pin: string, now = new Date()): Promise<PinLooku
     return [{ code: j.code, name: j.name, kind: j.kind, share: r.share, parent: parent?.name ? { code: parent.code, name: parent.name } : null }];
   });
   const first = results.length ? rows[0] : null;
-  return { pin, approximate: true, results, message: results.length ? null : "No constituency on record for this PIN code.",
+  return { pin, approximate: true, results, total: rows.length, message: results.length ? null : "No constituency on record for this PIN code.",
     provenance: first && buildProvenance(first.source, null, first.lastCheckedAt) };
 }

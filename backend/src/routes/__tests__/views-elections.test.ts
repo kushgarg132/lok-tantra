@@ -104,4 +104,20 @@ describe("GET /api/views/elections/seats", () => {
     expect(res.json<LsSeatPage>().items.find((s) => s.name === "Mandya")).toMatchObject({ winner: null, votes: 851881 });
     expect((await seats("?q=kumaraswamy")).json<LsSeatPage>().total).toBe(0);
   });
+
+  it("hides the winner by the seat won in 2024, however the report spells the name", async () => {
+    hide(["Person", "p1"]);
+    const won = (state: string, no: number) => ({ position: { jurisdiction: { code: `PC-IN-XX-${no}`, parent: { name: state } } } });
+    prisma.person.findMany.mockResolvedValue([{ name: "Rajesh Ranjan", tenures: [won("Bihar", 12)] }]);
+    const { items } = (await seats("?state=Bihar&limit=100")).json<LsSeatPage>();
+    expect(items.filter((s) => s.winner === null).map((s) => s.name)).toEqual(["Purnia"]);
+    expect((await seats("?state=Bihar&q=pappu")).json<LsSeatPage>().total).toBe(0);
+    expect(prisma.person.findMany.mock.calls[0][0].select.tenures.where).toMatchObject({ startDate: { lt: new Date("2024-08-01") } }); // not a bye-election's winner
+  });
+
+  it("does not name a hidden party", async () => {
+    hide(["PoliticalParty", "jds"]);
+    prisma.politicalParty.findMany.mockResolvedValue([{ name: "Janata Dal (Secular)" }]);
+    expect((await seats("?q=mandya")).json<LsSeatPage>().items[0]).toMatchObject({ winner: "H.D. Kumaraswamy", party: null });
+  });
 });

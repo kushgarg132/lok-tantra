@@ -166,7 +166,7 @@ async function main() {
   for (const a of articlesData) {
     const article = await prisma.constitutionArticle.upsert({
       where: { number: a.number },
-      update: { title: a.title, text: a.text, explanation: a.explanation, category: a.category, relatedArticles: a.relatedArticles, partId: partMap[a.partNum] },
+      update: {}, // seed-constitution.ts holds the official text
       create: { number: a.number, title: a.title, text: a.text, explanation: a.explanation, partId: partMap[a.partNum], category: a.category, relatedArticles: a.relatedArticles },
     });
     articleMap[a.number] = article.id;
@@ -197,7 +197,7 @@ async function main() {
   for (const a of amendmentsData) {
     await prisma.amendment.upsert({
       where: { number: a.number },
-      update: a,
+      update: {}, // seed-constitution.ts holds the checked notes
       create: a,
     });
   }

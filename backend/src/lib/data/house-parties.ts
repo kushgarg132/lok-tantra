@@ -76,12 +76,25 @@ const plain = (name: string) => foldName(name).replace(/ /g, "");
 
 /** The 2024 result seat by seat: by State, and by part of the seat's or the winner's name. */
 export async function findLsSeats({ state, q, limit, offset }: { state?: string; q?: string; limit: number; offset: number }): Promise<LsSeatPage> {
-  const s = await loadSuppressions(["Person"]);
+  const s = await loadSuppressions(["Person", "PoliticalParty"]);
   const ids = s.hidden("Person");
-  const hidden = new Set(ids.length ? (await prisma.person.findMany({ where: { id: { in: ids } }, select: { name: true } })).map((p) => plain(p.name)) : []);
+  // The report's spelling often differs from ours ("Rajesh Ranjan Alias Pappu Yadav"), so a winner is also known by the seat held since that election.
+  const people = ids.length ? await prisma.person.findMany({
+    where: { id: { in: ids } },
+    select: { name: true, tenures: {
+      where: { startDate: { lt: new Date("2024-08-01") }, OR: [{ endDate: null }, { endDate: { gt: new Date("2024-06-30") } }], position: { seatNo: { not: null }, institution: { slug: "lok-sabha" } } },
+      select: { position: { select: { jurisdiction: { select: { code: true, parent: { select: { name: true } } } } } } },
+    } },
+  }) : [];
+  const hidden = new Set(people.map((p) => plain(p.name)));
+  const hiddenSeats = new Set(people.flatMap((p) => (p.tenures ?? []).map(({ position: { jurisdiction: j } }) => `${j?.parent?.name}|${j?.code.split("-").at(-1)}`)));
+  const hiddenParties = await hiddenPartyNames(s);
+  const hiddenCodes = new Set(LS.parties.filter((p) => hiddenParties.has(foldName(p.name))).map((p) => p.code));
+  const party = (code: string | null) => (code && !hiddenCodes.has(code) ? code : null);
   const shown = (name: string | null) => (name && !hidden.has(plain(name)) ? name : null);
   const words = foldName(q ?? "").split(" ").filter(Boolean);
-  const found = LS.seats.filter((r) => !state || r.state === state).map((r) => ({ ...r, winner: shown(r.winner), runnerUp: shown(r.runnerUp) }))
+  const found = LS.seats.filter((r) => !state || r.state === state)
+    .map((r) => ({ ...r, winner: hiddenSeats.has(`${r.state}|${r.no}`) ? null : shown(r.winner), party: party(r.party), runnerUp: shown(r.runnerUp), runnerUpParty: party(r.runnerUpParty) }))
     .filter((r) => [r.name, r.winner ?? ""].some((x) => words.every((w) => foldName(x).includes(w))));
   return { items: found.slice(offset, offset + limit), total: found.length };
 }

@@ -1,4 +1,4 @@
-/** Our short notes on 20 of the 106 amendments, in plain words. The year is the Act's own; the Articles are ones its footnotes in the official edition name. */
+/** Our short notes on 21 of the 107 amendments, in plain words. The year is the Act's own; the Articles are ones its footnotes in the official edition name, for the 107th the ones the Act itself changes. */
 export const AMENDMENT_NOTES: { number: number; year: number; significance: string; description: string; articles: string[] }[] = [
   { number: 1, year: 1951, significance: "landmark", articles: ["15", "19", "31A", "31B"], description: "Allowed reasonable restrictions on free speech (Article 19), let States make special provision for backward classes (Article 15), and protected land reform laws by adding Articles 31A and 31B and the Ninth Schedule." },
   { number: 7, year: 1956, significance: "landmark", articles: ["1", "239", "240"], description: "Redrew the States, mostly along language lines, and ended the old classes of States called Parts A, B, C and D." },
@@ -19,7 +19,8 @@ export const AMENDMENT_NOTES: { number: number; year: number; significance: stri
   { number: 103, year: 2019, significance: "landmark", articles: ["15", "16"], description: "Allowed up to 10% reservation in education and public jobs for economically weaker sections." },
   { number: 104, year: 2019, significance: "major", articles: ["334"], description: "Kept the seats reserved for Scheduled Castes and Scheduled Tribes in the Lok Sabha and the Assemblies for ten more years, and let the nominated Anglo-Indian seats end." },
   { number: 105, year: 2021, significance: "major", articles: ["338B", "342A", "366"], description: "Confirmed that each State keeps its own list of socially and educationally backward classes." },
-  { number: 106, year: 2023, significance: "landmark", articles: ["239AA", "330A", "332A", "334A"], description: "Reserves one third of the seats in the Lok Sabha, the State Assemblies and the Delhi Assembly for women, once a new census and delimitation are done." },
+  { number: 106, year: 2023, significance: "landmark", articles: ["239AA", "330A", "332A", "334A"], description: "Reserves one third of the seats in the Lok Sabha, the State Assemblies and the Delhi Assembly for women. In force since 16 April 2026; the seats take effect after the next delimitation." },
+  { number: 107, year: 2026, significance: "landmark", articles: ["54", "55", "81", "82", "170", "330", "332", "334A"], description: "Lets the Lok Sabha grow to 815 members from the States and 35 from the Union territories, and an Assembly to 650. The next delimitation raises the seats of every State and Union territory by 50 per cent, and the seats for women take effect after it." },
 ];
 
 /** What each stored case held, in plain words, and the Articles it is about. `was`: names older seeds used; those rows are merged into this one. */

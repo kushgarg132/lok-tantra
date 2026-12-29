@@ -14,7 +14,7 @@ const Seat = ({ seat }: { seat: LsSeatRow }) => (
   <li className="grid gap-x-6 gap-y-1 border-t border-line-soft py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
     <div><h3 className="m-0 text-lg font-semibold leading-6">{seat.name}</h3><p className="m-0 text-ink-muted">{seat.state}</p></div>
     <div>
-      <p className="m-0">{t("elections.elected")} <strong>{seat.winner ?? t("elections.noName")}</strong>, {seat.party}</p>
+      <p className="m-0">{t("elections.elected")} <strong>{seat.winner ?? t("elections.noName")}</strong>{seat.party && `, ${seat.party}`}</p>
       <p className="m-0 mt-1 text-sm text-ink-muted tabular-nums">
         {seat.votes === null ? t("elections.unopposed") : t("elections.result", { votes: n(seat.votes), margin: n(seat.margin ?? 0), runnerUp: seat.runnerUp ?? t("elections.noName"), party: seat.runnerUpParty ?? "" })}
       </p>
@@ -22,7 +22,7 @@ const Seat = ({ seat }: { seat: LsSeatRow }) => (
   </li>
 );
 
-export function SeatRows({ page, asked, onMore }: { page: LsSeatPage | "failed" | null; asked: string; onMore: () => void }) {
+export function SeatRows({ page, asked, more, onMore }: { page: LsSeatPage | "failed" | null; asked: string; more?: "failed"; onMore: () => void }) {
   if (!page) return null;
   if (page === "failed") return <p role="alert" className="m-0 mt-6">{t("elections.seatsFailed")}</p>;
   if (!page.total) return <p role="status" className="m-0 mt-6">{t("elections.seatsNone", { query: asked })}</p>;
@@ -31,6 +31,7 @@ export function SeatRows({ page, asked, onMore }: { page: LsSeatPage | "failed" 
       <p role="status" className="m-0 pb-3 text-sm text-ink-muted">{t("elections.seatsCount", { shown: page.items.length, total: page.total })}</p>
       <ul className="m-0 list-none p-0">{page.items.map((s) => <Seat key={`${s.state}|${s.no}`} seat={s} />)}</ul>
       {page.items.length < page.total && <Button variant="secondary" className="mt-2" onClick={onMore}>{t("elections.seatsMore")}</Button>}
+      {more && <p role="alert" className="m-0 mt-3">{t("elections.seatsFailed")}</p>}
     </div>
   );
 }
@@ -38,6 +39,7 @@ export function SeatRows({ page, asked, onMore }: { page: LsSeatPage | "failed" 
 /** The 543 results of 2024, by seat, winner or State. The State is always shown: two seats are called Aurangabad. */
 export function SeatFinder({ states }: { states: string[] }) {
   const [page, setPage] = useState<LsSeatPage | "failed" | null>(null);
+  const [more, setMore] = useState<"failed">();
   const [asked, setAsked] = useState({ q: "", state: "" });
   const latest = useRef(0);
 
@@ -45,7 +47,10 @@ export function SeatFinder({ states }: { states: string[] }) {
     const mine = ++latest.current;
     const query = new URLSearchParams({ limit: String(LIMIT), offset: String(before.length), ...(next.q && { q: next.q }), ...(next.state && { state: next.state }) });
     const got = await apiFetch<LsSeatPage>(`/api/views/elections/seats?${query}`).catch(() => "failed" as const);
-    if (mine === latest.current) { setAsked(next); setPage(got === "failed" ? got : { ...got, items: [...before, ...got.items] }); }
+    if (mine !== latest.current) return;
+    setMore(got === "failed" && before.length ? got : undefined);
+    if (got === "failed" && before.length) return; // the rows already shown stay
+    setAsked(next); setPage(got === "failed" ? got : { ...got, items: [...before, ...got.items] });
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -66,7 +71,7 @@ export function SeatFinder({ states }: { states: string[] }) {
         </div>
         <Button type="submit">{t("elections.find")}</Button>
       </form>
-      <SeatRows page={page} asked={asked.q || asked.state} onMore={() => { if (page && page !== "failed") void load(asked, page.items); }} />
+      <SeatRows page={page} more={more} asked={asked.q || asked.state} onMore={() => { if (page && page !== "failed") void load(asked, page.items); }} />
     </>
   );
 }
