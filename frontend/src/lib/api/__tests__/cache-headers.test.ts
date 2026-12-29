@@ -29,7 +29,7 @@ function cacheControl(all: Rule[], path: string, header = "cache-control"): stri
 const seconds = (v: string, d: string) => Number(new RegExp(`${d}=(\\d+)`).exec(v)?.[1] ?? 0);
 const PEOPLE_AND_PLACES = ["/p/some-person", "/place/IN", "/place/PC-IN-KL-4", "/me", "/o/some-office", "/groups/x"];
 const FACT_APIS = ["/api/parties", "/api/parties/bjp", "/api/timeline", "/api/institutions/x", "/api/judiciary", "/api/coverage"];
-const FACT_HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/power", "/coverage"];
+const FACT_HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/power", "/coverage", "/"];
 
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -57,7 +57,7 @@ describe("Fact page Cache-Control", () => {
 
   it("other pages are untouched", async () => {
     const all = await rules("true");
-    for (const path of ["/", "/pa", "/terms", "/takedown", "/places"]) expect(cacheControl(all, path), path).toBeUndefined();
+    for (const path of ["/pa", "/terms", "/takedown", "/places"]) expect(cacheControl(all, path), path).toBeUndefined();
   });
 
   it("an error report's status page (Story 13.5): never shared, whatever the flag", async () => {
@@ -73,7 +73,7 @@ describe("Fact page Cache-Control", () => {
 // Dynamic pages answer `private, no-store` themselves, which beats the rule above; Vercel reads this header first.
 describe("Vercel-CDN-Cache-Control", () => {
   const cdn = (all: Rule[], path: string) => cacheControl(all, path, "vercel-cdn-cache-control");
-  const HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/coverage", "/representatives", "/bureaucracy", "/power", "/acts", "/learn"];
+  const HUBS = ["/constitution", "/parties", "/elections", "/judiciary", "/coverage", "/representatives", "/bureaucracy", "/power", "/acts", "/learn", "/"];
 
   it("the public hub pages: the same short cache as the Fact pages", async () => {
     const all = await rules("false");
@@ -87,7 +87,7 @@ describe("Vercel-CDN-Cache-Control", () => {
   it("nothing personal or private, whatever the flag", async () => {
     for (const flag of ["true", "false"]) {
       const all = await rules(flag);
-      for (const path of ["/", "/admin", "/admin/updates", "/auth/signin", "/report/abc", ...COVERAGE_PAGES.flatMap((p) => [`/${p}`, `/${p}/x`])]) {
+      for (const path of ["/admin", "/admin/updates", "/auth/signin", "/report/abc", ...COVERAGE_PAGES.flatMap((p) => [`/${p}`, `/${p}/x`])]) {
         expect(cdn(all, path), `${flag} ${path}`).toBeUndefined();
       }
     }

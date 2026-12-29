@@ -33,8 +33,8 @@ test("Aman asks, reloads, explores", async ({ page }) => {
 test("backend down: Retry shown and question kept", async ({ page }) => {
   await page.route("**/api/ask", (r) => r.abort());
   await page.goto("/");
-  await page.getByRole("textbox").fill(Q);
+  await page.getByRole("textbox", { name: "Ask about Indian democracy" }).fill(Q);
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
-  await expect(page.getByRole("textbox")).toHaveValue(Q);
+  await expect(page.getByRole("textbox", { name: "Ask about Indian democracy" })).toHaveValue(Q);
 });

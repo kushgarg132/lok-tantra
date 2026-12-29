@@ -55,6 +55,7 @@ function Citations({ citations }: { citations: AnswerCitation[] }) {
 }
 
 export function AnswerCard({ card, onFollowUp, onShare }: { card: Card; onFollowUp: (q: string) => void; onShare?: () => void }) {
+  const href = exploreHref(card);
   return (
     <article className="border border-line bg-surface p-4 font-body text-ink">
       <div className={`flex justify-between ${labelCaps}`}>
@@ -71,7 +72,7 @@ export function AnswerCard({ card, onFollowUp, onShare }: { card: Card; onFollow
       {card.citations.length > 0 && <Citations citations={card.citations} />}
       <p className="m-0 mt-4 border-b border-line-soft pb-3 text-xs text-ink-muted">{provenanceLine(card)}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button href={exploreHref(card)}>{t("card.explore")}</Button>
+        <Button href={href}>{t(href.startsWith("/power") ? "card.seeInPower" : "card.explore")}</Button>
         <Button variant="secondary" onClick={onShare}>{t("share.button")}</Button>
       </div>
       {card.followUps.length > 0 && (

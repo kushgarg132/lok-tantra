@@ -7,6 +7,9 @@ import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { focusRing, labelCaps, motionColors } from "@/components/ui/focus";
+import { ArticleToday, type HomeArticle } from "@/components/home/ArticleToday";
+import { InOfficeToday, type HomeHolder } from "@/components/home/InOfficeToday";
+import { PinLookup } from "@/components/home/PinLookup";
 import { AnswerCardSkeleton } from "./AnswerCardSkeleton";
 import { failMessageKey } from "./ask-model";
 import { useAsk } from "./useAsk";
@@ -15,7 +18,8 @@ import { useAsk } from "./useAsk";
 const ShareableCard = dynamic(() => import("./ShareableCard").then((m) => m.ShareableCard));
 const AskOutcome = dynamic(() => import("./AskOutcome").then((m) => m.AskOutcome));
 
-export function AskHome() {
+/** `null`: that part did not load, and its card is left out. */
+export function AskHome({ holders, article }: { holders: HomeHolder[] | null; article: HomeArticle | null }) {
   const { state, ask, retry } = useAsk();
   const [q, setQ] = useState("");
 
@@ -45,7 +49,8 @@ export function AskHome() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 font-body py-8 md:py-12">
+    <div className="mx-auto max-w-[1200px] px-4 font-body py-8 md:py-12">
+    <div className="max-w-3xl">
       <h1 className="m-0 font-display text-[34px] font-medium leading-[1.1] tracking-[-0.02em] md:text-5xl">{t("home.title")}</h1>
       <p className="m-0 mt-3 text-lg text-ink">{t("home.lead")}</p>
       <form onSubmit={submit} className="glass glass-liquid mt-6 flex gap-2 rounded-full p-1.5">
@@ -57,7 +62,7 @@ export function AskHome() {
       {state.phase === "idle" && (<>
       <p className={`m-0 mt-8 text-ink ${labelCaps}`}>{t("ask.suggestedHeading")}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        {SUGGESTED_QUESTIONS.map((s) => (
+        {SUGGESTED_QUESTIONS.slice(0, 2).map((s) => (
           <button key={s} type="button" onClick={() => run(s)} className={`min-h-11 cursor-pointer surface-solid rounded-3xl px-4 py-2 text-left text-sm text-ink hover:bg-chip ${motionColors} ${focusRing}`}>{s}</button>
         ))}
       </div>
@@ -74,6 +79,14 @@ export function AskHome() {
           ? <ShareableCard key={state.result.card.slug} card={state.result.card} onFollowUp={(f) => run(f)} />
           : <AskOutcome result={state.result} onAsk={run} />)}
       </div>
+    </div>
+      {state.phase === "idle" && (
+        <div className="grid gap-4 md:mt-4 lg:grid-cols-[1.15fr_1fr_1fr]">
+          <PinLookup />
+          {holders && <InOfficeToday holders={holders} />}
+          {article && <ArticleToday article={article} />}
+        </div>
+      )}
     </div>
   );
 }

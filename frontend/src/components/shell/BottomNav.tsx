@@ -10,7 +10,7 @@ import { hubActive, hubs } from "./hubs";
 export function BottomNav({ coveragePublic = false }: { coveragePublic?: boolean }) {
   const pathname = usePathname();
   return (
-    <nav aria-label={t("nav.label")} className="glass fixed inset-x-2.5 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-40 rounded-full p-1 md:hidden">
+    <nav aria-label={t("nav.label")} style={{ viewTransitionName: "bottom-nav" }} className="glass fixed inset-x-2.5 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-40 rounded-full p-1 md:hidden">
       <ul className="m-0 flex list-none justify-between p-0">
         {hubs(coveragePublic).map((h) => {
           const current = hubActive(h, pathname);

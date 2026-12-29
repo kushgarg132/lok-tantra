@@ -1,8 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, ViewTransition, type ReactNode } from "react";
+import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import { useAsk } from "@/components/answer/useAsk";
 import { BottomNav } from "./BottomNav";
 import { ExplainThis } from "./ExplainThis";
@@ -29,6 +29,8 @@ export function AppShell({ children, coveragePublic = false }: { children: React
   useEffect(() => { if (open) setEverOpened(true); }, [open]);
   const { state, ask, retry } = useAsk();
   const pathname = usePathname();
+  // Not the path: Ask writes the answer's address into the bar without leaving Home, and that must not remount the page.
+  const segment = useSelectedLayoutSegment();
 
   // The URL's `on` date (spec 5.2), read at submit time so no Suspense boundary is needed.
   const askOn = useCallback((question: string, pick?: string) => {
@@ -50,7 +52,7 @@ export function AppShell({ children, coveragePublic = false }: { children: React
     <>
       <Scene show={hasScene(pathname)} />
       <TopNav onSearch={() => setOpen(true)} coveragePublic={coveragePublic} />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1"><ViewTransition key={segment ?? "/"} default="none" enter="page" exit="page">{children}</ViewTransition></main>
       {/* The footer, not main, keeps the phone space for the floating BottomNav, so it never covers the links. */}
       <SiteFooter className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-4" />
       <BottomNav coveragePublic={coveragePublic} />

@@ -83,7 +83,7 @@ nextConfig.headers = async () => [
   // Constitution / parties / election pages: a hidden Fact must leave every cached page within 10 minutes
   // (CV-FR-20, V3, Story 13.7; the Takedown page says so).
   {
-    source: "/(constitution|parties|elections|judiciary|power|coverage)",
+    source: "/(constitution|parties|elections|judiciary|power|coverage)?",
     headers: [
       { key: "Cache-Control", value: FACT_CACHE },
     ],
@@ -91,7 +91,7 @@ nextConfig.headers = async () => [
   // The same pages and the other public hubs are dynamic, so Next answers `private, no-store` over the rule above.
   // Vercel reads this header first and does not send it on. Never add a page that differs by visitor.
   {
-    source: "/(constitution|parties|elections|judiciary|power|coverage|representatives|bureaucracy|acts|learn)",
+    source: "/(constitution|parties|elections|judiciary|power|coverage|representatives|bureaucracy|acts|learn)?",
     headers: [
       { key: "Vercel-CDN-Cache-Control", value: FACT_CACHE },
     ],
