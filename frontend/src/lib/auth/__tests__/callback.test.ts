@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { safeCallback } from "../callback";
+import { afterSignIn, safeCallback } from "../callback";
 
 const ORIGIN = "https://loktantra.example";
 
@@ -18,4 +18,18 @@ describe("safeCallback", () => {
   ])("falls back to / for %j", (raw) => {
     expect(safeCallback(raw, ORIGIN)).toBe("/");
   });
+});
+
+describe("afterSignIn", () => {
+  const origin = "https://x.test";
+  it("explicit callbackUrl wins, for an admin too", () =>
+    expect(afterSignIn({ role: "ADMIN", callbackUrl: "/admin/updates?p=2", from: "/", origin })).toBe("/admin/updates?p=2"));
+  it("admin without callbackUrl goes to the console", () =>
+    expect(afterSignIn({ role: "ADMIN", callbackUrl: null, from: "/elections", origin })).toBe("/admin"));
+  it("anyone else returns to where they were", () =>
+    expect(afterSignIn({ role: "USER", callbackUrl: null, from: "/elections", origin })).toBe("/elections"));
+  it("never leaves the site", () =>
+    expect(afterSignIn({ role: "USER", callbackUrl: null, from: "//evil.com", origin })).toBe("/"));
+  it("never returns to the sign-in page", () =>
+    expect(afterSignIn({ role: "USER", callbackUrl: null, from: "/auth/signin", origin })).toBe("/"));
 });

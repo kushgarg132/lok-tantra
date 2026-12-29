@@ -13,10 +13,10 @@ export function TopNav({ onSearch, coveragePublic = false }: { onSearch: () => v
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   return (
-    <header className="hidden border-b-[3px] border-double border-line bg-bg md:block">
-      <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 lg:gap-6 lg:px-6">
-        <Link href="/" className={`py-3 font-display text-xl font-semibold text-ink no-underline ${focusRing}`}>LokTantra</Link>
-        <nav aria-label="Primary" className="flex flex-1 gap-1">
+    <header className="h-14 border-b-[3px] border-double border-line bg-bg md:h-auto">
+      <div className="mx-auto flex h-full max-w-[1440px] items-center gap-3 px-4 lg:gap-6 lg:px-6">
+        <Link href="/" className={`mr-auto flex min-h-11 items-center font-display md:mr-0 md:py-3 text-xl font-semibold text-ink no-underline ${focusRing}`}>LokTantra</Link>
+        <nav aria-label="Primary" className="hidden flex-1 gap-1 md:flex">
           {hubs(coveragePublic).map((h) => (
             <Link
               key={h.id}
@@ -28,7 +28,7 @@ export function TopNav({ onSearch, coveragePublic = false }: { onSearch: () => v
             </Link>
           ))}
         </nav>
-        <button type="button" onClick={onSearch} className={`min-h-11 cursor-pointer rounded-card border border-line px-3 text-ink hover:bg-chip ${labelCaps} ${motionColors} ${focusRing}`}>
+        <button type="button" onClick={onSearch} className={`hidden min-h-11 md:block cursor-pointer rounded-card border border-line px-3 text-ink hover:bg-chip ${labelCaps} ${motionColors} ${focusRing}`}>
           {t("shell.search")} <kbd className="ml-2 hidden font-body lg:inline text-ink-muted">Ctrl K</kbd>
         </button>
         <button type="button" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")} className={`min-h-11 cursor-pointer rounded-card border border-line px-3 text-ink hover:bg-chip ${labelCaps} ${motionColors} ${focusRing}`}>

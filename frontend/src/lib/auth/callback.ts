@@ -13,3 +13,13 @@ export function safeCallback(raw: string | null | undefined, origin: string): st
     return "/";
   }
 }
+
+/** Where a sign-in ends: an explicit callbackUrl, else the console for an admin, else the page they came from. */
+export function afterSignIn({ role, callbackUrl, from, origin }: {
+  role?: string; callbackUrl: string | null; from: string | null; origin: string;
+}): string {
+  if (callbackUrl) return safeCallback(callbackUrl, origin);
+  if (role === "ADMIN") return "/admin";
+  const back = safeCallback(from, origin);
+  return /^\/auth\/signin(?![^/?#])/.test(back) ? "/" : back;
+}

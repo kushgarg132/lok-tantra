@@ -5,7 +5,7 @@ import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { safeCallback } from "@/lib/auth/callback";
+import { afterSignIn } from "@/lib/auth/callback";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 
@@ -39,7 +39,6 @@ async function postJson(url: string, body: unknown): Promise<PostResult> {
 export default function SignInForm() {
   const router       = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl  = safeCallback(searchParams.get("callbackUrl"), typeof window === "undefined" ? "http://localhost" : window.location.origin);
   const { refresh }  = useAuth();
 
   const [tab,      setTab]      = useState<"signin" | "register">("signin");
@@ -53,10 +52,15 @@ export default function SignInForm() {
   const googleButton = useRef<HTMLDivElement>(null);
 
   const finish = useCallback(async () => {
-    await refresh();
-    router.push(callbackUrl);
+    const user = await refresh();
+    router.push(afterSignIn({
+      role:        user?.role,
+      callbackUrl: searchParams.get("callbackUrl"),
+      from:        searchParams.get("from"),
+      origin:      window.location.origin,
+    }));
     router.refresh();
-  }, [refresh, router, callbackUrl]);
+  }, [refresh, router, searchParams]);
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
