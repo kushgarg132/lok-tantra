@@ -4,42 +4,7 @@
    Astryx's own component styles (astryx.css) come with the first component that loads, not here. */
 @import '../../theme/loktantra.css';
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @theme {
-  --color-saffron-50: #fff7ed;
-  --color-saffron-100: #ffedd5;
-  --color-saffron-200: #fed7aa;
-  --color-saffron-300: #fdba74;
-  --color-saffron-400: #fb923c;
-  --color-saffron-500: #f97316;
-  --color-saffron-600: #ea580c;
-  --color-saffron-700: #c2410c;
-  --color-saffron-800: #9a3412;
-  --color-saffron-900: #7c2d12;
-
-  --color-navy-50: #eff6ff;
-  --color-navy-100: #dbeafe;
-  --color-navy-200: #bfdbfe;
-  --color-navy-300: #93c5fd;
-  --color-navy-400: #60a5fa;
-  --color-navy-500: #000080;
-  --color-navy-600: #00006b;
-  --color-navy-700: #000056;
-  --color-navy-800: #000042;
-  --color-navy-900: #00002e;
-
-  --color-chakra-50: #ecfdf5;
-  --color-chakra-100: #d1fae5;
-  --color-chakra-200: #a7f3d0;
-  --color-chakra-300: #6ee7b7;
-  --color-chakra-400: #34d399;
-  --color-chakra-500: #046a38;
-  --color-chakra-600: #03572d;
-  --color-chakra-700: #024422;
-  --color-chakra-800: #013117;
-  --color-chakra-900: #001e0c;
-
   --font-sans: var(--lt-font-body), system-ui, sans-serif;
   --font-display: var(--lt-font-display), system-ui, sans-serif;
   --font-body: var(--lt-font-body), system-ui, sans-serif;
@@ -54,7 +19,6 @@
   --color-party-4: #9d569f;
   --color-party-5: #9f568e;
   --color-party-6: #9f567a;
-  --color-party-overflow: #6b7280;
 
   --radius-card: var(--lt-radius-card);
   --radius-chip: 9999px;
@@ -63,40 +27,6 @@
   --dur-fast: 150ms;
   --dur-move: 320ms;
   --dur-page: 200ms;
-
-  --animate-fade-in: fadeIn 0.5s ease-out;
-  --animate-slide-up: slideUp 0.5s ease-out;
-  --animate-slide-in-right: slideInRight 0.3s ease-out;
-  --animate-pulse-slow: pulse 3s ease-in-out infinite;
-
-  @keyframes fadeIn {
-    0% {
-      opacity: 0;
-    }
-    100% {
-      opacity: 1;
-    }
-  }
-  @keyframes slideUp {
-    0% {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @keyframes slideInRight {
-    0% {
-      opacity: 0;
-      transform: translateX(20px);
-    }
-    100% {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
 }
 
 /* The names pages use, on the theme's tokens. */
@@ -138,7 +68,6 @@ html[data-theme="dark"] {
   --edge: inset 0 1px 0 oklch(100% 0 0 / .22), inset 0 0 0 1px oklch(100% 0 0 / .08);
   --cast: 0 36px 70px -32px oklch(8% .02 268 / .8);
 }
-.dark { color-scheme: dark; }
 
 /*
   The default border color has changed to `currentcolor` in Tailwind CSS v4,
@@ -194,56 +123,6 @@ html[data-theme="dark"] {
 @utility surface-solid {
   background-color: var(--color-surface);
   box-shadow: var(--edge), var(--cast);
-}
-
-@utility gradient-saffron {
-  @apply bg-linear-to-r from-saffron-500 to-saffron-600;
-}
-
-@utility gradient-tricolor {
-  background: linear-gradient(
-    135deg,
-    #ff9933 0%,
-    #ffffff 40%,
-    #ffffff 60%,
-    #138808 100%
-  );
-}
-
-@utility gradient-hero {
-  @apply bg-linear-to-br from-saffron-500 via-white to-chakra-500 dark:from-saffron-600 dark:via-slate-900 dark:to-chakra-600;
-}
-
-@utility card {
-  @apply rounded-card border border-line bg-surface shadow-xs hover:shadow-md transition-shadow;
-}
-
-@utility card-interactive {
-  @apply card cursor-pointer hover:border-accent hover:shadow-lg transition-all duration-200;
-}
-
-@utility badge {
-  @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium;
-}
-
-@utility badge-saffron {
-  @apply badge bg-saffron-100 text-saffron-700 dark:bg-saffron-900/30 dark:text-saffron-400;
-}
-
-@utility badge-navy {
-  @apply badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400;
-}
-
-@utility badge-chakra {
-  @apply badge bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400;
-}
-
-@utility section-heading {
-  @apply text-2xl md:text-3xl font-display font-bold tracking-tight;
-}
-
-@utility section-subheading {
-  @apply text-base md:text-lg text-slate-600 dark:text-slate-400 max-w-2xl;
 }
 
 @layer base {

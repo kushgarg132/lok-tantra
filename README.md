@@ -31,9 +31,8 @@ LokTantra is an interactive, open-source civic intelligence platform that makes 
 | Queue / ETL | BullMQ + Redis |
 | Auth | Backend-issued JWT cookie `lt_session` (bcrypt email/password + Google Identity Services) |
 | Storage | Local filesystem / Cloudflare R2 / AWS S3 |
-| Styling | Tailwind CSS + Framer Motion |
-| Visualization | React and SVG, D3.js |
-| State | Zustand |
+| Styling | Tailwind CSS on Astryx tokens |
+| Visualization | React and SVG |
 | Validation | Zod |
 | Caching | Redis (rate limiting, observability logs, queue) |
 
@@ -117,13 +116,12 @@ backend/                # Fastify 5 API, Prisma, BullMQ worker, ETL, Neo4j
     worker/             # BullMQ worker entrypoint and scheduler
   prisma/               # schema.prisma and seeds
   scripts/              # ES ingest, Neo4j seed
-frontend/               # Next.js 14 App Router app
+frontend/               # Next.js 16 App Router app
   src/
-    app/                # pages and the Next API routes not yet moved (Story 6.2)
+    app/                # pages
     components/         # React components by domain
-    store/              # Zustand stores
-    lib/utils.ts        # UI helpers
-    middleware.ts       # CSP, security headers, rate limits for the remaining Next routes
+    lib/                # API helpers, UI helpers
+    middleware.ts       # CSP, security headers, page rate limits, /admin gate
 shared/                 # types and static civic content used by both apps
   src/types/
   src/data/

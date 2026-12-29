@@ -16,6 +16,6 @@ export const resolveTheme = (setting: ThemeSetting, deviceDark: boolean): "light
 
 /**
  * Runs inline before the first paint, so the page never flashes the other theme. `data-theme` drives the
- * theme's CSS; the `dark` class is for old pages that use Tailwind's `dark:`. ThemeProvider sets the same two.
+ * theme's CSS; ThemeProvider sets the same attribute.
  */
-export const THEME_SCRIPT = `(function(){var s=null;try{s=localStorage.getItem("${THEME_KEY}")}catch(e){}var d=s==="dark"||(s!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),r=document.documentElement;r.dataset.theme=d?"dark":"light";r.classList.toggle("dark",d)})()`;
+export const THEME_SCRIPT = `(function(){var s=null;try{s=localStorage.getItem("${THEME_KEY}")}catch(e){}var d=s==="dark"||(s!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),r=document.documentElement;r.dataset.theme=d?"dark":"light"})()`;

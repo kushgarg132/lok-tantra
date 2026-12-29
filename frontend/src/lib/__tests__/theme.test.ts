@@ -5,13 +5,12 @@ import { readTheme, resolveTheme, THEME_SCRIPT } from "../theme";
 /** Runs the real inline script against stubs of the few browser objects it touches. */
 function runScript(store: Record<string, string> | "blocked", deviceDark: boolean) {
   const dataset: Record<string, string> = {};
-  let darkClass = false;
   runInNewContext(THEME_SCRIPT, {
     localStorage: { getItem: (k: string) => { if (store === "blocked") throw new Error("SecurityError"); return store[k] ?? null; } },
     matchMedia: () => ({ matches: deviceDark }),
-    document: { documentElement: { dataset, classList: { toggle: (_c: string, on: boolean) => { darkClass = on; } } } },
+    document: { documentElement: { dataset } },
   });
-  return { dataTheme: dataset.theme, darkClass };
+  return { dataTheme: dataset.theme };
 }
 
 describe("theme choice", () => {
@@ -28,6 +27,6 @@ describe("theme choice", () => {
     ["blocked", true, "dark"],
     [{}, false, "light"],
   ])("inline script: %j, device dark %s, gives %s", (store, deviceDark, want) => {
-    expect(runScript(store, deviceDark)).toEqual({ dataTheme: want, darkClass: want === "dark" });
+    expect(runScript(store, deviceDark)).toEqual({ dataTheme: want });
   });
 });

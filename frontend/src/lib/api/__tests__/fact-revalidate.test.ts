@@ -5,10 +5,7 @@ import { FACT_REVALIDATE } from "../server";
 
 // CV-FR-20 (Story 8.6): a hidden Fact leaves cached pages within 10 minutes. Every app file that reads the backend through
 // apiGet/apiGetOr is checked unless listed here as not showing Facts, so a new page is covered by default.
-const NOT_FACT: Record<string, string> = {
-  "learn/page.tsx": "editorial learning paths",
-  "citizen-action/page.tsx": "editorial guides",
-};
+const NOT_FACT: Record<string, string> = {};
 const APP = join(__dirname, "../../../app");
 const norm = (f: string) => f.split(/[\\/]/).join("/");
 
@@ -23,7 +20,7 @@ describe("Fact pages revalidate within 10 minutes", () => {
   it("covers the known Fact pages and lists only real exceptions", () => {
     expect(FACT_REVALIDATE).toBeLessThanOrEqual(600);
     expect(factFiles.map((x) => x.f.replace("../components/", "").split("/")[0])).toEqual(
-      expect.arrayContaining(["bureaucracy", "constitution", "elections", "judiciary", "area", "power"]),
+      expect.arrayContaining(["constitution", "elections", "area", "power"]),
     );
     for (const f of Object.keys(NOT_FACT)) expect(files.some((x) => x.f === f), `stale NOT_FACT entry ${f}`).toBe(true);
   });

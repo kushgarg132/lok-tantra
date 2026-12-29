@@ -5,10 +5,10 @@ LokTantra is an interactive civic intelligence platform for understanding Indian
 
 ## Tech Stack
 - **Workspaces**: npm workspaces `backend/` (Fastify 5 API + worker), `frontend/` (Next.js), `shared/` (types + static content)
-- **Frontend**: Next.js 14 (App Router, TypeScript)
+- **Frontend**: Next.js 16 (App Router, TypeScript)
 - **API**: Fastify 5 + `fastify-type-provider-zod` 4 (zod 3), `@fastify/rate-limit` on Redis (`backend/src/app.ts`)
-- **Styling**: Tailwind CSS on Astryx tokens, one theme file `frontend/theme/loktantra.ts` (Refract light, Dusk dark; `npm run theme:build -w frontend` after an edit). Astryx components load only on use, behind `dynamic()` (`astryx-lazy.test.ts`). `saffron`/`navy`/`chakra`/`slate` classes are old pages waiting for redesign phases 3 to 5: do not use them in new code
-- **State**: Zustand
+- **Styling**: Tailwind CSS on Astryx tokens, one theme file `frontend/theme/loktantra.ts` (Refract light, Dusk dark; `npm run theme:build -w frontend` after an edit). Astryx components load only on use, behind `dynamic()` (`astryx-lazy.test.ts`). The old colour classes and the `dark:` variant are gone (`no-old-look.test.ts`)
+- **State**: React state and the URL; no store library
 - **Visualization**: plain React and SVG, no chart library; no geographic maps (Story 13.8, D32: no official outline in the repo; `maplibre-gl` and `react-map-gl` removed)
 - **Database**: PostgreSQL + Prisma ORM (schema in `backend/prisma/schema.prisma`)
 - **Graph DB**: Neo4j (driver in `backend/src/lib/neo4j/`, service in `backend/src/lib/services/graph.service.ts`)
@@ -46,18 +46,15 @@ frontend/
     power/courts, power/administration   # /judiciary and /bureaucracy redirect here; facts in shared/src/data/{courts,administration}.ts
     auth/             # Sign-in page (calls the backend /api/auth/* routes)
   components/       # React components by feature
-    admin/          # Observability dashboard, moderation queue, log stream, audit log
-    assistant/      # GovernanceAssistant chatbot UI
+    admin/          # The eight admin screens: AdminNav, AdminPage, shared classes in ui.ts; requests go through apiFetch so a refusal is shown
     elections/      # Elections page: SeatChart (dots, one accent, no party colours), SeatFinder, ResultTable; figures from lib/data/house-parties.ts, shared/src/data/{ls-history,electoral-bonds}.ts
-    home/           # Landing page components
-    layout/         # Header, Footer, MobileSidebar
+    home/           # Home page
     power/            # Power board; logic in lib/power/power-model.ts (pure), office links with quotes in shared/src/data/office-links.ts. Hierarchy (/power/hierarchy): lib/power/hierarchy-model.ts, line labels with quotes in shared/src/data/hierarchy-links.ts
     constitution/     # Constitution reader; logic in lib/constitution/reader-model.ts (pure), reads /api/views/constitution/parts and /article/:number; notes on struck-down words in shared/src/data/constitution/source.ts
     area/             # Your area: finder and cards of /representatives and /me; GET /api/views/area (lib/data/my-area.ts), names no MLA
-    search/           # GovernanceSearch
-    simulator/        # Governance simulator
+    search/         # People and place search
     providers/        # ThemeProvider
-  lib/              # utils.ts (clsx/tailwind-merge), api/ (server.ts apiGet/apiGetOr, client.ts apiFetch), auth/callback.ts, constants.ts (navigation)
+  lib/              # utils.ts (clsx/tailwind-merge), api/ (server.ts apiGet/apiGetOr, client.ts apiFetch), auth/callback.ts
 backend/src/lib/
     auth/           # Session JWT (token.ts), cookie reader (session.ts), requireRole guard, Google ID-token check, permissions
     audit/          # Audit event service
@@ -68,10 +65,9 @@ backend/src/lib/
     neo4j/          # Neo4j driver singleton
     observability/  # Scraper health, data freshness, alert engine, metrics, recovery
     rag/            # Knowledge retrieval (Fuse.js) + LLM generation
-    search/         # Elasticsearch client, RAG pipeline (Voyage AI embeddings)
+    search/         # People and place search
     security/       # Redis rate limiter, request sanitizer
     services/       # GraphService (Neo4j), DiscoveryService, ModerationService
-frontend/src/store/  # Zustand stores (useStore, learnStore)
 infra/              # LEGACY (not used by the VM deploy), as is the root Dockerfile
   k8s/              # Kubernetes manifests (app, worker, ingress, HPA, PDB, monitoring, backup)
   terraform/        # Infrastructure as code (GCP/AWS)
@@ -82,7 +78,7 @@ infra/              # LEGACY (not used by the VM deploy), as is the root Dockerf
 - **Politically neutral** — no party advocacy, constitutional grounding only
 - **Source-verifiable** — every fact cites a constitutional article or official source
 - **Mobile-first** — responsive design, works on all devices
-- **Dark mode** — `data-theme` on `<html>`, follows the device until the visitor picks (`lt-theme`); the `dark` class is still set for old pages
+- **Dark mode** — `data-theme` on `<html>`, follows the device until the visitor picks (`lt-theme`)
 - **Beginner-friendly** — reduce jargon, explain visually first
 
 ## API Route Requirements (mandatory after audit 2026-06-05)
@@ -160,7 +156,7 @@ Run from the repo root.
 - Legal pages (Story 13.7): `/terms`, `/privacy`, `/takedown` are static (`components/legal/`, strings `legal.*` in `messages/en.json`), linked from `SiteFooter` in `components/shell/AppShell.tsx`; the grievance contact is `NEXT_PUBLIC_GRIEVANCE_EMAIL` only, never hard-coded
 - Source data arrives only through the updater (`lib/updater/`): adapters propose, rules and the run guard decide, one applier writes in a `$transaction` with provenance. Adapters reach the network only through `httpGet` (polite fetch: 1 req/s per host, robots.txt) and emit only proposals that pass their strict `schema` (Story 8.7). Adapters run on the `source-sync` queue (`docs/etl-pipelines.md`)
 - Manual import (Story 8.8): `/admin/imports` → `POST /api/admin/imports` checks the file (`lib/updater/import.ts`) and queues an `import` job on `source-sync`; never run an adapter inside the API process. Two guards on top of the close/update ratios: a document under 80% of its previous item count holds the run (`shrinkHold`), and `expansion` adapters pause while the Review Queue has `REVIEW_QUEUE_PAUSE_AT` open items
-- `shared/src/data/` contains legacy static data (retained as reference, superseded by DB)
+- `shared/src/data/` holds the page texts with their sources (guides, courts, administration, office links); records of people and offices come from the DB
 - Admin routes `/api/admin/*` (Bull Board at `/api/admin/queues` included) need ADMIN; `/api/moderation/queue` needs MODERATOR or ADMIN; `POST /api/media/ingest` and `DELETE /api/media/entity/*` need ADMIN. Enforced in the backend by `requireRole` (Story 6.2)
 - Route files must not import `@/lib/etl/queue` (or modules that import it) at the top: it opens Redis at import. Import it inside the handler; it registers its own shutdown closer
 

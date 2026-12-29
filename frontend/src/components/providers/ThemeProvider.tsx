@@ -38,7 +38,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const resolved = resolveTheme(setting!, device.matches);
       setResolvedTheme(resolved);
       root.dataset.theme = resolved;
-      root.classList.toggle("dark", resolved === "dark");
     }
     apply();
     device.addEventListener("change", apply);

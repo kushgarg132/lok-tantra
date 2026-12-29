@@ -205,69 +205,21 @@ async function main() {
   // ═══════════════════════════════════════════════════════════════
   // COURTS & LANDMARK CASES
   // ═══════════════════════════════════════════════════════════════
-  console.log("  Seeding courts & landmark cases...");
-  const courtsData = [
-    { name: "Supreme Court of India", type: "supreme", basis: "Art. 124–147", judges: "CJI + 33 Judges (sanctioned: 34)", jurisdiction: "Whole of India — original, appellate, advisory", description: "The guardian of the Constitution and highest court of appeal. Its decisions are binding on all courts in India.", powers: ["Original jurisdiction in inter-state and Centre–State disputes (Art. 131)", "Appellate jurisdiction via SLP (Art. 136)", "Constitutional interpretation (Art. 132–134)", "Advisory jurisdiction (Presidential Reference, Art. 143)", "Judicial review of legislation under Art. 13", "Enforcement of Fundamental Rights (Art. 32)", "Complete justice under Art. 142"], courtCount: "1", courtChildren: ["hc", "ngt", "nclt", "cat"] },
-    { name: "High Courts (25)", type: "high", basis: "Art. 214–231", judges: "Varies — Allahabad (160) to Sikkim (3)", jurisdiction: "Each state/UT — original, appellate, supervisory", description: "Each state has a High Court. They have wider writ jurisdiction than the Supreme Court.", powers: ["Writ jurisdiction under Art. 226 (broader than Art. 32)", "Superintendence over all subordinate courts (Art. 227)", "Appellate jurisdiction over subordinate courts", "Court of Record (Art. 215)", "Transfer of cases to itself (Art. 228)"], courtCount: "25", courtChildren: ["district", "sessions"] },
-    { name: "District & Sessions Courts (~672)", type: "district", basis: "Art. 233–237", judges: "District Judge + Additional Judges", jurisdiction: "Original (civil & criminal) — one per district", description: "Principal courts of original jurisdiction at the district level.", powers: ["Original civil jurisdiction in high-value suits", "Sessions Court for IPC offences carrying 7+ years", "Appellate jurisdiction over Magistrate courts", "Execution of High Court decrees"], courtCount: "~672", courtChildren: ["civil_subordinate", "magistrate"] },
-    { name: "Civil & Subordinate Courts", type: "subordinate", basis: "State legislation", judges: "Civil Judges, Munsifs", jurisdiction: "Original (lower-value civil cases)", description: "Civil Judge courts and Small Causes Courts at sub-district level.", powers: ["Civil Judge — suits below District Court pecuniary limits", "Small Causes Courts in metro cities", "Family Courts for matrimonial disputes (Family Courts Act, 1984)"], courtCount: "~5,000+" },
-    { name: "Judicial Magistrate Courts", type: "subordinate", basis: "CrPC / BNSS", judges: "Chief Judicial Magistrate, JMs", jurisdiction: "Original criminal jurisdiction (lesser offences)", description: "Handle the majority of criminal cases in India.", powers: ["Trial of offences with up to 3–7 years imprisonment", "Committal of serious cases to Sessions Court", "Cognizance of police chargesheets"], courtCount: "~15,000+" },
-    { name: "National Green Tribunal (NGT)", type: "tribunal", basis: "NGT Act, 2010", judges: "Chairperson + Expert Members", jurisdiction: "Environmental disputes (all India)", description: "Specialised tribunal for environmental protection, conservation, and forest rights.", powers: ["Adjudication of environmental disputes", "Relief and compensation for environmental damage", "Implementation of environmental laws"], courtCount: "1" },
-    { name: "National Company Law Tribunal (NCLT)", type: "tribunal", basis: "Companies Act, 2013", judges: "President + Judicial & Technical Members", jurisdiction: "Corporate insolvency and company law", description: "Handles insolvency proceedings, mergers, and company law disputes.", powers: ["Insolvency Resolution under IBC, 2016", "Approval of mergers and demergers", "Oppression and mismanagement cases"], courtCount: "16 benches" },
-    { name: "Central Administrative Tribunal (CAT)", type: "tribunal", basis: "Administrative Tribunals Act, 1985", judges: "Chairman + Members", jurisdiction: "Service matters of Central Government employees", description: "Adjudicates service disputes of Central Government employees.", powers: ["Service disputes — promotions, transfers, termination", "Original jurisdiction in matters covered by Art. 323A", "Appeal lies to HC under Art. 226/227"], courtCount: "17 benches" },
-  ];
-  // High Courts with detailed info
-  const highCourtsDetail = [
-    { name: "Allahabad High Court",       city: "Prayagraj",  states: ["Uttar Pradesh"],                                          established: 1866, sanctioned: 160, region: "North",     benches: ["Lucknow"],                      notable: "Largest HC by judge strength" },
-    { name: "Andhra Pradesh High Court",  city: "Amaravati",  states: ["Andhra Pradesh"],                                         established: 2019, sanctioned: 37,  region: "South",     benches: [],                               notable: "Newest HC, successor to undivided Andhra HC" },
-    { name: "Bombay High Court",          city: "Mumbai",     states: ["Maharashtra", "Goa", "Dadra & NH", "Daman & Diu"],        established: 1862, sanctioned: 94,  region: "West",      benches: ["Nagpur", "Aurangabad", "Panaji"],notable: "One of three original Charter HCs (1862)" },
-    { name: "Calcutta High Court",        city: "Kolkata",    states: ["West Bengal", "Andaman & Nicobar"],                       established: 1862, sanctioned: 72,  region: "East",      benches: ["Port Blair"],                   notable: "Oldest High Court in India" },
-    { name: "Chhattisgarh High Court",    city: "Bilaspur",   states: ["Chhattisgarh"],                                           established: 2000, sanctioned: 22,  region: "Central",   benches: [],                               notable: "Formed on Chhattisgarh statehood" },
-    { name: "Delhi High Court",           city: "New Delhi",  states: ["Delhi (NCT)"],                                            established: 1966, sanctioned: 60,  region: "North",     benches: [],                               notable: "Jurisdiction over national capital" },
-    { name: "Gauhati High Court",         city: "Guwahati",   states: ["Assam", "Nagaland", "Mizoram", "Arunachal Pradesh"],      established: 1948, sanctioned: 24,  region: "Northeast", benches: ["Kohima", "Aizawl", "Itanagar"], notable: "Principal HC for the Northeast" },
-    { name: "Gujarat High Court",         city: "Ahmedabad",  states: ["Gujarat"],                                                established: 1960, sanctioned: 52,  region: "West",      benches: [],                               notable: "Formed on Gujarat–Maharashtra bifurcation" },
-    { name: "Himachal Pradesh High Court",city: "Shimla",     states: ["Himachal Pradesh"],                                       established: 1971, sanctioned: 13,  region: "North",     benches: [],                               notable: "Situated at 7,000 ft altitude" },
-    { name: "J&K & Ladakh High Court",    city: "Srinagar",   states: ["Jammu & Kashmir", "Ladakh"],                              established: 1928, sanctioned: 17,  region: "North",     benches: ["Jammu"],                        notable: "Serves two UTs post Art. 370 abrogation" },
-    { name: "Jharkhand High Court",       city: "Ranchi",     states: ["Jharkhand"],                                              established: 2000, sanctioned: 25,  region: "East",      benches: [],                               notable: "Formed on Jharkhand statehood" },
-    { name: "Karnataka High Court",       city: "Bengaluru",  states: ["Karnataka"],                                              established: 1884, sanctioned: 62,  region: "South",     benches: ["Dharwad", "Kalaburagi"],        notable: "Third busiest HC" },
-    { name: "Kerala High Court",          city: "Ernakulam",  states: ["Kerala", "Lakshadweep"],                                  established: 1958, sanctioned: 47,  region: "South",     benches: [],                               notable: "Known for high case disposal rate" },
-    { name: "Madras High Court",          city: "Chennai",    states: ["Tamil Nadu", "Puducherry"],                               established: 1862, sanctioned: 75,  region: "South",     benches: ["Madurai"],                      notable: "One of three original Charter HCs" },
-    { name: "Manipur High Court",         city: "Imphal",     states: ["Manipur"],                                                established: 2013, sanctioned: 5,   region: "Northeast", benches: [],                               notable: "One of smallest HCs" },
-    { name: "Meghalaya High Court",       city: "Shillong",   states: ["Meghalaya"],                                              established: 2013, sanctioned: 4,   region: "Northeast", benches: [],                               notable: "One of newest HCs" },
-    { name: "Madhya Pradesh High Court",  city: "Jabalpur",   states: ["Madhya Pradesh"],                                         established: 1956, sanctioned: 53,  region: "Central",   benches: ["Gwalior", "Indore"],            notable: "Former Nagpur HC jurisdiction absorbed" },
-    { name: "Orissa High Court",          city: "Cuttack",    states: ["Odisha"],                                                 established: 1948, sanctioned: 33,  region: "East",      benches: [],                               notable: "City still called Cuttack, not Bhubaneswar" },
-    { name: "Patna High Court",           city: "Patna",      states: ["Bihar"],                                                  established: 1916, sanctioned: 53,  region: "East",      benches: [],                               notable: "Serves Bihar after Jharkhand separation" },
-    { name: "Punjab & Haryana High Court",city: "Chandigarh", states: ["Punjab", "Haryana", "Chandigarh (UT)"],                   established: 1947, sanctioned: 85,  region: "North",     benches: [],                               notable: "Serves two states + 1 UT from shared capital" },
-    { name: "Rajasthan High Court",       city: "Jodhpur",    states: ["Rajasthan"],                                              established: 1949, sanctioned: 40,  region: "North",     benches: ["Jaipur"],                       notable: "Principal seat in Jodhpur, not capital Jaipur" },
-    { name: "Sikkim High Court",          city: "Gangtok",    states: ["Sikkim"],                                                 established: 1975, sanctioned: 3,   region: "Northeast", benches: [],                               notable: "Smallest HC in India" },
-    { name: "Telangana High Court",       city: "Hyderabad",  states: ["Telangana"],                                              established: 2019, sanctioned: 46,  region: "South",     benches: [],                               notable: "Shares premises with AP HC temporarily" },
-    { name: "Tripura High Court",         city: "Agartala",   states: ["Tripura"],                                                established: 2013, sanctioned: 4,   region: "Northeast", benches: [],                               notable: "One of four new Northeast HCs (2013)" },
-    { name: "Uttarakhand High Court",     city: "Nainital",   states: ["Uttarakhand"],                                            established: 2000, sanctioned: 11,  region: "North",     benches: [],                               notable: "Seated at a hill station" },
-  ];
-  const courtMap: Record<string, string> = {};
-  for (const c of courtsData) {
-    const court = await prisma.court.upsert({
-      where: { name: c.name },
-      update: c,
-      create: c,
-    });
-    courtMap[c.name] = court.id;
-  }
-  for (const hc of highCourtsDetail) {
-    await prisma.court.upsert({
-      where: { name: hc.name },
-      update: { ...hc, type: "high" },
-      create: { ...hc, type: "high", powers: [] },
-    });
-  }
+  // Only the row the cases hang on. What the Courts page says is in shared/src/data/courts.ts, with its sources.
+  console.log("  Seeding landmark cases...");
+  const supremeCourt = await prisma.court.upsert({
+    where: { name: "Supreme Court of India" },
+    update: {},
+    create: { name: "Supreme Court of India", type: "supreme", basis: "Art. 124–147" },
+  });
 
   const casesData = [
-    { name: "Kesavananda Bharati v. State of Kerala", citation: "AIR 1973 SC 1461", year: 1973, courtName: "Supreme Court of India", summary: "Established the 'Basic Structure Doctrine' — Parliament can amend any part of the Constitution, but cannot alter its basic structure.", significance: "The most important constitutional case. A 13-judge bench (7-6) held Parliament cannot destroy basic features including supremacy of Constitution, republican form, secular character, separation of powers, federal character.", impact: "Permanently limited Parliament's amending power and established judicial supremacy in constitutional interpretation", articleNums: ["368"] },
-    { name: "Maneka Gandhi v. Union of India", citation: "AIR 1978 SC 597", year: 1978, courtName: "Supreme Court of India", summary: "Expanded Article 21 — 'procedure established by law' must be fair, just, and reasonable.", significance: "Transformed Article 21 from narrow protection to comprehensive guarantee of dignified existence. Established Articles 14, 19, 21 as 'golden triangle' of rights.", impact: "Vastly expanded personal liberty and due process rights in India", articleNums: ["21", "14", "19"] },
-    { name: "S.R. Bommai v. Union of India", citation: "AIR 1994 SC 1918", year: 1994, courtName: "Supreme Court of India", summary: "Limited misuse of Article 356 — President's Rule is subject to judicial review.", significance: "A 9-judge bench established: secularism is basic structure; President's Rule can be reviewed; floor test is proper way to determine majority.", impact: "Dramatically reduced misuse of Article 356 and strengthened federalism", articleNums: ["356"] },
-    { name: "K.S. Puttaswamy v. Union of India", citation: "(2017) 10 SCC 1", year: 2017, courtName: "Supreme Court of India", summary: "Unanimously declared Right to Privacy as a fundamental right under Article 21.", significance: "9-judge bench unanimously overruled previous judgments. Established three-part test for privacy invasion: legality, legitimate aim, proportionality.", impact: "Established privacy as fundamental right, impacting Aadhaar, data protection, personal autonomy", articleNums: ["21", "14", "19"] },
-    { name: "Vishaka v. State of Rajasthan", citation: "AIR 1997 SC 3011", year: 1997, courtName: "Supreme Court of India", summary: "Laid down guidelines to prevent sexual harassment at workplace, functioning as law until legislation.", significance: "SC exercised Article 32 power to fill legislative vacuum by creating binding guidelines. Served as law for 16 years until the 2013 Act.", impact: "Pioneered judicial legislation to protect women's workplace rights", articleNums: ["14", "19", "21", "32"] },
-    { name: "I.C. Golaknath v. State of Punjab", citation: "AIR 1967 SC 1643", year: 1967, courtName: "Supreme Court of India", summary: "Held Parliament cannot amend Fundamental Rights — later partially overruled by Kesavananda.", significance: "11-judge bench (6-5) held fundamental rights cannot be abridged. Led to 24th and 25th Amendments and ultimately Kesavananda.", impact: "Set the stage for the basic structure doctrine debate", articleNums: ["368"] },
+    { name: "Kesavananda Bharati v. State of Kerala", citation: "AIR 1973 SC 1461", year: 1973, summary: "Established the 'Basic Structure Doctrine' — Parliament can amend any part of the Constitution, but cannot alter its basic structure.", significance: "The most important constitutional case. A 13-judge bench (7-6) held Parliament cannot destroy basic features including supremacy of Constitution, republican form, secular character, separation of powers, federal character.", impact: "Permanently limited Parliament's amending power and established judicial supremacy in constitutional interpretation", articleNums: ["368"] },
+    { name: "Maneka Gandhi v. Union of India", citation: "AIR 1978 SC 597", year: 1978, summary: "Expanded Article 21 — 'procedure established by law' must be fair, just, and reasonable.", significance: "Transformed Article 21 from narrow protection to comprehensive guarantee of dignified existence. Established Articles 14, 19, 21 as 'golden triangle' of rights.", impact: "Vastly expanded personal liberty and due process rights in India", articleNums: ["21", "14", "19"] },
+    { name: "S.R. Bommai v. Union of India", citation: "AIR 1994 SC 1918", year: 1994, summary: "Limited misuse of Article 356 — President's Rule is subject to judicial review.", significance: "A 9-judge bench established: secularism is basic structure; President's Rule can be reviewed; floor test is proper way to determine majority.", impact: "Dramatically reduced misuse of Article 356 and strengthened federalism", articleNums: ["356"] },
+    { name: "K.S. Puttaswamy v. Union of India", citation: "(2017) 10 SCC 1", year: 2017, summary: "Unanimously declared Right to Privacy as a fundamental right under Article 21.", significance: "9-judge bench unanimously overruled previous judgments. Established three-part test for privacy invasion: legality, legitimate aim, proportionality.", impact: "Established privacy as fundamental right, impacting Aadhaar, data protection, personal autonomy", articleNums: ["21", "14", "19"] },
+    { name: "Vishaka v. State of Rajasthan", citation: "AIR 1997 SC 3011", year: 1997, summary: "Laid down guidelines to prevent sexual harassment at workplace, functioning as law until legislation.", significance: "SC exercised Article 32 power to fill legislative vacuum by creating binding guidelines. Served as law for 16 years until the 2013 Act.", impact: "Pioneered judicial legislation to protect women's workplace rights", articleNums: ["14", "19", "21", "32"] },
+    { name: "I.C. Golaknath v. State of Punjab", citation: "AIR 1967 SC 1643", year: 1967, summary: "Held Parliament cannot amend Fundamental Rights — later partially overruled by Kesavananda.", significance: "11-judge bench (6-5) held fundamental rights cannot be abridged. Led to 24th and 25th Amendments and ultimately Kesavananda.", impact: "Set the stage for the basic structure doctrine debate", articleNums: ["368"] },
   ];
   for (const c of casesData) {
     const existingCase = await prisma.landmarkCase.findFirst({ where: { citation: c.citation } });
@@ -277,7 +229,7 @@ async function main() {
         name: c.name,
         citation: c.citation,
         year: c.year,
-        courtId: courtMap[c.courtName],
+        courtId: supremeCourt.id,
         summary: c.summary,
         significance: c.significance,
         impact: c.impact,
@@ -692,40 +644,6 @@ async function main() {
   ];
   for (const a of citizenActionsData) {
     await prisma.citizenAction.upsert({ where: { slug: a.slug }, update: a, create: a });
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  // LEARNING PATHS
-  // ═══════════════════════════════════════════════════════════════
-  console.log("  Seeding learning paths...");
-  const learningPathsData = [
-    { slug: "beginner", title: "Democracy 101", level: "beginner", description: "Start here if you're new to Indian governance. Understand basics of democracy, constitution, and rights.", estimatedHours: 3, color: "emerald", prerequisites: [] as string[], modules: ["What is Democracy?", "The Constitution — Why it Matters", "Three Branches of Government", "Your Fundamental Rights", "How Elections Work", "Who Represents You?"] },
-    { slug: "intermediate", title: "Governance Deep Dive", level: "intermediate", description: "Go deeper into how government works — Parliament, judiciary, federalism, and bureaucracy.", estimatedHours: 8, color: "blue", prerequisites: ["beginner"], modules: ["Parliament: Structure & Functions", "How a Bill Becomes Law", "The Judiciary System", "Centre-State Relations", "Local Government (73rd & 74th Amendments)", "Political Parties & Coalitions", "Election Commission & Elections", "Public Finance & Budget"] },
-    { slug: "advanced", title: "Constitutional Mastery", level: "advanced", description: "Master constitutional law, landmark judgments, emergency provisions, and amendments.", estimatedHours: 15, color: "purple", prerequisites: ["intermediate"], modules: ["Basic Structure Doctrine", "Fundamental Rights vs DPSPs", "Emergency Provisions & Safeguards", "Constitutional Amendment Process", "Landmark Supreme Court Judgments", "Anti-Defection Law", "Separation of Powers — Theory & Practice", "Judicial Activism & Restraint", "Constitutional Morality", "Federal Conflicts & Resolution"] },
-    { slug: "upsc", title: "UPSC Polity Preparation", level: "upsc", description: "Comprehensive Indian Polity for UPSC Civil Services — prelims and mains.", estimatedHours: 40, color: "saffron", prerequisites: ["advanced"], modules: ["Historical Background", "Preamble Analysis", "Union & Territory (Art. 1-4)", "Citizenship (Art. 5-11)", "Fundamental Rights — Complete", "DPSP & Fundamental Duties", "Union Executive", "Parliament — Complete", "State Executive & Legislature", "Judiciary — SC, HC, Subordinate", "Centre-State Relations", "Emergency Provisions", "Constitutional Bodies", "Statutory Bodies", "Local Government", "Elections & Representation", "Key Amendments", "Landmark Cases", "Comparison with Other Constitutions", "Current Debates"] },
-    { slug: "research", title: "Political Science Research", level: "research", description: "For researchers, journalists, policy experts — comparative politics and governance theory.", estimatedHours: 60, color: "slate", prerequisites: [] as string[], modules: ["Comparative Constitutional Design", "Indian Federalism — Scholarly Perspectives", "Electoral Systems & Reform", "Political Party Systems Theory", "Judicial Independence", "Decentralization & Local Governance", "Political Economy of Reform", "Media, Democracy & Public Opinion", "Gender & Representation", "Digital Governance"] },
-  ];
-  for (const lp of learningPathsData) {
-    const exists = await prisma.learningPath.findFirst({ where: { slug: lp.slug } });
-    if (!exists) {
-      await prisma.learningPath.create({
-        data: {
-          slug: lp.slug,
-          title: lp.title,
-          level: lp.level,
-          description: lp.description,
-          estimatedHours: lp.estimatedHours,
-          color: lp.color,
-          prerequisites: lp.prerequisites,
-          modules: {
-            create: lp.modules.map((m, i) => ({
-              title: m,
-              order: i + 1,
-            })),
-          },
-        },
-      });
-    }
   }
 
   // ═══════════════════════════════════════════════════════════════
