@@ -114,7 +114,7 @@ export function PowerExplorer() {
   return (
     <SheetStack>
       {/* The date the graph is drawn for (AC 9); off today, a way back. */}
-      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-1 font-body sm:px-6">
+      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-bg px-4 py-1 font-body sm:px-6">
         {shownDate && <p className={`text-ink-muted ${labelCaps}`}>{dateLine(shownDate, !!unverifiedDate && !scrubDate)}</p>}
         {/* Also read out by the companion list's live region; shown here for sighted users. */}
         {notice && <p className="text-sm text-ink">{notice.text}</p>}
@@ -135,8 +135,8 @@ export function PowerExplorer() {
         )}
       </div>
       {/* Canvas + scrubber (3.5rem) fit the viewport, so the scrubber is never under fixed chrome: below md, ~15rem
-          above plus the fixed Ask bar and bottom nav (7.5rem, as main's padding) and the safe area; from md, ~14rem above. */}
-      <div className="relative h-[calc(100dvh-26rem-env(safe-area-inset-bottom))] min-h-[180px] w-full md:h-[calc(100dvh-17.5rem)]">
+          above plus the floating bottom bar and the safe area; from md, ~14rem above. */}
+      <div className="relative h-[calc(100dvh-25rem-env(safe-area-inset-bottom))] min-h-[180px] w-full md:h-[calc(100dvh-18rem)]">
         {body}
         {/* Before the citation: a citation opened from the profile stacks on top of it. */}
         {profile && <ProfileSheet />}

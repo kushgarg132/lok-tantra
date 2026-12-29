@@ -10,19 +10,22 @@ import { hubActive, hubs } from "./hubs";
 export function BottomNav({ coveragePublic = false }: { coveragePublic?: boolean }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
-      <ul className="m-0 flex list-none p-0">
-        {hubs(coveragePublic).map((h) => (
-          <li key={h.id} className="flex-1">
-            <Link
-              href={h.href}
-              aria-current={hubActive(h, pathname) ? "page" : undefined}
-              className={cn(`flex min-h-14 items-center justify-center border-t-2 border-transparent px-1 text-center text-[11px] font-semibold uppercase tracking-[0.06em] text-ink no-underline ${motionColors} ${focusRing}`, hubActive(h, pathname) && "border-accent text-accent")}
-            >
-              {t(h.label)}
-            </Link>
-          </li>
-        ))}
+    <nav aria-label={t("nav.label")} className="glass fixed inset-x-2.5 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-40 rounded-full p-1 md:hidden">
+      <ul className="m-0 flex list-none justify-between p-0">
+        {hubs(coveragePublic).map((h) => {
+          const current = hubActive(h, pathname);
+          return (
+            <li key={h.id} className="flex-auto">
+              <Link
+                href={h.href}
+                aria-current={current ? "page" : undefined}
+                className={cn(`flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-1 font-body text-xs font-medium no-underline min-[360px]:px-1.5 min-[360px]:text-[13px] ${motionColors} ${focusRing}`, current ? "bg-ink text-bg" : "text-ink")}
+              >
+                {t(h.label)}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

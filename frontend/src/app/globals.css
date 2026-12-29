@@ -248,6 +248,8 @@ html[data-theme="dark"] {
     scrollbar-color: var(--color-line-soft) transparent;
   }
 
+  html { scroll-padding-top: 5.5rem; } /* the floating bar */
+
   body {
     @apply bg-bg text-ink font-body antialiased;
   }

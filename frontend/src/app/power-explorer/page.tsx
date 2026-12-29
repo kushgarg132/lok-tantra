@@ -12,10 +12,10 @@ export const metadata: Metadata = {
 export default function PowerExplorerPage() {
   return (
     <div className="min-h-screen">
-      <section className="border-b border-slate-200 px-4 py-6 sm:px-6 dark:border-slate-800">
+      <section className="px-4 py-6 sm:px-6">
         <div className="mx-auto max-w-[1440px]">
-          <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">Power Explorer</h1>
-          <p className="mt-2 max-w-3xl font-body text-ink-muted">{t("explorer.subtitle")}</p>
+          <h1 className="font-display text-2xl font-medium tracking-[-0.02em] md:text-3xl">Power Explorer</h1>
+          <p className="mt-2 max-w-3xl font-body text-ink">{t("explorer.subtitle")}</p>
         </div>
       </section>
       <PowerExplorer />

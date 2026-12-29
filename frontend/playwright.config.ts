@@ -21,7 +21,12 @@ export default defineConfig({
   timeout: 60_000,
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.02 } },
   reporter: "list",
-  use: { baseURL: `http://127.0.0.1:${port}`, launchOptions },
+  use: {
+    baseURL: `http://127.0.0.1:${port}`,
+    launchOptions,
+    // Each worker process is its own visitor: the middleware limits pages per address, and the whole suite is over that limit.
+    extraHTTPHeaders: { "x-forwarded-for": `10.0.${(process.pid >> 8) & 255}.${process.pid & 255}` },
+  },
   projects: [
     { name: "Pixel 7", use: { ...devices["Pixel 7"] } },
     { name: "Desktop Chrome", use: { ...devices["Desktop Chrome"] } },

@@ -23,10 +23,12 @@ const ADMIN_LINKS = [
 function SignInLink() {
   const pathname = usePathname();
   const query = useSearchParams().toString();
+  // Already there, and a link without its callbackUrl would lose where the person was going.
+  if (pathname === "/auth/signin") return null;
   return (
     <Link
       href={`/auth/signin?from=${encodeURIComponent(query ? `${pathname}?${query}` : pathname)}`}
-      className={`flex min-h-11 items-center whitespace-nowrap px-3 text-sm rounded-card bg-accent text-accent-ink font-semibold no-underline transition-colors hover:opacity-90 ${focusRing}`}
+      className={`flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-[15px] bg-accent text-accent-ink font-semibold no-underline transition-colors hover:opacity-90 ${focusRing}`}
     >
       {t("account.signIn")}
     </Link>

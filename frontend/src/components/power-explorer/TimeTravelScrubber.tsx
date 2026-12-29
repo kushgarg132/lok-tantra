@@ -82,7 +82,7 @@ export function TimeTravelScrubber() {
   const label = scrubLabel(anchor);
 
   return (
-    <div className="flex min-h-14 items-center gap-3 border-t border-line px-4 py-1 font-body sm:px-6">
+    <div className="flex min-h-14 items-center gap-3 border-t border-line bg-bg px-4 py-1 font-body sm:px-6">
       <label htmlFor="time-travel" className={`shrink-0 text-ink-muted ${labelCaps}`}>{t("explorer.scrubLabel")}</label>
       <span aria-hidden className="hidden shrink-0 font-mono text-xs tabular-nums text-ink-muted sm:inline">{anchors[0].date.slice(0, 4)}</span>
       <input

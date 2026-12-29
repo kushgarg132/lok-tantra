@@ -1,41 +1,45 @@
 "use client";
 
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { focusRing, labelCaps, motionColors } from "@/components/ui/focus";
-import { hubActive, hubs } from "./hubs";
-import { useTheme } from "@/components/providers/ThemeProvider";
+import { focusRing, motionColors } from "@/components/ui/focus";
 import UserMenu from "@/components/auth/UserMenu";
+import { hubActive, hubs } from "./hubs";
 
 export function TopNav({ onSearch, coveragePublic = false }: { onSearch: () => void; coveragePublic?: boolean }) {
   const pathname = usePathname();
-  const { resolvedTheme, setTheme } = useTheme();
   return (
-    <header className="h-14 glass glass-liquid md:h-auto">
-      <div className="mx-auto flex h-full max-w-[1440px] items-center gap-3 px-4 lg:gap-6 lg:px-6">
-        <Link href="/" className={`mr-auto flex min-h-11 items-center font-display md:mr-0 md:py-3 text-xl font-semibold text-ink no-underline ${focusRing}`}>LokTantra</Link>
-        <nav aria-label="Primary" className="hidden flex-1 gap-1 md:flex">
-          {hubs(coveragePublic).map((h) => (
+    <header className="glass glass-liquid sticky top-3 z-40 mx-auto mt-3 flex h-14 w-[calc(100%-2rem)] max-w-[1200px] items-center gap-1 rounded-full py-1.5 pl-5 pr-1.5">
+      <Link href="/" className={`mr-auto flex min-h-11 items-center rounded-full font-display text-xl font-medium tracking-[-0.02em] text-ink no-underline ${focusRing}`}>LokTantra</Link>
+      <nav aria-label={t("nav.label")} className="hidden gap-0.5 md:flex">
+        {hubs(coveragePublic).map((h) => {
+          const current = hubActive(h, pathname);
+          return (
             <Link
               key={h.id}
               href={h.href}
-              aria-current={hubActive(h, pathname) ? "page" : undefined}
-              className={cn(`flex min-h-11 items-center border-b-2 border-transparent px-2 text-ink no-underline lg:px-3 ${labelCaps} ${motionColors} ${focusRing}`, hubActive(h, pathname) && "border-accent text-accent")}
+              aria-current={current ? "page" : undefined}
+              className={cn(`flex min-h-11 items-center whitespace-nowrap rounded-full px-3 font-body text-[15px] font-medium no-underline lg:px-4 ${motionColors} ${focusRing}`, current ? "bg-ink text-bg" : "text-ink hover:bg-chip")}
             >
               {t(h.label)}
             </Link>
-          ))}
-        </nav>
-        <button type="button" onClick={onSearch} className={`hidden min-h-11 md:block cursor-pointer rounded-card border border-line px-3 text-ink hover:bg-chip ${labelCaps} ${motionColors} ${focusRing}`}>
-          {t("shell.search")} <kbd className="ml-2 hidden font-body lg:inline text-ink-muted">Ctrl K</kbd>
-        </button>
-        <button type="button" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")} className={`min-h-11 cursor-pointer rounded-card border border-line px-3 text-ink hover:bg-chip ${labelCaps} ${motionColors} ${focusRing}`}>
-          {t(resolvedTheme === "dark" ? "shell.themeLight" : "shell.themeDark")}
-        </button>
-        <UserMenu />
-      </div>
+          );
+        })}
+      </nav>
+      <button
+        type="button"
+        onClick={onSearch}
+        aria-keyshortcuts="Control+K Meta+K"
+        className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full text-ink hover:bg-chip lg:px-4 ${motionColors} ${focusRing}`}
+      >
+        <Search aria-hidden className="size-5" strokeWidth={1.75} />
+        <span className="sr-only">{t("shell.search")}</span>
+        <kbd className="hidden font-body text-sm text-ink-muted lg:inline">Ctrl K</kbd>
+      </button>
+      <UserMenu />
     </header>
   );
 }
