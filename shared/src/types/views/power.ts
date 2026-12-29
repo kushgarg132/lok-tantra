@@ -10,6 +10,7 @@ export interface PowerTerm {
   startDate: string;
   startDateApproximate: boolean;
   endDate: string | null;
+  /** Only for a term with no end date: the list is long, and only the current holder shows its source. */
   sourceUrl: string | null;
 }
 export interface PowerOffice {

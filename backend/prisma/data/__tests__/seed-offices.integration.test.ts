@@ -27,7 +27,7 @@ describe.skipIf(!url)("seed-offices against a real Postgres", () => {
   afterAll(async () => { await prisma?.$disconnect(); });
 
   it("creates every catalogue Office once and leaves no non-seat Position without a key", async () => {
-    expect(await prisma.position.count({ where: { catalogueKey: { not: null } } })).toBe(338);
+    expect(await prisma.position.count({ where: { catalogueKey: { not: null } } })).toBe(339);
     expect(await prisma.position.count({ where: { seatNo: null, catalogueKey: null } })).toBe(0);
   });
 
@@ -47,7 +47,7 @@ describe.skipIf(!url)("seed-offices against a real Postgres", () => {
 
   it("is idempotent: a second run creates nothing and changes no id", async () => {
     const first = await ids();
-    expect(seed()).toMatch(/0 created, 0 adopted, 338 kept/);
+    expect(seed()).toMatch(/0 created, 0 adopted, 339 kept/);
     expect(await ids()).toEqual(first);
   });
 
@@ -58,7 +58,7 @@ describe.skipIf(!url)("seed-offices against a real Postgres", () => {
     const extra = await prisma.position.create({ data: { title: "Dropped Office", institutionId: (await prisma.institution.findUnique({ where: { slug: "pm" } })).id, layer: "UNION", tier: "A", catalogueKey: "union.dropped" }, select: { id: true } });
     try {
       const out = seed();
-      expect(out).toMatch(/0 created, 1 adopted, 337 kept/);
+      expect(out).toMatch(/0 created, 1 adopted, 338 kept/);
       expect(out).toMatch(/union\.dropped/);
       const after = await prisma.position.findUnique({ where: { id: pm.id }, select: { catalogueKey: true, constitutionalBasis: true } });
       expect(after).toEqual({ catalogueKey: key, constitutionalBasis: "Art. 75 (hand-set)" });

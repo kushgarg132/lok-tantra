@@ -43,7 +43,7 @@ Edges are the core of the governance graph. Temporal edges carry `startDate` and
 | `APPOINTS` | `Position` → `Position` | — | Constitutional power of appointment |
 | `REMOVES` | `Position` → `Position` | — | Constitutional power of removal |
 | `SUPERVISES` | `Position` → `Position` | — | Direct oversight chain |
-| `REPORTS_TO` | `Institution` → `Institution` | — | Institutional hierarchy |
+| `REPORTS_TO`, `ELECTS`, `ANSWERS_TO`, `CHAIRS` (and `APPOINTS`) | `Institution` → `Institution` | `basis` | Between the twelve offices of the Power board, from the checked list `shared/src/data/office-links.ts` (`backend/src/lib/neo4j/office-edges.ts`); a parent record is only `PART_OF` |
 | `PART_OF` | `Position` → `Institution` | — | Linking roles to bodies |
 | `HEADS_MINISTRY` | `Position` → `Ministry` | `startDate, endDate` | Executive leadership |
 | `MEMBER_OF` | `Person` → `Committee` | `startDate, endDate` | Committee assignments |

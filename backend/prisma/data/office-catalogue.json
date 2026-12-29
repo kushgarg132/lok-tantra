@@ -273,6 +273,17 @@
    "sourceRef": 0
   },
   {
+   "key": "union.attorney-general",
+   "title": "Attorney General for India",
+   "institution": "attorney-general",
+   "jurisdiction": "IN",
+   "layer": "UNION",
+   "tier": "A",
+   "constitutionalBasis": "Art. 76",
+   "multiHolder": false,
+   "sourceRef": 0
+  },
+  {
    "key": "union.chief-election-commissioner",
    "title": "Chief Election Commissioner of India",
    "institution": "eci",

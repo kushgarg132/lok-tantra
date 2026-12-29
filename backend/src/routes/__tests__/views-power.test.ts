@@ -50,7 +50,8 @@ describe("GET /api/views/power", () => {
     ]);
     const v = await view();
     const of = (id: string) => v.offices.find((o) => o.id === id)!.terms;
-    expect(of("pm")).toEqual([{ name: "First PM", photoUrl: null, party: "INC", startDate: "1947-08-15", startDateApproximate: false, endDate: "1964-05-27", sourceUrl: "https://source.gov.in" }]);
+    expect(of("pm")).toEqual([{ name: "First PM", photoUrl: null, party: "INC", startDate: "1947-08-15", startDateApproximate: false, endDate: "1964-05-27", sourceUrl: null }]);
+    expect(of("vice-president")[0].sourceUrl).toBe("https://source.gov.in");
     expect(of("council-of-ministers")).toEqual(of("pm"));
     expect(of("rajya-sabha")).toEqual(of("vice-president"));
     expect(of("cag")).toEqual([]);

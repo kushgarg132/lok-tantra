@@ -14,6 +14,8 @@
 import "@/env";
 import neo4j, { type Driver } from "neo4j-driver";
 import { PrismaClient } from "@prisma/client";
+import { replaceOfficeEdges } from "../src/lib/neo4j/office-edges";
+import { OFFICE_CARDS } from "@/data/office-cards";
 import { reconcileTenures, SYNCED_TENURE, TENURE_ROW_INCLUDE } from "../src/lib/neo4j/tenure-sync";
 
 const prisma = new PrismaClient();
@@ -104,18 +106,19 @@ async function main() {
     });
   }
 
-  // Institution REPORTS_TO / PART_OF relationships
+  // A parent record means PART_OF, nothing more. Between two of the twelve offices of the Power board only the checked
+  // links count (section 4).
+  const board = new Set<string>(OFFICE_CARDS.map((c) => c.id));
   console.log("[Neo4j] Seeding Institution hierarchy edges...");
   for (const inst of institutions) {
     if (!inst.parentId) continue;
     const parent = institutions.find(i => i.id === inst.parentId);
-    if (!parent) continue;
+    if (!parent || (board.has(inst.slug) && board.has(parent.slug))) continue;
 
-    const rel = inst.branch === "judiciary" ? "PART_OF" : "REPORTS_TO";
     await run(driver, `
       MATCH (child:Institution  {id: $childId})
       MATCH (parent:Institution {id: $parentId})
-      MERGE (child)-[:${rel}]->(parent)
+      MERGE (child)-[:PART_OF]->(parent)
     `, { childId: inst.id, parentId: inst.parentId });
   }
 
@@ -247,18 +250,8 @@ async function main() {
   // ── 4. Constitutional APPOINTS edges ──────────────────────────────────────
   console.log("[Neo4j] Seeding constitutional appointment edges...");
   const appointmentEdges: Array<{ appointerSlug: string; appointeeSlug: string; basis: string }> = [
-    { appointerSlug: "president",    appointeeSlug: "pm",                  basis: "Art. 75(1)" },
     { appointerSlug: "president",    appointeeSlug: "governor",            basis: "Art. 155" },
-    { appointerSlug: "president",    appointeeSlug: "attorney-general",    basis: "Art. 76" },
-    { appointerSlug: "president",    appointeeSlug: "cag",                 basis: "Art. 148" },
-    { appointerSlug: "president",    appointeeSlug: "upsc",                basis: "Art. 316" },
-    { appointerSlug: "president",    appointeeSlug: "eci",                 basis: "Art. 324" },
-    { appointerSlug: "president",    appointeeSlug: "supreme-court",       basis: "Art. 124" },
-    { appointerSlug: "pm",           appointeeSlug: "council-of-ministers", basis: "Art. 75" },
-    { appointerSlug: "pm",           appointeeSlug: "cabinet-secretary",   basis: "Conventionl" },
     { appointerSlug: "governor",     appointeeSlug: "chief-minister",      basis: "Art. 164" },
-    { appointerSlug: "parliament",   appointeeSlug: "cag",                 basis: "Art. 148" },
-    { appointerSlug: "supreme-court", appointeeSlug: "high-courts",        basis: "Art. 217" },
   ];
 
   for (const { appointerSlug, appointeeSlug, basis } of appointmentEdges) {
@@ -270,6 +263,9 @@ async function main() {
       MERGE (a)-[:APPOINTS {basis: $basis}]->(b)
     `, { appointerId: appointer.id, appointeeId: appointee.id, basis });
   }
+
+  // The twelve offices of the Power board, from the checked list; also clears what an older seed left.
+  await replaceOfficeEdges((cypher, params) => run(driver, cypher, params), new Date().toISOString().slice(0, 10));
 
   // ── 5. Court nodes ─────────────────────────────────────────────────────────
   console.log("[Neo4j] Seeding Court nodes...");

@@ -6,7 +6,7 @@ import { statesUtsFile } from "../eci";
 import { OFFICE_QIDS } from "@/lib/updater/adapters/wikidata-offices";
 
 // Story 9.1 AC 2. The counts are literals worked out by hand from the story's decisions (D-3 to D-5), not from the file:
-//  Union A 13: President, VP, PM, 3 minister ranks, CJI, SC judges, CAG, CEC, ECs, UPSC Chair, Finance Commission Chair
+//  Union A 14: President, VP, PM, Attorney General, 3 minister ranks, CJI, SC judges, CAG, CEC, ECs, UPSC Chair, Finance Commission Chair
 //  Union B 6: NHRC, CVC, CIC, RBI Governor, Cabinet Secretary, Secretaries
 //  Parliament A 5: Lok Sabha Speaker and Deputy Speaker, Rajya Sabha Deputy Chairman, 2 Leaders of Opposition
 //  State A 123: 36 Heads (28 Governors, 5 LGs, 3 Administrators) + 31 CMs + 31 Speakers + 25 HC Chief Justices
@@ -21,8 +21,8 @@ describe("office catalogue (Story 9.1)", () => {
   it("has the hand-counted Offices per Layer and Tier", () => {
     const by = (layer: string, tier: string) => count((o) => o.layer === layer && o.tier === tier);
     expect([by("UNION", "A"), by("UNION", "B"), by("PARLIAMENT", "A"), by("PARLIAMENT", "B"), by("STATE", "A"), by("STATE", "B")])
-      .toEqual([13, 6, 5, 0, 123, 191]);
-    expect(offices).toHaveLength(338);
+      .toEqual([14, 6, 5, 0, 123, 191]);
+    expect(offices).toHaveLength(339);
   });
 
   it("has the right number of each State Office", () => {

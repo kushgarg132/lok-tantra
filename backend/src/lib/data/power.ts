@@ -61,7 +61,7 @@ export async function getPowerView(now = new Date()): Promise<PowerView> {
         terms: terms.map((t) => ({
           name: t.person.name, photoUrl: t.person.photoUrl, party: t.partyName,
           startDate: ymd(t.startDate), startDateApproximate: t.startDateApproximate, endDate: t.endDate ? ymd(t.endDate) : null,
-          sourceUrl: t.sourceUrl ?? t.source?.url ?? null,
+          sourceUrl: t.endDate ? null : t.sourceUrl ?? t.source?.url ?? null,
         })),
       };
     }),
