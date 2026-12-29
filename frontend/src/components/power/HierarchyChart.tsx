@@ -9,7 +9,7 @@ import { focusRing } from "@/components/ui/focus";
 import { t } from "@/lib/i18n";
 import { FindBox } from "./FindBox";
 import { HierarchyCard, HierarchyCentre } from "./HierarchyCard";
-import { LinkTabs, PowerTabs } from "./PowerTabs";
+import { HierarchyHead } from "./PowerTabs";
 
 const Line = ({ label }: { label?: string }) => (
   <div className="flex flex-col items-center">
@@ -19,7 +19,7 @@ const Line = ({ label }: { label?: string }) => (
 );
 
 /** One person in the middle, the chain to the top above, the people directly below. The address holds who is in the middle. */
-export function HierarchyChart({ view, chart, profiles }: { view: HierarchyView | null; chart: HierarchyView["chart"]; profiles: boolean }) {
+export function HierarchyChart({ view, chart, profiles, states = false }: { view: HierarchyView | null; chart: HierarchyView["chart"]; profiles: boolean; states?: boolean }) {
   const params = useSearchParams();
   const nodes = useMemo(() => view?.nodes ?? [], [view]);
   const { at, via, notice } = useMemo(() => parseAt(Object.fromEntries(params ?? []), nodes), [params, nodes]);
@@ -49,14 +49,17 @@ export function HierarchyChart({ view, chart, profiles }: { view: HierarchyView 
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-8 font-body md:py-12">
-      <h1 className="m-0 max-w-[18ch] text-balance font-display text-[34px] font-medium leading-[1.1] tracking-[-0.02em] md:text-5xl">{t("hierarchy.title")}</h1>
-      <p className="m-0 mt-3 max-w-[60ch] text-lg">{t("hierarchy.lead")}</p>
-      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-4">
-        <PowerTabs current="hierarchy" />
-        <LinkTabs label={t("hierarchy.charts")} current={chart} tabs={(["union", "courts"] as const).map((c) => ({ id: c, href: hierarchyHref({ chart: c }), label: t(`hierarchy.chart.${c}`) }))} />
-        {node && <div className="w-full sm:max-w-xs lg:ms-auto"><FindBox label={t("hierarchy.search")} empty={(query) => t("hierarchy.searchEmpty", { query })} onSelect={(id) => go(id)}
-            find={(q) => findPeople(q, nodes).map((n) => ({ id: n.id, title: n.name ?? n.office, sub: [n.name && n.office, n.ministries.join("; ")].filter(Boolean).join(", ") || null }))} /></div>}
-      </div>
+      <HierarchyHead chart={chart} states={states}>
+        {node && (
+          <div className="w-full sm:max-w-xs lg:ms-auto">
+            <FindBox label={t("hierarchy.search")} empty={(query) => t("hierarchy.searchEmpty", { query })} onSelect={(id) => go(id)}
+              find={(q) => findPeople(q, nodes).map((n) => ({ id: n.id, title: n.name ?? n.office, sub: [n.name && n.office, n.ministries.join("; ")].filter(Boolean).join(", ") || null }))} />
+          </div>
+        )}
+      </HierarchyHead>
+      {chart === "state" && view && (
+        <p className="m-0 mt-6 text-lg font-semibold">{view.title} <a href={hierarchyHref({ chart })} className={`ms-3 inline-flex min-h-11 items-center text-base font-normal text-accent underline underline-offset-4 ${focusRing}`}>{t("hierarchy.otherState")}</a></p>
+      )}
       {notice && <p role="status" className="surface-solid m-0 mt-4 rounded-card px-4 py-3">{t("hierarchy.unknown")}</p>}
       {!node ? (
         <p role="alert" className="surface-solid m-0 mt-6 rounded-card px-4 py-3">
