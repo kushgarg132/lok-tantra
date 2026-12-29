@@ -57,7 +57,7 @@ function Citations({ citations }: { citations: AnswerCitation[] }) {
 export function AnswerCard({ card, onFollowUp, onShare }: { card: Card; onFollowUp: (q: string) => void; onShare?: () => void }) {
   const href = exploreHref(card);
   return (
-    <article className="border border-line bg-surface p-4 font-body text-ink">
+    <article className="rounded-card border border-line bg-surface p-4 font-body text-ink">
       <div className={`flex justify-between ${labelCaps}`}>
         <span className="text-ink-muted">{t("card.answer")}</span>
         <span className="text-accent">{card.citations[0]?.label}</span>

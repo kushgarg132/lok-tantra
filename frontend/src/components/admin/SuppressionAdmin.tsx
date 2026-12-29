@@ -3,17 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SuppressionRow } from "@/types/suppression";
 import { createdText, errorText, hide, listHidden, PAGE, prefillRef, unhide, whenText } from "./suppression-model";
+import { btn, error as errorCls, input, panel, primary } from "./ui";
 
 // Admin Hide (Story 8.6): hide a Fact by reference, list hidden Facts, unhide (delete).
 
-const input = "w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500";
 
 export function SuppressionTable({ rows, busy, onUnhide }: { rows: SuppressionRow[]; busy?: boolean; onUnhide: (r: SuppressionRow) => void }) {
-  if (!rows.length) return <p className="text-sm text-slate-500">Nothing is hidden.</p>;
+  if (!rows.length) return <p className="text-sm text-ink-muted">Nothing is hidden.</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <thead className="text-slate-500 text-xs">
+        <thead className="text-ink-muted text-sm">
           <tr>
             <th scope="col" className="text-left font-normal py-2 pr-3">Fact</th><th scope="col" className="text-left font-normal py-2 pr-3">Reason</th>
             <th scope="col" className="text-left font-normal py-2 pr-3">Notice</th><th scope="col" className="text-left font-normal py-2 pr-3">By</th>
@@ -22,15 +22,15 @@ export function SuppressionTable({ rows, busy, onUnhide }: { rows: SuppressionRo
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} className="border-t border-slate-800 align-top">
-              <td className="py-2 pr-3 font-mono text-xs text-amber-200 break-all">{r.ref}</td>
-              <td className="py-2 pr-3 text-slate-300">{r.reason}</td>
-              <td className="py-2 pr-3 text-slate-400">{r.noticeRef ?? "—"}</td>
-              <td className="py-2 pr-3 text-slate-500 font-mono text-xs">{r.createdBy}</td>
-              <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">{whenText(r.createdAt)}</td>
+            <tr key={r.id} className="border-t border-line align-top">
+              <td className="py-2 pr-3 text-sm text-signal break-all">{r.ref}</td>
+              <td className="py-2 pr-3 text-ink">{r.reason}</td>
+              <td className="py-2 pr-3 text-ink-muted">{r.noticeRef ?? "—"}</td>
+              <td className="py-2 pr-3 text-ink-muted text-sm">{r.createdBy}</td>
+              <td className="py-2 pr-3 text-ink-muted whitespace-nowrap">{whenText(r.createdAt)}</td>
               <td className="py-2 text-right">
                 <button type="button" disabled={busy} onClick={() => onUnhide(r)}
-                  className="rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:border-amber-500 disabled:opacity-50">
+                  className={btn}>
                   Unhide
                 </button>
               </td>
@@ -91,13 +91,13 @@ export function SuppressionAdmin() {
   }
 
   return (
-    <div className="space-y-6">
-      <form onSubmit={submit} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+    <div className="grid grid-cols-1 gap-6">
+      <form onSubmit={submit} className={`${panel} grid grid-cols-1 gap-3`}>
         <div>
-          <label htmlFor="sup-ref" className="block text-xs text-slate-400 mb-1">Fact reference</label>
+          <label htmlFor="sup-ref" className="mb-1 block text-sm font-semibold text-ink-muted">Fact reference</label>
           <input id="sup-ref" required maxLength={200} value={form.ref} onChange={(e) => setForm({ ...form, ref: e.target.value })}
-            placeholder="Person.photoUrl#clx123" className={`${input} font-mono`} aria-describedby="sup-ref-hint" />
-          <p id="sup-ref-hint" className="text-xs text-slate-500 mt-1">
+            placeholder="Person.photoUrl#clx123" className={`${input} `} aria-describedby="sup-ref-hint" />
+          <p id="sup-ref-hint" className="text-sm text-ink-muted mt-1">
             <code>Entity.field#id</code>, e.g. <code>Person.photoUrl#&lt;id&gt;</code> for one field or <code>Person.*#&lt;id&gt;</code> for the whole row.
             Hiding <code>id</code>, <code>name</code>, <code>title</code>, or a Tenure&apos;s <code>startDate</code>, <code>endDate</code>,{" "}
             <code>personId</code> or <code>positionId</code> hides the whole row. <code>photoUrl</code> also hides <code>thumbnailUrl</code>, and a
@@ -106,34 +106,34 @@ export function SuppressionAdmin() {
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           <div>
-            <label htmlFor="sup-reason" className="block text-xs text-slate-400 mb-1">Reason</label>
+            <label htmlFor="sup-reason" className="mb-1 block text-sm font-semibold text-ink-muted">Reason</label>
             <input id="sup-reason" required maxLength={500} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={input} />
           </div>
           <div>
-            <label htmlFor="sup-notice" className="block text-xs text-slate-400 mb-1">Notice reference (optional)</label>
+            <label htmlFor="sup-notice" className="mb-1 block text-sm font-semibold text-ink-muted">Notice reference (optional)</label>
             <input id="sup-notice" maxLength={200} aria-describedby="sup-notice-hint" value={form.noticeRef} onChange={(e) => setForm({ ...form, noticeRef: e.target.value })} className={input} />
-            <p id="sup-notice-hint" className="text-xs text-slate-500 mt-1">
+            <p id="sup-notice-hint" className="text-sm text-ink-muted mt-1">
               For a legal notice or court order, enter its reference here (sender, date, number). Acknowledge it within 72 hours (/takedown).
             </p>
           </div>
         </div>
-        <button type="submit" disabled={busy} className="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-amber-500 disabled:opacity-50">
+        <button type="submit" disabled={busy} className={primary}>
           Hide
         </button>
       </form>
 
       <div role="status" aria-live="polite" className="text-sm">
-        {error && <p className="text-red-400">{error}</p>}
-        {notice && <p className="text-emerald-400">{notice}</p>}
+        {error && <p className={errorCls}>{error}</p>}
+        {notice && <p className="text-accent">{notice}</p>}
       </div>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-300">Hidden facts ({total})</h2>
+      <section className="grid grid-cols-1 gap-3">
+        <h2 className="m-0 text-base font-semibold">Hidden facts ({total})</h2>
         <SuppressionTable rows={rows} busy={busy} onUnhide={onUnhide} />
         {(total > PAGE || offset > 0) && (
-          <div className="flex gap-2 text-xs">
-            <button type="button" disabled={busy || offset === 0} onClick={() => load(Math.max(0, offset - PAGE))} className="rounded border border-slate-700 px-2 py-1 disabled:opacity-40">Previous</button>
-            <button type="button" disabled={busy || offset + PAGE >= total} onClick={() => load(offset + PAGE)} className="rounded border border-slate-700 px-2 py-1 disabled:opacity-40">Next</button>
+          <div className="flex gap-2 text-sm">
+            <button type="button" disabled={busy || offset === 0} onClick={() => load(Math.max(0, offset - PAGE))} className={btn}>Previous</button>
+            <button type="button" disabled={busy || offset + PAGE >= total} onClick={() => load(offset + PAGE)} className={btn}>Next</button>
           </div>
         )}
       </section>

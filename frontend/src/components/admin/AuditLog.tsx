@@ -1,6 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiFetch } from "@/lib/api/client";
+import { Stats } from "./Stats";
+import { errorText } from "./suppression-model";
+import { timeAgo } from "./time";
+import { badge, badgeWarn, btn, error as errorCls, field, panel, scroll } from "./ui";
 
 interface AuditEntry {
   id:         string;
@@ -8,142 +13,77 @@ interface AuditEntry {
   resource:   string | null;
   resourceId: string | null;
   result:     string;
-  reason:     string | null;
-  ipAddress:  string | null;
   createdAt:  string;
   user:       { name: string | null; email: string } | null;
 }
 
-const RESULT_BADGE: Record<string, string> = {
-  success: "bg-emerald-900/40 text-emerald-400 border-emerald-800",
-  failure: "bg-red-900/40 text-red-400 border-red-800",
-  blocked: "bg-amber-900/40 text-amber-400 border-amber-800",
-};
+const cell = "border-t border-line-soft px-3 py-2 text-left align-top";
 
-function timeAgo(d: string): string {
-  const ms = Date.now() - new Date(d).getTime();
-  const m  = Math.floor(ms / 60000);
-  if (m < 60)  return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24)  return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+export function AuditLogTable({ logs }: { logs: AuditEntry[] }) {
+  if (!logs.length) return <p className="m-0 text-ink-muted">No entries.</p>;
+  return (
+    <div className={`${panel} max-h-[32rem] overflow-auto`} tabIndex={0} role="region" aria-label="Audit log entries">
+      <table className="w-full border-collapse text-sm">
+        <thead className="text-ink-muted">
+          <tr>{["Action", "User", "Resource", "Result", "When"].map((h) => <th key={h} scope="col" className="px-3 py-2 text-left font-semibold">{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {logs.map((l) => (
+            <tr key={l.id}>
+              <td className={cell}>{l.action}</td>
+              <td className={cell}>{l.user ? (l.user.name ?? l.user.email) : "Anonymous"}</td>
+              <td className={cell}>{l.resource ? `${l.resource}${l.resourceId ? `:${l.resourceId.slice(0, 8)}` : ""}` : "—"}</td>
+              <td className={cell}><span className={l.result === "success" ? badge : badgeWarn}>{l.result}</span></td>
+              <td className={`${cell} whitespace-nowrap`}>{timeAgo(l.createdAt)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export default function AuditLogViewer() {
-  const [logs,    setLogs]    = useState<AuditEntry[]>([]);
-  const [total,   setTotal]   = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [filter,  setFilter]  = useState({ action: "", result: "", resource: "" });
-  const [stats,   setStats]   = useState<{ total: number; byResult: Record<string, number>; byAction: Record<string, number> } | null>(null);
+  const [logs,   setLogs]   = useState<AuditEntry[] | null>(null);
+  const [total,  setTotal]  = useState(0);
+  const [filter, setFilter] = useState({ action: "", result: "", resource: "" });
+  const [stats,  setStats]  = useState<{ total: number; byResult: Record<string, number> } | null>(null);
+  const [error,  setError]  = useState<string | null>(null);
+  const latest = useRef(0);
 
-  async function fetchLogs() {
-    setLoading(true);
+  const load = useCallback(async () => {
+    const n = ++latest.current; // a later filter wins
     const params = new URLSearchParams({ limit: "100" });
-    if (filter.action)   params.set("action",   filter.action);
-    if (filter.result)   params.set("result",   filter.result);
-    if (filter.resource) params.set("resource", filter.resource);
+    for (const [k, v] of Object.entries(filter)) if (v) params.set(k, v);
+    try {
+      const [l, s] = await Promise.all([
+        apiFetch<{ logs?: AuditEntry[]; total?: number }>(`/api/admin/audit?${params}`),
+        apiFetch<{ total: number; byResult: Record<string, number> }>("/api/admin/audit?view=stats"),
+      ]);
+      if (n !== latest.current) return;
+      setLogs(l.logs ?? []); setTotal(l.total ?? 0); setStats(s); setError(null);
+    } catch (e) { if (n === latest.current) setError(errorText(e)); }
+  }, [filter]);
+  useEffect(() => { void load(); }, [load]);
 
-    const [logRes, statRes] = await Promise.all([
-      fetch(`/api/admin/audit?${params}`),
-      fetch("/api/admin/audit?view=stats"),
-    ]);
-
-    const logData  = await logRes.json();
-    const statData = await statRes.json();
-
-    setLogs(logData.logs ?? []);
-    setTotal(logData.total ?? 0);
-    setStats(statData);
-    setLoading(false);
-  }
-
-  useEffect(() => { fetchLogs(); }, [filter]);
-
+  const set = (k: keyof typeof filter) => (e: { target: { value: string } }) => setFilter((f) => ({ ...f, [k]: e.target.value }));
   return (
-    <div className="space-y-4">
-      {/* Stats */}
-      {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-lg border border-slate-700 bg-slate-800/40 px-3 py-2 text-center">
-            <div className="text-xl font-bold text-slate-200">{stats.total.toLocaleString()}</div>
-            <div className="text-xs text-slate-500">Events (7d)</div>
-          </div>
-          {Object.entries(stats.byResult ?? {}).map(([r, n]) => (
-            <div key={r} className="rounded-lg border border-slate-700 bg-slate-800/40 px-3 py-2 text-center">
-              <div className={`text-xl font-bold ${r === "blocked" ? "text-amber-400" : r === "failure" ? "text-red-400" : "text-emerald-400"}`}>{(n as number).toLocaleString()}</div>
-              <div className="text-xs text-slate-500 capitalize">{r}</div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="flex flex-wrap gap-2">
-        <input
-          value={filter.action}
-          onChange={(e) => setFilter((f) => ({ ...f, action: e.target.value }))}
-          placeholder="Filter action…"
-          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5 w-40"
-        />
-        <select
-          value={filter.result}
-          onChange={(e) => setFilter((f) => ({ ...f, result: e.target.value }))}
-          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5"
-        >
+    <div className="grid grid-cols-1 gap-6">
+      {stats && <Stats items={[{ label: "Events in 7 days", value: stats.total.toLocaleString("en-IN") }, ...Object.entries(stats.byResult ?? {}).map(([r, n]) => ({ label: r[0].toUpperCase() + r.slice(1), value: n.toLocaleString("en-IN"), warn: r !== "success" && n > 0 }))]} />}
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={filter.action} onChange={set("action")} aria-label="Filter by action" placeholder="Filter by action" className={`${field} w-44`} />
+        <select value={filter.result} onChange={set("result")} aria-label="Result" className={field}>
           <option value="">All results</option>
           <option value="success">Success</option>
           <option value="failure">Failure</option>
           <option value="blocked">Blocked</option>
         </select>
-        <input
-          value={filter.resource}
-          onChange={(e) => setFilter((f) => ({ ...f, resource: e.target.value }))}
-          placeholder="Filter resource…"
-          className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5 w-36"
-        />
-        <button onClick={fetchLogs} className="px-3 py-1.5 text-xs rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors">
-          Refresh
-        </button>
-        <span className="ml-auto text-xs text-slate-600 self-center">{total.toLocaleString()} events</span>
+        <input value={filter.resource} onChange={set("resource")} aria-label="Filter by resource" placeholder="Filter by resource" className={`${field} w-44`} />
+        <button type="button" onClick={load} className={btn}>Refresh</button>
+        <span className="text-sm text-ink-muted">{total.toLocaleString("en-IN")} events</span>
       </div>
-
-      {/* Log table */}
-      {loading ? (
-        <div className="text-center py-8 text-slate-500 text-sm animate-pulse">Loading…</div>
-      ) : (
-        <div className="rounded-xl border border-slate-700 overflow-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-800 text-slate-400">
-              <tr>
-                <th className="text-left px-4 py-2.5">Action</th>
-                <th className="text-left px-4 py-2.5">User</th>
-                <th className="text-left px-4 py-2.5 hidden sm:table-cell">Resource</th>
-                <th className="text-left px-4 py-2.5">Result</th>
-                <th className="text-right px-4 py-2.5">When</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.map((l, i) => (
-                <tr key={l.id} className={`border-t border-slate-700/40 ${i % 2 === 0 ? "bg-slate-800/10" : ""}`}>
-                  <td className="px-4 py-2.5 font-mono text-slate-300">{l.action}</td>
-                  <td className="px-4 py-2.5 text-slate-400 truncate max-w-[120px]">
-                    {l.user ? (l.user.name ?? l.user.email) : <span className="text-slate-600">Anonymous</span>}
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-500 hidden sm:table-cell font-mono">
-                    {l.resource ? `${l.resource}${l.resourceId ? `:${l.resourceId.slice(0, 8)}` : ""}` : "—"}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span className={`px-1.5 py-0.5 rounded-sm border text-[10px] font-semibold ${RESULT_BADGE[l.result] ?? ""}`}>
-                      {l.result}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-slate-600">{timeAgo(l.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {error && <p role="alert" className={errorCls}>{error}</p>}
+      {logs ? <AuditLogTable logs={logs} /> : !error && <p className="m-0 text-ink-muted">Loading…</p>}
     </div>
   );
 }

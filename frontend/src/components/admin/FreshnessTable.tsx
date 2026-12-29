@@ -1,13 +1,8 @@
-"use client";
-
 import type { FreshnessEntry } from "@/types/observability";
+import { badge, badgeWarn, panel, scroll } from "./ui";
 
-const STATUS_BADGE: Record<FreshnessEntry["status"], string> = {
-  fresh:  "bg-emerald-900/50 text-emerald-400 border border-emerald-700/50",
-  aging:  "bg-amber-900/50   text-amber-400   border border-amber-700/50",
-  stale:  "bg-red-900/50     text-red-400     border border-red-700/50",
-  never:  "bg-slate-800      text-slate-500   border border-slate-700",
-};
+const ORDER = { stale: 0, never: 1, aging: 2, fresh: 3 };
+const cell = "border-t border-line-soft px-3 py-2 text-left align-top";
 
 function fmtAge(h: number | null): string {
   if (h == null) return "never";
@@ -16,58 +11,20 @@ function fmtAge(h: number | null): string {
   return `${Math.round(h / 24)}d`;
 }
 
-interface Props {
-  entries: FreshnessEntry[];
-}
-
-export default function FreshnessTable({ entries }: Props) {
-  if (entries.length === 0) {
-    return (
-      <div className="rounded-xl border border-slate-700 bg-slate-800/30 p-6 text-center text-slate-500 text-sm">
-        No data sources registered yet.
-      </div>
-    );
-  }
-
-  const sorted = [...entries].sort((a, b) => {
-    const order = { stale: 0, never: 1, aging: 2, fresh: 3 };
-    return (order[a.status] ?? 9) - (order[b.status] ?? 9);
-  });
-
+export default function FreshnessTable({ entries }: { entries: FreshnessEntry[] }) {
+  if (!entries.length) return <p className="m-0 text-ink-muted">No data sources registered yet.</p>;
   return (
-    <div className="rounded-xl border border-slate-700 overflow-auto">
-      <table className="w-full text-sm">
-        <thead className="bg-slate-800 text-xs text-slate-400">
-          <tr>
-            <th className="text-left px-4 py-3 font-medium">Source</th>
-            <th className="text-left px-4 py-3 font-medium">Status</th>
-            <th className="text-right px-4 py-3 font-medium">Age</th>
-            <th className="text-right px-4 py-3 font-medium">Fetches</th>
-            <th className="text-left px-4 py-3 font-medium hidden md:table-cell">Last fetched</th>
-          </tr>
-        </thead>
+    <div className={`${panel} ${scroll}`}>
+      <table className="w-full border-collapse text-sm tabular-nums">
+        <thead className="text-ink-muted"><tr>{["Source", "Status", "Age", "Fetches", "Last fetched"].map((h) => <th key={h} scope="col" className="px-3 py-2 text-left font-semibold">{h}</th>)}</tr></thead>
         <tbody>
-          {sorted.map((e, i) => (
-            <tr
-              key={e.source}
-              className={`border-t border-slate-700/50 ${i % 2 === 0 ? "bg-slate-800/10" : ""}`}
-            >
-              <td className="px-4 py-3">
-                <div className="font-medium text-slate-200 text-sm">{e.source}</div>
-                <div className="text-xs text-slate-500 truncate max-w-[200px]" title={e.url}>{e.url}</div>
-              </td>
-              <td className="px-4 py-3">
-                <span className={`inline-block px-2 py-0.5 rounded-sm text-xs font-medium ${STATUS_BADGE[e.status]}`}>
-                  {e.status}
-                </span>
-              </td>
-              <td className="px-4 py-3 text-right font-mono text-slate-300 text-xs">
-                {fmtAge(e.ageHours)}
-              </td>
-              <td className="px-4 py-3 text-right text-slate-400 text-xs">{e.fetchCount.toLocaleString()}</td>
-              <td className="px-4 py-3 text-slate-400 text-xs hidden md:table-cell">
-                {e.lastFetched ? new Date(e.lastFetched).toLocaleString() : "—"}
-              </td>
+          {[...entries].sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9)).map((e) => (
+            <tr key={e.source}>
+              <td className={cell}><span className="font-semibold">{e.source}</span><span className="block break-all text-ink-muted">{e.url}</span></td>
+              <td className={cell}><span className={e.status === "stale" || e.status === "never" ? badgeWarn : badge}>{e.status}</span></td>
+              <td className={cell}>{fmtAge(e.ageHours)}</td>
+              <td className={cell}>{e.fetchCount.toLocaleString("en-IN")}</td>
+              <td className={`${cell} whitespace-nowrap`}>{e.lastFetched ? new Date(e.lastFetched).toLocaleString("en-IN") : "—"}</td>
             </tr>
           ))}
         </tbody>

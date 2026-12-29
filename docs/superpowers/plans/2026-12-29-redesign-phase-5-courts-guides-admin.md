@@ -153,9 +153,9 @@
 
 **Files:** Modify `frontend/src/app/admin/**/page.tsx`, the 16 files of `frontend/src/components/admin/`; Create `frontend/src/components/admin/AdminNav.tsx`, `frontend/src/app/admin/layout.tsx`; Test: existing six files plus `admin-nav.test.tsx`
 
-- [ ] **Step 1:** Failing tests: the nav lists the same eight destinations as today's cards with `aria-current`; no emoji and no old colour class in `components/admin` or `app/admin`; no scene on admin pages; a failed approve, hide, import or merge shows the error and keeps the form.
-- [ ] **Step 2:** Restyle with solid surfaces and denser spacing; tables scroll inside their own box at 390 px; dangerous actions keep their confirmation. No request, field or guard changes: the six existing test files pass without edits other than class names.
-- [ ] **Step 3:** Walk each screen as a test admin on the test copy: approve, reject, undo, import, hide, unhide, merge, resolve a report. Commit.
+- [x] **Step 1:** Failing tests: the nav lists the same eight destinations as today's cards with `aria-current`; no emoji and no old colour class in `components/admin` or `app/admin`; no scene on admin pages; a failed approve, hide, import or merge shows the error and keeps the form.
+- [x] **Step 2:** Restyle with solid surfaces and denser spacing; tables scroll inside their own box at 390 px; dangerous actions keep their confirmation. No request, field or guard changes: the six existing test files pass without edits other than class names.
+- [x] **Step 3:** Walk each screen as a test admin on the test copy: approve, reject, undo, import, hide, unhide, merge, resolve a report. Commit.
 
 ### Task 9: Remove the old, review and release 5b
 

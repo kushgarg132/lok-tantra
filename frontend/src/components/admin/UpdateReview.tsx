@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { focusRing } from "@/components/ui/focus";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import type {
   AppliedBatch, AppliedBatchListResponse, BatchUndoResult, HeldRun, HeldRunListResponse, ProposalListResponse, ReportCounts, ReviewError, ReviewGroup, ReviewProposal,
 } from "@/types/updater";
+import { badge, badgeWarn, btn, danger, error as errorCls, field, input, link, panel, primary, scroll } from "./ui";
 
 // Review Queue (Story 5.3): held source changes, approve / edit / reject / match, held runs, undo of applied changes.
 
@@ -49,23 +51,23 @@ const post = <T,>(path: string, body: unknown = {}) =>
 function Diff({ before, after }: { before: Record<string, unknown> | null; after: Record<string, unknown> }) {
   const keys = Array.from(new Set([...Object.keys(before ?? {}), ...Object.keys(after)]));
   return (
-    <table className="w-full text-xs">
-      <thead className="text-slate-500">
+    <div className={scroll}><table className="w-full text-sm">
+      <thead className="text-ink-muted">
         <tr><th className="text-left font-normal py-1 pr-3">Field</th><th className="text-left font-normal py-1 pr-3">Before</th><th className="text-left font-normal py-1">After</th></tr>
       </thead>
       <tbody>
         {keys.map((k) => {
           const changed = k in after && show(before?.[k]) !== show(after[k]);
           return (
-            <tr key={k} className={changed ? "bg-amber-950/30" : ""}>
-              <td className="py-1 pr-3 font-mono text-slate-400">{k}</td>
-              <td className="py-1 pr-3 text-slate-500 break-all">{before ? show(before[k]) : ""}</td>
-              <td className={`py-1 break-all ${changed ? "text-amber-200" : "text-slate-400"}`}>{show(after[k])}</td>
+            <tr key={k} className={changed ? "bg-chip" : undefined}>
+              <td className="py-1 pr-3 text-ink-muted">{k}</td>
+              <td className="py-1 pr-3 text-ink-muted break-all">{before ? show(before[k]) : ""}</td>
+              <td className={`py-1 break-all ${changed ? "text-signal": "text-ink-muted"}`}>{show(after[k])}</td>
             </tr>
           );
         })}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 
@@ -98,15 +100,15 @@ export function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: Vie
   };
 
   return (
-    <li className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-mono text-slate-300">{p.entityType}.{p.op}</span>
-        <span className="text-slate-500">{p.source}</span>
-        <span className="font-mono text-slate-600 truncate max-w-[16rem]" title={p.matchKey}>{p.matchKey}</span>
-        {p.aiGenerated && <span className="px-1.5 py-0.5 rounded-sm border border-violet-700 bg-violet-950/40 text-violet-300">AI-generated</span>}
-        {aiJudgment && <span className="px-1.5 py-0.5 rounded-sm border border-amber-700 bg-amber-950/40 text-amber-300">Bench or date read by AI: check the PDF</span>}
-        {p.aiPending && <span className="px-1.5 py-0.5 rounded-sm border border-violet-800 bg-slate-900 text-violet-300">AI summary pending</span>}
-        <span className="ml-auto text-slate-500">
+    <li className={`${panel} grid grid-cols-1 gap-3`}>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-ink">{p.entityType}.{p.op}</span>
+        <span className="text-ink-muted">{p.source}</span>
+        <span className="text-ink-muted truncate max-w-[16rem]" title={p.matchKey}>{p.matchKey}</span>
+        {p.aiGenerated && <span className={badge}>AI-generated</span>}
+        {aiJudgment && <span className={badgeWarn}>Bench or date read by AI: check the PDF</span>}
+        {p.aiPending && <span className={badge}>AI summary pending</span>}
+        <span className="ml-auto text-ink-muted">
           {view === "applied" && p.appliedAt ? `applied ${new Date(p.appliedAt).toLocaleString()}` : new Date(p.createdAt).toLocaleString()}
         </span>
       </div>
@@ -114,7 +116,7 @@ export function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: Vie
       {p.failedChecks.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {p.failedChecks.map((c) => (
-            <span key={c} title={c} className="px-1.5 py-0.5 rounded-sm border border-amber-700 bg-amber-950/40 text-amber-300 text-xs">{CHECK_LABELS[c] ?? c}</span>
+            <span key={c} title={c} className={badgeWarn}>{CHECK_LABELS[c] ?? c}</span>
           ))}
         </div>
       )}
@@ -122,29 +124,29 @@ export function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: Vie
       <Diff before={p.before} after={editing ? { ...p.after, ...edits } : p.after} />
 
       {p.aiInput && p.aiInput.length > 0 && (
-        <details className="text-xs text-slate-400">
-          <summary className="cursor-pointer text-violet-300">What the model read</summary>
+        <details className="text-sm text-ink-muted">
+          <summary className="min-h-11 cursor-pointer content-center text-ink-muted">What the model read</summary>
           {p.aiInput.map((r, i) => (
-            <div key={i} className="mt-2 space-y-1">
-              <div className="text-slate-500">{r.kind}{r.gaveUp ? " · given up after repeated bad answers" : !r.done ? " · pending" : ""}</div>
-              <p className="whitespace-pre-wrap break-words text-slate-400">{r.text}{r.truncated ? " …" : ""}</p>
+            <div key={i} className="mt-2 grid grid-cols-1 gap-1">
+              <div className="text-ink-muted">{r.kind}{r.gaveUp ? " · given up after repeated bad answers" : !r.done ? " · pending" : ""}</div>
+              <p className="whitespace-pre-wrap break-words text-ink-muted">{r.text}{r.truncated ? " …" : ""}</p>
             </div>
           ))}
         </details>
       )}
 
-      <div className="flex flex-wrap gap-3 text-xs">
-        <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline break-all">Source ↗</a>
-        {p.reviewNote && <span className="text-slate-500">Note: {p.reviewNote}</span>}
-        {view === "applied" && p.reviewedBy && <span className="text-slate-500">by {p.reviewedBy}</span>}
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <a href={p.sourceUrl} target="_blank" rel="noreferrer" className={`${link} inline-flex min-h-11 items-center`}>Source</a>
+        {p.reviewNote && <span className="text-ink-muted">Note: {p.reviewNote}</span>}
+        {view === "applied" && p.reviewedBy && <span className="text-ink-muted">by {p.reviewedBy}</span>}
       </div>
 
       {view === "review" && p.candidates && p.candidates.length > 0 && (
-        <div className="flex flex-wrap gap-2 items-center text-xs">
-          <span className="text-slate-500">Same as an existing person?</span>
+        <div className="flex flex-wrap gap-2 items-center text-sm">
+          <span className="text-ink-muted">Same as an existing person?</span>
           {p.candidates.map((c) => (
             <button key={c.personId} disabled={busy} onClick={() => pick(c.personId)}
-              className="px-2 py-1 rounded-sm border border-sky-800 text-sky-300 hover:bg-sky-950/50 disabled:opacity-50">
+              className={btn}>
               This is {c.name} ({c.score})
             </button>
           ))}
@@ -156,16 +158,16 @@ export function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: Vie
           {editable.map(([k, v]) => {
             const cur = k in edits ? edits[k] : v;
             return typeof v === "boolean" ? (
-              <label key={k} className="flex items-center gap-2 text-xs text-slate-400">
-                <input type="checkbox" checked={cur === true} onChange={(e) => setEdits({ ...edits, [k]: e.target.checked })} /> {k}
+              <label key={k} className="flex items-center gap-2 text-sm text-ink-muted">
+                <input type="checkbox" className="size-5 accent-accent" checked={cur === true} onChange={(e) => setEdits({ ...edits, [k]: e.target.checked })} /> {k}
               </label>
             ) : (
-              <label key={k} className="text-xs text-slate-400 space-y-1">
-                <span className="font-mono">{k}</span>
+              <label key={k} className="text-sm text-ink-muted grid grid-cols-1 gap-1">
+                <span>{k}</span>
                 <input value={cur === null ? "" : String(cur)} inputMode={typeof v === "number" ? "numeric" : undefined}
                   // A number field sends a number when the text is one (the API refuses anything else for it).
                   onChange={(e) => { const t = e.target.value; setEdits({ ...edits, [k]: t === "" ? null : typeof v === "number" && t.trim() !== "" && Number.isFinite(Number(t)) ? Number(t) : t }); }}
-                  className="w-full bg-slate-800 border border-slate-700 text-slate-200 rounded-sm px-2 py-1" />
+                  className={input} />
               </label>
             );
           })}
@@ -176,29 +178,29 @@ export function ProposalCard({ p, view, onDone }: { p: ReviewProposal; view: Vie
         {view === "review" ? (
           <>
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Review note (optional)…"
-              className="flex-1 min-w-[12rem] bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5" />
+              className={`${field} flex-1 min-w-[12rem]`} />
             {editable.length > 0 && (
               <button disabled={busy} onClick={() => { setEditing(!editing); setEdits({}); }}
-                className="px-3 py-1.5 text-xs rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-200 disabled:opacity-50">{editing ? "Cancel edit" : "Edit"}</button>
+                className={btn}>{editing ? "Cancel edit" : "Edit"}</button>
             )}
             {p.aiPending ? (
-              <button disabled={busy} onClick={() => approve(true)} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-900 hover:bg-emerald-800 text-white disabled:opacity-50">
+              <button disabled={busy} onClick={() => approve(true)} className={primary}>
                 {editing && Object.keys(edits).length ? "Save and approve without AI field" : "Approve without AI field"}
               </button>
             ) : (
-              <button disabled={busy} onClick={() => approve()} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">
+              <button disabled={busy} onClick={() => approve()} className={primary}>
                 {editing && Object.keys(edits).length ? "Save and approve" : "Approve"}
               </button>
             )}
-            <button disabled={busy} onClick={reject} className="px-3 py-1.5 text-xs rounded-sm bg-red-900 hover:bg-red-800 text-red-200 disabled:opacity-50">Reject</button>
+            <button disabled={busy} onClick={reject} className={danger}>Reject</button>
           </>
         ) : matched ? (
-          <span className="text-xs text-slate-500">Matched to an existing person: nothing to undo</span>
+          <span className="text-sm text-ink-muted">Matched to an existing person: nothing to undo</span>
         ) : (
-          <button disabled={busy} onClick={undo} className="px-3 py-1.5 text-xs rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-200 disabled:opacity-50">Undo</button>
+          <button disabled={busy} onClick={undo} className={btn}>Undo</button>
         )}
       </div>
-      {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+      {error && <p role="alert" className={errorCls}>{error}</p>}
     </li>
   );
 }
@@ -227,24 +229,24 @@ export function GroupRow({ runId, g, onDone }: { runId: string; g: ReviewGroup; 
     });
   };
   return (
-    <li className="border-t border-orange-900/50 pt-2 space-y-2">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-mono text-slate-300">{groupText(g)}</span>
-        <span className="text-slate-500">{g.open} waiting</span>
+    <li className="border-t border-signal pt-2 grid grid-cols-1 gap-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-ink">{groupText(g)}</span>
+        <span className="text-ink-muted">{g.open} waiting</span>
         <span className="ml-auto">
           {!b ? (
-            <button disabled={busy} onClick={draw} className="px-3 py-1.5 rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-200 disabled:opacity-50">Start spot-check</button>
+            <button disabled={busy} onClick={draw} className={btn}>Start spot-check</button>
           ) : b.state === "passed" ? (
-            <button disabled={busy} onClick={approveRest} className="px-3 py-1.5 rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">Approve the other {g.open}</button>
+            <button disabled={busy} onClick={approveRest} className={primary}>Approve the other {g.open}</button>
           ) : b.state === "blocked" ? (
-            <span className="text-red-300">Spot-check failed: review the rest in the list below, or reject the run</span>
+            <span className="text-signal">Spot-check failed: review the rest in the list below, or reject the run</span>
           ) : (
-            <span className="text-slate-400">Spot-check: {b.size - b.pending.length} of {b.size} approved</span>
+            <span className="text-ink-muted">Spot-check: {b.size - b.pending.length} of {b.size} approved</span>
           )}
         </span>
       </div>
-      {b?.state === "checking" && <ul className="space-y-3">{b.pending.map((p) => <ProposalCard key={p.id} p={p} view="review" onDone={() => onDone()} />)}</ul>}
-      {message && <p role="alert" className="text-xs text-red-300">{message}</p>}
+      {b?.state === "checking" && <ul className="grid grid-cols-1 gap-3">{b.pending.map((p) => <ProposalCard key={p.id} p={p} view="review" onDone={() => onDone()} />)}</ul>}
+      {message && <p role="alert" className={errorCls}>{message}</p>}
     </li>
   );
 }
@@ -262,16 +264,16 @@ export function BatchRow({ b, onDone }: { b: AppliedBatch; onDone: () => void })
     } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); onDone(); }
   }
   return (
-    <li className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-2 text-xs">
+    <li className={`${panel} grid grid-cols-1 gap-2 text-sm`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold text-slate-200">Bulk approval</span>
-        <span className="font-mono text-slate-300">{groupText(b)}</span>
-        <span className="text-slate-500">{b.source}</span>
-        <span className="text-slate-400">{b.changes} change(s)</span>
-        {b.approvedAt && <span className="text-slate-500">{new Date(b.approvedAt).toLocaleString()}</span>}
-        <button disabled={busy} onClick={undo} className="ml-auto px-3 py-1.5 rounded-sm bg-slate-700 hover:bg-slate-600 text-slate-200 disabled:opacity-50">Undo batch</button>
+        <span className="font-semibold text-ink">Bulk approval</span>
+        <span className="text-ink">{groupText(b)}</span>
+        <span className="text-ink-muted">{b.source}</span>
+        <span className="text-ink-muted">{b.changes} change(s)</span>
+        {b.approvedAt && <span className="text-ink-muted">{new Date(b.approvedAt).toLocaleString()}</span>}
+        <button disabled={busy} onClick={undo} className={`${btn} ml-auto`}>Undo batch</button>
       </div>
-      {message && <p role="alert" className="text-red-300">{message}</p>}
+      {message && <p role="alert" className="text-signal">{message}</p>}
     </li>
   );
 }
@@ -289,24 +291,24 @@ export function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: (notice?: strin
     try { await post(`/api/admin/updates/runs/${encodeURIComponent(r.id)}/${kind}`); } catch (e) { setError(errorText(e)); } finally { setBusy(false); onDone(); }
   }
   return (
-    <li className="rounded-xl border border-orange-800/60 bg-orange-950/20 p-4 space-y-2">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-semibold text-orange-200">Held run</span>
-        <span className="text-slate-400">{r.source}</span>
-        <span className="text-slate-500">{new Date(r.startedAt).toLocaleString()}</span>
-        <span className="ml-auto text-slate-400">{Object.entries(r.counts).map(([op, n]) => `${n} ${op}`).join(", ")}</span>
+    <li className="rounded-card border border-signal p-4 grid grid-cols-1 gap-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-semibold text-signal">Held run</span>
+        <span className="text-ink-muted">{r.source}</span>
+        <span className="text-ink-muted">{new Date(r.startedAt).toLocaleString()}</span>
+        <span className="ml-auto text-ink-muted">{Object.entries(r.counts).map(([op, n]) => `${n} ${op}`).join(", ")}</span>
       </div>
-      <p className="text-xs text-orange-300">{r.heldReason}</p>
-      <button onClick={() => setOpen(!open)} className="text-xs text-slate-400 hover:text-slate-200">
+      <p className="text-sm text-signal">{r.heldReason}</p>
+      <button onClick={() => setOpen(!open)} className={btn}>
         {open ? "Hide" : "Show"} changes{total > r.proposals.length ? ` (first ${r.proposals.length} of ${total})` : ""}
       </button>
       {open && (
-        <ul className="space-y-2">
+        <ul className="grid grid-cols-1 gap-2">
           {r.proposals.map((p) => (
-            <li key={p.id} className="border-t border-slate-800 pt-2">
-              <div className="flex flex-wrap gap-3 text-xs mb-1">
-                <span className="font-mono text-slate-400">{p.entityType}.{p.op} {p.matchKey}</span>
-                <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline">Source ↗</a>
+            <li key={p.id} className="border-t border-line pt-2">
+              <div className="flex flex-wrap gap-3 text-sm mb-1">
+                <span className="text-ink-muted">{p.entityType}.{p.op} {p.matchKey}</span>
+                <a href={p.sourceUrl} target="_blank" rel="noreferrer" className={`${link} inline-flex min-h-11 items-center`}>Source</a>
               </div>
               <Diff before={p.before} after={p.after} />
             </li>
@@ -314,14 +316,14 @@ export function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: (notice?: strin
         </ul>
       )}
       {r.groups.length > 0 && (
-        <ul className="space-y-2">{r.groups.map((g) => <GroupRow key={groupText(g)} runId={r.id} g={g} onDone={onDone} />)}</ul>
+        <ul className="grid grid-cols-1 gap-2">{r.groups.map((g) => <GroupRow key={groupText(g)} runId={r.id} g={g} onDone={onDone} />)}</ul>
       )}
       <div className="flex gap-2">
         {/* Changes are approved by group, after a spot-check; the run itself only once none is left. */}
-        {total === 0 && <button disabled={busy} onClick={() => act("approve")} className="px-3 py-1.5 text-xs rounded-sm bg-emerald-800 hover:bg-emerald-700 text-white disabled:opacity-50">Accept run</button>}
-        <button disabled={busy} onClick={() => act("reject")} className="px-3 py-1.5 text-xs rounded-sm bg-red-900 hover:bg-red-800 text-red-200 disabled:opacity-50">Reject all</button>
+        {total === 0 && <button disabled={busy} onClick={() => act("approve")} className={primary}>Accept run</button>}
+        <button disabled={busy} onClick={() => act("reject")} className={danger}>Reject all</button>
       </div>
-      {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+      {error && <p role="alert" className={errorCls}>{error}</p>}
     </li>
   );
 }
@@ -330,15 +332,15 @@ export function HeldRunCard({ r, onDone }: { r: HeldRun; onDone: (notice?: strin
 export function ReportCountsPanel({ c }: { c: ReportCounts }) {
   if (!c.total) return null;
   return (
-    <section aria-labelledby="rc-title" className="rounded-xl border border-slate-800 p-3 text-xs">
-      <h2 id="rc-title" className="text-slate-300 font-semibold mb-2">Open error reports by party ({c.total})</h2>
-      <table className="text-slate-400">
+    <section aria-labelledby="rc-title" className="rounded-card border border-line p-3 text-sm">
+      <h2 id="rc-title" className="text-ink font-semibold mb-2">Open error reports by party ({c.total})</h2>
+      <table className="text-ink-muted">
         <thead className="sr-only"><tr><th scope="col">Party</th><th scope="col">Open reports</th></tr></thead>
         <tbody>
           {c.data.map((r) => (
-            <tr key={r.party ?? ""}><td className="pr-4 py-0.5">{r.party ?? "No party recorded"}</td><td className="text-right text-slate-200">{r.open}</td></tr>
+            <tr key={r.party ?? ""}><td className="pr-4 py-0.5">{r.party ?? "No party recorded"}</td><td className="text-right text-ink">{r.open}</td></tr>
           ))}
-          {c.notAboutPerson > 0 && <tr><td className="pr-4 py-0.5">Not about a person</td><td className="text-right text-slate-200">{c.notAboutPerson}</td></tr>}
+          {c.notAboutPerson > 0 && <tr><td className="pr-4 py-0.5">Not about a person</td><td className="text-right text-ink">{c.notAboutPerson}</td></tr>}
         </tbody>
       </table>
     </section>
@@ -382,66 +384,65 @@ export default function UpdateReview() {
 
   const sources = Array.from(new Set(["wikidata-offices", ...(list?.sources ?? [])]));
   const total = list?.total ?? 0;
-  const select = "bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-sm px-2 py-1.5";
 
   return (
-    <div className="space-y-4">
+    <div className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" className="flex rounded-lg border border-slate-700 overflow-hidden text-xs">
+        <div role="tablist" className="flex gap-1 rounded-full border border-line p-1 text-sm">
           {(["review", "applied"] as const).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => { setView(v); setOffset(0); }}
-              className={`px-3 py-1.5 ${view === v ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800"}`}>
+              className={`min-h-11 cursor-pointer rounded-full px-4 font-semibold ${focusRing} ${view === v ? "bg-chip text-ink" : "text-ink-muted"}`}>
               {v === "review" ? "Review" : "Applied"}
             </button>
           ))}
         </div>
-        <select aria-label="Source" value={source} onChange={(e) => { setSource(e.target.value); setOffset(0); }} className={select}>
+        <select aria-label="Source" value={source} onChange={(e) => { setSource(e.target.value); setOffset(0); }} className={field}>
           <option value="">All sources</option>
           {sources.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select aria-label="Entity type" value={entityType} onChange={(e) => { setEntityType(e.target.value); setOffset(0); }} className={select}>
+        <select aria-label="Entity type" value={entityType} onChange={(e) => { setEntityType(e.target.value); setOffset(0); }} className={field}>
           <option value="">All types</option>
           {ENTITY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
-        <span className="ml-auto text-xs text-slate-500">{total} item(s)</span>
+        <span className="ml-auto text-sm text-ink-muted">{loading ? "" : `${total} item(s)`}</span>
       </div>
 
-      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      {error && <p role="alert" className={errorCls}>{error}</p>}
 
-      {notice && <p role="status" className="text-sm text-orange-300">{notice}</p>}
+      {notice && <p role="status" className="text-sm text-signal">{notice}</p>}
 
       {view === "review" && reports && <ReportCountsPanel c={reports} />}
 
       {view === "review" && runs.length > 0 && (
-        <ul className="space-y-3">{runs.map((r) => <HeldRunCard key={r.id} r={r} onDone={(n) => { setNotice(n ?? null); load(); }} />)}</ul>
+        <ul className="grid grid-cols-1 gap-3">{runs.map((r) => <HeldRunCard key={r.id} r={r} onDone={(n) => { setNotice(n ?? null); load(); }} />)}</ul>
       )}
       {view === "applied" && batches.length > 0 && (
-        <ul className="space-y-3">{batches.map((b) => <BatchRow key={b.id} b={b} onDone={load} />)}</ul>
+        <ul className="grid grid-cols-1 gap-3">{batches.map((b) => <BatchRow key={b.id} b={b} onDone={load} />)}</ul>
       )}
       {view === "applied" && batchesTotal > batches.length && (
-        <p className="text-xs text-slate-400">{batchesTotal - batches.length} older bulk approval(s) are not listed.</p>
+        <p className="text-sm text-ink-muted">{batchesTotal - batches.length} older bulk approval(s) are not listed.</p>
       )}
       {view === "review" && runsTotal > runs.length && (
-        <p className="text-xs text-orange-300">{runsTotal - runs.length} more held run(s) appear once these are handled.</p>
+        <p className="text-sm text-signal">{runsTotal - runs.length} more held run(s) appear once these are handled.</p>
       )}
 
       {loading && !list ? (
-        <div className="text-center py-12 text-slate-500 text-sm animate-pulse">Loading…</div>
+        <div className="text-center py-12 text-ink-muted text-sm">Loading…</div>
       ) : (list?.data.length ?? 0) === 0 ? (
-        <div className="text-center py-12 text-slate-500 text-sm rounded-xl border border-slate-800">
-          {view === "review" ? "✓ Nothing waiting for review" : "No applied changes"}
+        <div className="text-center py-12 text-ink-muted text-sm rounded-card border border-line">
+          {view === "review" ? "Nothing waiting for review" : "No applied changes"}
         </div>
       ) : (
-        <ul className={`space-y-3 ${loading ? "opacity-60" : ""}`}>
+        <ul className={`grid grid-cols-1 gap-3 ${loading ? "opacity-60" : ""}`}>
           {list!.data.map((p) => <ProposalCard key={p.id} p={p} view={view} onDone={load} />)}
         </ul>
       )}
 
       {total > PAGE && (
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="px-3 py-1.5 rounded-sm border border-slate-700 disabled:opacity-40">← Previous</button>
+        <div className="flex items-center justify-between text-sm text-ink-muted">
+          <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className={btn}>Previous</button>
           <span>{offset + 1}–{Math.min(offset + PAGE, total)} of {total}</span>
-          <button disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} className="px-3 py-1.5 rounded-sm border border-slate-700 disabled:opacity-40">Next →</button>
+          <button disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} className={btn}>Next</button>
         </div>
       )}
     </div>

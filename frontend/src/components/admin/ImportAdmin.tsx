@@ -5,36 +5,35 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ImportAdapter, ImportRun } from "@/types/import";
 import { acceptedText, acceptOf, formError, listAdapters, listImports, PAGE, sizeText, statusText, upload, type ImportForm } from "./import-model";
 import { errorText, whenText } from "./suppression-model";
+import { btn, error as errorCls, input, label, link, panel, primary } from "./ui";
 
 // Manual import (Story 8.8): upload a source file, list the import runs.
 
-const input = "w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500";
-const label = "block text-xs text-slate-400 mb-1";
 const EMPTY: ImportForm = { adapter: "", url: "", key: "", file: null };
 
 export function ImportTable({ rows }: { rows: ImportRun[] }) {
-  if (!rows.length) return <p className="text-sm text-slate-500">No imports yet.</p>;
+  if (!rows.length) return <p className="text-sm text-ink-muted">No imports yet.</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <thead className="text-slate-500 text-xs">
+        <thead className="text-ink-muted text-sm">
           <tr>
             {["Source", "File", "Key", "Result", "Started"].map((h) => <th key={h} scope="col" className="text-left font-normal py-2 pr-3">{h}</th>)}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} className="border-t border-slate-800 align-top">
-              <td className="py-2 pr-3 text-slate-300">{r.source}</td>
-              <td className="py-2 pr-3 text-slate-300 break-all">
-                {r.importMeta ? <>{r.importMeta.fileName} <span className="text-slate-500">({sizeText(r.importMeta.size)})</span></> : "—"}
+            <tr key={r.id} className="border-t border-line align-top">
+              <td className="py-2 pr-3 text-ink">{r.source}</td>
+              <td className="py-2 pr-3 text-ink break-all">
+                {r.importMeta ? <>{r.importMeta.fileName} <span className="text-ink-muted">({sizeText(r.importMeta.size)})</span></> : "—"}
               </td>
-              <td className="py-2 pr-3 font-mono text-xs text-slate-400 break-all">{r.importMeta?.key ?? "—"}</td>
-              <td className="py-2 pr-3 text-slate-300">
+              <td className="py-2 pr-3 text-sm text-ink-muted break-all">{r.importMeta?.key ?? "—"}</td>
+              <td className="py-2 pr-3 text-ink">
                 {statusText(r)}
-                {r.status === "held" && <> <Link href="/admin/updates" className="text-sky-400 hover:underline">Review</Link></>}
+                {r.status === "held" && <> <Link href="/admin/updates" className={link}>Review</Link></>}
               </td>
-              <td className="py-2 text-slate-500 whitespace-nowrap">{whenText(r.startedAt)}</td>
+              <td className="py-2 text-ink-muted whitespace-nowrap">{whenText(r.startedAt)}</td>
             </tr>
           ))}
         </tbody>
@@ -87,8 +86,8 @@ export function ImportAdmin() {
   }
 
   return (
-    <div className="space-y-6">
-      <form onSubmit={submit} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+    <div className="grid grid-cols-1 gap-6">
+      <form onSubmit={submit} className={`${panel} grid grid-cols-1 gap-3`}>
         <div className="grid gap-3 md:grid-cols-2">
           <div>
             <label htmlFor="imp-adapter" className={label}>Source</label>
@@ -99,7 +98,7 @@ export function ImportAdmin() {
           </div>
           <div>
             <label htmlFor="imp-file" className={label}>File ({adapter ? adapter.importTypes.join(", ") : "choose a source first"}; at most 20 MB)</label>
-            <input id="imp-file" ref={fileRef} type="file" required accept={acceptOf(adapter)} className={input}
+            <input id="imp-file" ref={fileRef} type="file" required accept={acceptOf(adapter)} className={`${input} py-2`}
               onChange={(e) => setForm({ ...form, file: e.target.files?.[0] ?? null })} />
           </div>
           <div>
@@ -110,32 +109,32 @@ export function ImportAdmin() {
           <div>
             <label htmlFor="imp-key" className={label}>Key{adapter?.needsKey ? "" : " (optional)"}</label>
             <input id="imp-key" required={adapter?.needsKey} maxLength={200} value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value })}
-              className={`${input} font-mono`} aria-describedby="imp-key-hint" />
-            <p id="imp-key-hint" className="text-xs text-slate-500 mt-1">
+              className={`${input} `} aria-describedby="imp-key-hint" />
+            <p id="imp-key-hint" className="text-sm text-ink-muted mt-1">
               {adapter?.keyHint ?? "Names the document; use the same key each time you import it. Default: the file name."}
             </p>
           </div>
         </div>
-        <button type="submit" disabled={busy} className="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-amber-500 disabled:opacity-50">
+        <button type="submit" disabled={busy} className={primary}>
           {busy ? "Uploading…" : "Import"}
         </button>
       </form>
 
       <div role="status" aria-live="polite" className="text-sm">
-        {error && <p className="text-red-400">{error}</p>}
-        {notice && <p className="text-emerald-400">{notice}</p>}
+        {error && <p className={errorCls}>{error}</p>}
+        {notice && <p className="text-accent">{notice}</p>}
       </div>
 
-      <section className="space-y-3">
+      <section className="grid grid-cols-1 gap-3">
         <div className="flex items-center gap-3">
-          <h2 className="text-sm font-semibold text-slate-300">Imports ({total})</h2>
-          <button type="button" disabled={busy} onClick={() => load(offset)} className="rounded-sm border border-slate-700 px-2 py-1 text-xs disabled:opacity-40">Refresh</button>
+          <h2 className="m-0 text-base font-semibold">Imports ({total})</h2>
+          <button type="button" disabled={busy} onClick={() => load(offset)} className={btn}>Refresh</button>
         </div>
         <ImportTable rows={rows} />
         {(total > PAGE || offset > 0) && (
-          <div className="flex gap-2 text-xs">
-            <button type="button" disabled={busy || offset === 0} onClick={() => load(Math.max(0, offset - PAGE))} className="rounded-sm border border-slate-700 px-2 py-1 disabled:opacity-40">Previous</button>
-            <button type="button" disabled={busy || offset + PAGE >= total} onClick={() => load(offset + PAGE)} className="rounded-sm border border-slate-700 px-2 py-1 disabled:opacity-40">Next</button>
+          <div className="flex gap-2 text-sm">
+            <button type="button" disabled={busy || offset === 0} onClick={() => load(Math.max(0, offset - PAGE))} className={btn}>Previous</button>
+            <button type="button" disabled={busy || offset + PAGE >= total} onClick={() => load(offset + PAGE)} className={btn}>Next</button>
           </div>
         )}
       </section>

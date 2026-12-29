@@ -28,7 +28,7 @@ export default function AccountMenu({ user, onSignOut }: { user: AuthUser; onSig
         menuWidth={240}
         menuMaxHeight={420} // all of it shows: at most six rows and the name
         renderTrigger={(props) => (
-          <button {...props} type="button" aria-label={t("account.menu")} className={`flex size-11 cursor-pointer select-none items-center justify-center rounded-full bg-accent text-[15px] font-semibold text-accent-ink ${focusRing}`}>
+          <button {...props} type="button" aria-label={`${initials(user)}, ${t("account.menu")}`} className={`flex size-11 cursor-pointer select-none items-center justify-center rounded-full bg-accent text-[15px] font-semibold text-accent-ink ${focusRing}`}>
             {initials(user)}
           </button>
         )}

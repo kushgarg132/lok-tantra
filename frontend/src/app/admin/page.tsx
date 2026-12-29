@@ -1,143 +1,54 @@
 import Link from "next/link";
+import { AdminPage } from "@/components/admin/AdminPage";
+import { ADMIN_PAGES } from "@/components/admin/pages";
+import { h2, link, panel } from "@/components/admin/ui";
+import { focusRing } from "@/components/ui/focus";
 
 export const metadata = { title: "Admin" };
 
-const CARDS = [
-  {
-    href:  "/admin/moderation",
-    title: "Moderation",
-    desc:  "Review flagged content, resolve inaccuracy reports, and view the full audit log.",
-    icon:  "🛡",
-    color: "border-red-700/50 hover:border-red-600",
-  },
-  {
-    href:  "/admin/updates",
-    title: "Data updates",
-    desc:  "Review held source changes, approve or reject, undo applied ones.",
-    icon:  "🗂",
-    color: "border-amber-700/50 hover:border-amber-600",
-  },
-  {
-    href:  "/admin/imports",
-    title: "Manual import",
-    desc:  "Load a saved file of a source the updater cannot reach, through the same checks.",
-    icon:  "📥",
-    color: "border-sky-700/50 hover:border-sky-600",
-  },
-  {
-    href:  "/admin/suppressions",
-    title: "Hidden facts",
-    desc:  "Hide a fact everywhere on a notice, list hidden facts, unhide them.",
-    icon:  "🙈",
-    color: "border-rose-700/50 hover:border-rose-600",
-  },
-  {
-    href:  "/api/admin/coverage",
-    title: "Coverage",
-    desc:  "Share of offices with a sourced current holder, per layer, tier and state (JSON).",
-    icon:  "🗺",
-    color: "border-teal-700/50 hover:border-teal-600",
-    external: true,
-  },
-  {
-    href:  "/admin/audit-samples",
-    title: "Accuracy audit",
-    desc:  "Check this month's sample of office holders against a second source.",
-    icon:  "🎯",
-    color: "border-teal-700/50 hover:border-teal-600",
-  },
-  {
-    href:  "/admin/gaps",
-    title: "Unanswered questions",
-    desc:  "What Ask could not answer, counted by office and layer.",
-    icon:  "❓",
-    color: "border-teal-700/50 hover:border-teal-600",
-  },
-  {
-    href:  "/admin/observability",
-    title: "Observability",
-    desc:  "Scraper health, ETL runs, queue depths, alerts, logs, and data freshness monitoring.",
-    icon:  "📊",
-    color: "border-orange-700/50 hover:border-orange-600",
-  },
-  {
-    href:  "/api/admin/queues",
-    title: "Bull Board",
-    desc:  "Low-level BullMQ queue inspector — view, retry, and remove individual jobs.",
-    icon:  "🐂",
-    color: "border-blue-700/50 hover:border-blue-600",
-    external: true,
-  },
-  {
-    href:  "/api/admin/observability/diagnostics",
-    title: "System Diagnostics",
-    desc:  "One-shot health check for Redis, PostgreSQL, ElasticSearch, queues, and data freshness.",
-    icon:  "🩺",
-    color: "border-emerald-700/50 hover:border-emerald-600",
-    external: true,
-  },
-  {
-    href:  "/api/search/index",
-    title: "Search Index Health",
-    desc:  "Check ElasticSearch index status. POST with bearer token to trigger full reindex.",
-    icon:  "🔍",
-    color: "border-violet-700/50 hover:border-violet-600",
-    external: true,
-  },
+/** Answers of the backend itself, opened in a new tab. */
+const TOOLS = [
+  { href: "/api/admin/coverage", title: "Coverage", desc: "Share of offices with a sourced current holder, per layer, tier and state (JSON)." },
+  { href: "/api/admin/queues", title: "Bull Board", desc: "View, retry and remove single jobs of a queue." },
+  { href: "/api/admin/observability/diagnostics", title: "System diagnostics", desc: "One check of Redis, PostgreSQL, Elasticsearch, the queues and data freshness (JSON)." },
+  { href: "/api/search/index", title: "Search index", desc: "State of the Elasticsearch index. POST with the bearer token rebuilds it." },
 ];
 
-export default function AdminPage() {
+const ENDPOINTS = [
+  "GET /api/admin/coverage: coverage report (?institution=lok-sabha&seats=true)", "GET /api/admin/observability: dashboard snapshot", "GET /api/admin/observability/diagnostics: system checks",
+  "POST /api/admin/observability/recovery: requeue or drain", "GET /api/moderation/queue: pending flags (requires MODERATOR)", "PATCH /api/moderation/queue: resolve a flag", "POST /api/moderation/flag: submit a flag (any user)",
+  "GET /api/admin/audit: query the audit log (requires ADMIN)", "GET /api/admin/updates: review queue (view=review or applied); /runs: held runs", "POST /api/admin/updates/:id/approve, reject, candidate, undo: review actions",
+  "POST /api/admin/updates/runs/:runId/approve, reject: held run actions", "GET /api/admin/audit-samples: accuracy audit samples; PATCH /:id: record a verdict", "POST /api/admin/imports: import a source file (GET lists import runs)", "GET /api/sources/verify?url=: verify a source",
+];
+
+export default function Page() {
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-10">
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-          <p className="text-slate-500 mt-1 text-sm">
-            Internal tools for monitoring, data ingestion, and system health.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {CARDS.map((c) => (
-            <Link
-              key={c.href}
-              href={c.href}
-              target={c.external ? "_blank" : undefined}
-              rel={c.external ? "noreferrer" : undefined}
-              className={`rounded-xl border bg-slate-900/60 p-5 flex gap-4 items-start transition-colors group ${c.color}`}
-            >
-              <span className="text-2xl mt-0.5 shrink-0">{c.icon}</span>
-              <div>
-                <div className="font-semibold text-slate-200 group-hover:text-white transition-colors flex items-center gap-1">
-                  {c.title}
-                  {c.external && <span className="text-xs text-slate-500">↗</span>}
-                </div>
-                <p className="text-sm text-slate-500 mt-1 leading-snug">{c.desc}</p>
-              </div>
+    <AdminPage title="Admin" lead="Tools to check, correct and watch what LokTantra shows.">
+      <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+        {ADMIN_PAGES.map((p) => (
+          <li key={p.href} className="flex">
+            <Link href={p.href} className={`${panel} group flex-1 text-ink no-underline ${focusRing}`}>
+              <span className="block text-lg font-semibold underline-offset-4 group-hover:underline">{p.title}</span>
+              <span className="mt-1 block text-ink-muted">{p.desc}</span>
             </Link>
+          </li>
+        ))}
+      </ul>
+      <section aria-labelledby="tools">
+        <h2 id="tools" className={h2}>Straight from the backend</h2>
+        <ul className="m-0 mt-2 list-none p-0">
+          {TOOLS.map((x) => (
+            <li key={x.href} className="grid gap-x-6 border-t border-line-soft py-2 first:border-t-0 sm:grid-cols-[14rem_minmax(0,1fr)] sm:items-center">
+              <a href={x.href} target="_blank" rel="noreferrer" className={`inline-flex min-h-11 items-center ${link}`}>{x.title}<span className="sr-only"> (opens a new tab)</span></a>
+              <span className="text-ink-muted">{x.desc}</span>
+            </li>
           ))}
-        </div>
-
-        <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900/30 p-4 text-xs text-slate-600">
-          <strong className="text-slate-500">API endpoints:</strong>
-          <ul className="mt-2 space-y-1 font-mono">
-            <li>GET  /api/admin/coverage — coverage report (?institution=lok-sabha&amp;seats=true)</li>
-            <li>GET  /api/admin/observability — dashboard snapshot</li>
-            <li>GET  /api/admin/observability/diagnostics — system checks</li>
-            <li>POST /api/admin/observability/recovery — requeue / drain</li>
-            <li>GET  /api/moderation/queue — pending flags (requires MODERATOR)</li>
-            <li>PATCH /api/moderation/queue — resolve flag</li>
-            <li>POST /api/moderation/flag — submit a flag (any user)</li>
-            <li>GET  /api/admin/audit — query audit log (requires ADMIN)</li>
-            <li>GET  /api/admin/updates — review queue (view=review|applied), /runs — held runs</li>
-            <li>POST /api/admin/updates/:id/approve|reject|candidate|undo — review actions</li>
-            <li>POST /api/admin/updates/runs/:runId/approve|reject — held run actions</li>
-            <li>GET  /api/admin/audit-samples — accuracy audit samples; PATCH /:id — record a verdict</li>
-            <li>POST /api/admin/imports — import a source file (GET lists import runs)</li>
-            <li>GET  /api/sources/verify?url= — verify source credibility</li>
-          </ul>
-        </div>
-      </div>
-    </main>
+        </ul>
+        <details className="mt-4">
+          <summary className={`min-h-11 cursor-pointer content-center text-ink-muted ${focusRing}`}>All API endpoints</summary>
+          <ul className="m-0 list-none p-0 text-sm text-ink-muted">{ENDPOINTS.map((e) => <li key={e} className="break-words py-1">{e}</li>)}</ul>
+        </details>
+      </section>
+    </AdminPage>
   );
 }
