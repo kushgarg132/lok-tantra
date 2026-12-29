@@ -5,7 +5,7 @@ import { coveragePublic } from "@shared/flags";
 import { Area, type AreaSearch } from "@/components/area/Area";
 import { PlacePicker } from "@/components/coverage/PlacePicker";
 import { PeoplePlaceSearch } from "@/components/search/PeoplePlaceSearch";
-import { focusRing, labelCaps } from "@/components/ui/focus";
+import { focusRing } from "@/components/ui/focus";
 import { coverageGet } from "@/lib/api/coverage";
 import { t } from "@/lib/i18n";
 import type { JurisdictionView } from "@/types/views/jurisdiction";
@@ -29,10 +29,10 @@ export default async function MePage({ searchParams }: { searchParams: Promise<A
         <PeoplePlaceSearch />
         <PlacePicker states={states} />
       </section>
-      <section aria-labelledby="me-states" className="mt-10 border-t border-line pt-3">
-        <h2 id="me-states" className={`m-0 mb-3 text-ink-muted ${labelCaps}`}>{t("me.allStates")}</h2>
-        <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
-          {states.map((s) => <li key={s.code}><Link href={`/place/${s.code}`} className={`underline ${focusRing}`}>{s.name}</Link></li>)}
+      <section aria-labelledby="me-states" className="mt-14 border-t border-line pt-6">
+        <h2 id="me-states" className="m-0 mb-4 font-display text-2xl font-medium tracking-[-0.01em]">{t("me.allStates")}</h2>
+        <ul className="m-0 grid list-none gap-x-8 p-0 sm:grid-cols-2 lg:grid-cols-4">
+          {states.map((s) => <li key={s.code}><Link prefetch={false} href={`/place/${s.code}`} className={`inline-flex min-h-11 items-center text-accent underline underline-offset-4 ${focusRing}`}>{s.name}</Link></li>)}
         </ul>
       </section>
     </article>

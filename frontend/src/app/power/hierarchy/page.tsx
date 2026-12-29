@@ -39,6 +39,7 @@ export default async function HierarchyPage({ searchParams }: { searchParams: Se
       if (india === null) notFound();
       return <StateList states={india && india.children.filter((c) => c.kind === "STATE")} />;
     }
+    if (!/^IN-[A-Z]{2}$/.test(code)) notFound(); // the backend answers 400, which would read as a failure
     const view = await ask<HierarchyView>(`/api/views/hierarchy/state/${encodeURIComponent(code)}`);
     if (view === null) notFound();
     return <HierarchyChart key={code} view={view ?? null} chart="state" profiles={open} states />;

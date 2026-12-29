@@ -8,7 +8,7 @@ import { StaleFlag } from "./badges";
 import { formatDate, safeHref } from "./format";
 import { ProvenanceLine } from "./ProvenanceLine";
 
-const link = `underline ${focusRing}`;
+const link = `text-accent underline underline-offset-4 ${focusRing}`;
 const na = <span className="text-ink-muted">{copy.notAvailable}</span>;
 const RUPEES = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
@@ -16,14 +16,14 @@ type Column = { id: string; label: string; sort?: GroupSortKey; cell: (r: GroupR
 
 const name: Column = { id: "name", label: t("group.col.name"), sort: "name", cell: (r) => (
   <span className="flex flex-wrap items-center gap-2 font-semibold">
-    {r.holder ? <Link href={`/p/${r.holder.person.slug}`} className={link}>{r.holder.person.name}</Link>
+    {r.holder ? <Link prefetch={false} href={`/p/${r.holder.person.slug}`} className={link}>{r.holder.person.name}</Link>
       : r.vacancy ? t("place.vacantSince", { date: formatDate(r.vacancy.since) }) : na}
     <StaleFlag stale={r.holder?.stale ?? r.vacancy?.stale ?? false} />
   </span>) };
-const office: Column = { id: "office", label: t("group.col.office"), cell: (r) => <Link href={`/o/${r.office.id}`} className={link}>{r.office.title}</Link> };
+const office: Column = { id: "office", label: t("group.col.office"), cell: (r) => <Link prefetch={false} href={`/o/${r.office.id}`} className={link}>{r.office.title}</Link> };
 const place = (label: string): Column => ({ id: "place", label, sort: "constituency", cell: (r) => (r.place
-  ? <><Link href={`/place/${r.place.code}`} className={link}>{r.place.name}</Link>{r.place.parent && r.place.parent !== r.place.name ? `, ${r.place.parent}` : ""}</>
-  : <Link href={`/o/${r.office.id}`} className={link}>{r.office.title}</Link>) }); // a nominated member has no State
+  ? <><Link prefetch={false} href={`/place/${r.place.code}`} className={link}>{r.place.name}</Link>{r.place.parent && r.place.parent !== r.place.name ? `, ${r.place.parent}` : ""}</>
+  : <Link prefetch={false} href={`/o/${r.office.id}`} className={link}>{r.office.title}</Link>) }); // a nominated member has no State
 const portfolios: Column = { id: "portfolios", label: t("group.col.portfolios"), cell: (r) => r.holder?.portfolios.join(", ") || na };
 const party: Column = { id: "party", label: t("group.col.party"), sort: "party", cell: (r) => r.holder?.party ?? na };
 const since: Column = { id: "since", label: t("group.col.since"), sort: "tenure", cell: (r) => (r.holder
@@ -68,7 +68,7 @@ export function GroupTable({ kind, rows, sortKeys, sort = null, caption, compact
       </thead>
       <tbody role="rowgroup" className="block md:table-row-group">
         {rows.map((r) => (
-          <tr key={r.id} role="row" className="block border-b border-line-soft py-3 md:table-row md:py-0">
+          <tr key={r.id} role="row" className="block max-md:surface-clear max-md:mb-3 max-md:rounded-card max-md:p-4 md:table-row md:border-b md:border-line-soft">
             {columns.map((c) => (
               <td key={c.id} role="cell" className="block py-0.5 align-top md:table-cell md:px-2 md:py-2 md:first:pl-0">
                 {/* The heading of a stacked cell; the column header already names it to a screen reader. */}

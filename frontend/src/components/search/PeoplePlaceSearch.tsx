@@ -74,13 +74,13 @@ export function NameSearchResults({ state, onRetry }: { state: NameSearchState; 
         <div className="grid gap-6 sm:grid-cols-2">
           <HitList id={ids.people} title={t("search.people")} page={state.people} render={(p) => (
             <>
-              <Link href={`/p/${p.slug}`} className={`underline ${focusRing}`}>{p.name}</Link>
+              <Link prefetch={false} href={`/p/${p.slug}`} className={`text-accent underline underline-offset-4 ${focusRing}`}>{p.name}</Link>
               <Detail parts={[p.matched && t("search.matched", { name: p.matched }), p.designation, p.state]} />
             </>
           )} itemKey={(p) => p.id} />
           <HitList id={ids.places} title={t("search.places")} page={state.places} render={(j) => (
             <>
-              <Link href={`/place/${j.code}`} className={`underline ${focusRing}`}>{j.name}</Link>
+              <Link prefetch={false} href={`/place/${j.code}`} className={`text-accent underline underline-offset-4 ${focusRing}`}>{j.name}</Link>
               <Detail parts={[j.matched && t("search.matched", { name: j.matched }), t(`search.kind.${j.kind}`), j.parent && t("search.in", { name: j.parent.name })]} />
             </>
           )} itemKey={(j) => j.code} />

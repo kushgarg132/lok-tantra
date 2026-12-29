@@ -63,7 +63,7 @@ export function PlacePicker({ states }: { states: Place[] }) {
       {seats.districts.length > 0 && <SeatChoice key={`d-${state}`} label={t("me.district")} action={t("me.showDistrict")} seats={seats.districts} loading={false} onOpen={open} />}
       <SeatChoice key={`pc-${state}`} label={t("me.constituency")} action={t("me.show")} seats={seats.pcs} loading={status === "loading"} onOpen={open} />
       <SeatChoice key={`ac-${state}`} label={t("me.assembly")} action={t("me.showMla")} seats={seats.acs} loading={status === "loading"} onOpen={open} />
-      {chosen && <p className="m-0"><Link href={`/place/${chosen.code}`} className={`underline ${focusRing}`}>{t("me.wholeState", { name: chosen.name })}</Link></p>}
+      {chosen && <p className="m-0"><Link prefetch={false} href={`/place/${chosen.code}`} className={`text-accent underline underline-offset-4 ${focusRing}`}>{t("me.wholeState", { name: chosen.name })}</Link></p>}
     </div>
   );
 }

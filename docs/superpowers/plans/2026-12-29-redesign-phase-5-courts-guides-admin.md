@@ -137,10 +137,10 @@
 
 **Files:** Modify `frontend/src/components/coverage/{PersonTemplate,OfficeTemplate,PlaceTemplate,PlacePicker,GroupTemplate,GroupTable,ReportError,ProvenanceLine,badges}.tsx`, `backend/src/lib/data/office.ts`; Test: the existing files in `coverage/__tests__` and `backend/src/routes/__tests__/office-view.test.ts`
 
-- [ ] **Step 1:** Failing backend test: a hidden party's name is not in the office view (known gap in `lib/data/office.ts`). Fix, PASS.
-- [ ] **Step 2:** Failing layout tests: Person opens with photo or initials, name, current office and since when, then sections in the same order for every party; sources fold into one "Sources and dates" line per block but stay on the page; Office shows holder, then earlier holders as a dated list; Place shows seats and leadership as cards; the group table becomes cards at 390 px.
-- [ ] **Step 3:** Build with the tokens and `PersonPhoto` in use; every existing test stays green, the P6 tests unchanged.
-- [ ] **Step 4:** Look at each with `COVERAGE_PUBLIC=true` on the test copy: a minister, an MP, a judge, a person with only past offices, an office with no holder, a State, a constituency, a council. Malformed `?code=tn` on `/power/hierarchy` answers 404. Commit.
+- [x] **Step 1:** Failing backend test: a hidden party's name is not in the office view (known gap in `lib/data/office.ts`). Fix, PASS.
+- [x] **Step 2:** Failing layout tests: Person opens with photo or initials, name, current office and since when, then sections in the same order for every party; sources fold into one "Sources and dates" line per block but stay on the page; Office shows holder, then earlier holders as a dated list; Place shows seats and leadership as cards; the group table becomes cards at 390 px.
+- [x] **Step 3:** Build with the tokens and `PersonPhoto` in use; every existing test stays green, the P6 tests unchanged.
+- [x] **Step 4:** Look at each with `COVERAGE_PUBLIC=true` on the test copy: a minister, an MP, a judge, a person with only past offices, an office with no holder, a State, a constituency, a council. Malformed `?code=tn` on `/power/hierarchy` answers 404. Commit.
 
 ### Task 7: Coverage, legal, shared answer and report pages
 

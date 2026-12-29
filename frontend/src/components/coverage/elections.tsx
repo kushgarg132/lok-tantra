@@ -53,9 +53,9 @@ export function CandidateTable({ list }: { list: CandidateList }) {
         </thead>
         <tbody role="rowgroup" className="block md:table-row-group">
           {list.candidates.map((c) => (
-            <tr key={c.id} role="row" className="block border-b border-line-soft py-3 md:table-row md:py-0">
+            <tr key={c.id} role="row" className="block max-md:surface-clear max-md:mb-3 max-md:rounded-card max-md:p-4 md:table-row md:border-b md:border-line-soft">
               <td role="cell" className="block py-0.5 align-top font-semibold md:table-cell md:py-2 md:pr-2">
-                {c.person ? <Link href={`/p/${c.person.slug}`} className={`underline ${focusRing}`}>{c.person.name}</Link> : na}
+                {c.person ? <Link prefetch={false} href={`/p/${c.person.slug}`} className={`text-accent underline underline-offset-4 ${focusRing}`}>{c.person.name}</Link> : na}
                 {!oneSource && <ProvenanceLine provenance={c.provenance} className="font-normal" />}
               </td>
               {FIGURES.map((x) => (

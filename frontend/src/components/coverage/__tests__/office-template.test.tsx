@@ -64,6 +64,21 @@ describe("OfficeTemplate", () => {
     expect(render({ pastTruncated: true })).toContain("Only the latest 1 terms are listed.");
   });
 
+  it("lists earlier holders by date: the period first, then the name", () => {
+    const html = render(), past = html.slice(html.indexOf("Past holders"));
+    expect(past.indexOf("25 Jul 2017 – 24 Jul 2022")).toBeLessThan(past.indexOf("Bina Rao"));
+    expect(past.indexOf("25 Jul 2017")).toBeGreaterThan(0);
+  });
+
+  it("names a Source once for a run of earlier holders that share it, and says how many it covers", () => {
+    const past = (tenureId: string, url: string) => holder({ tenureId, endDate: "2022-07-24", provenance: { ...provenance, source: { ...provenance.source, url } } });
+    const html = render({ past: [past("a", "https://x.org/1"), past("b", "https://x.org/1"), past("c", "https://x.org/1"), past("d", "https://x.org/2")] });
+    expect(html.split("https://x.org/1")).toHaveLength(2);
+    expect(html).toContain("For these 3 terms.");
+    expect(html.split("https://x.org/2")).toHaveLength(2);
+    expect(html).not.toContain("For these 1");
+  });
+
   it("marks District data beta", () => {
     expect(render({ layer: "DISTRICT" })).toContain(">beta<");
     expect(render()).not.toContain(">beta<");

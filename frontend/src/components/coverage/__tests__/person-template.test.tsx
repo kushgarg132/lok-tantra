@@ -48,6 +48,19 @@ describe("PersonTemplate", () => {
     expect(district).toContain(">beta<");
   });
 
+  it("opens with the office held now and since when; without one, the last on record; without any, nothing", () => {
+    const top = (o: Partial<PersonView>) => { const h = render(o); return h.slice(0, h.indexOf("<h2")).replace(/<[^>]*>/g, " ").replace(/\s+/g, " "); };
+    const past = { ...tenure, id: "t0", title: "Governor of Kerala", startDate: "2014-01-02", endDate: "2019-05-06", stale: false };
+    expect(top({ tenures: [tenure, past] })).toContain("Member of Lok Sabha, Wayanad (Kerala) , since 4 Jun 2024 (approximate) may be outdated");
+    expect(top({ tenures: [tenure, past] })).not.toContain("Governor of Kerala");
+    const one = top({ tenures: [tenure] });
+    expect(one.indexOf("Source:")).toBeLessThan(one.indexOf("Member of Lok Sabha")); // the name's Source stands with the name, not under the office
+    expect(top({ tenures: [tenure, { ...tenure, id: "t2", title: "Prime Minister of India" }] })).toContain("Prime Minister of India");
+    expect(top({ tenures: [past] })).toContain("Last office on our record: Governor of Kerala , until 6 May 2019");
+    expect(top({})).not.toMatch(/office/i);
+    expect(top({ tenures: [tenure] })).not.toContain("Party A"); // the party stands with the office below, the same for everybody
+  });
+
   it("a photo carries its author and licence", () => {
     const html = render({ photo: { small: "/api/media/photo/s.webp", large: "/api/media/photo/l.webp", licence: "CC BY-SA 4.0", author: "A. Photographer", page: "https://commons.wikimedia.org/wiki/File:A.jpg" } });
     expect(html).toContain('src="/api/media/photo/l.webp"');

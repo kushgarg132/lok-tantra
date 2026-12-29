@@ -59,6 +59,8 @@ describe("before launch", () => {
     expect(state).toContain("State 0");
     expect(state).toContain("Its ministers are not on our record yet");
     await expect(page("chart=state&code=IN-ZZ")).rejects.toThrow("NOT_FOUND");
+    api.coverage.mockRejectedValue(new Error("answered 400")); // the backend refuses a malformed code; it is still a wrong address
+    for (const code of ["tn", "IN-TN-1", "%2e%2e"]) await expect(page(`chart=state&code=${code}`)).rejects.toThrow("NOT_FOUND");
   });
   it("keeps State charts out of search engines", async () => {
     expect((await generateMetadata(props("chart=state&code=IN-AA"))).robots).toEqual({ index: false });

@@ -2,15 +2,15 @@ import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { copy } from "@shared/copy";
 import type { PositionLayer } from "@/types/provenance";
-import type { PersonView } from "@/types/views/person";
+import type { PersonTenure, PersonView } from "@/types/views/person";
 import { PersonPhoto } from "@/components/ui/PersonPhoto";
-import { focusRing, labelCaps } from "@/components/ui/focus";
 import { t, type MessageKey } from "@/lib/i18n";
 import { AffidavitCases } from "./AffidavitCases";
 import { BetaBadge, StaleFlag } from "./badges";
 import { candidateFields, electionName, FIGURES } from "./elections";
 import { formatDate, formatRupees, ordinal, safeHref } from "./format";
 import { ProvenanceLine } from "./ProvenanceLine";
+import { FactFoot, item, link, list, page, RecordSection, title } from "./record";
 import { ReportError } from "./ReportError";
 import { factRef, type ReportField } from "./report-model";
 
@@ -48,26 +48,21 @@ const affidavitFields = (id: string) => [
 const orNa = (v: string | null) => <dd className={`m-0 min-w-0 break-words ${v === null ? "text-ink-muted" : ""}`}>{v ?? copy.notAvailable}</dd>;
 const facts = "m-0 mt-1 grid grid-cols-[auto_1fr] gap-x-4 tabular-nums";
 
-const item = "border-t border-line-soft py-3 first:border-t-0 first:pt-0";
-const list = "m-0 list-none p-0";
-
 function content(section: Section, p: PersonView): ReactNode {
   if (section === "offices" && p.tenures.length) return (
     <ul className={list}>{p.tenures.map((x) => (
       <li key={x.id} className={item}>
-        <p className="m-0 flex flex-wrap items-center gap-2 font-semibold"><Link href={`/o/${x.positionId}`} className={`underline ${focusRing}`}>{x.title}</Link> <BetaBadge layer={x.layer} /><StaleFlag stale={x.stale} /></p>
+        <p className="m-0 flex flex-wrap items-center gap-2 font-semibold"><Link prefetch={false} href={`/o/${x.positionId}`} className={link}>{x.title}</Link> <BetaBadge layer={x.layer} /><StaleFlag stale={x.stale} /></p>
         <p className="m-0">{period(x.startDate, x.startDateApproximate, x.endDate)}{x.party ? ` · ${x.party}` : ""}{x.termNo ? ` · ${t("person.term", { n: ordinal(x.termNo) })}` : ""}</p>
         {x.retiresOn && <p className="m-0 text-sm text-ink-muted">{t("person.retiresOn", { date: formatDate(x.retiresOn), age: x.retirementAge ?? 65 })}</p>}
-        <ProvenanceLine provenance={x.provenance} />
-        <ReportError fact={x.title} fields={tenureFields(x.id)} />
+        <FactFoot sources={[x.provenance]} fact={x.title} fields={tenureFields(x.id)} />
       </li>
     ))}</ul>
   );
   if (section === "lokSabhas" && p.lokSabhaTerms) return (
     <>
       <p className="m-0">{p.lokSabhaTerms.value.map(ordinal).join(", ")}</p>
-      <ProvenanceLine provenance={p.lokSabhaTerms.provenance} />
-      <ReportError fact={t("person.lokSabhas")} fields={[f("Person", "lokSabhaTerms", p.id, "report.field.lokSabhas")]} />
+      <FactFoot sources={[p.lokSabhaTerms.provenance]} fact={t("person.lokSabhas")} fields={[f("Person", "lokSabhaTerms", p.id, "report.field.lokSabhas")]} />
     </>
   );
   if (section === "parties" && p.partyHistory.length) return (
@@ -75,9 +70,8 @@ function content(section: Section, p: PersonView): ReactNode {
       <li key={x.id} className={item}>
         <p className="m-0 font-semibold">{x.party}</p>
         <p className="m-0">{period(x.from, x.fromApproximate, x.to)}</p>
-        {x.sources.length ? x.sources.map((s) => <ProvenanceLine key={s.source.id} provenance={s} />) : <ProvenanceLine provenance={null} />}
         {/* A spell joined from Tenures carries its first Tenure's id; one from the party table (no Fact entity) is reported on the Person. */}
-        <ReportError fact={x.party} fields={p.tenures.some((y) => y.id === x.id)
+        <FactFoot sources={x.sources.length ? x.sources : [null]} fact={x.party} fields={p.tenures.some((y) => y.id === x.id)
           ? [f("Tenure", "partyName", x.id, "report.field.party")] : [f("Person", "*", p.id, "report.field.party")]} />
       </li>
     ))}</ul>
@@ -87,10 +81,9 @@ function content(section: Section, p: PersonView): ReactNode {
     return (
       <ul className={list}>{p.candidacies.map((c) => (
         <li key={c.id} className={item}>
-          <p className="m-0 font-semibold">{electionName(c.election)}, <Link href={`/place/${c.constituency.code}`} className={`underline ${focusRing}`}>{c.constituency.name}</Link></p>
+          <p className="m-0 font-semibold">{electionName(c.election)}, <Link prefetch={false} href={`/place/${c.constituency.code}`} className={link}>{c.constituency.name}</Link></p>
           <dl className={facts}>{FIGURES.map((x) => <Fragment key={x.id}><dt>{x.label}</dt>{orNa(x.text(c))}</Fragment>)}</dl>
-          <ProvenanceLine provenance={c.provenance} />
-          <ReportError fact={`${electionName(c.election)}, ${c.constituency.name}`} fields={candidateFields(c.id)} />
+          <FactFoot sources={[c.provenance]} fact={`${electionName(c.election)}, ${c.constituency.name}`} fields={candidateFields(c.id)} />
         </li>
       ))}</ul>
     );
@@ -108,9 +101,8 @@ function content(section: Section, p: PersonView): ReactNode {
                 <dt>{t("affidavit.liabilities")}</dt>{orNa(a.totalLiabilities === null ? null : formatRupees(a.totalLiabilities))}
                 <dt>{t("affidavit.education")}</dt>{orNa(a.education)}
               </dl>
-              {a.filingUrl && <p className="m-0"><a href={safeHref(a.filingUrl)} className={`underline ${focusRing}`}>{t("ask.cases.source")}</a></p>}
-              <ProvenanceLine provenance={a.provenance} />
-              <ReportError fact={`${t("person.affidavits")}, ${electionName(election)}`} fields={affidavitFields(a.id)} />
+              {a.filingUrl && <p className="m-0"><a href={safeHref(a.filingUrl)} className={link}>{t("ask.cases.source")}</a></p>}
+              <FactFoot sources={[a.provenance]} fact={`${t("person.affidavits")}, ${electionName(election)}`} fields={affidavitFields(a.id)} />
               <h4 className="m-0 mt-2 text-base font-semibold">{t("affidavit.cases")}</h4>
               <AffidavitCases declared={a.declaredCases} year={election.year} filingUrl={a.filingUrl} />
             </>
@@ -143,8 +135,7 @@ function content(section: Section, p: PersonView): ReactNode {
               </Fragment>
             ))}
           </dl>
-          <ProvenanceLine provenance={a.provenance} />
-          <ReportError fact={t("person.activity")} fields={a.figures.map((x) => f("ActivityRecord", "value", x.id, `person.activity.${x.kind}`))} />
+          <FactFoot sources={[a.provenance]} fact={t("person.activity")} fields={a.figures.map((x) => f("ActivityRecord", "value", x.id, `person.activity.${x.kind}`))} />
         </li>
       ))}</ul>
     );
@@ -152,16 +143,31 @@ function content(section: Section, p: PersonView): ReactNode {
   return <p className="m-0 text-ink-muted">{copy.notAvailable}</p>;
 }
 
+/** The Offices held now, else the last one on record; their Sources stand with the Offices below. */
+function InOffice({ tenures }: { tenures: PersonTenure[] }) {
+  const now = tenures.filter((x) => !x.endDate), last = tenures[0];
+  if (!last) return null;
+  if (!now.length) return <p className="m-0 mt-4 max-w-[60ch] text-lg">{t("person.lastOffice")}: <strong className="font-semibold">{last.title}</strong>, {t("person.until", { date: formatDate(last.endDate!) })}</p>;
+  return (
+    <ul className={`${list} mt-4 max-w-[60ch] text-lg`}>
+      {now.map((x) => (
+        <li key={x.id}><strong className="font-semibold">{x.title}</strong>, {t("person.since", { date: formatDate(x.startDate) })}{x.startDateApproximate ? ` (${copy.approximate})` : ""} <StaleFlag stale={x.stale} /></li>
+      ))}
+    </ul>
+  );
+}
+
 export function PersonTemplate({ person: p }: { person: PersonView }) {
   const sections = p.rank ? LAYOUT[p.rank] : ELECTED;
   return (
-    <article className="mx-auto max-w-3xl px-4 py-8 font-body text-ink md:py-12">
-      <header className="flex flex-col gap-4 sm:flex-row">
+    <article className={page}>
+      <header className="flex flex-col gap-6 sm:flex-row md:gap-8">
         <PersonPhoto name={p.name.value} photo={p.photo} size="lg" />
         <div className="min-w-0">
-          <h1 className="m-0 font-display text-3xl font-semibold md:text-4xl">{p.name.value}</h1>
+          <h1 className={`${title} break-words`}>{p.name.value}</h1>
           {p.aliases.map((a) => <p key={`${a.lang}:${a.name}`} lang={a.lang} className="m-0 mt-1 text-lg">{a.name}</p>)}
           <ProvenanceLine provenance={p.name.provenance} className="mt-1" />
+          <InOffice tenures={p.tenures} />
           <p className="m-0 mt-3">{t("person.born")}: {p.dateOfBirth ? formatDate(p.dateOfBirth.value) : copy.notAvailable}</p>
           {p.dateOfBirth && <ProvenanceLine provenance={p.dateOfBirth.provenance} />}
           <ReportError fact={p.name.value} fields={[
@@ -171,10 +177,7 @@ export function PersonTemplate({ person: p }: { person: PersonView }) {
         </div>
       </header>
       {sections.map((s) => (
-        <section key={s} aria-labelledby={`person-${s}`} className="mt-8 border-t border-line pt-3">
-          <h2 id={`person-${s}`} className={`m-0 mb-3 text-ink-muted ${labelCaps}`}>{t(HEADING[s])}</h2>
-          {content(s, p)}
-        </section>
+        <RecordSection key={s} id={`person-${s}`} heading={t(HEADING[s])}>{content(s, p)}</RecordSection>
       ))}
       <p className="m-0 mt-8 text-sm text-ink-muted">{t("person.order")}</p>
     </article>
