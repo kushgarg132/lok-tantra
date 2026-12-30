@@ -28,7 +28,7 @@ export function Courts({ view }: { view: CourtsView | null }) {
           {WRITS.map((w) => (
             <div key={w.name} className="grid gap-x-6 gap-y-1 border-t border-line-soft py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:grid-cols-1">
               <dt className="text-lg font-semibold leading-6">{w.name}</dt>
-              <dd className="m-0"><strong className="font-semibold">{w.meaning}.</strong> {w.use}</dd>
+              <dd className="m-0"><strong className="font-semibold">{w.meaning}.</strong> {w.use}{w.source.url !== WRITS[0].source.url && <SourceLine source={w.source} />}</dd>
             </div>
           ))}
         </dl>

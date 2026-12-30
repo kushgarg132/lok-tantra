@@ -167,7 +167,7 @@
 - [x] **Step 4:** `seed.ts` no longer loads learning paths or typed courts; both seeds still run twice on a fresh database.
 - [x] **Step 5:** Whole suites, type checks, lint, boundaries, build, browser tests including admin sign-in on phone and desktop, Lighthouse on every public page, sizes into spec section 8.
 - [x] **Step 6:** One independent review of the whole branch, one fix pass, ledger closed.
-- [ ] **Step 7:** Show the owner the pages. Release 5b only after a yes. Then the live walk, clean-up of worktrees `redesign-p2` and `redesign-p3` after asking, and the project notes.
+- [ ] **Step 7:** Show the owner the pages. Release 5b only after a yes. Then the live walk, clean-up of worktrees `redesign-p2` and `redesign-p3` after asking, and the project notes. Released on 30 December 2026 (`5fe6298`), live walk done; still open: worktree clean-up and Step 3.
 
 ## Decisions made while building
 

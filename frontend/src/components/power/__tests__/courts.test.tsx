@@ -20,6 +20,8 @@ describe("Courts", () => {
     expect(at).toEqual([...at].sort((a, b) => a - b));
     for (const s of COURT_STEPS) expect(words(h).replace(/&amp;/g, "&")).toContain(s.source.label);
     for (const w of WRITS) expect(h).toContain(w.name);
+    // One source may serve several orders, but none may go unnamed.
+    for (const w of WRITS) expect(h).toContain(`href="${w.source.url}"`);
   });
   it("has a row for every High Court, with its posts, its Chief Justice or a plain gap", () => {
     const h = html();
