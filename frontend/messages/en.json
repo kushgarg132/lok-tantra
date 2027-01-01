@@ -358,7 +358,7 @@
   "coverage.tiers": "By level and tier",
   "coverage.states": "By State and Union Territory",
   "coverage.notCovered": "Not covered",
-  "coverage.localBody": "Only a few towns have their head on record so far. Panchayats are not covered yet.",
+  "coverage.localBody": "Only the heads of Rajasthan's towns are on record so far. Other States' towns and all panchayats are not covered yet.",
   "coverage.none": "No offices recorded yet",
   "coverage.ratio": "{covered} of {total} offices",
   "coverage.vacant": "{n} vacant",

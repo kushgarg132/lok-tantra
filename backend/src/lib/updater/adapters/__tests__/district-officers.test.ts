@@ -68,6 +68,8 @@ describe("titles and names", () => {
   it("keeps the bare name, or nothing", () => {
     expect(["Shri Ek Example, IAS", "Smt. DO EXAMPLE I.A.S.", "Hon'ble Judge Dr. Teen Example", "Tmt.K.Example M.A.,M.L.,", "Sh. Paanch Example-II", "Chhe Example -IPS"].map(officerName))
       .toEqual(["Ek Example", "Do Example", "Teen Example", "K.Example", "Paanch Example", "Chhe Example"]);
+    expect(["Ek Example APCS", "Do Example, JKAS", "Teen Example NPS", "IPS. Chaar Example", "Tr.Paanch Example", "Kum Chhe Example", "Pi Saat Example", "Aath Example-Vii", "Kum Kum Example", "Nau Example P S"].map(officerName))
+      .toEqual(["Ek Example", "Do Example", "Teen Example", "Chaar Example", "Paanch Example", "Chhe Example", "Saat Example", "Aath Example", "Kum Kum Example", "Nau Example P S"]);
     for (const s of ["Vacant", "", "SP Examplepur", "District Magistrate", "उदाहरण", "-"]) expect(officerName(s), s).toBeNull();
   });
 

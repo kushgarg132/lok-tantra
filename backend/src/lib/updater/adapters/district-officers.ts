@@ -58,14 +58,15 @@ export function roleOf(title: string, names: readonly string[]): Role | null {
   return /\b(district magistrate|collector|deputy commiss?ioner|dm|dc)\b/.test(t) ? "collector" : null;
 }
 
-const PREFIX = /^(the|hon[^a-z\s]*ble|hon|honou?rable|judge|shri|sri|smt|smti|shrimati|sushri|sh|km|ku|kumari|thiru|thirumathi|tmt|selvi|selvan|dr|prof|mr|mrs|ms|miss|er)\b\.?[\s.,]*/i;
+const PREFIX = /^(the|ips|ias|tr|kum(?!\s+kum)|pi|pu|hon[^a-z\s]*ble|hon|honou?rable|judge|shri|sri|smt|smti|shrimati|sushri|sh|km|ku|kumari|thiru|thirumathi|tmt|selvi|selvan|dr|prof|mr|mrs|ms|miss|er)\b\.?[\s.,]*/i;
 /** The person's name in a card or cell, or null: a vacant post, a title in its place, a name not in English. */
 export function officerName(raw: string): string | null {
   let s = flat(raw.replace(/[‘’`]/g, "'")).replace(/\b[swdc]\/o\b.*$/i, "")
     .replace(/[\s.,]+([MB]\.\s?(A|L|Sc|Com)|LL\.?\s?[BM])\.?\s*,.*$/i, "") // degrees
     .replace(/\s*[,(–].*$/, "").replace(/\s+-\s+.*$/, "")
     .replace(/[\s.-]+[Il]\.?\s?[APFR]\.?\s?S\b\.?.*$/, "") // the service
-    .replace(/\s*(-|\bno\.?\s*)\s*(I{1,3}|IV|V)$/i, ""); // "Garg-II": the court's own number for namesakes
+    .replace(/[\s.,-]+(?:[A-Z]{1,2}[CP]S|JKAS)\.?$/, "") // a State service: APCS, NPS
+    .replace(/\s*(-|\bno\.?\s*)\s*(I{1,3}|IV|VI{0,3})$/i, ""); // "Garg-II": the court's own number for namesakes
   while (PREFIX.test(s)) s = s.replace(PREFIX, "");
   s = s.replace(/([A-Za-z]{2})[\s.]+$/, "$1").trim();
   if (letters(s).length < 3 || /\b(justice|magistrate|judge|collector|police|commissioner|superintendent|vacant|officer|office|district|post)\b/i.test(s) || /^(sp|ssp|dm|dc)\b/i.test(s)) return null;
