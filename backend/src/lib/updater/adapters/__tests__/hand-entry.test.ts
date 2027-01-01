@@ -92,6 +92,14 @@ describe("hand-entry", () => {
     expect(String(past?.message ?? JSON.stringify(past))).toMatch(/department: only for an open term/);
   });
 
+  it("one person with two departments (an additional charge) holds the Office once, with both Portfolios", async () => {
+    fake.current.rows("position").push({ ...position("pos-sec", "union.secretary", "Secretary to the Government of India"), multiHolder: true });
+    const e = (department: string, startDate: string, name = "Nivedita Shukla Verma") => ({ op: "addTenure", office: "union.secretary", person: { name }, startDate, department });
+    const out = await handEntry.parse(doc({ entries: [e("Department A", "2024-11-01"), e("Department B", "2026-12-01"), e("Department C", "2026-01-01", "Someone Else")] }));
+    expect(out.filter((p) => p.entityType === "tenure").map((p) => p.after.startDate)).toEqual(["2024-11-01", "2026-01-01"]);
+    expect(out.filter((p) => p.entityType === "portfolio").map((p) => [p.after.ministry, p.after.startDate])).toEqual([["Department A", "2024-11-01"], ["Department B", "2026-12-01"], ["Department C", "2026-01-01"]]);
+  });
+
   it("a second open holder of a one-holder Office goes to review (overlap)", async () => {
     seed({ tenure: [{ id: "t-azad", personId: "p-azad", positionId: "pos-loo-rs", startDate: day("2014-06-08"), endDate: null, startDateApproximate: false, mechanism: null }] });
     const r = await run({ entries: [{ op: "addTenure", office: "parliament.rajya-sabha-leader-of-opposition", person: { personId: "p-azad" }, startDate: "2021-02-16" }] });

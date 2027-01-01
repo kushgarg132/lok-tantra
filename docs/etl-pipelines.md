@@ -156,7 +156,7 @@ For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman af
   - With a name only, the same name in the same document is one person. A stored namesake sends the new person to review: approve the person there, then the term.
   - A QID nobody has yet creates the person through the usual matching: a namesake goes to review.
   - Using the QID lets the `wikidata-offices` feed recognise the person later.
-- `addTenure` may carry `endDate` for a past term, and `startDateApproximate`. `department` (Story 9.7, Union Secretaries) names the department of an open term and is stored as its Portfolio.
+- `addTenure` may carry `endDate` for a past term, and `startDateApproximate`. `department` (Story 9.7, Union Secretaries) names the department of an open term and is stored as its Portfolio. A second entry of the same person on the same Office with another `department` (an additional charge) adds only that Portfolio: put the main post first, in the same file.
 - `endTenure` closes the person's open term on that Office. `endVacancy` closes the Office's open vacancy. The upload is refused when there is none, or more than one.
 - Dates are `YYYY-MM-DD`. Unknown keys are refused. The upload error names the entry, never its value.
 - Name each file after its document, e.g. `pib-2252918.json`. The file name is the document key, and a file already processed for a key is refused. A file is a change list, so the 80% check does not apply.

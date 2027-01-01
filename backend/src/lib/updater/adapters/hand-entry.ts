@@ -90,6 +90,7 @@ export const handEntry: SourceAdapter = {
     const names = new Map(known.map((p) => [p.id, p.name]));
     const out: Proposal[] = [];
     const created = new Set(entered.map((m) => m.value)); // people stored or proposed already
+    const holding = new Set<string>(); // office and person whose term with a department is proposed already
     // Two vacancy entries of one Office would apply in file order against one open row: one file, one change per Office.
     const vacancyOffices = entries.filter((e) => e.op === "addVacancy" || e.op === "endVacancy").map((e) => e.office);
     const twice = vacancyOffices.find((o, i) => vacancyOffices.indexOf(o) !== i);
@@ -109,10 +110,13 @@ export const handEntry: SourceAdapter = {
           created.add(id.value);
           out.unshift({ ...base, entityType: "person", op: "create", matchKey: `${id.system}:${id.value}`, after: { name }, person: { ...id, name } });
         }
-        out.push({ ...base, entityType: "tenure", op: "create", matchKey: `${SYSTEM}:${e.office}:${who(e.person)}:${e.startDate}`, after: {
+        // One person with two departments of one Office (an additional charge) holds it once: later entries add only their Portfolio.
+        const holds = e.department ? `${e.office}:${who(e.person)}` : null;
+        if (!holds || !holding.has(holds)) out.push({ ...base, entityType: "tenure", op: "create", matchKey: `${SYSTEM}:${e.office}:${who(e.person)}:${e.startDate}`, after: {
           ...ref, positionId: o.id, startDate: e.startDate, endDate: e.endDate ?? null, startDateApproximate: e.startDateApproximate ?? false,
           label: `${name}, ${o.title}${e.department ? `, ${e.department}` : ""}, from ${e.startDate}`,
         } });
+        if (holds) holding.add(holds);
         if (e.department) {
           // A Portfolio needs an open Tenure: a past term's department stays in the label only.
           if (e.endDate) throw new ImportInvalid(`hand-entry: entries.${i}.department: only for an open term (no endDate)`);
