@@ -26,6 +26,7 @@ beforeEach(() => {
     if (!admin && process.env.COVERAGE_PUBLIC !== "true") return null;
     if (path.endsWith("/jurisdiction/IN")) return { children: states };
     if (path.endsWith("chart=courts")) return chart("courts", "Courts", [cji, hc, judge]);
+    if (path.endsWith("chart=india")) return chart("india", "All India", [n("president", "Droupadi Murmu", "President of India")]);
     return path.endsWith("/state/IN-AA") ? tn : null;
   });
 });
@@ -42,6 +43,7 @@ describe("before launch", () => {
     expect(tabs(courts)).toBe("Union government Courts");
     await expect(page("chart=state&code=IN-AA")).rejects.toThrow("NOT_FOUND");
     await expect(page("chart=state")).rejects.toThrow("NOT_FOUND");
+    await expect(page("chart=india")).rejects.toThrow("NOT_FOUND");
   });
   it("never asks for the shared Union page as the visitor", async () => {
     await page();
@@ -51,7 +53,8 @@ describe("before launch", () => {
     admin = true;
     const courts = await page("chart=courts&at=hc.delhi");
     expect(courts).toContain("Judge One");
-    expect(tabs(courts)).toBe("Union government Courts States");
+    expect(tabs(courts)).toBe("All India Courts States");
+    expect(tabs(await page("chart=india"))).toBe("All India Courts States");
     const list = await page("chart=state");
     expect(list.match(/href="\/power\/hierarchy\?chart=state&amp;code=IN-/g)).toHaveLength(36);
     expect(list).not.toMatch(/missing|not available|could not/i);
@@ -76,6 +79,6 @@ describe("before launch", () => {
 
 it("after launch everybody has the States tab", async () => {
   vi.stubEnv("COVERAGE_PUBLIC", "true");
-  expect(tabs(await page())).toBe("Union government Courts States");
+  expect(tabs(await page())).toBe("All India Courts States");
   expect(await page("chart=state&code=IN-AA")).toContain("State 0");
 });

@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import council from "@/lib/data/__tests__/fixtures/union-council.json";
 import type { HierarchyNode, HierarchyView } from "@/types/views/hierarchy";
 
-const prisma = vi.hoisted(() => ({ suppression: { findMany: vi.fn() }, position: { findMany: vi.fn() }, jurisdiction: { findUnique: vi.fn() }, mediaAsset: { findMany: vi.fn() } }));
+const prisma = vi.hoisted(() => ({ suppression: { findMany: vi.fn() }, position: { findMany: vi.fn() }, jurisdiction: { findUnique: vi.fn() }, mediaAsset: { findMany: vi.fn() }, auditSample: { groupBy: vi.fn() } }));
 vi.mock("@/lib/db", () => ({ prisma }));
 import { ministryOf } from "@/lib/data/hierarchy";
 import { sessionCookie, testApp } from "./helpers";
@@ -34,6 +34,7 @@ beforeEach(() => {
   rows = union();
   prisma.suppression.findMany.mockResolvedValue([]);
   prisma.mediaAsset.findMany.mockResolvedValue([]);
+  prisma.auditSample.groupBy.mockResolvedValue([]);
   prisma.position.findMany.mockImplementation(async () => rows);
 });
 const get = (url: string, cookie?: string) => app.inject({ url: `/api/views/hierarchy${url}`, headers: cookie ? { cookie } : {} });
@@ -103,6 +104,22 @@ describe("GET /api/views/hierarchy", () => {
     expect((await get("?chart=everything")).statusCode).toBe(400);
   });
 
+  it("All India: the bench, the Cabinet Secretary and every State's head, closed before launch", async () => {
+    const place = (code: string, name: string) => ({ jurisdiction: { id: `j-${code}`, code, name } });
+    rows = [...union(), pos("union.cabinet-secretary", "Cabinet Secretary of India", [term("Cab Sec")]),
+      pos("union.supreme-court-judge", "Judge of the Supreme Court of India", [term("Surya Kant"), term("Vikram Nath")]),
+      { ...pos("state.IN-TN.governor", "Governor of Tamil Nadu", [term("Gov")]), ...place("IN-TN", "Tamil Nadu") },
+      { ...pos("state.IN-DL.lieutenant-governor", "Lieutenant Governor of Delhi", [term("LG")]), ...place("IN-DL", "Delhi") }];
+    expect((await get("?chart=india")).statusCode).toBe(404);
+    const all = await nodes("?chart=india", await sessionCookie("ADMIN"));
+    expect(ups(named(all, "Cab Sec"))).toEqual([["pm", "under-pm"]]);
+    expect(ups(named(all, "Vikram Nath"))).toEqual([["supreme-court", "same-court"]]);
+    expect(all.filter((n) => n.name === "Surya Kant")).toHaveLength(1);
+    expect(named(all, "Gov")).toMatchObject({ place: { code: "IN-TN", name: "Tamil Nadu" }, up: [{ id: "president", link: "state-head", basis: "governor" }] });
+    expect(named(all, "LG").up[0].basis).toBe("administrator");
+    expect((await get("?chart=union")).body).not.toContain("Vikram Nath");
+  });
+
   const courts = () => [
     pos("union.chief-justice", "Chief Justice of India", [term("Surya Kant")]), pos("hc.delhi.chief-justice", "Chief Justice of the High Court of Delhi"),
     pos("hc.delhi.judges", "Judge of the High Court of Delhi", [term("Judge One")]),
@@ -140,6 +157,24 @@ describe("GET /api/views/hierarchy/state/:code", () => {
     expect(named(all, "Head")).toMatchObject({ id: "governor", up: [{ id: "president", link: "appointed-president", basis: headBasis }] });
     expect(named(all, "CM")).toMatchObject({ id: "chief-minister", ministries: ["Home"], up: [{ id: cmUp, link: cmLink, basis: cmBasis }] });
     expect(named(all, "Min").up).toEqual([{ id: "chief-minister", link: "council-cm", basis: councilBasis }]);
+  });
+
+  it("shows the chief officers and the Districts; District officers only after the State's sample check", async () => {
+    const district = (role: string, tenures: unknown[] = []) => ({ ...pos(`district.LGD-1.${role}`, `${role}, Ajmer`, tenures), jurisdiction: { id: "d1", code: "LGD-1", name: "Ajmer" } });
+    rows = [...state("IN-RJ", "governor"), pos("state.IN-RJ.chief-secretary", "Chief Secretary", [term("CS")]), pos("state.IN-RJ.police-head", "DGP", [term("DGP")]),
+      district("collector", [term("Coll")]), district("police-head", [term("SP")]), district("principal-judge")];
+    const closed = (await get("/state/IN-RJ")).json<HierarchyView>();
+    expect(closed.districtsGated).toBe(true);
+    expect(JSON.stringify(closed)).not.toMatch(/"(Coll|SP)"/);
+    expect(closed.nodes.find((n) => n.id === "district.LGD-1.collector")).toMatchObject({ name: null, withheld: true, place: { code: "LGD-1", name: "Ajmer" }, up: [{ id: "governor", link: "district-head", basis: "state-officers" }] });
+    expect(ups(named(closed.nodes, "CS"))).toEqual([["governor", "state-officer"]]);
+
+    prisma.auditSample.groupBy.mockResolvedValue([{ jurisdictionId: "j", drawnAt: new Date(), verdict: "CORRECT", _count: { _all: 30 } }]);
+    const open = (await get("/state/IN-RJ")).json<HierarchyView>();
+    expect(open.districtsGated).toBeUndefined();
+    expect(ups(named(open.nodes, "Coll"))).toEqual([["governor", "district-head"]]);
+    expect(ups(named(open.nodes, "SP"))).toEqual([["police-head", "state-police"]]);
+    expect(open.nodes.some((n) => n.id === "district.LGD-1.principal-judge")).toBe(false);
   });
 
   it("is closed to visitors before launch, and unknown for a place that is no State", async () => {

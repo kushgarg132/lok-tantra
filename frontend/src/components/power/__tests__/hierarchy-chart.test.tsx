@@ -54,6 +54,21 @@ describe("HierarchyChart", () => {
     expect(html("at=pm")).not.toContain("/p/pm-slug");
     expect(html("at=pm", union, true)).toContain('href="/p/pm-slug"');
   });
+  it("the head of a State leads to its chart, a Collector to the District's page; a closed District gate is said", () => {
+    const india: HierarchyView = { chart: "india", title: "All India", nodes: [...union.nodes,
+      n("state.IN-RJ.governor", "A Governor", "Governor of Rajasthan", [{ id: "president", link: "appointed-president", basis: "governor" }], { place: { code: "IN-RJ", name: "Rajasthan" } })] };
+    search = "chart=india&at=state.IN-RJ.governor";
+    const h = renderToStaticMarkup(<HierarchyChart view={india} chart="india" profiles={false} states />);
+    expect(h).toContain('href="/power/hierarchy?chart=state&amp;code=IN-RJ&amp;at=governor"');
+    expect(words(h)).toContain("All India");
+    expect(h).not.toContain(">Union government<");
+    const state: HierarchyView = { chart: "state", title: "Rajasthan", districtsGated: true, nodes: [n("governor", "A Governor", "Governor of Rajasthan"),
+      n("district.LGD-1.collector", null, "Collector, Ajmer", [{ id: "governor", link: "district-head", basis: "state-officers" }], { place: { code: "LGD-1", name: "Ajmer" } })] };
+    search = "chart=state&code=IN-RJ&at=district.LGD-1.collector";
+    const s = renderToStaticMarkup(<HierarchyChart view={state} chart="state" profiles={false} states />);
+    expect(s).toContain('href="/place/LGD-1"');
+    expect(words(s)).toContain("District officers are not named here yet");
+  });
   it("without data says so and points to the Power board", () => {
     const h = html("", null);
     expect(h).toContain("could not be loaded");

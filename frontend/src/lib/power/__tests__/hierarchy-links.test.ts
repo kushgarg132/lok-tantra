@@ -1,3 +1,5 @@
+import { readFileSync } from "fs";
+import { join } from "path";
 import { expect, it } from "vitest";
 import { BASES, LINK_LABELS } from "@/data/hierarchy-links";
 import { OFFICE_LINKS } from "@/data/office-links";
@@ -9,6 +11,11 @@ it("every line has a label, and every basis a quote and an official address", ()
     expect(new URL(s.url).protocol, s.label).toBe("https:");
     expect(new URL(s.url).hostname, s.label).toMatch(/\.(gov|nic)\.in$/);
   }
+});
+
+it("quotes the Constitution word for word for the lines to State officers, district judges and the Supreme Court", () => {
+  const text = readFileSync(join(__dirname, "../../../../../backend/prisma/data/constitution.json"), "utf8");
+  for (const id of ["state-officers", "district-judges", "supreme-court-bench"] as const) expect(text, id).toContain(BASES[id].quote);
 });
 
 it("says the same as the Power board where both cite one Article for one office", () => {

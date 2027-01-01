@@ -15,7 +15,7 @@ type Search = Promise<{ chart?: string | string[]; code?: string | string[] }>;
 const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
 
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
-  const hidden = first((await searchParams).chart) === "state" && !coveragePublic();
+  const hidden = ["state", "india"].includes(first((await searchParams).chart) ?? "") && !coveragePublic();
   return { title: t("hierarchy.metaTitle"), description: t("hierarchy.metaDescription"), robots: hidden ? { index: false } : undefined };
 }
 
@@ -24,7 +24,7 @@ const ask = <T,>(path: string) => coverageGet<T>(path).catch((err: unknown) => {
 
 /**
  * The Union chart is one page for everybody and the CDN keeps it. Until COVERAGE_PUBLIC is on, an admin also gets the High
- * Court judges and the State charts, on addresses with ?chart=, which no shared cache keeps (next.config.mjs).
+ * and Supreme Court judges, the All India chart and the State charts, on addresses with ?chart=, which no shared cache keeps (next.config.mjs).
  */
 export default async function HierarchyPage({ searchParams }: { searchParams: Search }) {
   const params = await searchParams;
@@ -49,5 +49,10 @@ export default async function HierarchyPage({ searchParams }: { searchParams: Se
     const view = full ?? await apiGetSoon<HierarchyView>(courts, { revalidate: FACT_REVALIDATE });
     return <HierarchyChart key="courts" view={view} chart="courts" profiles={open} states={open || !!india} />;
   }
-  return <HierarchyChart key="union" view={await apiGetSoon<HierarchyView>(union, { revalidate: FACT_REVALIDATE })} chart="union" profiles={open} states={open} />;
+  if (asked === "india" || open) {
+    const view = await ask<HierarchyView>("/api/views/hierarchy?chart=india");
+    if (view === null) notFound();
+    return <HierarchyChart key="india" view={view ?? null} chart="india" profiles={open} states />;
+  }
+  return <HierarchyChart key="union" view={await apiGetSoon<HierarchyView>(union, { revalidate: FACT_REVALIDATE })} chart="union" profiles={false} />;
 }

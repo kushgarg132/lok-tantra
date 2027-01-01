@@ -60,6 +60,7 @@ export function HierarchyChart({ view, chart, profiles, states = false }: { view
       {chart === "state" && view && (
         <p className="m-0 mt-6 text-lg font-semibold">{view.title} <a href={hierarchyHref({ chart })} className={`ms-3 inline-flex min-h-11 items-center text-base font-normal text-accent underline underline-offset-4 ${focusRing}`}>{t("hierarchy.otherState")}</a></p>
       )}
+      {view?.districtsGated && <p className="m-0 mt-2 max-w-[60ch] text-ink-muted">{t("hierarchy.districtsGated")}</p>}
       {notice && <p role="status" className="surface-solid m-0 mt-4 rounded-card px-4 py-3">{t("hierarchy.unknown")}</p>}
       {!node ? (
         <p role="alert" className="surface-solid m-0 mt-6 rounded-card px-4 py-3">

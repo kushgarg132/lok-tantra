@@ -1,4 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { districtGate } from "@/lib/data/district-gate";
 import { personSlug } from "@/lib/data/person";
 import { photosOf } from "@/lib/data/photo";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
@@ -12,17 +14,17 @@ export const ministryOf = (portfolio: string): string | null => MINISTRY.exec(po
 
 type Up = HierarchyNode["up"];
 type Holder = Pick<HierarchyNode, "name" | "slug" | "photo" | "since" | "sourceUrl" | "ministries"> & { tenureId: string; portfolios: string[] };
-type Office = { key: string; title: string; holders: Holder[] };
+type Office = { key: string; title: string; holders: Holder[]; place: { code: string; name: string } | null };
 const NOBODY = { name: null, slug: null, photo: null, since: null, sourceUrl: null, ministries: [] };
 
 /** The Offices with these catalogue keys and their holders today. A hidden person leaves the term without its name, date and link. */
-async function officesOf(keys: string[], now: Date, prefix?: string): Promise<Map<string, Office>> {
-  const s = await loadSuppressions(["Institution", "Position", "Tenure", "Person"]);
+async function officesOf(keys: string[], now: Date, more: Prisma.PositionWhereInput[] = []): Promise<Map<string, Office>> {
+  const s = await loadSuppressions(["Institution", "Position", "Tenure", "Person", "Jurisdiction"]);
   const current = { startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gte: now } }] };
   const positions = withSuppression(s, "Position", await prisma.position.findMany({
-    where: { OR: [{ catalogueKey: { in: keys } }, ...(prefix ? [{ catalogueKey: { startsWith: prefix } }] : [])] },
+    where: { OR: [{ catalogueKey: { in: keys } }, ...more] },
     select: {
-      id: true, catalogueKey: true, title: true, institutionId: true,
+      id: true, catalogueKey: true, title: true, institutionId: true, jurisdiction: { select: { id: true, code: true, name: true } },
       tenures: {
         where: current, orderBy: [{ startDate: "desc" }, { id: "asc" }],
         select: {
@@ -33,8 +35,9 @@ async function officesOf(keys: string[], now: Date, prefix?: string): Promise<Ma
     },
   })).filter((p) => !s.has("Institution", p.institutionId));
   const photos = await photosOf(withSuppression(s, "Person", positions.flatMap((p) => p.tenures.map((t) => t.person))));
+  const placeOf = (j?: { id: string; code: string; name: string } | null) => { const shown = j && withSuppression(s, "Jurisdiction", j); return shown ? { code: shown.code, name: shown.name } : null; };
   return new Map(positions.map((p) => [p.catalogueKey!, {
-    key: p.catalogueKey!, title: p.title,
+    key: p.catalogueKey!, title: p.title, place: placeOf(p.jurisdiction),
     holders: withSuppression(s, "Tenure", p.tenures).map((t): Holder => {
       const person = withSuppression(s, "Person", t.person);
       const portfolios = t.portfolios.map((x) => x.ministry);
@@ -65,8 +68,21 @@ const APPOINTED = { "union.chief-justice": "supreme-court", "union.attorney-gene
 const MINISTERS = ["union.cabinet-minister", "union.minister-of-state-ic", "union.minister-of-state"] as const;
 const president = (basis: BasisId): Up => [{ id: "president", link: "appointed-president", basis }];
 
-async function unionChart(now: Date): Promise<HierarchyView> {
-  const offices = await officesOf(["union.president", "union.prime-minister", ...MINISTERS, ...Object.keys(APPOINTED)], now);
+/** Every judge of the Supreme Court but the Chief Justice, who has the card above them. */
+const supremeCourtBench = (offices: Map<string, Office>): HierarchyNode[] => {
+  const chief = offices.get("union.chief-justice")?.holders[0]?.slug;
+  return holdersOf(offices, "union.supreme-court-judge").filter((h) => h.name && h.slug !== chief)
+    .map((h) => node(h.tenureId, offices.get("union.supreme-court-judge")!.title, h, [{ id: "supreme-court", link: "same-court", basis: "supreme-court-bench" }]));
+};
+
+const HEADS = ["governor", "lieutenant-governor", "administrator"] as const;
+const headBasis = (key: string): BasisId => (key.endsWith(".governor") ? "governor" : "administrator");
+
+/** `all`: also the Supreme Court's judges and the head of every State and Union Territory. */
+async function unionChart(now: Date, all: boolean): Promise<HierarchyView> {
+  const offices = await officesOf(["union.president", "union.prime-minister", "union.cabinet-secretary", ...MINISTERS, ...Object.keys(APPOINTED), ...(all ? ["union.supreme-court-judge"] : [])], now,
+    all ? HEADS.map((h) => ({ catalogueKey: { startsWith: "state.", endsWith: `.${h}` } })) : []);
+  const heads = Array.from(offices.values()).filter((o) => all && o.key.startsWith("state.") && o.place).sort((a, b) => a.place!.name.localeCompare(b.place!.name, "en"));
   // Who heads each ministry. The Prime Minister holds some himself; a Cabinet Minister or one with Independent Charge heads the rest.
   const head = new Map<string, string>([["Prime Minister's Office", "pm"]]);
   for (const [key, id] of [["union.prime-minister", "pm"], ["union.cabinet-minister", null], ["union.minister-of-state-ic", null]] as const) {
@@ -85,24 +101,29 @@ async function unionChart(now: Date): Promise<HierarchyView> {
     return up.length ? up : [council];
   };
   return {
-    chart: "union", title: "Union government",
+    chart: all ? "india" : "union", title: all ? "All India" : "Union government",
     nodes: [
       ...single(offices, "union.president", "president", []),
       ...single(offices, "union.prime-minister", "pm", president("pm")),
       ...MINISTERS.flatMap((key) => holdersOf(offices, key).map((h) => node(h.tenureId, offices.get(key)!.title, h, upOf(h, key)))),
+      ...single(offices, "union.cabinet-secretary", "cabinet-secretary", [{ id: "pm", link: "under-pm", basis: "cabinet-secretary" }]),
       ...Object.entries(APPOINTED).flatMap(([key, id]) => single(offices, key, id, president(id))),
+      ...(all ? supremeCourtBench(offices) : []),
+      ...heads.map((o) => ({ ...node(o.key, o.title, o.holders[0], [{ id: "president", link: "state-head", basis: headBasis(o.key) }]), place: o.place! })),
     ],
   };
 }
 
+const HIGH_COURTS: Prisma.PositionWhereInput[] = [{ catalogueKey: { startsWith: "hc." } }];
 async function courtsChart(judges: boolean, now: Date): Promise<HierarchyView> {
-  const offices = dropFormerChiefs(await officesOf(["union.chief-justice"], now, "hc."));
+  const offices = dropFormerChiefs(await officesOf(["union.chief-justice", ...(judges ? ["union.supreme-court-judge"] : [])], now, HIGH_COURTS));
   const courts = Array.from(offices.keys()).filter((k) => /^hc\.[^.]+\.chief-justice$/.test(k)).map((k) => k.split(".")[1])
     .sort((a, b) => a.localeCompare(b, "en"));
   return {
     chart: "courts", title: "Courts",
     nodes: [
       ...single(offices, "union.chief-justice", "supreme-court", []),
+      ...(judges ? supremeCourtBench(offices) : []),
       ...courts.flatMap((c) => single(offices, `hc.${c}.chief-justice`, `hc.${c}`, [{ id: "supreme-court", link: "appeals", basis: "appeals" }])),
       // A judge whose name is hidden has nothing left to show.
       ...(judges ? courts.flatMap((c) => holdersOf(offices, `hc.${c}.judges`).filter((h) => h.name)
@@ -111,30 +132,42 @@ async function courtsChart(judges: boolean, now: Date): Promise<HierarchyView> {
   };
 }
 
-/** Who is under whom in the Union government or the courts, with the reason for each line. `judges` adds High Court judges. */
-export const getHierarchy = (chart: "union" | "courts", judges: boolean, now = new Date()): Promise<HierarchyView> =>
-  chart === "union" ? unionChart(now) : courtsChart(judges, now);
+/** Who is under whom in the Union government or the courts, with the reason for each line. `judges` adds the other judges of the courts. */
+export const getHierarchy = (chart: "union" | "courts" | "india", judges: boolean, now = new Date()): Promise<HierarchyView> =>
+  chart === "courts" ? courtsChart(judges, now) : unionChart(now, chart === "india");
 
-/** A State's or Union Territory's Governor, Chief Minister and ministers; null when the code is no State. */
+/** A State's or Union Territory's Governor, Chief Minister, ministers, chief officers and Districts; null when the code is no State. */
 export async function getStateHierarchy(code: string, now = new Date()): Promise<HierarchyView | null> {
   const place = withSuppression(await loadSuppressions(["Jurisdiction"]), "Jurisdiction",
     await prisma.jurisdiction.findUnique({ where: { code }, select: { id: true, name: true, kind: true } }));
   if (place?.kind !== "STATE") return null;
   const key = (k: string) => `state.${code}.${k}`;
-  const HEADS = ["governor", "lieutenant-governor", "administrator"];
-  const offices = await officesOf(["union.president", ...[...HEADS, "chief-minister", "minister"].map(key)], now);
+  const offices = await officesOf(["union.president", ...[...HEADS, "chief-minister", "minister", "chief-secretary", "police-head"].map(key)], now,
+    [{ layer: "DISTRICT", jurisdiction: { parentId: place.id, validTo: null } }]);
   const head = HEADS.find((k) => offices.has(key(k))) ?? "governor";
   const own = (b: "chief-minister" | "state-council"): BasisId => (`${b}-${code}` in BASES ? `${b}-${code}` as BasisId : b);
   const cm = own("chief-minister");
+  // No law puts the Districts under the Chief Secretary, so every officer hangs from the head of the government.
+  const officers: BasisId = head === "governor" ? "state-officers" : "administrator";
+  const gated = (await districtGate([{ layer: "DISTRICT", jurisdiction: { parentId: place.id } }]))({ layer: "DISTRICT", jurisdiction: { parentId: place.id } });
+  const ofDistricts = (role: string) => Array.from(offices.values()).filter((o) => o.key.startsWith("district.") && o.key.endsWith(`.${role}`) && o.place)
+    .sort((a, b) => a.place!.name.localeCompare(b.place!.name, "en"));
+  // A District keeps its card without a name; its police head and judge appear once somebody is on record.
+  const named = (role: string) => (gated ? [] : ofDistricts(role).filter((o) => o.holders[0]?.name));
   const byPresident = code === "IN-DL" || code === "IN-PY";
   return {
-    chart: "state", title: place.name,
+    chart: "state", title: place.name, ...(gated ? { districtsGated: true } : {}),
     nodes: [
       ...single(offices, "union.president", "president", []),
       ...single(offices, key(head), "governor", president(head === "governor" ? "governor" : "administrator")),
       ...single(offices, key("chief-minister"), "chief-minister", byPresident ? president(cm)
         : [{ id: "governor", link: head === "governor" ? "appointed-governor" : "appointed-lt-governor", basis: cm }]),
       ...holdersOf(offices, key("minister")).map((h) => node(h.tenureId, offices.get(key("minister"))!.title, h, [{ id: "chief-minister", link: "council-cm", basis: own("state-council") }])),
+      ...single(offices, key("chief-secretary"), "chief-secretary", [{ id: "governor", link: "state-officer", basis: officers }]),
+      ...single(offices, key("police-head"), "police-head", [{ id: "governor", link: "state-officer", basis: officers }]),
+      ...ofDistricts("collector").map((o) => ({ ...node(o.key, o.title, gated ? undefined : o.holders[0], [{ id: "governor", link: "district-head", basis: officers }]), place: o.place!, ...(gated && o.holders[0]?.name ? { withheld: true } : {}) })),
+      ...named("police-head").map((o) => ({ ...node(o.key, o.title, o.holders[0], [offices.has(key("police-head")) ? { id: "police-head", link: "state-police", basis: officers } : { id: "governor", link: "state-officer", basis: officers }]), place: o.place! })),
+      ...named("principal-judge").map((o) => ({ ...node(o.key, o.title, o.holders[0], [{ id: "governor", link: "district-judge", basis: head === "governor" ? "district-judges" : "administrator" }]), place: o.place! })),
     ],
   };
 }
@@ -151,7 +184,7 @@ function dropFormerChiefs(offices: Map<string, Office>) {
 
 /** Who heads the Supreme Court and each High Court, and how many judges each has on record. No other judge is named. */
 export async function getCourtsView(now = new Date()): Promise<CourtsView> {
-  const offices = dropFormerChiefs(await officesOf(["union.chief-justice"], now, "hc."));
+  const offices = dropFormerChiefs(await officesOf(["union.chief-justice"], now, HIGH_COURTS));
   const chief = (key: string): CourtChief | null => {
     const h = offices.get(key)?.holders[0];
     return h?.name && h.since ? { name: h.name, photo: h.photo, since: h.since, sourceUrl: h.sourceUrl } : null;
