@@ -2,13 +2,15 @@ import { prisma } from "@/lib/db";
 import { hiddenPartyNames } from "@/lib/data/house-parties";
 import { getJurisdictionView } from "@/lib/data/jurisdiction";
 import { foldName } from "@/lib/data/name-search";
+import { currentHolders, currentOfficeSelect } from "@/lib/data/office";
 import { photosOf } from "@/lib/data/photo";
 import { lookupPin } from "@/lib/data/pin";
 import { loadSuppressions, withSuppression } from "@/lib/data/suppression";
+import { headKey, LOCAL_BODIES } from "@shared/data/local-bodies";
 import { coveragePublic } from "@shared/flags";
 import type { AreaCard, AreaChoice, AreaView } from "@/types/views/area";
 
-// Who represents a place (redesign phase 4b): a Lok Sabha constituency, found by PIN code, State or name, and its four offices.
+// Who represents a place (redesign phase 4b): a Lok Sabha constituency, found by PIN code, State or name, and its offices.
 
 export interface AreaQuery { pin?: string; pc?: string; state?: string; q?: string }
 type Seat = AreaChoice & { stateCode: string };
@@ -39,15 +41,21 @@ function pick(seats: Seat[], { pc, state, q }: AreaQuery): Seat[] {
   return words.length ? seats.filter((x) => [x.name, x.mp ?? ""].some((n) => words.every((w) => foldName(n).includes(w)))) : [];
 }
 
-/** The member, the Chief Minister and the Governor of one constituency. A Union Territory without an assembly has no Chief Minister and no MLA. */
-async function cardsOf(seat: Seat, now: Date): Promise<AreaCard[]> {
-  const [own, state, s] = await Promise.all([getJurisdictionView(seat.code, now), getJurisdictionView(seat.stateCode, now), loadSuppressions(["Person", "PoliticalParty"])]);
+/** The member, the Chief Minister and the Governor of one constituency, and the head of each town the PIN code reaches. A Union Territory without an assembly has no Chief Minister and no MLA. */
+async function cardsOf(seat: Seat, pin: string | undefined, now: Date): Promise<AreaCard[]> {
+  const keys = LOCAL_BODIES.filter((b) => pin && b.pins.includes(pin)).map((b) => headKey(b.code));
+  const [own, state, s, heads] = await Promise.all([
+    getJurisdictionView(seat.code, now), getJurisdictionView(seat.stateCode, now), loadSuppressions(["Person", "PoliticalParty", "Position", "Tenure", "Jurisdiction", "Institution"]),
+    keys.length ? prisma.position.findMany({ where: { catalogueKey: { in: keys } }, orderBy: { title: "asc" }, select: { ...currentOfficeSelect(now), jurisdictionId: true } }) : [],
+  ]);
+  const towns = withSuppression(s, "Position", heads).filter((p) => !s.has("Institution", p.institution.id) && !(p.jurisdictionId && s.has("Jurisdiction", p.jurisdictionId)))
+    .map((p) => ({ title: p.title, vacant: p.vacancies.length > 0, ...currentHolders(s, p, now, now) }));
   const hidden = await hiddenPartyNames(s);
   const mp = own?.lokSabha[0];
   const office = (role: "governor" | "chief-minister") => state?.leadership.find((o) => o.role === role);
   const cm = office("chief-minister"), governor = office("governor");
   const holders = { mp: mp?.state === "held" ? mp.holder : null, cm: cm?.holders[0], governor: governor?.holders[0] };
-  const ids = Object.values(holders).flatMap((h) => (h ? [h.person.id] : []));
+  const ids = [...Object.values(holders), ...towns.map((x) => x.holders[0])].flatMap((h) => (h ? [h.person.id] : []));
   const photos = await photosOf(withSuppression(s, "Person", ids.length ? await prisma.person.findMany({ where: { id: { in: ids } }, select: { id: true, photoUrl: true } }) : []));
 
   const empty = { name: null, slug: null, party: null, photo: null, since: null, sourceUrl: null };
@@ -63,6 +71,7 @@ async function cardsOf(seat: Seat, now: Date): Promise<AreaCard[]> {
       card("cm", cm.title, holders.cm, since(holders.cm), !!cm.vacancy),
     ] : []),
     ...(governor ? [card("governor", governor.title, holders.governor, since(holders.governor), !!governor.vacancy)] : []),
+    ...towns.map((x) => card("local", x.title, x.holders[0], since(x.holders[0]), x.vacant && !x.held)),
   ];
 }
 
@@ -78,6 +87,6 @@ export async function getMyArea(query: AreaQuery, now = new Date()): Promise<Are
     choices: one ? [] : found.map(({ code, name, state, mp, vacant }) => ({ code, name, state, mp, vacant })),
     partial,
     place: one && { code: one.code, name: one.name, state: one.state, stateCode: one.stateCode },
-    cards: one ? await cardsOf(one, now) : [],
+    cards: one ? await cardsOf(one, query.pin, now) : [],
   };
 }

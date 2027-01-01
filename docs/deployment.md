@@ -141,6 +141,7 @@ Seeds are one-off, not part of every deploy. All upsert and are safe to re-run (
 ```bash
 docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prisma/seed-constitution.ts   # Articles cited by power statements
 docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prisma/seed-offices.ts        # Office catalogue + its Institutions
+docker compose -f docker-compose.vm.yml run --rm --no-deps backend npx tsx prisma/seed-local-bodies.ts  # towns and the Office of their head
 ```
 
 Story 9.2 maps two more Offices to Wikidata, queues a feed run, and loads hand entries. `scripts/source-job.ts` runs the same checks, job and audit row as `/admin/imports`; use it when no admin is signed in:

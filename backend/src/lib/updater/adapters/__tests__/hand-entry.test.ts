@@ -92,6 +92,12 @@ describe("hand-entry", () => {
     expect(String(past?.message ?? JSON.stringify(past))).toMatch(/department: only for an open term/);
   });
 
+  it("keeps the party the document names on the new term", async () => {
+    const r = await run({ entries: [{ op: "addTenure", office: "parliament.lok-sabha-deputy-speaker", person: { personId: "p-azad" }, startDate: "2026-01-05", party: "Example Party" }] });
+    expect(r).toMatchObject({ status: "applied" });
+    expect(fake.current.rows("tenure").find((t) => t.positionId === "pos-ds")).toMatchObject({ partyName: "Example Party" });
+  });
+
   it("one person with two departments (an additional charge) holds the Office once, with both Portfolios", async () => {
     fake.current.rows("position").push({ ...position("pos-sec", "union.secretary", "Secretary to the Government of India"), multiHolder: true });
     const e = (department: string, startDate: string, name = "Nivedita Shukla Verma") => ({ op: "addTenure", office: "union.secretary", person: { name }, startDate, department });

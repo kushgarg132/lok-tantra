@@ -4,7 +4,7 @@ import type { Photo } from "../photo";
 export interface AreaChoice { code: string; name: string; state: string; mp: string | null; vacant: boolean }
 
 export interface AreaCard {
-  role: "mp" | "mla" | "cm" | "governor";
+  role: "mp" | "mla" | "cm" | "governor" | "local";
   /** The office as our record names it ("Lieutenant Governor of Delhi"). */
   title: string;
   /** `unpublished`: MLAs before COVERAGE_PUBLIC. `choose`: after it, a Lok Sabha constituency has several MLAs. */

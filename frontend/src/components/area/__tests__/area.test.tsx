@@ -40,6 +40,11 @@ describe("Your area", () => {
     expect(h).toContain('href="https://sansad.in/ls"');
     expect(h).not.toContain("/p/x-tharoor"); // before launch there is no such page
   });
+  it("says a town's head counts only inside the town", async () => {
+    const text = words(await page({ pin: "307026" }, { ...one, cards: [...one.cards, card("local", { title: "Chairperson, Abu Road Nagar Palika", status: "held", name: "Bhavna Agarwal" })] }));
+    expect(text).toMatch(/Chairperson, Abu Road Nagar Palika\s+If you live inside the town limits\.\s.*Bhavna Agarwal/);
+    expect(words(await page({ pin: "695001" }, one))).not.toContain("town limits");
+  });
   it("lists the choices as links that keep the address", async () => {
     const h = await page({ pin: "110001" }, { ...none, choices: [{ code: "PC-IN-DL-4", name: "New Delhi", state: "Delhi", mp: "Bansuri Swaraj", vacant: false }, { code: "PC-IN-DL-3", name: "East Delhi", state: "Delhi", mp: null, vacant: true }] });
     expect(h).toContain('href="/representatives?pc=PC-IN-DL-4"');

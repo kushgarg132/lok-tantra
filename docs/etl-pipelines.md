@@ -170,6 +170,8 @@ For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman af
 - Wikidata never re-opens a term, so an `endTenure` on a term the feed created stays closed.
 - If Wikidata later adds a statement for a term entered by hand, the feed proposes it as a second open term (`overlap`, or `later_holder` when it starts earlier). Reject it in review.
 
+**Heads of towns.** `shared/src/data/local-bodies.ts` lists the towns covered, each with its District and the PIN codes of its post offices. `prisma/seed-local-bodies.ts` stores each as a `LOCAL` Jurisdiction under its District, with the Office `local.<code>.head`. The holder is an `addTenure` on that key, with `party` (kept on the term as `partyName`) when the document names it. `/representatives` shows the head for those PIN codes only, with a note that it applies inside the town limits. There is no feed: each change is a new hand entry.
+
 ### `prs-bills`: new bills and status changes (Story 5.8) {#prs-bills}
 
 Runs daily (05:15). Source: PRS Legislative Research's Bill Track (`prsindia.org/billtrack`, CC BY 4.0; Source row `prs-bills`). sansad.in's bill list is built in the browser from an undocumented API, so it is not read.

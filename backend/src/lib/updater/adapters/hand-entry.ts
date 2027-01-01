@@ -21,6 +21,7 @@ const person = z.union([
 const newPerson = z.object({ name: z.string().trim().min(1).max(200) }).strict();
 const entry = z.discriminatedUnion("op", [
   z.object({ op: z.literal("addTenure"), office, person: z.union([person, newPerson]), startDate: day, startDateApproximate: z.boolean().optional(), endDate: day.optional(),
+    party: z.string().trim().min(1).max(200).optional(), // the party the holder was elected for, as the document names it
     department: z.string().trim().min(1).max(200).optional() }).strict(), // Story 9.7: a Union Secretary's department, stored as a Portfolio
   z.object({ op: z.literal("endTenure"), office, person, endDate: day }).strict(),
   z.object({ op: z.literal("addVacancy"), office, startsOn: day }).strict(),
@@ -54,7 +55,7 @@ export const handEntry: SourceAdapter = {
     proposalSchema("person", "create", z.object({ name: z.string() }).strict(), true),
     proposalSchema("tenure", "create", z.object({
       personQid: z.string().optional(), personRef: personRef.optional(), personId: z.string().optional(), positionId: z.string(), startDate: z.string(),
-      endDate: z.string().nullable(), startDateApproximate: z.boolean(), label: z.string(),
+      endDate: z.string().nullable(), startDateApproximate: z.boolean(), partyName: z.string().optional(), label: z.string(),
     }).strict()),
     proposalSchema("tenure", "close", z.object({ endDate: z.string(), label: z.string() }).strict()),
     proposalSchema("portfolio", "create", z.object({
@@ -113,7 +114,7 @@ export const handEntry: SourceAdapter = {
         // One person with two departments of one Office (an additional charge) holds it once: later entries add only their Portfolio.
         const holds = e.department ? `${e.office}:${who(e.person)}` : null;
         if (!holds || !holding.has(holds)) out.push({ ...base, entityType: "tenure", op: "create", matchKey: `${SYSTEM}:${e.office}:${who(e.person)}:${e.startDate}`, after: {
-          ...ref, positionId: o.id, startDate: e.startDate, endDate: e.endDate ?? null, startDateApproximate: e.startDateApproximate ?? false,
+          ...ref, positionId: o.id, startDate: e.startDate, endDate: e.endDate ?? null, startDateApproximate: e.startDateApproximate ?? false, ...(e.party ? { partyName: e.party } : {}),
           label: `${name}, ${o.title}${e.department ? `, ${e.department}` : ""}, from ${e.startDate}`,
         } });
         if (holds) holding.add(holds);

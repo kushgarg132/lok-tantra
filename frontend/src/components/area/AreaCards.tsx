@@ -14,6 +14,7 @@ function Card({ card }: { card: AreaCard }) {
   return (
     <article className="surface-solid flex h-full flex-col rounded-card p-4">
       <p className="m-0 text-sm leading-5 text-ink-muted sm:min-h-10">{card.title}</p>
+      {card.role === "local" && <p className="m-0 mt-1 text-sm leading-5 text-ink-muted">{t("area.localNote")}</p>}
       {card.status === "held" ? (
         <div className="mt-3 flex flex-1 gap-4 sm:flex-col sm:gap-0">
           <PersonPhoto name={card.name ?? ""} photo={card.photo} size="lg" />
@@ -37,5 +38,5 @@ function Card({ card }: { card: AreaCard }) {
 }
 
 export function AreaCards({ cards }: { cards: AreaCard[] }) {
-  return <ul className="m-0 mt-5 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4">{cards.map((c) => <li key={c.role}><Card card={c} /></li>)}</ul>;
+  return <ul className={`m-0 mt-5 grid list-none gap-4 p-0 sm:grid-cols-2 ${cards.length > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>{cards.map((c) => <li key={`${c.role} ${c.title}`}><Card card={c} /></li>)}</ul>;
 }

@@ -45,6 +45,18 @@ beforeEach(() => {
   m.place.mockImplementation(async (code: string) => (code.startsWith("PC") ? { ...pc, code } : state()));
   m.pin.mockResolvedValue({ total: 0, results: [] });
 });
+const town = (over: object = {}) => ({
+  id: "town", title: "Chairperson, Abu Road Nagar Palika", layer: "LOCAL_BODY", tier: "B", multiHolder: false, catalogueKey: "local.ULB-IN-RJ-ABU-ROAD.head", jurisdictionId: "ulb",
+  institution: { id: "ulbs", establishedOn: null, abolishedOn: null }, vacancies: [],
+  tenures: [{ id: "t-town", positionId: "town", startDate: new Date("2026-09-21"), endDate: null, startDateApproximate: true, partyName: "Bharatiya Janata Party", sourceUpdatedAt: null, lastCheckedAt: new Date(),
+    sourceUrl: "https://example.in/news", source: { id: "s", name: "hand-entry", publisher: "x", url: "https://example.in", licence: "x", permissionStatus: null }, person: { id: "chair", name: "Bhavna Agarwal" }, portfolios: [] }], ...over,
+});
+/** The seats for the seat query, `rows` for the query by Office key. */
+const withTown = (rows: object[]) => {
+  const seats = prisma.position.findMany.getMockImplementation()!;
+  prisma.position.findMany.mockImplementation(async (a) => (a.where.catalogueKey ? rows : seats(a)));
+  m.pin.mockResolvedValue({ total: 1, results: [{ code: "PC-IN-KE-20" }] });
+};
 const get = async (q = "") => (await app.inject(`/api/views/area${q}`)).json<AreaView>();
 const card = (v: AreaView, role: string) => v.cards.find((c) => c.role === role);
 
@@ -76,6 +88,30 @@ describe("GET /api/views/area", () => {
     expect(v.cards.map((c) => [c.role, c.status, c.name])).toEqual([["mp", "held", "Shashi Tharoor"], ["mla", "unpublished", null], ["cm", "vacant", null], ["governor", "held", "R. V. Arlekar"]]);
     expect(card(v, "mp")).toMatchObject({ party: "Indian National Congress", since: "2024-06-04", sourceUrl: "https://sansad.in/ls", slug: "mp-slug" });
     expect(card(v, "governor")).toMatchObject({ title: "Governor of Kerala", party: null, since: "2025-01-02" });
+  });
+
+  it("adds the head of the town for a PIN code of its post office, and for no other question", async () => {
+    withTown([town()]);
+    const v = await get("?pin=307026");
+    expect(v.cards.map((c) => c.role)).toEqual(["mp", "mla", "cm", "governor", "local"]);
+    expect(card(v, "local")).toMatchObject({ title: "Chairperson, Abu Road Nagar Palika", status: "held", name: "Bhavna Agarwal", party: "Bharatiya Janata Party", since: null, sourceUrl: "https://example.in/news" });
+    for (const q of ["?pin=695001", "?pc=PC-IN-KE-20"]) expect(card(await get(q), "local"), q).toBeUndefined();
+  });
+
+  it("says a town's head is not on record or vacant, and never names a hidden one", async () => {
+    withTown([town({ tenures: [] })]);
+    expect(card(await get("?pin=307026"), "local")).toMatchObject({ status: "unknown", name: null });
+    withTown([town({ tenures: [], vacancies: [{ startsOn: new Date("2026-10-01"), sourceId: "s" }] })]);
+    expect(card(await get("?pin=307026"), "local")).toMatchObject({ status: "vacant" });
+    withTown([town()]);
+    for (const [entityType, entityId] of [["Person", "chair"], ["Tenure", "t-town"]]) {
+      prisma.suppression.findMany.mockResolvedValue([{ entityType, entityId, field: "*" }]);
+      expect(card(await get("?pin=307026"), "local"), entityType).toMatchObject({ status: "unknown", name: null });
+    }
+    for (const [entityType, entityId] of [["Position", "town"], ["Jurisdiction", "ulb"], ["Institution", "ulbs"]]) {
+      prisma.suppression.findMany.mockResolvedValue([{ entityType, entityId, field: "*" }]);
+      expect(card(await get("?pin=307026"), "local"), entityType).toBeUndefined();
+    }
   });
 
   it("gives choices, in the order of the PIN area, and no cards for two", async () => {
