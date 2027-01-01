@@ -281,10 +281,11 @@ One engine (`adapters/council-members.ts`), one adapter per State with a Council
 | Andhra Pradesh | 58 | scraped: `apc.neva.gov.in` |
 | Bihar | 75 | scraped: `blc.neva.gov.in` |
 | Uttar Pradesh | 100 | scraped: `uplc.neva.gov.in` (99 members on 2026-12-27; one seat is not in the list and stays "not available") |
-| Karnataka | 75 | import only: NeVA lists 76 members for 75 seats, former ones among them, and `kla.kar.nic.in` has a broken certificate chain |
-| Maharashtra | 78 | import only: NeVA's list is empty, `mls.org.in` has no current list |
-| Telangana | 40 | import only: NeVA lists one member, `legislature.telangana.gov.in` refuses the VM |
+| Karnataka | 75 | import only: NeVA lists 76 members for 75 seats, former ones among them, and `kla.kar.nic.in` has a broken certificate chain. Typed from Wikipedia |
+| Maharashtra | 78 | import only: NeVA's list is empty, the newest list on `mls.org.in` is of June 2024. Typed from Wikipedia |
+| Telangana | 40 | import only: NeVA lists one member, `legislature.telangana.gov.in` refuses the VM. Typed from Wikipedia |
 
+- **Wikipedia** (owner's decision, 2027-01-01): Karnataka, Maharashtra and Telangana come from the member tables of `en.wikipedia.org/wiki/<State>_Legislative_Council`, read on that day (70, 73 and 36 members; the other seats are vacant there). The Source row names Wikipedia, so every term shows it. Nothing refreshes them: upload a new list after an election or a resignation. If a Council publishes a list, import that and change the Source row back in a migration.
 - **NeVA** (`adapters/neva.ts`, the National eVidhan Application, one markup for every House). The member list answers only inside a session, so `httpGet` keeps the site's cookies for that host during one fetch; a Hindi site is switched to English with its own language link. Name, party and electorate are read. The cards also print birth dates, addresses, phones and emails: never selected. A name not in English fails the run.
 - **Persons.** By the member's NeVA number (Bihar has two members called Ajay Kumar Singh), or by the name for a typed list; else the one open holder of that name in the Council. Every new id waits for review (`reviewNewIds`); after the approvals the next run (or the same file uploaded again) gives the seats.
 - **Changes.** A member no longer listed is closed on the run date, only while every listed member is a known person. A new party updates the term.

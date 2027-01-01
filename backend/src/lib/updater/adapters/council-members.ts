@@ -17,9 +17,10 @@ export const COUNCILS: readonly CouncilConfig[] = [
   { state: "IN-UP", stateName: "Uttar Pradesh", seats: 100, host: "uplc.neva.gov.in", culture: "hi-IN", url: "https://uplc.neva.gov.in/ContactDirectory/MenuContactDirec" },
   // Import only (2026-12-27): Karnataka's NeVA list has 76 rows for 75 seats, former members among them; Maharashtra's is
   // empty and Telangana's has one member; their own sites refuse the VM or publish no current list.
-  { state: "IN-KA", stateName: "Karnataka", seats: 75, url: "https://kla.kar.nic.in/" },
-  { state: "IN-MH", stateName: "Maharashtra", seats: 78, url: "https://mls.org.in/" },
-  { state: "IN-TS", stateName: "Telangana", seats: 40, url: "https://legislature.telangana.gov.in/" },
+  // Typed from Wikipedia since 2027-01-01 (owner's decision), and the Source row says so.
+  { state: "IN-KA", stateName: "Karnataka", seats: 75, url: "https://en.wikipedia.org/wiki/Karnataka_Legislative_Council" },
+  { state: "IN-MH", stateName: "Maharashtra", seats: 78, url: "https://en.wikipedia.org/wiki/Maharashtra_Legislative_Council" },
+  { state: "IN-TS", stateName: "Telangana", seats: 40, url: "https://en.wikipedia.org/wiki/Telangana_Legislative_Council" },
 ];
 
 /** `id`: the member's number on NeVA (Bihar has two members of one name); a typed row is known by its name. `seat`: who elected them, for the reviewer. */
