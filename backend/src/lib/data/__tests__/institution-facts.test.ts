@@ -30,6 +30,10 @@ describe("facts about courts and administration", () => {
   it("adds up to the official total of 1,122 judges", () => {
     expect(HIGH_COURTS.reduce((n, h) => n + (h.strength ?? 0), 0)).toBe(1122);
   });
+  it("has 38 judges' posts in the Supreme Court, with a source later than the change of May 2026", () => {
+    expect(courts.SUPREME_COURT.strength).toBe(38);
+    expect(courts.SUPREME_COURT.source.url).not.toBe(HIGH_COURTS[0].source.url);
+  });
   it("has five writs and three all-India services", () => {
     expect(WRITS.map((w) => w.name)).toEqual(["Habeas corpus", "Mandamus", "Prohibition", "Certiorari", "Quo warranto"]);
     expect(SERVICES.map((s) => s.short)).toEqual(["IAS", "IPS", "IFoS"]);

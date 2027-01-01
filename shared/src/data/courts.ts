@@ -19,7 +19,11 @@ const STRENGTH: Sourced = {
 };
 /** Seats and areas: the reply above has only the number of posts. All 25 rows compared on 29 December 2026. */
 export const COURT_AREAS: Sourced = { label: "Seats and areas: Wikipedia, High courts of India", url: "https://en.wikipedia.org/wiki/High_courts_of_India" };
-export const SUPREME_COURT = { strength: 34, source: STRENGTH };
+/** 37 judges and the Chief Justice since May 2026 (34 posts before); the reply above is older. */
+export const SUPREME_COURT = { strength: 38, source: {
+  label: "News On AIR, 22 December 2026: the sanctioned strength was increased from 34 to 38 in May",
+  url: "https://www.newsonair.gov.in/supreme-court-will-reach-its-full-sanctioned-strength-of-38-judges/",
+} as Sourced };
 
 /** States and Union Territories by their code. */
 export const STATE_NAMES: Record<string, string> = {

@@ -175,7 +175,7 @@ RELATIONSHIP WITH CM:
     content: `India has a unified national judiciary with a clear hierarchy:
 
 SUPREME COURT OF INDIA (New Delhi):
-- Apex court (Art 124); Chief Justice + 33 judges (current maximum)
+- Apex court (Art 124); Chief Justice + 37 judges (current maximum, since May 2026)
 - Original jurisdiction: Centre-State and State-State disputes (Art 131), election petitions (PM, Speaker)
 - Appellate jurisdiction: Appeals from all HC via Art 132, 133, 134
 - Special Leave Petition (Art 136): can admit any appeal from any court/tribunal in India

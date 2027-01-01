@@ -329,6 +329,8 @@ Runs weekly (Monday 04:15). It reads one holder from each body's own page and ke
 - A term another source closed (a hand entry) is not reopened while the page still names that person; only a page date after that end starts a new term.
 - CAG and Cabinet Secretary are also on `wikidata-offices`, which has no start dates for them: its undated proposals in the Review Queue can be rejected once this feed's Tenure is in.
 
+- Entered on 2027-01-01 from News On AIR (`www.newsonair.gov.in`, the public broadcaster; readable from the VM, unlike PIB): both Election Commissioners (start = report of the appointment, approximate), the UPSC Chairman (oath of 15 May 2025; waits in the Review Queue because of namesakes), and the Finance Commission Chairman as vacant from 18 November 2025, the day after the 16th Commission gave its report. End that vacancy when the 17th is constituted.
+
 **Hand entries for these Offices.** Use the `hand-entry` format above with the Office key from the catalogue and the appointment notice as the document (`url`): a PIB release, the ACC order on `dopt.gov.in`, the RBI press release, or the body's own page. Each Union Secretary is an `addTenure` on `union.secretary` with `"department": "Department of Expenditure"` (Story 9.7): it goes in the review label and is stored as a Portfolio on the new Tenure (open terms only: an entry with `endDate` and `department` is refused). Use the date of taking charge where the document gives it. A person needs a Wikidata QID or a stored `personId`: look the person up first (`/admin` search) and create no namesakes.
 
 ### `judges-<court>`: High Court Chief Justices and judges (Story 9.9) {#judges}

@@ -33,6 +33,8 @@ Implements: CV-FR-4 (SC, CJI); D34 `judges`; V7.
 
 Reading sci.gov.in from another network to learn its layout was not done: the site refuses this server, and going around that refusal is not allowed (auto mode blocked it, 2026-12-20). The page layout is therefore unknown.
 
+**Re-checked 2027-01-01:** `sci.gov.in`, `pib.gov.in` and `legislative.gov.in` still refuse the VM. News On AIR (`www.newsonair.gov.in`, robots.txt allows all) reports oaths, but searches found none for the appointments before about 2024, so a bench entered from it would be partial while Coverage counts the Office as covered: not done. The Court has had 38 posts since May 2026 (34 before) and has been full since 22 December 2026. T0 (the saved page) still blocks.
+
 ## Decisions (for the dev agent; change only with a note in the Dev Agent Record)
 
 - **D-1 Import-only `judges` (AC 1 deviation, as `sci-judgments`).** No scheduled fetch while sci.gov.in refuses the VM. The owner saves `https://www.sci.gov.in/chief-justice-judges/` in a browser and uploads it at `/admin/imports` (adapter `judges`, html). The parser is written against that saved page; **no parser is written before a real saved page exists** (save one into `backend/src/lib/updater/adapters/__fixtures__/judges/`). If the page carries no dates, the fallback is a typed roster JSON (`{ judges: [{ name, appointedOn, dateOfBirth?, profileUrl? }] }`) as the manual State rosters (9.6).

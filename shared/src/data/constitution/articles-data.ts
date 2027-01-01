@@ -603,7 +603,7 @@ export const ARTICLES_DATA: ArticleData[] = [
     number: "124",
     title: "Establishment and constitution of Supreme Court",
     text: "There shall be a Supreme Court of India consisting of a Chief Justice of India and, until Parliament by law prescribes a larger number, of not more than seven other Judges. Every Judge of the Supreme Court shall be appointed by the President by warrant under his hand and seal after consultation with such of the Judges of the Supreme Court and of the High Courts in the States as the President may deem necessary for the purpose and shall hold office until he attains the age of sixty-five years.",
-    explanation: "Article 124 establishes the Supreme Court. The CJI + 33 other judges (Parliament increased from 7). Judges serve till age 65. The 'consultation' requirement became 'concurrence' through the Supreme Court's collegium decisions (Second Judges Case, 1993 and Third Judges Case, 1998), establishing the collegium system where SC judges effectively appoint judges.",
+    explanation: "Article 124 establishes the Supreme Court. The CJI + 37 other judges (Parliament increased from 7). Judges serve till age 65. The 'consultation' requirement became 'concurrence' through the Supreme Court's collegium decisions (Second Judges Case, 1993 and Third Judges Case, 1998), establishing the collegium system where SC judges effectively appoint judges.",
     category: "judiciary",
     partNum: 5,
     relatedArticles: ["125", "126", "128", "129", "131", "32"],
