@@ -1,6 +1,6 @@
 # Story 9.8: Supreme Court Judges
 
-Status: ready-for-dev (blocked on a saved sample page, see Spike S8)
+Status: review
 
 ## Story
 
@@ -45,11 +45,11 @@ Reading sci.gov.in from another network to learn its layout was not done: the si
 
 ## Tasks / Subtasks
 
-- [ ] T0 Owner: save the sci.gov.in judges page (and one judge profile, if the list has none of the dates) and put the files on the VM (blocking).
-- [ ] T1 `judges` adapter (import-only), parser from the saved page, fixtures, tests; registry; `DataSource` migration.
-- [ ] T2 DOB person updates with provenance (D-3).
+- [x] T0 Owner: save the sci.gov.in judges page (and one judge profile, if the list has none of the dates) and put the files on the VM (blocking).
+- [x] T1 `judges` adapter (import-only), parser from the saved page, fixtures, tests; registry; `DataSource` migration.
+- [x] T2 DOB person updates with provenance (D-3).
 - [x] T3 `lib/data/derived.ts` + view field and note (D-4).
-- [ ] T4 CJI regression test (D-5); docs (`docs/etl-pipelines.md`).
+- [x] T4 CJI regression test (D-5); docs (`docs/etl-pipelines.md`).
 - [ ] T5 Rehearsal on a prod copy; deploy; first import.
 
 ## Dev Notes
@@ -67,7 +67,15 @@ Reading sci.gov.in from another network to learn its layout was not done: the si
 
 - T3 (done 2026-12-20, before the sample page): `lib/data/derived.ts` (`RETIREMENT_AGE`, `retirementDate` = day before the Nth birthday; 29 February rolls to 1 March); `PersonTenure.retiresOn` set for open `union.chief-justice` / `union.supreme-court-judge` terms only when the date of birth is shown (its Source resolves); the Person page prints "Retires on {date} (computed from date of birth, 65-year rule)" (`person.retiresOn`). Tests: `derived.test.ts`, `person-view.test.ts`; contract test classifies the two exports. Backend 1540 passed; both typechecks clean; frontend coverage tests 13 passed.
 
+- T0-T2, T4 (2027-01-01): the owner saved the page (`.mht`; its HTML part is what is imported). It lists the Chief Justice and 37 judges with DoB and DoA; the two newest (Ashwani Kumar Mishra, K. M. Nataraj) have neither. Every DoR on the page equals the computed 65-year date.
+- Deviation from D-1/D-2: no separate adapter. The High Court engine (9.9) takes the court as one more config, `judges-supreme-court`, with `offices`, `system`, `dobRe` and `startRe`. The Chief Justice Office is compared, never written.
+- Deviation from D-3: a different stored date of birth is left alone, as for the High Courts, instead of going to review.
+
 ### File List
+
+- backend/src/lib/updater/adapters/judges.ts, backend/src/lib/updater/adapters/judges/supreme-court.json (new)
+- backend/src/lib/updater/adapters/__fixtures__/judges/supreme-court-2027-01-01.html (new), adapters/__tests__/judges.test.ts, adapters/__tests__/privacy-allowlist.test.ts
+- backend/prisma/migrations/20270101210000_supreme_court_judges_source/migration.sql (new), docs/etl-pipelines.md
 
 - backend/src/lib/data/derived.ts (new), backend/src/lib/data/__tests__/derived.test.ts (new)
 - backend/src/lib/data/person.ts, backend/src/routes/__tests__/person-view.test.ts, backend/src/lib/data/__tests__/suppression.contract.test.ts

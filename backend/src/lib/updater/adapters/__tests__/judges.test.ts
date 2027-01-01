@@ -251,3 +251,48 @@ describe("manual courts (typed bench)", () => {
       .toEqual([true, ["json"], undefined, ["html"], true, ["html"]]); // Telangana: robots.txt answers 400
   });
 });
+
+// Story 9.8: the page saved in a browser on 2027-01-01 (trimmed to names and dates; sci.gov.in refuses this VM).
+describe("Supreme Court (union.* Offices, import-only)", () => {
+  const page = fx("supreme-court-2027-01-01.html");
+  const cjTerm = (personId: string) => ({ id: "t-cj", personId, positionId: "pos-cj", startDate: d("2025-11-24"), endDate: null, sourceId: "src-wd", sourceUrl: "https://www.wikidata.org/wiki/Q3243690" });
+  const seedSc = (name = "Surya Kant") => {
+    fake.current = fakePrisma({
+      position: [
+        { id: "pos-cj", catalogueKey: "union.chief-justice", multiHolder: false, institutionId: "inst" },
+        { id: "pos-j", catalogueKey: "union.supreme-court-judge", multiHolder: true, institutionId: "inst" },
+      ],
+      person: [person("p-cj", name, "1962-02-10")], tenure: [cjTerm("p-cj")],
+    } as never);
+  };
+  const load = async (html: string, key: string) => {
+    const a = adapter("supreme-court");
+    return runAdapter(a, { docs: [{ key, url: cfg("supreme-court").url, body: await a.importBody!(html), contentType: "application/json" }] } as never);
+  };
+  beforeEach(() => { vi.setSystemTime(new Date("2027-01-02T06:00:00Z")); seedSc(); });
+
+  it("reads 38 judges; the labelled dates win over the biography's", async () => {
+    const { rows: r } = await readBench(cfg("supreme-court"), [page], async () => "");
+    expect(r).toHaveLength(38);
+    expect(r.filter((x) => x.cj)).toEqual([{ name: "Surya Kant", cj: true, dob: "1962-02-10", start: "2019-05-24" }]);
+    expect(r[1]).toEqual({ name: "Vikram Nath", cj: false, dob: "1962-09-24", start: "2021-08-31" });
+    expect(r.filter((x) => !x.start || !x.dob).map((x) => x.name)).toEqual(["Ashwani Kumar Mishra", "K. M. Nataraj"]);
+  });
+
+  it("gives the bench its terms and leaves the Chief Justice Office to its own feed (AC 3)", async () => {
+    await load(page, "bench");
+    await approvePeople();
+    await load(page, "bench-2");
+    expect(open("pos-j")).toHaveLength(38);
+    expect(open("pos-j").find((t) => t.personId === "p-cj")!.startDate).toEqual(d("2019-05-24"));
+    expect(rows("person").filter((p) => p.name === "Surya Kant")).toHaveLength(1);
+    expect(rows("tenure").filter((t) => t.positionId === "pos-cj")).toEqual([expect.objectContaining(cjTerm("p-cj"))]);
+  });
+
+  it("refuses a page that names another Chief Justice than the record", async () => {
+    seedSc("Vikram Nath");
+    await load(page, "bench").catch(() => {});
+    expect(rows("updateRun").at(-1)).toMatchObject({ status: "failed" });
+    expect(open("pos-j")).toHaveLength(0);
+  });
+});

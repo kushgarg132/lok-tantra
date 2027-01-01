@@ -139,7 +139,7 @@ const FIXTURES: Record<string, { docs: RawDoc[]; seed: Record<string, unknown[]>
       : { court: c.court, rows: [{ name: "A. B. Rao", cj: true, dob: "1965-05-06", start: "2024-01-02" }, { name: "C. D. Singh", cj: false }] };
     return [`judges-${c.court}`, {
       docs: [{ key: "bench", url: c.url, contentType: "application/json", body: JSON.stringify(bench) }],
-      seed: { position: [{ id: "pos-cj", catalogueKey: `hc.${c.court}.chief-justice` }, { id: "pos-j", catalogueKey: `hc.${c.court}.judges` }] },
+      seed: { position: [{ id: "pos-cj", catalogueKey: c.offices?.cj ?? `hc.${c.court}.chief-justice` }, { id: "pos-j", catalogueKey: c.offices?.judges ?? `hc.${c.court}.judges` }] },
     }];
   })),
   // Story 9.10: the holder's name and start date only.

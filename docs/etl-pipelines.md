@@ -366,6 +366,17 @@ One engine (`adapters/judges.ts`), one JSON config per court in `adapters/judges
 
 `appointedOn` is the date of appointment to this court as a judge, `cjSince` (Chief Justice row only) the date as its Chief Justice (without it the Chief Justice term starts on `appointedOn`, marked approximate), `dateOfBirth` only when the official page gives it; titles ("Hon'ble", "Justice", "Sri") are stripped. After approving the new people, upload the same file again so their Tenures apply. A scraped court also takes its saved list page (html) as an import; profiles are not followed then, so dates come only from the list.
 
+### `judges-supreme-court`: Supreme Court judges (Story 9.8) {#judges-supreme-court}
+
+The same engine, config `adapters/judges/supreme-court.json`, id system `sci-judge`. Import-only: `sci.gov.in` answers 403 to the VM.
+
+1. Open `https://www.sci.gov.in/chief-justice-judges/` in a browser and save it as HTML. A `.mht` file is not accepted: save as "Webpage, HTML only".
+2. Upload it at `/admin/imports`, adapter `judges-supreme-court`, with that address as the URL. Repeat after an appointment or a retirement.
+3. Approve the new people, then upload the same file again with another key: their terms apply.
+
+- Each judge, the Chief Justice included, gets a Tenure on `union.supreme-court-judge` from the page's date of appointment (DoA). A judge without one starts on the day of the import, approximate. The date of birth fills an empty one; "Retires on" is computed from it (65-year rule).
+- The Chief Justice Office stays with `wikidata-offices`. A page that names another Chief Justice than the record is refused: update that Office first.
+
 ### `eci-results`: results, new MLAs and MPs (Story 10.7) {#eci-results}
 
 Reads `results.eci.gov.in` every 15 minutes **while an Election is `counting`** (`due()`; with none counting the scheduled job does nothing). A run queued by hand always runs: `scripts/source-job.ts run eci-results`.
@@ -461,7 +472,7 @@ Import-only: every download of the Local Government Directory asks for a captcha
 3. Upload it at `/admin/imports`, adapter `lgd`, URL `https://lgdirectory.gov.in/downloadDirectory.do`, key `districts` (or `districts-in-rj` for one State). Repeat about every three months.
 4. Run `npm run report:districts -w backend`: it counts the Districts and their three Offices, and lists `District` rows without a Jurisdiction.
 
-- The header row needs `State Code`, `District Code` and `District Name (In English)`; `LGD` before `Code` is accepted. Lines above it and other columns are ignored. **Not yet checked against a real file**: a header that does not fit is refused with the reason.
+- The header row needs `State Code`, `District Code` and `District Name (In English)`; `LGD` before `Code` is accepted. Lines above it and other columns are ignored. Checked against the real file of 2027-01-02 (790 Districts). A header that does not fit is refused with the reason.
 - The first list of a State applies at once: `LGD-<code>` Jurisdictions, aliases, and three Tier B Offices each (`district.LGD-<code>.collector`, `.police-head`, `.principal-judge`).
 - Later lists: a new code opens a District, a code that is gone closes one, only in the States the file covers. The file has no dates, so both wait in the Review Queue (`district_change`) with the day of the import: set the day of the State's order, then approve. LGD may keep the old code for what is left of a split District; then only the new ones appear. A rename applies at once and the old name stays an alias.
 - Creating a District cannot be undone (no Jurisdiction is deleted): upload a corrected file, which closes it.

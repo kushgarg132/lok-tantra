@@ -31,10 +31,13 @@ import HC_ALLAHABAD from "./judges/hc-allahabad.json";
 import HC_PH from "./judges/hc-punjab-haryana.json";
 import HC_ORISSA from "./judges/hc-orissa.json";
 import HC_TRIPURA from "./judges/hc-tripura.json";
+import SUPREME_COURT from "./judges/supreme-court.json";
 
 // High Court judges (Story 9.9): one adapter per court config in judges/. Every judge has a Tenure on `hc.<court>.judges`
 // (multi-holder); the Chief Justice also on `hc.<court>.chief-justice`. An Acting Chief Justice is a judge only: the CJ
 // Office is left as it is. Dates come from the court's own pages; a date of birth only from there, with its Source (D-3).
+// The Supreme Court (Story 9.8) is one more config, import-only: `wikidata-offices` keeps its Chief Justice Office, so that
+// Office is only compared here, never written.
 
 const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((v) => !Number.isNaN(Date.parse(v)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, "is not a calendar date")
@@ -61,6 +64,13 @@ export const configSchema = z.object({
   table: z.object({ name: z.string().optional(), dob: z.string().optional(), start: z.string().optional() }).strict().optional(),
   /** How the court is named in "Judge of <court> ... <date>" (a regex source), for the start date in prose. */
   courtRe: z.string().optional(),
+  /** What the page prints right before the date of birth and the start date (regex sources), when it labels them. */
+  dobRe: z.string().optional(),
+  startRe: z.string().optional(),
+  /** Catalogue keys when they are not `hc.<court>.*`. The Chief Justice Office is then kept by another feed: read, not written. */
+  offices: z.object({ judges: z.string(), cj: z.string() }).strict().optional(),
+  /** The id system when it is not `hc-<court>`. */
+  system: z.string().optional(),
   expect: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
 }).strict().superRefine((c, ctx) => {
   if (c.manual && (c.row || c.table)) ctx.addIssue({ code: "custom", message: "a manual court has no selectors" });
@@ -113,7 +123,9 @@ export function proseDates(c: CourtConfig, text: string): { dob?: string; start?
     : undefined);
   const dob = born ? parseDay(born[1]) ?? undefined : undefined;
   const start = earliest("Judge|Transferred"), cjStart = earliest("(?<!Acting\\s)Chief Justice"); // an Acting term is not the start as Chief Justice
-  return { ...(dob ? { dob } : {}), ...(start ? { start } : {}), ...(cjStart ? { cjStart } : {}) };
+  const labelled = (re?: string) => parseDay((re && new RegExp(`${re}\\s*(${DATE})`, "i").exec(t)?.[1]) || "") ?? undefined;
+  const dobAt = labelled(c.dobRe) ?? dob, startAt = labelled(c.startRe) ?? start;
+  return { ...(dobAt ? { dob: dobAt } : {}), ...(startAt ? { start: startAt } : {}), ...(cjStart ? { cjStart } : {}) };
 }
 
 /** The bench from the court's list (and the profiles `profileOf` returns). Throws on a page that no longer reads. */
@@ -170,17 +182,17 @@ export function parseBenchJson(c: CourtConfig, body: string): Bench {
   return checkBench(c, r.data.judges.map((j) => ({ name: judgeName(j.name), cj: !!j.cj, ...(j.dateOfBirth ? { dob: j.dateOfBirth } : {}), ...(j.appointedOn ? { start: j.appointedOn } : {}), ...(j.cj && j.cjSince ? { cjStart: j.cjSince } : {}) })));
 }
 
-export const systemOf = (court: string) => `hc-${court}`;
+export const systemOf = (c: Pick<CourtConfig, "court" | "system">) => c.system ?? `hc-${c.court}`;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 /** The stored side for one court, read only. */
 async function stored(c: CourtConfig, id: string) {
-  const keys = { judges: `hc.${c.court}.judges`, cj: `hc.${c.court}.chief-justice` };
+  const keys = c.offices ?? { judges: `hc.${c.court}.judges`, cj: `hc.${c.court}.chief-justice` };
   const positions = await prisma.position.findMany({ where: { catalogueKey: { in: Object.values(keys) } }, select: { id: true, catalogueKey: true } });
   const pos = { judges: positions.find((p) => p.catalogueKey === keys.judges)?.id, cj: positions.find((p) => p.catalogueKey === keys.cj)?.id };
   if (!pos.judges || !pos.cj) throw new ImportInvalid(`${id}: Office ${keys.judges} or ${keys.cj} missing: run prisma/seed-offices.ts first`);
   const [mapped, open, waiting, rejected, source] = await Promise.all([
-    prisma.externalId.findMany({ where: { system: systemOf(c.court), entityType: "person" }, select: { value: true, entityId: true } }),
+    prisma.externalId.findMany({ where: { system: systemOf(c), entityType: "person" }, select: { value: true, entityId: true } }),
     prisma.tenure.findMany({ where: { positionId: { in: [pos.judges, pos.cj] }, endDate: null }, select: { id: true, personId: true, positionId: true, startDate: true } }),
     prisma.changeProposal.findMany({ where: { source: id, status: "NEEDS_REVIEW", entityType: "tenure", op: { in: ["create", "close"] } }, select: { matchKey: true, op: true, after: true } }),
     prisma.changeProposal.findMany({ where: { source: id, status: "REJECTED", entityType: "person" }, select: { matchKey: true } }),
@@ -214,7 +226,7 @@ async function stored(c: CourtConfig, id: string) {
   };
 }
 
-const ref = z.object({ system: z.string().regex(/^hc-[a-z-]+$/), value: z.string() }).strict();
+const ref = z.object({ system: z.string().regex(/^(hc-[a-z-]+|sci-judge)$/), value: z.string() }).strict();
 const schema = z.union([
   proposalSchema("person", "create", z.object({ name: z.string(), dateOfBirth: z.string().optional() }).strict(), true),
   proposalSchema("person", "update", z.object({ dateOfBirth: z.string().optional() }).strict(), true),
@@ -245,12 +257,17 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
     const today = ymd(new Date());
     const out = { persons: [] as Proposal[], closes: [] as Proposal[], creates: [] as Proposal[] };
 
+    // The Chief Justice Office of another feed: a different name there means one of the two is out of date.
+    const chief = c.offices ? db.open.find((t) => t.positionId === db.pos.cj) : undefined, chiefRow = bench.rows.find((r) => r.cj);
+    if (chief && chiefRow && matchKey(chief.name) !== matchKey(chiefRow.name)) throw new ImportInvalid(`${id}: the page names ${chiefRow.name} as Chief Justice, the record ${chief.name}: fix that Office first`);
+
     type Want = { r: JudgeRow; key: string; personId: string | null };
     const mk = (what: string, w: Want) => `${id}:${what}:${w.key}`;
     const resolve = (r: JudgeRow) => {
       const k = matchKey(r.name);
       const byId = db.mapped.get(k);
       if (byId) return byId;
+      if (chief && r.cj) return chief.personId;
       const hits = db.holders.get(k);
       return hits && hits.size === 1 ? Array.from(hits)[0] : null;
     };
@@ -261,10 +278,10 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
     // A row whose person create was rejected still blocks closes: it may be a stored judge under another spelling.
     const unresolved = bench.rows.some((r) => !resolve(r));
     const resolved = new Set(wants.flatMap((w) => (w.personId ? [w.personId] : [])));
-    const whoOf = (w: Want) => (w.personId ? { personId: w.personId } : { personRef: { system: systemOf(c.court), value: w.key } });
+    const whoOf = (w: Want) => (w.personId ? { personId: w.personId } : { personRef: { system: systemOf(c), value: w.key } });
 
     for (const w of wants) {
-      const hint: PersonHint = { system: systemOf(c.court), value: w.key, name: w.r.name, ...(w.r.dob ? { dateOfBirth: w.r.dob } : {}) };
+      const hint: PersonHint = { system: systemOf(c), value: w.key, name: w.r.name, ...(w.r.dob ? { dateOfBirth: w.r.dob } : {}) };
       if (!w.personId) {
         out.persons.push({ entityType: "person", op: "create", matchKey: mk("person", w), sourceUrl: src, person: hint, group,
           after: { name: w.r.name, ...(w.r.dob ? { dateOfBirth: w.r.dob } : {}) } });
@@ -295,7 +312,7 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
     }
 
     // The Chief Justice Office: only from a Chief Justice row (an Acting one leaves it as it is).
-    const cj = wants.find((w) => w.r.cj);
+    const cj = c.offices ? undefined : wants.find((w) => w.r.cj);
     const cjOpen = db.open.filter((t) => t.positionId === db.pos.cj);
     if (cj) {
       const matchKey = mk("cj", cj);
@@ -314,7 +331,7 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
 
   return {
     id,
-    scraperSource: "HIGH_COURTS",
+    scraperSource: c.offices ? "SUPREME_COURT" : "HIGH_COURTS",
     cadence: "45 5 * * 3", // weekly (D34), Wednesday
     reviewNewIds: true,
     schema,
@@ -350,5 +367,6 @@ export function judgesAdapter(raw: unknown): SourceAdapter {
 export const COURT_CONFIGS = [HC_DELHI, HC_MEGHALAYA, HC_TELANGANA,
   HC_ALLAHABAD, HC_AP, HC_JK, HC_MANIPUR, HC_RAJASTHAN, HC_UTTARAKHAND,
   HC_BOMBAY, HC_CALCUTTA, HC_CHHATTISGARH, HC_GAUHATI, HC_GUJARAT, HC_HIMACHAL, HC_JHARKHAND, HC_KARNATAKA, HC_KERALA, HC_MP, HC_MADRAS,
-  HC_ORISSA, HC_PATNA, HC_PH, HC_SIKKIM, HC_TRIPURA];
+  HC_ORISSA, HC_PATNA, HC_PH, HC_SIKKIM, HC_TRIPURA,
+  SUPREME_COURT];
 export const judges: SourceAdapter[] = COURT_CONFIGS.map(judgesAdapter);
