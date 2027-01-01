@@ -231,6 +231,19 @@ describe("9.6 review fixes", () => {
     expect(openMinisters()).toHaveLength(2);
   });
 
+  it("a typed minister's own start date wins over the oath date and is exact", async () => {
+    seed("Example Chief", "IN-KA");
+    const ka = stateRosters.find((x) => x.id === "state-rosters-in-ka")!;
+    const json = JSON.stringify({ state: "IN-KA", oathDate: "2023-05-20", rows: [{ name: "Example Chief", cm: true, portfolios: [] },
+      { name: "Early Example", portfolios: ["Home"] }, { name: "Late Example", since: "2024-08-01", portfolios: ["Health"] }] });
+    const body = await ka.importBody!(json);
+    await runAdapter({ ...ka, fetch: async (): Promise<RawDoc[]> => [{ key: "roster", url: "https://example.gov.in/list", body, contentType: "application/json" }] }, { now: TODAY });
+    const start = (type: string, who: string) => { const a = rows("changeProposal").find((p) => p.entityType === type && String((p.after as { label?: string }).label).startsWith(who))!.after as Record<string, unknown>; return [a.startDate, a.startDateApproximate]; };
+    expect([start("tenure", "Early"), start("tenure", "Late")]).toEqual([["2023-05-20", true], ["2024-08-01", false]]);
+    expect([start("portfolio", "Early"), start("portfolio", "Late")]).toEqual([["2023-05-20", true], ["2024-08-01", true]]);
+    await expect(async () => ka.importBody!(json.replace("2024-08-01", "2999-01-01"))).rejects.toThrow(ImportInvalid);
+  });
+
   it("a manual first load needs its oathDate; impossible and future dates are refused", async () => {
     seed("Example Chief", "IN-KA");
     const noDate = JSON.stringify({ ...JSON.parse(json()), oathDate: undefined });

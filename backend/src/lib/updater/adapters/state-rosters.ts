@@ -78,7 +78,7 @@ export const configSchema = z.object({
 });
 export type RosterConfig = z.infer<typeof configSchema>;
 
-export interface RosterRow { cm: boolean; name: string; alias?: string; portfolios: string[] }
+export interface RosterRow { cm: boolean; name: string; alias?: string; portfolios: string[]; /** The day this minister took office, when the typed list gives it. */ since?: string }
 /** `stored`: mapped ids and open rows here; in the document they make it parse again after a review changes them. `oathDate`: a manual import's first-load date. */
 export interface Roster { state: string; rows: RosterRow[]; oathDate?: string; stored?: string[] }
 
@@ -175,7 +175,7 @@ function checkRoster(c: RosterConfig, roster: Roster): Roster {
 const importSchema = z.object({
   state: z.string().regex(/^IN-[A-Z]{2}$/),
   oathDate: DAY.optional(),
-  rows: z.array(z.object({ name: z.string().min(1), cm: z.boolean().optional(), alias: z.string().optional(), portfolios: z.array(z.string()) }).strict()).min(1),
+  rows: z.array(z.object({ name: z.string().min(1), cm: z.boolean().optional(), alias: z.string().optional(), since: DAY.optional(), portfolios: z.array(z.string()) }).strict()).min(1),
 }).strict();
 export function parseRosterJson(c: RosterConfig, body: string): Roster {
   let raw: unknown;
@@ -186,7 +186,7 @@ export function parseRosterJson(c: RosterConfig, body: string): Roster {
   const rows = r.data.rows.map((x) => {
     const { name, alias } = cleanName(x.name);
     const a = x.alias ? cleanName(x.alias).name : alias; // an alias is cleaned like a name
-    return { cm: !!x.cm, name, ...(a ? { alias: a } : {}), portfolios: cleanPortfolios(x.portfolios.flatMap((p) => splitPortfolios(p, true))) };
+    return { cm: !!x.cm, name, ...(a ? { alias: a } : {}), ...(x.since ? { since: x.since } : {}), portfolios: cleanPortfolios(x.portfolios.flatMap((p) => splitPortfolios(p, true))) };
   });
   if (rows.some((x) => !x.name)) throw new Error(`state-rosters ${c.state}: a row without a name`);
   return checkRoster(c, { state: c.state, rows, ...(r.data.oathDate ? { oathDate: r.data.oathDate } : {}) });
@@ -340,7 +340,7 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
       const matchKey = mk("tenure", w);
       out.tenureCreates.push({ entityType: "tenure", op: "create", matchKey, sourceUrl: src, group,
         after: { label: `${w.r.name}, Minister, ${c.stateName}`, ...whoOf(w), positionId: db.pos.minister, mechanism: "appointed",
-          startDate: db.waiting.get(matchKey) ?? start, startDateApproximate: approx, endDate: null } });
+          startDate: w.r.since ?? db.waiting.get(matchKey) ?? start, startDateApproximate: !w.r.since, endDate: null } });
     }
 
     // Portfolios: per person and Position, closed when not listed any more, opened when new; the CM's on the CM Tenure.
@@ -364,7 +364,7 @@ export function rosterAdapter(raw: unknown): SourceAdapter {
       if (w.personId && held.has(`${w.personId}|${positionId}|${ministry}`)) continue;
       const matchKey = `${id}:pf:${w.key}:${ministry}`; // the CM's key names the CM's person: a held create is not handed to the next CM
       out.pfCreates.push({ entityType: "portfolio", op: "create", matchKey, sourceUrl: src, group,
-        after: { label: `${w.r.name}: ${ministry}`, ...whoOf(w), positionId, ministry, startDate: db.waiting.get(matchKey) ?? [start, tenureStart(w, positionId) ?? ""].sort().at(-1)!, startDateApproximate: approx } });
+        after: { label: `${w.r.name}: ${ministry}`, ...whoOf(w), positionId, ministry, startDate: db.waiting.get(matchKey) ?? [w.r.since ?? start, tenureStart(w, positionId) ?? ""].sort().at(-1)!, startDateApproximate: approx } });
     }
     // A Portfolio closes before its Tenure, and a Tenure exists before its Portfolios.
     return [...out.persons, ...out.pfCloses, ...out.tenureCloses, ...out.tenureCreates, ...out.pfCreates];
