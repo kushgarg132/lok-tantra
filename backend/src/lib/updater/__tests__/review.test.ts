@@ -6,7 +6,7 @@ vi.mock("@/lib/db", () => ({ get prisma() { return fake.current.prisma; } }));
 vi.mock("@/lib/neo4j/sync-queue", () => ({ publishTenureSync: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 
-import { approve, approveRun, openReviewCount, pickCandidate, raiseReviewAlerts, refreshSource, reject, rejectRun, undoProposal, HELD_RULE, STALE_RULE } from "../review";
+import { approve, approveRun, openReviewCount, pickCandidate, raiseReviewAlerts, refreshSource, reject, rejectRun, undoProposal, withOffices, HELD_RULE, STALE_RULE } from "../review";
 import { ReviewConflict, ReviewInvalid, ReviewNotFound, ReviewRejected } from "../review-errors";
 
 const SRC = "wikidata-offices";
@@ -334,4 +334,13 @@ describe("openReviewCount", () => {
     seed({ changeProposal: [proposal("c1"), proposal("c2", { failedChecks: ["person_pending"] }), proposal("c3", { failedChecks: ["tenure_pending"] })] });
     expect(await openReviewCount()).toBe(1);
   });
+});
+
+it("names a candidate's current offices, so namesakes can be told apart", async () => {
+  const findMany = vi.spyOn((fake.current.prisma as unknown as { tenure: { findMany: () => Promise<unknown> } }).tenure as { findMany: () => Promise<unknown> }, "findMany")
+    .mockResolvedValue([{ personId: "p1", position: { title: "Member of the Legislative Assembly, Aonla (Uttar Pradesh)" } }]);
+  const [two, none] = await withOffices([{ candidates: [{ personId: "p1", name: "A. Example", score: 1 }, { personId: "p2", name: "A. Example", score: 1 }] }, { candidates: null }]);
+  expect((two.candidates as unknown as { name: string }[]).map((c) => c.name)).toEqual(["A. Example, Member of the Legislative Assembly, Aonla (Uttar Pradesh)", "A. Example, no current office on record"]);
+  expect(none.candidates).toBeNull();
+  expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { personId: { in: ["p1", "p2"] }, endDate: null } }));
 });

@@ -167,6 +167,6 @@ describe("sansad-ls-history", () => {
   it("a duplicate flagged within one run offers the person stored since", async () => {
     await run([m("10", "Ram Singh", [3]), m("11", "Ram Singh", [8])]);
     const { data } = await listProposals({ view: "review", limit: 50, offset: 0 });
-    expect(data.find((p) => p.matchKey === "sansad-ls:11")!.candidates).toEqual([{ personId: rows("person")[0].id, name: "Ram Singh, Lok Sabha 3", score: 1 }]);
+    expect(data.find((p) => p.matchKey === "sansad-ls:11")!.candidates).toEqual([{ personId: rows("person")[0].id, name: "Ram Singh, Lok Sabha 3, no current office on record", score: 1 }]);
   });
 });

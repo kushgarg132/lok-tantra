@@ -54,7 +54,7 @@ export async function listProposals(q: { view: "review" | "applied"; source?: st
     prisma.changeProposal.findMany({ distinct: ["source"], select: { source: true }, orderBy: { source: "asc" } }),
   ]);
   return {
-    data: (q.view === "review" ? await withCandidates(data) : data).map((p) => ({ ...p, aiInput: p.aiInput ? shownAiInput(p.aiInput) : null, afterHash: afterHash(p.after) })),
+    data: (q.view === "review" ? await withOffices(await withCandidates(data)) : data).map((p) => ({ ...p, aiInput: p.aiInput ? shownAiInput(p.aiInput) : null, afterHash: afterHash(p.after) })),
     total, limit: q.limit, offset: q.offset, sources: sources.map((s) => s.source),
   };
 }
@@ -251,6 +251,16 @@ async function withCandidates<T extends { op: string; entityType: string; failed
   });
   return rows.map((p) => (bare.includes(p) ? { ...p, candidates: people.filter((x) => x.name.toLowerCase() === nameOf(p).toLowerCase())
     .map((x) => ({ personId: x.id, name: x.lokSabhaTerms?.length ? `${x.name}, Lok Sabha ${x.lokSabhaTerms.join(", ")}` : x.name, score: 1 })) } : p));
+}
+
+/** Each candidate with the offices they hold now: namesakes are told apart by seat and State. */
+export async function withOffices<T extends { candidates: unknown }>(rows: T[]): Promise<T[]> {
+  const of = (p: T) => (Array.isArray(p.candidates) ? p.candidates : []) as { personId: string; name: string }[];
+  const ids = Array.from(new Set(rows.flatMap((p) => of(p).map((c) => c.personId))));
+  if (!ids.length) return rows;
+  const open = await prisma.tenure.findMany({ where: { personId: { in: ids }, endDate: null }, select: { personId: true, position: { select: { title: true } } } });
+  const office = (id: string) => open.filter((t) => t.personId === id).map((t) => t.position.title).join("; ") || "no current office on record";
+  return rows.map((p) => (of(p).length ? { ...p, candidates: of(p).map((c) => ({ ...c, name: `${c.name}, ${office(c.personId)}` })) } : p));
 }
 
 /**
