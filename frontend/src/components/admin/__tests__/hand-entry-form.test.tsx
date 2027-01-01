@@ -30,6 +30,9 @@ describe("hand entry", () => {
     expect(handEntryError({ ...f, date: "" })).toBe("Start date is required.");
     expect(handEntryError({ ...f, office: "" })).toBe("Office key is required.");
     expect(handEntryError({ ...f, name: "" })).toMatch(/person id/);
+    expect(handEntryError({ ...f, qid: "" })).toBeNull();
+    expect(handEntryFile({ ...f, qid: "" }).entries[0]).toMatchObject({ person: { name: "A Person" } });
+    expect(handEntryError({ ...f, qid: "", op: "endTenure" })).toMatch(/QID/);
     expect(handEntryError({ ...f, op: "addVacancy", qid: "", name: "" })).toBeNull();
   });
 

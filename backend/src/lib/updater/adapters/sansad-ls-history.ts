@@ -74,7 +74,18 @@ export const sansadLsHistory: SourceAdapter = {
     const rows = new Map(people.map((p) => [p.id, p]));
     const codes = new Map(states.map((s) => [stateKey(s.name), s.code]));
     const ids = new Map(Array.from(mapped, ([v, id]) => [extKey(SYSTEM, v), id]));
-    return members.flatMap((m): Proposal[] => {
+    // Two numbers of one person (a reviewer matched the second): their Houses together, proposed once.
+    const housesOf = new Map<string, number[]>(), firstId = new Map<string, string>();
+    for (const m of members) {
+      const personId = mapped.get(m.id);
+      if (!personId) continue;
+      housesOf.set(personId, Array.from(new Set([...(housesOf.get(personId) ?? []), ...m.terms])).sort((a, b) => a - b));
+      if (!firstId.has(personId)) firstId.set(personId, m.id);
+    }
+    return members.flatMap((member): Proposal[] => {
+      const known = mapped.get(member.id);
+      if (known && firstId.get(known) !== member.id) return [];
+      const m = known ? { ...member, terms: housesOf.get(known)! } : member;
       // State and seat only help to find the person: a former State (Madras, Bombay) has no code.
       const stateCode = codes.get(stateKey(m.state));
       const hint: PersonHint = {

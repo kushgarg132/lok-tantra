@@ -54,7 +54,7 @@ export async function listProposals(q: { view: "review" | "applied"; source?: st
     prisma.changeProposal.findMany({ distinct: ["source"], select: { source: true }, orderBy: { source: "asc" } }),
   ]);
   return {
-    data: data.map((p) => ({ ...p, aiInput: p.aiInput ? shownAiInput(p.aiInput) : null, afterHash: afterHash(p.after) })),
+    data: (q.view === "review" ? await withCandidates(data) : data).map((p) => ({ ...p, aiInput: p.aiInput ? shownAiInput(p.aiInput) : null, afterHash: afterHash(p.after) })),
     total, limit: q.limit, offset: q.offset, sources: sources.map((s) => s.source),
   };
 }
@@ -232,6 +232,27 @@ export async function reject(id: string, reviewer: string, note?: string) {
   await settleRun(p.runId);
 }
 
+/** sansad.in's second number for one member: both records have Houses and share none (two people sat in a shared one). */
+async function otherHouses(tx: Prisma.TransactionClient, hint: PersonHint, after: unknown, personId: string): Promise<boolean> {
+  const terms = (after as { lokSabhaTerms?: number[] } | null)?.lokSabhaTerms ?? [];
+  if (hint.system !== "sansad-ls" || !terms.length) return false;
+  const stored = (await tx.person.findUnique({ where: { id: personId }, select: { lokSabhaTerms: true } }))?.lokSabhaTerms ?? [];
+  return stored.length > 0 && !terms.some((t) => stored.includes(t));
+}
+
+/** Same-named people for a possible duplicate flagged against another new person of its run: nobody was stored yet to offer. */
+async function withCandidates<T extends { op: string; entityType: string; failedChecks: string[]; candidates: unknown; after: unknown }>(rows: T[]): Promise<T[]> {
+  const nameOf = (p: T) => String((p.after as { name?: unknown } | null)?.name ?? "");
+  const bare = rows.filter((p) => p.entityType === "person" && p.op === "create" && p.failedChecks.includes("possible_duplicate") && !(p.candidates as unknown[] | null)?.length && nameOf(p));
+  if (!bare.length) return rows;
+  const people = await prisma.person.findMany({
+    where: { OR: Array.from(new Set(bare.map(nameOf))).map((n) => ({ name: { equals: n, mode: "insensitive" as const } })) },
+    select: { id: true, name: true, lokSabhaTerms: true },
+  });
+  return rows.map((p) => (bare.includes(p) ? { ...p, candidates: people.filter((x) => x.name.toLowerCase() === nameOf(p).toLowerCase())
+    .map((x) => ({ personId: x.id, name: x.lokSabhaTerms?.length ? `${x.name}, Lok Sabha ${x.lokSabhaTerms.join(", ")}` : x.name, score: 1 })) } : p));
+}
+
 /**
  * Says which existing person the proposal's source record is, and saves the ExternalId so rule 1 matches next time.
  * A person create becomes APPROVED with no new row; a person or activity update is then applied to that person.
@@ -247,11 +268,12 @@ export async function pickCandidate(id: string, personId: string, reviewer: stri
   const isCreate = p.op === "create";
 
   await prisma.$transaction(async (tx) => {
-    // One id per person per system: a second one would merge two people of the source.
+    // One id per person per system: a second one would merge two people of the source. sansad.in is the exception: it
+    // gives some members a new number in a later House.
     const other = await tx.externalId.findFirst({
       where: { entityType: "person", entityId: personId, system: hint.system, NOT: { value: hint.value } }, select: { value: true },
     });
-    if (other) throw new ReviewRejected(`person ${personId} already has ${hint.system} id ${other.value}`);
+    if (other && !(await otherHouses(tx, hint, p.after, personId))) throw new ReviewRejected(`person ${personId} already has ${hint.system} id ${other.value}`);
     const ext = await tx.externalId.findUnique({ where: { system_value: { system: hint.system, value: hint.value } }, select: { id: true, entityType: true, entityId: true } });
     if (ext && !(ext.entityType === "person" && ext.entityId === personId)) {
       // A mapping to a person deleted outside the updater may be re-pointed (5.1 deferral); any other mapping stands.

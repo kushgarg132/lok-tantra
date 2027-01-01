@@ -69,6 +69,8 @@ Runs weekly (Sunday 03:15). It reads the rosters of the 1st to the 18th Lok Sabh
 - Undoing a match by name also removes the Parliament id it saved, so the same match is not applied again.
 - The public lists and the search index leave these former members out (`LISTED` in `lib/data/representatives.ts`), because they have no Office, State or party on record yet.
 
+**Two numbers for one member.** sansad.in gives some members a new number in a later House. "This is ..." in the Review Queue accepts a second number when the two records share no House; the next run stores their Houses together. Two records that share a House are two people, so that match is refused.
+
 ### `rajya-sabha`: sitting members (Story 8.13)
 
 Runs weekly (Monday 03:30), about 5 requests to the public `sansad.in/api_rs/member` endpoints: `sitting-members?mpFlag=1` (name, Hindi name, party, State, term dates), the full list for members who left since 2024, and `term-years` for a re-elected member.
@@ -150,7 +152,8 @@ For an Office no feed gets right: Wikidata has no Rajya Sabha Deputy Chairman af
 **One breaking change, no file** (Story 13.6): the "Hand entry" form at the top of `/admin/imports` takes one entry (change, Office key, person, date, Source URL) and sends it as a one-entry file of this format with the key `hand-<epoch ms>`. For several entries of one document, a past term's `endDate`, `startDateApproximate` or a `department`, upload a file. Every hand-entry proposal, from the form or a file, is stored with `ChangeProposal.kind = "hand_entry"` (feed proposals are `source`).
 
 - `office` is the Office's catalogue key (Story 9.1, `backend/prisma/data/office-catalogue.json`).
-- `person` is `{ "wikidata": QID, "name": ... }` or `{ "personId": ... }` for a stored person without a QID.
+- `person` is `{ "wikidata": QID, "name": ... }`, `{ "personId": ... }` for a stored person, or (`addTenure` only) `{ "name": ... }` for a new person without a Wikidata item.
+  - With a name only, the same name in the same document is one person. A stored namesake sends the new person to review: approve the person there, then the term.
   - A QID nobody has yet creates the person through the usual matching: a namesake goes to review.
   - Using the QID lets the `wikidata-offices` feed recognise the person later.
 - `addTenure` may carry `endDate` for a past term, and `startDateApproximate`. `department` (Story 9.7, Union Secretaries) names the department of an open term and is stored as its Portfolio.
@@ -332,7 +335,7 @@ Runs weekly (Monday 04:15). It reads one holder from each body's own page and ke
 
 - Entered on 2027-01-01 from News On AIR (`www.newsonair.gov.in`, the public broadcaster; readable from the VM, unlike PIB): both Election Commissioners (start = report of the appointment, approximate), the UPSC Chairman (oath of 15 May 2025; waits in the Review Queue because of namesakes), and the Finance Commission Chairman as vacant from 18 November 2025, the day after the 16th Commission gave its report. End that vacancy when the 17th is constituted.
 
-**Hand entries for these Offices.** Use the `hand-entry` format above with the Office key from the catalogue and the appointment notice as the document (`url`): a PIB release, the ACC order on `dopt.gov.in`, the RBI press release, or the body's own page. Each Union Secretary is an `addTenure` on `union.secretary` with `"department": "Department of Expenditure"` (Story 9.7): it goes in the review label and is stored as a Portfolio on the new Tenure (open terms only: an entry with `endDate` and `department` is refused). Use the date of taking charge where the document gives it. A person needs a Wikidata QID or a stored `personId`: look the person up first (`/admin` search) and create no namesakes.
+**Hand entries for these Offices.** Use the `hand-entry` format above with the Office key from the catalogue and the appointment notice as the document (`url`): a PIB release, the ACC order on `dopt.gov.in`, the RBI press release, or the body's own page. Each Union Secretary is an `addTenure` on `union.secretary` with `"department": "Department of Expenditure"` (Story 9.7): it goes in the review label and is stored as a Portfolio on the new Tenure (open terms only: an entry with `endDate` and `department` is refused). Use the date of taking charge where the document gives it. Look the person up first (`/admin` search): give the stored `personId` or the Wikidata QID, and a bare name only for someone who has neither.
 
 ### `judges-<court>`: High Court Chief Justices and judges (Story 9.9) {#judges}
 

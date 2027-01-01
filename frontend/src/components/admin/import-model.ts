@@ -55,7 +55,8 @@ export const HAND_ENTRY_OPS: Record<HandEntryOp, { label: string; date: string; 
 export function handEntryError(f: HandEntryForm): string | null {
   if (!f.office.trim()) return "Office key is required.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return `${HAND_ENTRY_OPS[f.op].date} is required.`;
-  if (HAND_ENTRY_OPS[f.op].person && !f.personId.trim() && !(f.qid.trim() && f.name.trim())) return "Give a person id, or a Wikidata QID and a name.";
+  if (HAND_ENTRY_OPS[f.op].person && !f.personId.trim() && !f.name.trim()) return "Give a person id, or a name.";
+  if (f.op === "endTenure" && !f.personId.trim() && !f.qid.trim()) return "Give a person id, or a Wikidata QID and a name.";
   if (!f.url.trim()) return "Source URL is required.";
   return null;
 }
@@ -63,7 +64,7 @@ export function handEntryError(f: HandEntryForm): string | null {
 /** The `hand-entry` file of one entry. */
 export function handEntryFile(f: HandEntryForm): { entries: Record<string, unknown>[] } {
   const office = f.office.trim();
-  const person = f.personId.trim() ? { personId: f.personId.trim() } : { wikidata: f.qid.trim(), name: f.name.trim() };
+  const person = f.personId.trim() ? { personId: f.personId.trim() } : { ...(f.qid.trim() ? { wikidata: f.qid.trim() } : {}), name: f.name.trim() };
   const entry = {
     addTenure: { op: f.op, office, person, startDate: f.date },
     endTenure: { op: f.op, office, person, endDate: f.date },

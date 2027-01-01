@@ -38,7 +38,7 @@ Implements: CV-FR-3 (search), CV-NFR-5; D15, D26; M14.
 - [x] T2 Routes: `type=people` on `/api/search`, new `routes/places.ts`, registered in `app.ts`, `search` rate class (D-4) (AC 2).
 - [x] T3 Tests (AC 3): JS fold and skeleton (`name-search.test.ts`); route validation, pagination and the flag (`people-places.test.ts`); ranking, Hindi and English, a transliteration variant, closed places and hidden people against a real Postgres (`name-search.integration.test.ts`, `SEARCH_TEST_DATABASE_URL`).
 - [x] T4 Frontend search on `/me` with a test (D-6).
-- [ ] T5 GIN trigram indexes (AC 1): blocked on enabling `pg_trgm` (owner decision, below).
+- [x] T5 Search speed (AC 1, 2027-01-01): stored fold and skeleton columns instead of GIN trigram indexes (note below).
 
 ## Dev Notes
 
@@ -67,6 +67,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 ### Completion Notes List
 
 - **AC 1 not met (D-1):** no `pg_trgm`, so no GIN trigram index. Ranking in SQL works without it at today's size (a sequential scan of Person + PersonAlias + Jurisdiction + JurisdictionAlias). To finish AC 1 the owner enables the extension (`CREATE EXTENSION pg_trgm` needs a role allowed to create it on `shared-postgres`), then a migration adds `gin (name gin_trgm_ops)` on both alias tables; the queries would then also need a `%`/`similarity` filter to use the index (the fold expressions as written cannot use it). Code comment marks it as a `shortcut:`.
+- **AC 1, 2027-01-01 (deviation):** `Person` had grown to 50,686 rows and a people search took 0.4-1.0 s, nearly all of it folding names. Migration `20270101230000_name_search_columns` stores the fold and the skeleton (generated columns); on a copy of production the same searches take about 87 ms. GIN trigram indexes were not built: a scan of the stored columns takes 20 ms and keeps the ranking and two-letter queries unchanged.
 - **AC 2 met** (D-4). `/api/search?type=people` answers 404 to non-ADMINs while `COVERAGE_PUBLIC` is off, like the coverage views; the ES search is untouched without `type` (an unknown `type` is 400).
 - **AC 3 met:** ranking order on a fixture, Hindi (Devanagari alias) and English spellings, transliteration variants, accents and initials run against Postgres when `SEARCH_TEST_DATABASE_URL` is set (skipped in `npm test` otherwise); empty, blank, 1-char and 101-char queries, `limit` 0 and 101 and a negative offset are 400 in the route test.
 - The skeleton is a heuristic for Latin names, not Hindi-to-Latin transliteration: "नरेन्द्र" finds Narendra Modi only through a stored Hindi alias.

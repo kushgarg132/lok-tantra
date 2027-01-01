@@ -7,7 +7,7 @@ vi.mock("@/lib/db", () => ({ get prisma() { return fake.current.prisma; } }));
 vi.mock("@/lib/observability/logger", () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 vi.mock("../../fetch", async (orig) => ({ ...(await orig<typeof import("../../fetch")>()), httpGet: http.get }));
 
-import { approve, undoProposal } from "../../review";
+import { approve, listProposals, pickCandidate, undoProposal } from "../../review";
 import { runAdapter } from "../../run";
 import { sansadLsHistory, type Former, type History } from "../sansad-ls-history";
 
@@ -139,5 +139,34 @@ describe("sansad-ls-history", () => {
     serve({ 1: [raw(1)], 18: [raw(2)] });
     expect(await sansadLsHistory.fetch()).toEqual([]);
     expect(http.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("a second number of one member: matched in review, both records' Houses are stored, then nothing more is proposed", async () => {
+    seed([person("p1", "Ahmed Example", { lokSabhaTerms: [1] })], [ext("582", "p1")]);
+    const members = [m("582", "Ahmed Example", [1]), m("1269", "Ahmed Example", [2, 3])];
+    await run(members);
+    const dup = rows("changeProposal").find((p) => p.matchKey === "sansad-ls:1269")!;
+    expect(dup.failedChecks).toEqual(["possible_duplicate"]);
+    await pickCandidate(dup.id as string, "p1", "kush");
+    await run(members);
+    const next = rows("changeProposal").filter((p) => p.op === "update");
+    expect(next).toEqual([expect.objectContaining({ entityId: "p1", after: { lokSabhaTerms: [1, 2, 3] } })]);
+    if (next[0].status !== "AUTO_APPLIED") await approve(next[0].id as string, "kush");
+    expect(rows("person")).toEqual([expect.objectContaining({ id: "p1", lokSabhaTerms: [1, 2, 3] })]);
+    await run([...members, m("9", "Somebody Else", [9])]);
+    expect(rows("changeProposal").filter((p) => p.op === "update")).toHaveLength(1);
+  });
+
+  it("two records that share a House are two people: the match is refused", async () => {
+    seed([person("p1", "Ahmed Example", { lokSabhaTerms: [1, 2] })], [ext("582", "p1")]);
+    await run([m("582", "Ahmed Example", [1, 2]), m("1269", "Ahmed Example", [2, 3])]);
+    const dup = rows("changeProposal").find((p) => p.matchKey === "sansad-ls:1269")!;
+    await expect(pickCandidate(dup.id as string, "p1", "kush")).rejects.toThrow(/already has sansad-ls id 582/);
+  });
+
+  it("a duplicate flagged within one run offers the person stored since", async () => {
+    await run([m("10", "Ram Singh", [3]), m("11", "Ram Singh", [8])]);
+    const { data } = await listProposals({ view: "review", limit: 50, offset: 0 });
+    expect(data.find((p) => p.matchKey === "sansad-ls:11")!.candidates).toEqual([{ personId: rows("person")[0].id, name: "Ram Singh, Lok Sabha 3", score: 1 }]);
   });
 });

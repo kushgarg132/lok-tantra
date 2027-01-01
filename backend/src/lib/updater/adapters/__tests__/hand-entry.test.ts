@@ -155,4 +155,25 @@ describe("hand-entry", () => {
     expect(handEntry.importOnly).toBe(true);
     expect(await handEntry.fetch()).toEqual([]);
   });
+
+  it("a person with a name only: created once per document, found again, a stored namesake goes to review", async () => {
+    const add = (office: string, name: string) => ({ op: "addTenure", office, person: { name }, startDate: "2026-04-17" });
+    const r = await run({ entries: [add("parliament.rajya-sabha-deputy-chairman", "A. B. Rao"), add("parliament.lok-sabha-deputy-speaker", "A. B. Rao")] });
+    expect(r.counts).toMatchObject({ applied: 3, review: 0, failed: 0 });
+    const rao = fake.current.rows("person").filter((p) => p.name === "A. B. Rao");
+    expect(rao).toHaveLength(1);
+    expect(fake.current.rows("tenure").map((t) => t.personId)).toEqual([rao[0].id, rao[0].id]);
+    expect(fake.current.rows("externalId")).toContainEqual(expect.objectContaining({ system: "hand-entry", value: `${PIB}#a b rao`, entityId: rao[0].id }));
+
+    await run({ entries: [add("parliament.rajya-sabha-leader-of-opposition", "A. B. Rao")] });
+    expect(fake.current.rows("person").filter((p) => p.name === "A. B. Rao")).toHaveLength(1);
+
+    const other = await run({ entries: [add("parliament.rajya-sabha-deputy-chairman", "A. B. Rao")] }, "https://pib.gov.in/other");
+    expect(other.counts).toMatchObject({ applied: 0, review: 2 });
+    expect(fake.current.rows("changeProposal").at(-2)).toMatchObject({ entityType: "person", failedChecks: ["possible_duplicate"] });
+  });
+
+  it("ending a term needs a QID or a stored person, not a bare name", async () => {
+    await expect(handEntry.parse(doc({ entries: [{ op: "endTenure", office: "parliament.lok-sabha-deputy-speaker", person: { name: "A. B. Rao" }, endDate: "2026-04-17" }] }))).rejects.toThrow(ImportInvalid);
+  });
 });

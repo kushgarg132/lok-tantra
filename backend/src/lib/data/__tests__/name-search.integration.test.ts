@@ -66,6 +66,16 @@ describe.skipIf(!url)("Person and place search against a real Postgres", () => {
     expect((await ns.searchPeople("jagat", 10, 0)).results[0]).toMatchObject({ name: "J.P. Nadda", matched: "Jagat Prakash Nadda" });
   });
 
+  it("the stored columns hold what foldName() and skeleton() compute", async () => {
+    const odd = ["J.P. O’Brien", "Ramananda- Tirtha", "Ṛṣi  (Zakir) Waqf/Xavier", "ज़ाकिर हुसैन", "A_b%c\\d", "N.S.V. Chitthan"];
+    await prisma.person.createMany({ data: odd.map((name, i) => ({ id: `${P}odd-${i}`, name })) });
+    const rows = await prisma.$queryRaw`SELECT name, "nameFold" AS f, "nameSkeleton" AS s FROM "Person" ORDER BY md5(id) LIMIT 5000`;
+    const odds = await prisma.$queryRaw`SELECT name, "nameFold" AS f, "nameSkeleton" AS s FROM "Person" WHERE id LIKE ${`${P}odd-%`}`;
+    expect(odds).toHaveLength(odd.length);
+    for (const r of [...odds, ...rows]) expect(r).toEqual({ name: r.name, f: ns.foldName(r.name), s: ns.skeleton(ns.foldName(r.name)) });
+    await prisma.person.deleteMany({ where: { id: { startsWith: `${P}odd-` } } });
+  });
+
   it("transliteration variants", async () => {
     expect(await names("Narender Modi")).toEqual(["Narendra Modi"]);
     expect(await names("chaudhary")).toEqual(["Adhir Ranjan Chowdhury"]);

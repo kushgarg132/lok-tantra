@@ -75,7 +75,7 @@
   "error.notFound": "We could not find that page.",
   "ui.close": "Close",
   "home.title": "Ask how India is governed",
-  "home.lead": "Every answer cites the Constitution or an official source, with the date it was checked.",
+  "home.lead": "Every answer names its source, with the date that source was checked.",
   "home.pin.title": "Who represents you",
   "home.pin.lead": "Your member of the Lok Sabha, by PIN code.",
   "home.pin.label": "PIN code",

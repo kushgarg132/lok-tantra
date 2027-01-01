@@ -53,7 +53,7 @@ export function HandEntryForm() {
               <input id="he-qid" maxLength={20} value={form.qid} onChange={set("qid")} placeholder="Q123" className={`${input} `} />
             </div>
             <div>
-              <label htmlFor="he-name" className={label}>Person: name (with the QID)</label>
+              <label htmlFor="he-name" className={label}>Person: name (alone only for a new person without a QID)</label>
               <input id="he-name" maxLength={200} value={form.name} onChange={set("name")} className={input} />
             </div>
             <div>
