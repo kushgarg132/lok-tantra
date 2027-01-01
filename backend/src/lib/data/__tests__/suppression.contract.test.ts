@@ -322,6 +322,7 @@ const NOT_FACT: Record<string, string> = {
   "tenure-rules.resolveOfficeState": "pure date rule", "tenure.resolvePersonActiveTenure": "pure (re-export of tenure-rules)",
   "tenure.resolveActiveTenure": "pure (re-export)", "tenure.resolveOfficeState": "pure (re-export)", "tenure.windowState": "pure (re-export)",
   "hierarchy.ministryOf": "reads the ministry out of a portfolio text",
+  "hierarchy.ministryOfDepartment": "reads the ministry out of a portfolio text",
   "photo.photosOf": "keyed by photoUrl of rows the caller already passed through withSuppression: person-photos.test.ts",
   "person.personSlug": "pure: a URL from an id and a name",
   "name-search.foldName": "pure: string fold (Story 12.1)", "name-search.skeleton": "pure: string fold (Story 12.1)",

@@ -5,7 +5,7 @@ import type { HierarchyNode, HierarchyView } from "@/types/views/hierarchy";
 
 const prisma = vi.hoisted(() => ({ suppression: { findMany: vi.fn() }, position: { findMany: vi.fn() }, jurisdiction: { findUnique: vi.fn() }, mediaAsset: { findMany: vi.fn() }, auditSample: { groupBy: vi.fn() } }));
 vi.mock("@/lib/db", () => ({ prisma }));
-import { ministryOf } from "@/lib/data/hierarchy";
+import { ministryOf, ministryOfDepartment } from "@/lib/data/hierarchy";
 import { sessionCookie, testApp } from "./helpers";
 
 let app: FastifyInstance;
@@ -118,6 +118,26 @@ describe("GET /api/views/hierarchy", () => {
     expect(named(all, "Gov")).toMatchObject({ place: { code: "IN-TN", name: "Tamil Nadu" }, up: [{ id: "president", link: "state-head", basis: "governor" }] });
     expect(named(all, "LG").up[0].basis).toBe("administrator");
     expect((await get("?chart=union")).body).not.toContain("Vikram Nath");
+  });
+
+  it("All India: a Secretary stands under the minister of the ministry, and only there", async () => {
+    rows = [...union(), pos("union.cabinet-secretary", "Cabinet Secretary of India", [term("Cab Sec")]), pos("union.secretary", "Secretary to the Government of India", [
+      term("Revenue Sec", ["Department of Revenue"]), term("Home Sec", ["Ministry of Home Affairs (Home Secretary)"]), term("Coord Sec", ["Cabinet Secretariat (Coordination)"]),
+      term("Two Posts", ["Department of Administrative Reforms and Public Grievances", "Department of Pension and Pensioners’ Welfare (additional charge)"]),
+      term("Space Sec", ["Department of Space"]), term("Lost Sec", ["Department of Nowhere"]), term("Bare Sec")])];
+    const all = await nodes("?chart=india", await sessionCookie("ADMIN"));
+    const under = (name: string) => ups(named(all, name));
+    expect(under("Revenue Sec")).toEqual([[id("Nirmala Sitharaman"), "department-secretary"]]);
+    expect(named(all, "Revenue Sec").ministries).toEqual(["Department of Revenue"]);
+    expect(under("Home Sec")).toEqual([[id("Amit Shah"), "department-secretary"]]);
+    expect(under("Coord Sec")).toEqual([["cabinet-secretary", "under-cabinet-secretary"]]);
+    for (const name of ["Two Posts", "Space Sec", "Lost Sec", "Bare Sec"]) expect(under(name), name).toEqual([["pm", "department-secretary"]]);
+    expect((await get("?chart=union")).body).not.toContain("Revenue Sec");
+  });
+  it("knows the ministry of each department", () => {
+    const heads = new Set(council.flatMap((m) => m.ministries).map(ministryOf));
+    for (const d of ["Department of Commerce", "Department of Posts", "Department of Justice", "NITI Aayog (Chief Executive Officer)", "Inter-State Council Secretariat", "Department of Sports",
+      "Department of Water Resources, River Development and Ganga Rejuvenation", "Ministry of Coal"]) expect(heads.has(ministryOfDepartment(d)), d).toBe(true);
   });
 
   const courts = () => [

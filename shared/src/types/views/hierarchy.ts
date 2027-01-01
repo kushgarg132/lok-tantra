@@ -22,7 +22,7 @@ export interface HierarchyNode {
 }
 /** GET /api/views/hierarchy?chart=union|courts|india and /api/views/hierarchy/state/:code */
 export interface HierarchyView {
-  /** "india": the Union chart with the Supreme Court's judges and the head of every State, each leading to that State's chart. */
+  /** "india": the Union chart with the Secretaries, the Supreme Court's judges and the head of every State, each leading to that State's chart. */
   chart: "union" | "courts" | "state" | "india"; title: string; nodes: HierarchyNode[];
   /** State chart: its District officers are not named until a sample of them was checked (Story 11.3). */
   districtsGated?: boolean;

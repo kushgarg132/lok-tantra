@@ -1,4 +1,5 @@
 import { CONSTITUTION_URL } from "@/data/constitution/source";
+import { LADDERS } from "./administration";
 import type { Source } from "./office-links";
 
 // What each line of the hierarchy chart means, and the text it rests on (redesign phase 4a). Most of these people are not
@@ -8,7 +9,7 @@ import type { Source } from "./office-links";
 export type LinkId =
   | "appointed-president" | "council-pm" | "same-ministry" | "appeals" | "same-court"
   | "appointed-governor" | "appointed-lt-governor" | "council-cm"
-  | "under-pm" | "state-head" | "state-officer" | "district-head" | "state-police" | "district-judge";
+  | "under-pm" | "department-secretary" | "under-cabinet-secretary" | "state-head" | "state-officer" | "district-head" | "state-police" | "district-judge";
 
 /** How the upper office stands to the lower one, on the line and over the group below. */
 export const LINK_LABELS: Record<LinkId, string> = {
@@ -22,6 +23,8 @@ export const LINK_LABELS: Record<LinkId, string> = {
   "council-cm": "In the Council headed by the Chief Minister",
   "state-head": "Head of a State or Union Territory, appointed by the President",
   "under-pm": "Works directly under the Prime Minister",
+  "department-secretary": "Secretary of a department in this ministry",
+  "under-cabinet-secretary": "Works in the Cabinet Secretariat",
   "state-officer": "Officer of this government",
   "district-head": "Heads a District for this government",
   "state-police": "In the same police force",
@@ -44,6 +47,7 @@ export const BASES = {
   eci: article("324(2)", "the appointment of the Chief Election Commissioner and other Election Commissioners shall, subject to the provisions of any law made in that behalf by Parliament, be made by the President"),
   upsc: article("316(1)", "The Chairman and other members of a Public Service Commission shall be appointed, in the case of the Union Commission or a Joint Commission, by the President"),
   "cabinet-secretary": law("Cabinet Secretariat, Functions", "The Cabinet Secretariat functions directly under the Prime Minister. The administrative head of the Secretariat is the Cabinet Secretary", "https://cabsec.gov.in/about-us/functions"),
+  secretary: law(LADDERS.union[0].source.label, LADDERS.union[0].source.quote!, LADDERS.union[0].source.url),
   "supreme-court-bench": article("124(1)", "There shall be a Supreme Court of India consisting of a Chief Justice of India"),
   appeals: article("132(1)", "An appeal shall lie to the Supreme Court from any judgment, decree or final order of a High Court in the territory of India"),
   "high-court": article("216", "Every High Court shall consist of a Chief Justice and such other Judges as the President may from time to time deem it necessary to appoint."),

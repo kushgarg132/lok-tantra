@@ -12,6 +12,35 @@ const MINISTRY = /^(?:Minister of State (?:\(Independent Charge\) of|in) the |Mi
 /** The ministry a portfolio names: "Education" for "Minister of State in the Ministry of Education"; null for other duties. */
 export const ministryOf = (portfolio: string): string | null => MINISTRY.exec(portfolio.trim())?.[1] ?? null;
 
+/** The ministry a department belongs to (Allocation of Business Rules, 1961), where the department's own name does not say it. */
+const MINISTRY_OF_DEPARTMENT: Record<string, string> = Object.fromEntries(Object.entries({
+  "Agriculture and Farmers Welfare": ["Agricultural Research and Education"],
+  "Chemicals and Fertilizers": ["Chemicals and Petrochemicals", "Fertilizers", "Pharmaceuticals"],
+  "Commerce and Industry": ["Commerce", "Promotion of Industry and Internal Trade"],
+  Communications: ["Posts", "Telecommunications"],
+  "Consumer Affairs, Food and Public Distribution": ["Consumer Affairs", "Food and Public Distribution"],
+  Defence: ["Defence Production", "Defence Research and Development", "Ex-Servicemen Welfare", "Military Affairs"],
+  Education: ["Higher Education", "School Education and Literacy"],
+  Finance: ["Economic Affairs", "Expenditure", "Financial Services", "Investment and Public Asset Management", "Public Enterprises", "Revenue"],
+  "Fisheries, Animal Husbandry and Dairying": ["Animal Husbandry and Dairying", "Fisheries"],
+  "Health and Family Welfare": ["Health Research"],
+  "Home Affairs": ["Border Management", "Official Language", "Inter-State Council Secretariat"],
+  "Housing and Urban Affairs": ["Capital Development", "Urban Development"],
+  "Jal Shakti": ["Drinking Water and Sanitation", "Water Resources, River Development and Ganga Rejuvenation"],
+  "Law and Justice": ["Justice", "Legal Affairs", "Legislative Department"],
+  "Personnel, Public Grievances and Pensions": ["Administrative Reforms and Public Grievances", "Pension and Pensioners’ Welfare", "Personnel and Training"],
+  Planning: ["NITI Aayog"],
+  "Rural Development": ["Land Resources"],
+  "Science and Technology": ["Biotechnology", "Scientific and Industrial Research"],
+  "Social Justice and Empowerment": ["Empowerment of Persons with Disabilities"],
+  "Youth Affairs and Sports": ["Sports", "Youth Affairs"],
+}).flatMap(([ministry, departments]) => departments.map((d) => [d, ministry])));
+/** "Finance" for "Department of Revenue"; a note in brackets ("additional charge") is not part of the name. */
+export const ministryOfDepartment = (department: string): string => {
+  const name = department.replace(/ \([^()]*\)$/, "").replace(/^(?:Ministry|Department) of /, "");
+  return MINISTRY_OF_DEPARTMENT[name] ?? name;
+};
+
 type Up = HierarchyNode["up"];
 type Holder = Pick<HierarchyNode, "name" | "slug" | "photo" | "since" | "sourceUrl" | "ministries"> & { tenureId: string; portfolios: string[] };
 type Office = { key: string; title: string; holders: Holder[]; place: { code: string; name: string } | null };
@@ -78,9 +107,9 @@ const supremeCourtBench = (offices: Map<string, Office>): HierarchyNode[] => {
 const HEADS = ["governor", "lieutenant-governor", "administrator"] as const;
 const headBasis = (key: string): BasisId => (key.endsWith(".governor") ? "governor" : "administrator");
 
-/** `all`: also the Supreme Court's judges and the head of every State and Union Territory. */
+/** `all`: also the Secretaries, the Supreme Court's judges and the head of every State and Union Territory. */
 async function unionChart(now: Date, all: boolean): Promise<HierarchyView> {
-  const offices = await officesOf(["union.president", "union.prime-minister", "union.cabinet-secretary", ...MINISTERS, ...Object.keys(APPOINTED), ...(all ? ["union.supreme-court-judge"] : [])], now,
+  const offices = await officesOf(["union.president", "union.prime-minister", "union.cabinet-secretary", ...MINISTERS, ...Object.keys(APPOINTED), ...(all ? ["union.secretary", "union.supreme-court-judge"] : [])], now,
     all ? HEADS.map((h) => ({ catalogueKey: { startsWith: "state.", endsWith: `.${h}` } })) : []);
   const heads = Array.from(offices.values()).filter((o) => all && o.key.startsWith("state.") && o.place).sort((a, b) => a.place!.name.localeCompare(b.place!.name, "en"));
   // Who heads each ministry. The Prime Minister holds some himself; a Cabinet Minister or one with Independent Charge heads the rest.
@@ -100,6 +129,11 @@ async function unionChart(now: Date, all: boolean): Promise<HierarchyView> {
     }
     return up.length ? up : [council];
   };
+  // A Secretary stands under the minister who heads the ministry. The Prime Minister holds every portfolio given to nobody else.
+  const secretaryUp = (h: Holder): Up => {
+    const above = new Set(h.portfolios.map((p) => (p.startsWith("Cabinet Secretariat") && offices.has("union.cabinet-secretary") ? "cabinet-secretary" : head.get(ministryOfDepartment(p)) ?? "pm")));
+    return Array.from(above.size ? above : ["pm"]).map((id) => id === "cabinet-secretary" ? { id, link: "under-cabinet-secretary", basis: "cabinet-secretary" } : { id, link: "department-secretary", basis: "secretary" });
+  };
   return {
     chart: all ? "india" : "union", title: all ? "All India" : "Union government",
     nodes: [
@@ -107,6 +141,8 @@ async function unionChart(now: Date, all: boolean): Promise<HierarchyView> {
       ...single(offices, "union.prime-minister", "pm", president("pm")),
       ...MINISTERS.flatMap((key) => holdersOf(offices, key).map((h) => node(h.tenureId, offices.get(key)!.title, h, upOf(h, key)))),
       ...single(offices, "union.cabinet-secretary", "cabinet-secretary", [{ id: "pm", link: "under-pm", basis: "cabinet-secretary" }]),
+      // A Secretary whose name is hidden has nothing left to show.
+      ...(all ? holdersOf(offices, "union.secretary") : []).filter((h) => h.name).map((h) => ({ ...node(h.tenureId, offices.get("union.secretary")!.title, h, secretaryUp(h)), ministries: h.portfolios })),
       ...Object.entries(APPOINTED).flatMap(([key, id]) => single(offices, key, id, president(id))),
       ...(all ? supremeCourtBench(offices) : []),
       ...heads.map((o) => ({ ...node(o.key, o.title, o.holders[0], [{ id: "president", link: "state-head", basis: headBasis(o.key) }]), place: o.place! })),
