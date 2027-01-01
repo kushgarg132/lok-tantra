@@ -20,6 +20,7 @@ beforeEach(() => { get.mockReset(); });
 
 describe("parseArea", () => {
   it.each([[{ pin: " 695 001" }, "?pin=695001", null], [{ pin: "695-001" }, "?pin=695001", null], [{ pin: "69" }, "", "area.pinBad"], [{ pin: "012345" }, "", "area.pinBad"],
+    [{ pin: "695001", pc: "PC-IN-KL-20" }, "?pin=695001&pc=PC-IN-KL-20", null], [{ pin: "69", pc: "PC-IN-KL-20" }, "", "area.pinBad"],
     [{ pc: "PC-IN-KL-20" }, "?pc=PC-IN-KL-20", null], [{ pc: "<x>" }, "", null], [{ state: "IN-KL" }, "?state=IN-KL", null], [{ q: " Tharoor " }, "?q=Tharoor", null], [{ pin: "", q: "" }, "", null], [{ q: ["a", "b"] }, "?q=a", null]])(
     "%j asks %s", (search, query, bad) => expect(parseArea(search)).toMatchObject({ query, bad }));
 });
@@ -47,7 +48,7 @@ describe("Your area", () => {
   });
   it("lists the choices as links that keep the address", async () => {
     const h = await page({ pin: "110001" }, { ...none, choices: [{ code: "PC-IN-DL-4", name: "New Delhi", state: "Delhi", mp: "Bansuri Swaraj", vacant: false }, { code: "PC-IN-DL-3", name: "East Delhi", state: "Delhi", mp: null, vacant: true }] });
-    expect(h).toContain('href="/representatives?pc=PC-IN-DL-4"');
+    expect(h).toContain('href="/representatives?pin=110001&amp;pc=PC-IN-DL-4"');
     expect(words(h)).toContain("more than one constituency");
     expect(h).not.toContain("<article");
     expect(words(h)).toContain("Delhi · Vacant");

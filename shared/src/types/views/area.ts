@@ -17,7 +17,7 @@ export interface AreaCard {
   sourceUrl: string | null;
 }
 
-/** GET /api/views/area?pin=|pc=|state=|q= : one constituency gives cards, several give choices, none gives neither. */
+/** GET /api/views/area?pin=|pc=|state=|q= (or pin and pc: the one picked from its choices) : one constituency gives cards, several give choices, none gives neither. */
 export interface AreaView {
   states: { code: string; name: string }[];
   choices: AreaChoice[];

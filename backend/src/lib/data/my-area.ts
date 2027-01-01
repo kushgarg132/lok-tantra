@@ -79,8 +79,10 @@ async function cardsOf(seat: Seat, pin: string | undefined, now: Date): Promise<
 export async function getMyArea(query: AreaQuery, now = new Date()): Promise<AreaView> {
   const seats = await lokSabhaSeats(now);
   const pin = query.pin ? await lookupPin(query.pin, now) : null;
-  const found = pin ? pin.results.flatMap((r) => seats.find((x) => x.code === r.code) ?? []) : pick(seats, query);
-  const partial = !!pin && found.length < pin.total;
+  const inPin = pin?.results.flatMap((r) => seats.find((x) => x.code === r.code) ?? []);
+  // With a PIN code too, the constituency is the one picked from its choices.
+  const found = inPin ? inPin.filter((x) => !query.pc || x.code === query.pc) : pick(seats, query);
+  const partial = !query.pc && !!inPin && inPin.length < pin!.total;
   const one = found.length === 1 && !partial ? found[0] : null;
   return {
     states: Array.from(new Map(seats.map((x) => [x.stateCode, x.state])), ([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name, "en")),

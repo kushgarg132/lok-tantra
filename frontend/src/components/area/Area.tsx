@@ -9,10 +9,11 @@ import { AreaFinder } from "./AreaFinder";
 export type AreaSearch = Record<string, string | string[] | undefined>;
 const CODE = /^[A-Z0-9-]{2,32}$/;
 
-/** The question in the address: one of pin, pc, state and q. `query` is what the backend is asked, empty for a question it would refuse. */
+/** The question in the address: one of pin, pc, state and q, or a PIN code and the constituency picked from its choices. `query` is what the backend is asked, empty for a question it would refuse. */
 export function parseArea(search: AreaSearch): { asked: { pin?: string; pc?: string; state?: string; q?: string }; query: string; bad: MessageKey | null } {
   const value = (k: string) => [search[k]].flat()[0]?.trim() ?? "";
   const pin = value("pin").replace(/[\s-]/g, ""), pc = value("pc"), state = value("state"), q = value("q").slice(0, 100);
+  if (/^[1-9]\d{5}$/.test(pin) && CODE.test(pc)) return { asked: { pin, pc }, query: `?pin=${pin}&pc=${pc}`, bad: null };
   if (pin) return /^[1-9]\d{5}$/.test(pin) ? { asked: { pin }, query: `?pin=${pin}`, bad: null } : { asked: { pin: value("pin").slice(0, 10) }, query: "", bad: "area.pinBad" };
   if (CODE.test(pc)) return { asked: { pc }, query: `?pc=${pc}`, bad: null };
   if (CODE.test(state)) return { asked: { state }, query: `?state=${state}`, bad: null };
@@ -43,7 +44,7 @@ export async function Area({ action, search }: { action: string; search: AreaSea
           <ul className="surface-solid m-0 mt-4 grid list-none gap-x-8 rounded-card px-4 py-2 sm:grid-cols-2 lg:grid-cols-3">
             {choices.map((c) => (
               <li key={c.code}>
-                <Link prefetch={false} href={`${action}?pc=${c.code}`} className={`group block min-h-11 rounded-xl py-3 text-ink no-underline ${focusRing}`}>
+                <Link prefetch={false} href={`${action}?${asked.pin ? `pin=${asked.pin}&` : ""}pc=${c.code}`} className={`group block min-h-11 rounded-xl py-3 text-ink no-underline ${focusRing}`}>
                   <span className="block font-semibold leading-5 group-hover:underline">{c.name}</span>
                   <span className="mt-0.5 block text-sm leading-5 text-ink-muted">{[!asked.state && c.state, c.mp ?? (c.vacant && t("area.vacant"))].filter(Boolean).join(" · ") || t("area.unknown")}</span>
                 </Link>
