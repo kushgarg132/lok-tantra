@@ -67,9 +67,9 @@ describe("GET /api/views/area", () => {
 
   it("offers a choice, never cards, when a constituency of the PIN code cannot be shown", async () => {
     m.pin.mockResolvedValue({ total: 2, results: [{ code: "PC-IN-KE-20" }] }); // the other one is hidden
-    expect(await get("?pin=695001")).toMatchObject({ place: null, cards: [], partial: true, choices: [{ code: "PC-IN-KE-20" }] });
+    expect(await get("?pin=695615")).toMatchObject({ place: null, cards: [], partial: true, choices: [{ code: "PC-IN-KE-20" }] });
     m.pin.mockResolvedValue({ total: 2, results: [{ code: "PC-IN-KE-20" }, { code: "PC-IN-XX-1" }] }); // the other one is not among our seats
-    expect(await get("?pin=695001")).toMatchObject({ place: null, cards: [], partial: true, choices: [{ code: "PC-IN-KE-20" }] });
+    expect(await get("?pin=695615")).toMatchObject({ place: null, cards: [], partial: true, choices: [{ code: "PC-IN-KE-20" }] });
   });
 
   it("says which seat of a list is vacant", async () => {
@@ -82,7 +82,7 @@ describe("GET /api/views/area", () => {
 
   it("gives four cards for one constituency", async () => {
     m.pin.mockResolvedValue({ total: 1, results: [{ code: "PC-IN-KE-20" }] });
-    const v = await get("?pin=695001");
+    const v = await get("?pin=695615");
     expect(v.place).toEqual({ code: "PC-IN-KE-20", name: "Thiruvananthapuram", state: "Kerala", stateCode: "IN-KE" });
     expect(v.choices).toEqual([]);
     expect(v.cards.map((c) => [c.role, c.status, c.name])).toEqual([["mp", "held", "Shashi Tharoor"], ["mla", "unpublished", null], ["cm", "vacant", null], ["governor", "held", "R. V. Arlekar"]]);
@@ -95,7 +95,7 @@ describe("GET /api/views/area", () => {
     const v = await get("?pin=307026");
     expect(v.cards.map((c) => c.role)).toEqual(["mp", "mla", "cm", "governor", "local"]);
     expect(card(v, "local")).toMatchObject({ title: "Chairperson, Abu Road Nagar Palika", status: "held", name: "Bhavna Agarwal", party: "Bharatiya Janata Party", since: null, sourceUrl: "https://example.in/news" });
-    for (const q of ["?pin=695001", "?pc=PC-IN-KE-20"]) expect(card(await get(q), "local"), q).toBeUndefined();
+    for (const q of ["?pin=695615", "?pc=PC-IN-KE-20"]) expect(card(await get(q), "local"), q).toBeUndefined();
   });
 
   it("says a town's head is not on record or vacant, and never names a hidden one", async () => {
@@ -116,7 +116,7 @@ describe("GET /api/views/area", () => {
 
   it("gives choices, in the order of the PIN area, and no cards for two", async () => {
     m.pin.mockResolvedValue({ total: 2, results: [{ code: "PC-IN-KE-20" }, { code: "PC-IN-KE-18" }] });
-    const v = await get("?pin=695001");
+    const v = await get("?pin=695615");
     expect(v.cards).toEqual([]);
     expect(v.choices).toEqual([{ code: "PC-IN-KE-20", name: "Thiruvananthapuram", state: "Kerala", mp: "Shashi Tharoor", vacant: false }, { code: "PC-IN-KE-18", name: "Kollam", state: "Kerala", mp: "N. K. Premachandran", vacant: false }]);
   });
@@ -160,5 +160,5 @@ describe("GET /api/views/area", () => {
     expect(card(await get("?pc=PC-IN-KE-20"), "mp")).toMatchObject({ name: "Shashi Tharoor", party: null });
   });
 
-  it.each(["?pin=12", "?pin=012345", "?pc=x y", "?state=<", `?q=${"x".repeat(101)}`, "?pin=695001&q=a", "?pc=PC-IN-KE-20&q=a", "?pin=695001&pc=PC-IN-KE-20&q=a", "?zip=1"])("400 on %s", async (q) => expect((await app.inject(`/api/views/area${q}`)).statusCode).toBe(400));
+  it.each(["?pin=12", "?pin=012345", "?pc=x y", "?state=<", `?q=${"x".repeat(101)}`, "?pin=695615&q=a", "?pc=PC-IN-KE-20&q=a", "?pin=695615&pc=PC-IN-KE-20&q=a", "?zip=1"])("400 on %s", async (q) => expect((await app.inject(`/api/views/area${q}`)).statusCode).toBe(400));
 });
