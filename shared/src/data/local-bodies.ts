@@ -1,7 +1,7 @@
 import bodies from "./local-bodies.json";
 
 /** Towns whose municipality has a head on record, seeded by backend/prisma/seed-local-bodies.ts. */
-// shortcut: a hand-kept list that also holds the PIN codes; move both to a table when a second State is added.
+// shortcut: a hand-kept list that also holds the PIN codes; move both to a table when it is edited more than a few times a year.
 export interface LocalBody {
   /** ULB-<State>-<NAME>, with the District when two towns share a name. */
   code: string;
